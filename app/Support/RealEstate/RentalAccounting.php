@@ -154,7 +154,7 @@ class RentalAccounting
 
                 $match = Transaction::where('user_id', $user->id)->where('household_id', $householdId)
                     ->whereIn('amount', array_unique([$tenant->monthlyTotal(), $tenant->cold_rent]))
-                    ->whereBetween('booked_on', [$date->copy()->subDays(7)->toDateString(), $date->copy()->endOfMonth()->toDateString()])
+                    ->whereBetween('booked_on', [$date->copy()->subDays(7)->toDateString(), $date->copy()->endOfMonth()->endOfDay()])
                     ->whereNotIn('id', $used)
                     ->orderBy('booked_on')->get()
                     ->first(fn (Transaction $transaction) => str_contains(mb_strtolower($transaction->counterparty.' '.$transaction->purpose), $reference));

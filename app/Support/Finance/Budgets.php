@@ -30,7 +30,7 @@ class Budgets
         }
 
         $spent = Transaction::where('user_id', $user->id)->where('household_id', $householdId)
-            ->whereBetween('booked_on', [$month->copy()->startOfMonth()->toDateString(), $month->copy()->endOfMonth()->toDateString()])
+            ->whereBetween('booked_on', [$month->copy()->startOfMonth()->toDateString(), $month->copy()->endOfMonth()->endOfDay()])
             ->whereIn('category', $budgets->pluck('category'))
             ->where('amount', '<', 0)
             ->selectRaw('category, SUM(amount) as total')->groupBy('category')->pluck('total', 'category');

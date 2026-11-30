@@ -5,6 +5,9 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
 ## [1.182.0] – 2026-11-30
 
+### Behoben (Finanzen – Monatsende)
+- Die Monats-Zeiträume (Finanz-Übersicht, Buchungsfilter, Budgets, Mietkonto, Kinder-Aufgaben) schließen jetzt den **gesamten letzten Tag** ein. Zuvor konnte am Monats- bzw. Wochenletzten eine Buchung mit Uhrzeit knapp aus dem Zeitraum fallen.
+
 ### Neu (Aufgaben – Beruflich/Privat trennen)
 - Im Aufgaben-Bereich gibt es jetzt oben einen **Umschalter „🏠 Privat / 💼 Arbeit"**. Jeder Arbeitsbereich (Space) lässt sich als **privat oder beruflich** markieren (unter „Bereiche verwalten"); der Umschalter zeigt jeweils nur die passenden Aufgaben. Aufgaben ohne Bereich zählen als privat.
 - Der **berufliche Bereich ist mit deinem Passwort geschützt**: beim Umschalten wird es abgefragt und bleibt danach **15 Minuten** entsperrt, dann wieder nötig. Ein „🔒 Sperren" schließt sofort wieder.

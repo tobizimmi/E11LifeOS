@@ -364,7 +364,7 @@ class LifeController extends ApiController
 
         $monthTx = Transaction::query()
             ->where('household_id', $household->id)
-            ->whereBetween('booked_on', [$month->toDateString(), $month->copy()->endOfMonth()->toDateString()])
+            ->whereBetween('booked_on', [$month->toDateString(), $month->copy()->endOfMonth()->endOfDay()])
             ->get();
         $income = round((float) $monthTx->where('amount', '>', 0)->sum('amount'), 2);
         $expenses = round(abs((float) $monthTx->where('amount', '<', 0)->sum('amount')), 2);

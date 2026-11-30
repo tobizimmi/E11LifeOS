@@ -513,6 +513,44 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
+     * Rough duration estimate in minutes (0 removes it); clears any exact time frame, as a task is
+     * either roughly estimated or exactly planned.
+     */
+    public function setEstimate(int $taskId, string $minutes): void
+    {
+        $task = $this->findTask($taskId);
+        $value = max(0, min((int) $minutes, 10080));
+        $task->forceFill([
+            'estimate_minutes' => $value > 0 ? $value : null,
+            'start_time' => $value > 0 ? null : $task->start_time,
+            'end_time' => $value > 0 ? null : $task->end_time,
+        ])->save();
+    }
+
+    /**
+     * Exact time frame (start/end "HH:MM"); it needs a date (defaults to today) and clears the
+     * duration estimate. Exactly-planned tasks show up in the calendar.
+     */
+    public function setTimeframe(int $taskId, string $start, string $end): void
+    {
+        $valid = fn (string $time) => preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time) ? $time : null;
+        $task = $this->findTask($taskId);
+        $startTime = $valid($start);
+        $endTime = $startTime ? $valid($end) : null;
+
+        $task->forceFill([
+            'start_time' => $startTime,
+            'end_time' => $endTime && $endTime > $startTime ? $endTime : null,
+            'estimate_minutes' => $startTime ? null : $task->estimate_minutes,
+        ])->save();
+
+        if ($startTime && ! $task->dueDate()) {
+            $this->setValue($task, 'due', $this->resolveDate('today'));
+            $task->save();
+        }
+    }
+
+    /**
      * Swipe left: move to tomorrow.
      */
     public function postpone(int $taskId): void
@@ -788,6 +826,7 @@ new #[Layout('layouts.app')] class extends Component
             'lists' => $lists,
             'counts' => $lists->counts(),
             'groups' => $lists->groups($this->list, $this->tag, $this->search, $this->category, $this->space, $contextSpaceKeys),
+            'needsInfo' => $lists->needingInfo($contextSpaceKeys),
             'categories' => $lists->categories(),
             'categoryCounts' => $lists->categoryCounts(),
             'spaces' => Space::query()->visibleTo($this->currentUser(), (int) $this->householdId)->where('context', $context)->get()->keyBy('id'),
@@ -1055,6 +1094,23 @@ new #[Layout('layouts.app')] class extends Component
                     </button>
                 </div>
 
+                {{-- Nudge: tasks still missing a duration or a date --}}
+                @if ($list !== \App\Support\TaskLists::DONE && $needsInfo->isNotEmpty())
+                    <section class="rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-900/20 dark:ring-amber-800" wire:key="needs-info">
+                        <h3 class="mb-2 text-sm font-semibold text-amber-900 dark:text-amber-100">⚠️ {{ trans_choice(':count task still needs a duration or date|:count tasks still need a duration or date', $needsInfo->count()) }}</h3>
+                        <ul class="space-y-0.5">
+                            @foreach ($needsInfo->take(8) as $needsTask)
+                                <li wire:key="needs-{{ $needsTask->id }}">
+                                    <button type="button" wire:click="$set('openTaskId', '{{ $needsTask->id }}')" class="block w-full truncate rounded-md px-1.5 py-1 text-start text-sm text-amber-900 hover:bg-amber-100/70 dark:text-amber-100 dark:hover:bg-amber-900/40">• {{ $needsTask->title }}</button>
+                                </li>
+                            @endforeach
+                        </ul>
+                        @if ($needsInfo->count() > 8)
+                            <p class="mt-1 px-1.5 text-xs text-amber-700 dark:text-amber-300">+ {{ $needsInfo->count() - 8 }}</p>
+                        @endif
+                    </section>
+                @endif
+
                 {{-- Groups --}}
                 @forelse ($groups as $group)
                     <section wire:key="group-{{ $group['key'] }}" class="space-y-1.5">
@@ -1271,6 +1327,38 @@ new #[Layout('layouts.app')] class extends Component
                             @endforeach
                             <input type="date" value="{{ $due }}" wire:change="setDue({{ $openTask->id }}, $event.target.value || 'none')" class="rounded-full border-gray-300 dark:border-gray-600 dark:bg-gray-900 px-3 py-0.5 text-sm" aria-label="{{ __('Pick a date') }}" />
                             <input type="time" value="{{ $openTask->due_time }}" wire:change="setTime({{ $openTask->id }}, $event.target.value)" class="rounded-full border-gray-300 dark:border-gray-600 dark:bg-gray-900 px-3 py-0.5 text-sm" aria-label="{{ __('Time') }}" />
+                        </div>
+                    </div>
+
+                    {{-- Planning: a rough duration OR an exact time frame (which shows in the calendar) --}}
+                    <div>
+                        <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">⏳ {{ __('Planning') }}</h4>
+                        @if ($openTask->needsSchedulingInfo())
+                            <p class="-mt-0.5 mb-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">⚠️ {{ __('No duration or date yet – add one so this task can be planned.') }}</p>
+                        @endif
+                        <div class="space-y-2">
+                            <div>
+                                <span class="mb-1 block text-xs text-gray-500 dark:text-gray-400">{{ __('Duration (rough)') }}@if ($openTask->estimateLabel()) · <strong>{{ $openTask->estimateLabel() }}</strong>@endif</span>
+                                <div class="flex flex-wrap gap-1.5">
+                                    @foreach ([15 => '15 min', 30 => '30 min', 45 => '45 min', 60 => '1 h', 90 => '1,5 h', 120 => '2 h'] as $min => $label)
+                                        <button type="button" wire:click="setEstimate({{ $openTask->id }}, '{{ $min }}')" @class(['rounded-full px-3 py-1 text-sm', 'bg-indigo-600 text-white' => (int) $openTask->estimate_minutes === $min, 'bg-gray-100 text-gray-700 hover:bg-indigo-50 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600' => (int) $openTask->estimate_minutes !== $min])>{{ $label }}</button>
+                                    @endforeach
+                                    @if ($openTask->estimate_minutes !== null)
+                                        <button type="button" wire:click="setEstimate({{ $openTask->id }}, '0')" class="rounded-full px-3 py-1 text-sm text-gray-500 underline">{{ __('Remove') }}</button>
+                                    @endif
+                                </div>
+                            </div>
+                            <div x-data="{ s: @js($openTask->start_time ?? ''), e: @js($openTask->end_time ?? '') }">
+                                <span class="mb-1 block text-xs text-gray-500 dark:text-gray-400">{{ __('Or exact time (shown in the calendar)') }}</span>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <input type="time" x-model="s" x-on:change="$wire.setTimeframe({{ $openTask->id }}, s, e)" class="rounded-full border-gray-300 dark:border-gray-600 dark:bg-gray-900 px-3 py-0.5 text-sm" aria-label="{{ __('Start') }}" />
+                                    <span class="text-gray-400">–</span>
+                                    <input type="time" x-model="e" x-on:change="$wire.setTimeframe({{ $openTask->id }}, s, e)" class="rounded-full border-gray-300 dark:border-gray-600 dark:bg-gray-900 px-3 py-0.5 text-sm" aria-label="{{ __('End') }}" />
+                                    @if ($openTask->start_time)
+                                        <button type="button" wire:click="setTimeframe({{ $openTask->id }}, '', '')" class="text-xs text-gray-500 underline">{{ __('Remove') }}</button>
+                                    @endif
+                                </div>
+                            </div>
                         </div>
                     </div>
 

@@ -246,6 +246,21 @@ class TaskLists
     }
 
     /**
+     * Open tasks (optionally within the active lens) that still lack both a duration estimate and a
+     * date, so the UI can nudge the member to plan them.
+     *
+     * @param  ?list<string>  $contextSpaceKeys
+     * @return EloquentCollection<int, Item>
+     */
+    public function needingInfo(?array $contextSpaceKeys = null): EloquentCollection
+    {
+        return $this->openTasks()
+            ->when($contextSpaceKeys !== null, fn ($tasks) => $tasks->filter(fn (Item $task) => in_array((string) $task->space_id, $contextSpaceKeys, true)))
+            ->filter(fn (Item $task) => $task->needsSchedulingInfo())
+            ->values();
+    }
+
+    /**
      * @return EloquentCollection<int, Item>
      */
     private function doneTasks(): EloquentCollection

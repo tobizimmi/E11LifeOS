@@ -7374,5 +7374,10 @@
     "Unlock work tasks": "Arbeitsaufgaben entsperren",
     "Unlock": "Entsperren",
     "Work areas are only shown after entering your password.": "Arbeitsbereiche werden erst nach Eingabe deines Passworts angezeigt.",
-    "Enter your password to show work tasks. It stays unlocked for :min minutes.": "Gib dein Passwort ein, um Arbeitsaufgaben anzuzeigen. Bleibt :min Minuten entsperrt."
+    "Enter your password to show work tasks. It stays unlocked for :min minutes.": "Gib dein Passwort ein, um Arbeitsaufgaben anzuzeigen. Bleibt :min Minuten entsperrt.",
+    "Planning": "Planung",
+    "Duration (rough)": "Dauer (grob)",
+    "Or exact time (shown in the calendar)": "Oder genaue Zeit (erscheint im Kalender)",
+    "No duration or date yet – add one so this task can be planned.": "Noch keine Dauer und kein Datum – trage eins ein, damit sich die Aufgabe planen lässt.",
+    ":count task still needs a duration or date|:count tasks still need a duration or date": ":count Aufgabe braucht noch Dauer oder Datum|:count Aufgaben brauchen noch Dauer oder Datum"
 }

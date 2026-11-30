@@ -98,8 +98,7 @@ class TaskLists
     }
 
     /**
-     * @param  ?list<string>  $contextSpaceKeys  when set, only tasks whose space_id (as string, '' = none)
-     *                                            is in this list are kept (beruflich/privat lens)
+     * @param  ?list<string>  $contextSpaceKeys  space_id keys ('' = none) kept by the active lens; null = no filter
      * @return array<int, array{key: string, label: string, tone: string, tasks: array<int, Item>}>
      */
     public function groups(string $list, string $tag = '', string $search = '', string $category = '', string $space = '', ?array $contextSpaceKeys = null): array

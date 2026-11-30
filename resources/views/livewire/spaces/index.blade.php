@@ -21,9 +21,9 @@ new #[Layout('layouts.app')] class extends Component
     public ?int $editingId = null;
 
     /**
-     * @var array{name: string, icon: string, private: bool}
+     * @var array{name: string, icon: string, private: bool, context: string}
      */
-    public array $form = ['name' => '', 'icon' => '🗂️', 'private' => false];
+    public array $form = ['name' => '', 'icon' => '🗂️', 'private' => false, 'context' => Space::CONTEXT_PERSONAL];
 
     public function mount(): void
     {
@@ -47,7 +47,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $space = $this->findSpace($id);
         $this->editingId = $space->id;
-        $this->form = ['name' => $space->name, 'icon' => $space->icon, 'private' => $space->isPrivate()];
+        $this->form = ['name' => $space->name, 'icon' => $space->icon, 'private' => $space->isPrivate(), 'context' => $space->context ?: Space::CONTEXT_PERSONAL];
         $this->showForm = true;
     }
 
@@ -56,12 +56,14 @@ new #[Layout('layouts.app')] class extends Component
         $data = $this->validate([
             'form.name' => ['required', 'string', 'max:60'],
             'form.icon' => ['required', Rule::in(Space::ICONS)],
+            'form.context' => ['required', Rule::in(Space::CONTEXTS)],
         ], attributes: ['form.name' => __('Name')])['form'];
 
         $attributes = [
             'name' => $data['name'],
             'icon' => $data['icon'],
             'visibility' => $this->form['private'] ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED,
+            'context' => $data['context'],
         ];
 
         if ($this->editingId) {
@@ -128,6 +130,14 @@ new #[Layout('layouts.app')] class extends Component
                             @endforeach
                         </select>
                     </label>
+                    <div class="text-sm text-gray-700 sm:col-span-6 dark:text-gray-300">
+                        <span class="block">{{ __('Area') }}</span>
+                        <div class="mt-1 inline-flex rounded-lg bg-gray-100 p-0.5 dark:bg-gray-900">
+                            <label @class(['cursor-pointer rounded-md px-3 py-1', 'bg-white shadow-xs dark:bg-gray-700' => $form['context'] === 'personal'])><input type="radio" wire:model.live="form.context" value="personal" class="sr-only"> 🏠 {{ __('Private') }}</label>
+                            <label @class(['cursor-pointer rounded-md px-3 py-1', 'bg-white shadow-xs dark:bg-gray-700' => $form['context'] === 'work'])><input type="radio" wire:model.live="form.context" value="work" class="sr-only"> 💼 {{ __('Work') }}</label>
+                        </div>
+                        <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{ __('Work areas are only shown after entering your password.') }}</span>
+                    </div>
                     <label class="flex items-center gap-2 text-sm text-gray-700 sm:col-span-6 dark:text-gray-300"><input type="checkbox" wire:model="form.private" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Only visible to me') }}</label>
                     <div class="flex flex-wrap gap-2 sm:col-span-6">
                         <x-primary-button>{{ $editingId ? __('Save changes') : __('Create') }}</x-primary-button>

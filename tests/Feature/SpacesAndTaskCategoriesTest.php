@@ -40,6 +40,35 @@ class SpacesAndTaskCategoriesTest extends TestCase
         $this->assertNotContains('Erledigungen', $names);
     }
 
+    public function test_work_space_tasks_are_hidden_until_the_password_unlocks_them(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        $workSpace = Space::factory()->create(['household_id' => $household->id, 'created_by' => $user->id, 'name' => 'Arbeit', 'context' => 'work']);
+        $homeSpace = Space::factory()->create(['household_id' => $household->id, 'created_by' => $user->id, 'name' => 'Zuhause', 'context' => 'personal']);
+
+        $component = Volt::test('tasks.index')->set('list', 'all')->call('addTask', 'Privat-Aufgabe')->call('addTask', 'Arbeits-Aufgabe');
+        $private = Item::where('title', 'Privat-Aufgabe')->sole();
+        $work = Item::where('title', 'Arbeits-Aufgabe')->sole();
+        $component->call('setSpace', $private->id, (string) $homeSpace->id)->call('setSpace', $work->id, (string) $workSpace->id);
+
+        // Private lens hides the work task.
+        $component->assertSee('Privat-Aufgabe')->assertDontSee('Arbeits-Aufgabe');
+
+        // Switching to work opens the password prompt and does not reveal work tasks yet.
+        $component->call('switchContext', 'work')->assertSet('workUnlockOpen', true)->assertDontSee('Arbeits-Aufgabe');
+
+        // Wrong password is rejected.
+        $component->set('unlockPassword', 'falsch')->call('confirmWorkUnlock')->assertHasErrors('unlockPassword')->assertDontSee('Arbeits-Aufgabe');
+
+        // Correct password unlocks the work lens; now work tasks show and private ones are hidden.
+        $component->set('unlockPassword', 'password')->call('confirmWorkUnlock')->assertHasNoErrors()->assertSet('workUnlockOpen', false)
+            ->assertSee('Arbeits-Aufgabe')->assertDontSee('Privat-Aufgabe');
+
+        // Locking returns to the private lens.
+        $component->call('lockWork')->assertSee('Privat-Aufgabe')->assertDontSee('Arbeits-Aufgabe');
+    }
+
     public function test_tasks_are_created_and_shown_on_a_page_and_pages_linked_from_a_task(): void
     {
         [$user, $household] = $this->memberWithHousehold();

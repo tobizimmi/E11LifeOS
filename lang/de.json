@@ -7360,5 +7360,11 @@
     "Buy tranche (:third) around :price": "Nachkauf-Tranche (:third) um :price",
     "Sell signal": "Verkaufssignal",
     "Concentration risk: :weight %": "Klumpenrisiko: :weight %",
-    "To-do": "To-do"
+    "To-do": "To-do",
+    "Private or work": "Privat oder Arbeit",
+    "Lock": "Sperren",
+    "Unlock work tasks": "Arbeitsaufgaben entsperren",
+    "Unlock": "Entsperren",
+    "Work areas are only shown after entering your password.": "Arbeitsbereiche werden erst nach Eingabe deines Passworts angezeigt.",
+    "Enter your password to show work tasks. It stays unlocked for :min minutes.": "Gib dein Passwort ein, um Arbeitsaufgaben anzuzeigen. Bleibt :min Minuten entsperrt."
 }

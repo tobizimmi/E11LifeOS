@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Collection;
 use App\Models\Item;
+use App\Support\CalendarEvents;
 use App\Support\TaskLists;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -33,6 +34,34 @@ class TasksPageTest extends TestCase
         $task->save();
 
         return $task;
+    }
+
+    public function test_a_task_takes_either_a_rough_duration_or_an_exact_time_frame_and_is_nudged_until_then(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        $tasks = Collection::tasksFor($household->id);
+        $task = $this->task($tasks, 'Keller aufräumen');
+
+        $component = Volt::test('tasks.index')->set('list', 'all');
+        // Nudged while it has neither a duration nor a date.
+        $this->assertTrue($task->fresh()->needsSchedulingInfo());
+        $component->assertSee('Keller aufräumen')->assertSee('braucht noch Dauer oder Datum');
+
+        // A rough duration satisfies the nudge.
+        $component->call('setEstimate', $task->id, '90');
+        $this->assertSame(90, $task->fresh()->estimate_minutes);
+        $this->assertFalse($task->fresh()->needsSchedulingInfo());
+        $this->assertSame('1 h 30 min', $task->fresh()->estimateLabel());
+
+        // An exact time frame clears the duration, sets a date and lands on the calendar.
+        $component->call('setTimeframe', $task->id, '09:00', '10:30');
+        $fresh = $task->fresh();
+        $this->assertSame(['09:00', '10:30', null], [$fresh->start_time, $fresh->end_time, $fresh->estimate_minutes]);
+        $this->assertTrue($fresh->isScheduled());
+
+        $event = collect(CalendarEvents::between($user, $household->id, now()->subWeek(), now()->addWeek(), [CalendarEvents::TASKS]))->firstWhere('task_id', $task->id);
+        $this->assertSame(['09:00', '10:30'], [$event['time'], $event['end']]);
     }
 
     public function test_a_quick_entry_creates_a_task_with_date_priority_repetition_assignee_and_tags(): void

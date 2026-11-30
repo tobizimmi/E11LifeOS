@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.183.0] – 2026-11-30
+
+### Neu (Aufgaben – Dauer, Zeitplanung & Erinnerung)
+- Jede Aufgabe lässt sich jetzt **planen**: entweder mit einer **groben Dauer** (15 min … 2 h) oder mit einer **genauen Start-/Endzeit** (plus Datum). Genau geplante Aufgaben **erscheinen im Kalender** als Zeitblock.
+- Aufgaben **ohne Dauer und ohne Datum** werden oben im Aufgaben-Bereich **gesammelt angemahnt** („⚠ … braucht noch Dauer oder Datum") – ein Klick öffnet die Aufgabe zum Eintragen.
+- Die Trennung Beruflich/Privat gilt auch hier: die Anmahnung zeigt nur Aufgaben der aktiven Ansicht.
+
 ## [1.182.0] – 2026-11-30
 
 ### Behoben (Finanzen – Monatsende)

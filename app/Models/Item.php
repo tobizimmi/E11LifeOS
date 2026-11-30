@@ -20,7 +20,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property ?array<string, mixed> $content
  */
-#[Fillable(['household_id', 'parent_id', 'collection_id', 'space_id', 'type', 'visibility', 'title', 'icon', 'content', 'properties', 'created_by', 'done', 'completed_at', 'due_time', 'reminded_at', 'position'])]
+#[Fillable(['household_id', 'parent_id', 'collection_id', 'space_id', 'type', 'visibility', 'title', 'icon', 'content', 'properties', 'created_by', 'done', 'completed_at', 'due_time', 'estimate_minutes', 'start_time', 'end_time', 'reminded_at', 'position'])]
 #[ObservedBy(ItemObserver::class)]
 class Item extends Model
 {
@@ -73,6 +73,7 @@ class Item extends Model
             'content' => 'array',
             'properties' => 'array',
             'done' => 'boolean',
+            'estimate_minutes' => 'integer',
             'reminded_at' => 'datetime',
             'completed_at' => 'datetime',
             'public_expires_at' => 'datetime',
@@ -316,6 +317,38 @@ class Item extends Model
         $date = $this->dueDate();
 
         return $date && $this->due_time ? Carbon::parse($date.' '.$this->due_time) : null;
+    }
+
+    /**
+     * Exactly planned: a due date with a start time (and usually an end time) – shown in the calendar.
+     */
+    public function isScheduled(): bool
+    {
+        return $this->dueDate() !== null && $this->start_time !== null;
+    }
+
+    /**
+     * A task the member should still flesh out: neither a rough duration nor a date yet. Used to
+     * nudge them into planning it.
+     */
+    public function needsSchedulingInfo(): bool
+    {
+        return $this->type === self::TYPE_TODO && ! $this->done && $this->estimate_minutes === null && $this->dueDate() === null;
+    }
+
+    /**
+     * Human-readable duration estimate, e.g. "1 h 30 min", or null when there is none.
+     */
+    public function estimateLabel(): ?string
+    {
+        if ($this->estimate_minutes === null) {
+            return null;
+        }
+
+        $hours = intdiv($this->estimate_minutes, 60);
+        $minutes = $this->estimate_minutes % 60;
+
+        return trim(($hours > 0 ? $hours.' h ' : '').($minutes > 0 ? $minutes.' min' : ($hours > 0 ? '' : '0 min')));
     }
 
     public function household(): BelongsTo

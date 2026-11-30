@@ -9,7 +9,12 @@ use App\Models\PortfolioPosition;
 use App\Models\ShoppingList;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Support\Banking\BankSync;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Mockery;
+use Mockery\MockInterface;
+use RuntimeException;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
 
@@ -123,6 +128,39 @@ class ApiFinanceBooksTest extends TestCase
         $this->assertSame(0, ShoppingList::defaultFor($household->id)->reminders()->count());
     }
 
+    public function test_the_portfolio_overview_sums_up_all_depots(): void
+    {
+        Http::fake();
+        [$user] = $this->memberWithHousehold();
+        $a = Portfolio::create(['user_id' => $user->id, 'name' => 'Depot A', 'currency' => 'EUR']);
+        $b = Portfolio::create(['user_id' => $user->id, 'name' => 'Depot B', 'currency' => 'EUR']);
+        PortfolioPosition::create(['portfolio_id' => $a->id, 'symbol' => 'AAA', 'quantity' => 10, 'avg_buy_price' => 10, 'manual' => true]);
+        PortfolioPosition::create(['portfolio_id' => $b->id, 'symbol' => 'BBB', 'quantity' => 5, 'avg_buy_price' => 20, 'manual' => true]);
+        $headers = $this->headersFor($user);
+
+        $this->getJson('/api/v1/portfolio-overview?range=1m', $headers)->assertOk()
+            ->assertJsonPath('data.summary.count', 2)
+            ->assertJsonCount(2, 'data.depots')
+            ->assertJsonPath('data.depots.0.name', 'Depot A')
+            ->assertJsonCount(2, 'data.positions')
+            ->assertJsonStructure(['data' => ['chart', 'allocation', 'positions' => [['symbol', 'weight', 'portfolio']]]]);
+
+        [$stranger] = $this->memberWithHousehold();
+        $this->getJson('/api/v1/portfolio-overview', $this->headersFor($stranger))->assertOk()->assertJsonPath('data.summary.count', 0);
+    }
+
+    public function test_the_app_can_save_a_purchase_price_without_fees(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $portfolio = Portfolio::create(['user_id' => $user->id, 'name' => 'Depot', 'currency' => 'EUR']);
+        $imported = PortfolioPosition::create(['portfolio_id' => $portfolio->id, 'symbol' => 'NFLX', 'quantity' => 10, 'avg_buy_price' => 5, 'manual' => false, 'cost_basis_estimated' => true]);
+
+        // Exactly what the app sends: no "fees" field.
+        $this->putJson("/api/v1/positions/{$imported->id}", ['symbol' => 'NFLX', 'name' => null, 'quantity' => 10, 'avg_buy_price' => 480, 'currency' => 'EUR', 'notes' => null], $this->headersFor($user))
+            ->assertOk()->assertJsonPath('data.avg_buy_price', 480);
+        $this->assertSame(480.0, (float) $imported->fresh()->cost_basis_override);
+    }
+
     public function test_the_purchase_price_of_an_imported_position_can_be_corrected(): void
     {
         [$user] = $this->memberWithHousehold();
@@ -151,5 +189,28 @@ class ApiFinanceBooksTest extends TestCase
         $otherHeaders = $this->headersFor($other);
         $this->postJson('/api/v1/auth/confirm-password', ['password' => 'password'], $otherHeaders)->assertOk();
         $this->postJson("/api/v1/banking/connections/{$connection->id}/apply", ['mode' => 'add'], $otherHeaders)->assertNotFound();
+    }
+
+    public function test_a_fints_fetch_with_pin_and_tan_from_the_app(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $household->setAddon('portfolio', true);
+        $connection = BankConnection::create(['user_id' => $user->id, 'household_id' => $household->id, 'bank' => 'dkb', 'bank_name' => 'DKB', 'fints_url' => 'https://fints.dkb.de/fints', 'blz' => '12030000', 'login_name' => 'tobi', 'auto_sync' => false, 'accounts' => []]);
+        $headers = $this->headersFor($user);
+        $this->postJson('/api/v1/auth/confirm-password', ['password' => 'password'], $headers)->assertOk();
+
+        $this->postJson("/api/v1/banking/connections/{$connection->id}/fetch", ['operation' => 'depot'], $headers)->assertOk()->assertJsonPath('data.status', 'pin_required');
+        $this->postJson("/api/v1/banking/connections/{$connection->id}/fetch", ['operation' => 'wipe', 'pin' => '1'], $headers)->assertStatus(422);
+
+        $this->mock(BankSync::class, function (MockInterface $sync) {
+            $sync->shouldReceive('run')->once()->with(Mockery::type(BankConnection::class), 'depot', '12345')->andReturn(['status' => 'tan_required', 'challenge' => 'Bitte in der App bestätigen', 'decoupled' => true]);
+            $sync->shouldReceive('checkDecoupled')->once()->andReturn(null);
+            $sync->shouldReceive('checkDecoupled')->once()->andReturn(['status' => 'done', 'message' => '3 Positionen abgerufen']);
+            $sync->shouldReceive('submitTan')->once()->with(Mockery::type(BankConnection::class), '999999')->andThrow(new RuntimeException('Die TAN ist falsch.'));
+        });
+        $this->postJson("/api/v1/banking/connections/{$connection->id}/fetch", ['operation' => 'depot', 'pin' => '12345'], $headers)->assertOk()->assertJsonPath('data.status', 'tan_required')->assertJsonPath('data.decoupled', true);
+        $this->postJson("/api/v1/banking/connections/{$connection->id}/decoupled", [], $headers)->assertOk()->assertJsonPath('data.status', 'waiting');
+        $this->postJson("/api/v1/banking/connections/{$connection->id}/decoupled", [], $headers)->assertOk()->assertJsonPath('data.status', 'done')->assertJsonPath('data.message', '3 Positionen abgerufen');
+        $this->postJson("/api/v1/banking/connections/{$connection->id}/tan", ['tan' => '999999'], $headers)->assertStatus(422)->assertJsonValidationErrors('bank');
     }
 }

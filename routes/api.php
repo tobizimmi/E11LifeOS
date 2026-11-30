@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\AttachmentController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\AutomationEditorController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Api\V1\CareerController;
 use App\Http\Controllers\Api\V1\CollectionController;
 use App\Http\Controllers\Api\V1\ContactController;
 use App\Http\Controllers\Api\V1\ContractController;
+use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DocumentLinksController;
 use App\Http\Controllers\Api\V1\DocumentsController;
 use App\Http\Controllers\Api\V1\DriveGoogleController;
@@ -76,6 +78,7 @@ use App\Http\Controllers\Api\V1\ReviewController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\ShoppingNotesController;
 use App\Http\Controllers\Api\V1\SmartHomeController;
+use App\Http\Controllers\Api\V1\SmartHomeDashboardsController;
 use App\Http\Controllers\Api\V1\SmartHomeSetupController;
 use App\Http\Controllers\Api\V1\SpacesController;
 use App\Http\Controllers\Api\V1\SplitController;
@@ -110,6 +113,32 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('logout');
         Route::post('auth/confirm-password', [AuthController::class, 'confirmPassword'])->name('confirm-password');
         Route::delete('auth/confirm-password', [AuthController::class, 'forgetConfirmation'])->name('confirm-password.forget');
+
+        // Account & settings (the web profile page) and the start page cards.
+        Route::get('account', [AccountController::class, 'show'])->name('account.show');
+        Route::get('account/preview/{kind}', [AccountController::class, 'preview'])->where('kind', 'briefing|digest')->middleware('throttle:api-30')->name('account.preview');
+        Route::put('account/preferences', [AccountController::class, 'updatePreferences'])->middleware('throttle:api-30')->name('account.preferences');
+        Route::put('account/calendar-feed', [AccountController::class, 'updateCalendarFeed'])->name('account.calendar-feed');
+        Route::post('account/google-calendar/{action}', [AccountController::class, 'googleCalendar'])->where('action', 'sync|disconnect')->middleware('throttle:api-20')->name('account.google-calendar');
+        Route::delete('account/paperless/{instance}', [AccountController::class, 'destroyPaperless'])->whereNumber('instance')->name('account.paperless.destroy');
+        Route::delete('account/devices/{device}', [AccountController::class, 'revokeDevice'])->whereNumber('device')->name('account.devices.destroy');
+        Route::delete('account/sessions/{session}', [AccountController::class, 'revokeSession'])->where('session', '[A-Za-z0-9]+')->name('account.sessions.destroy');
+        Route::middleware('throttle:api-20')->group(function () {
+            Route::put('account/profile', [AccountController::class, 'updateProfile'])->name('account.profile');
+            Route::put('account/password', [AccountController::class, 'updatePassword'])->name('account.password');
+            Route::post('account/send/{kind}', [AccountController::class, 'sendNow'])->where('kind', 'briefing|digest')->name('account.send');
+            Route::post('account/paperless', [AccountController::class, 'savePaperless'])->name('account.paperless.store');
+            Route::put('account/paperless/{instance}', [AccountController::class, 'savePaperless'])->whereNumber('instance')->name('account.paperless.update');
+            Route::post('account/siri-token', [AccountController::class, 'siriToken'])->name('account.siri');
+            Route::post('account/logout-others', [AccountController::class, 'logoutOtherDevices'])->name('account.logout-others');
+            Route::post('account/two-factor', [AccountController::class, 'startTwoFactor'])->name('account.two-factor.start');
+            Route::post('account/two-factor/confirm', [AccountController::class, 'confirmTwoFactor'])->name('account.two-factor.confirm');
+            Route::post('account/two-factor/recovery-codes', [AccountController::class, 'recoveryCodes'])->name('account.two-factor.codes');
+            Route::post('account/two-factor/disable', [AccountController::class, 'disableTwoFactor'])->name('account.two-factor.disable');
+            Route::post('account/delete', [AccountController::class, 'destroy'])->name('account.destroy');
+        });
+        Route::get('dashboard', [DashboardController::class, 'index'])->middleware('throttle:api-60')->name('dashboard.index');
+        Route::put('dashboard', [DashboardController::class, 'update'])->name('dashboard.update');
 
         Route::get('tasks', [LifeController::class, 'tasks'])->name('tasks.index');
         Route::post('tasks', [LifeController::class, 'storeTask'])->name('tasks.store');
@@ -668,6 +697,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 Route::post('banking/links/{link}/sync', [PortfolioBankingController::class, 'syncLink'])->whereNumber('link')->middleware('throttle:api-20')->name('banking.links.sync');
                 Route::post('banking/links/{link}/auto-sync', [PortfolioBankingController::class, 'toggleLinkAutoSync'])->whereNumber('link')->name('banking.links.auto');
                 Route::delete('banking/links/{link}', [PortfolioBankingController::class, 'destroyLink'])->whereNumber('link')->name('banking.links.destroy');
+                Route::post('banking/connections/{connection}/fetch', [PortfolioBankingController::class, 'fetch'])->whereNumber('connection')->middleware('throttle:api-20')->name('banking.connections.fetch');
+                Route::post('banking/connections/{connection}/tan', [PortfolioBankingController::class, 'submitTan'])->whereNumber('connection')->middleware('throttle:api-20')->name('banking.connections.tan');
+                Route::post('banking/connections/{connection}/decoupled', [PortfolioBankingController::class, 'checkDecoupled'])->whereNumber('connection')->middleware('throttle:api-60')->name('banking.connections.decoupled');
                 Route::post('banking/connections/{connection}/apply', [PortfolioBankingController::class, 'applyToPortfolio'])->whereNumber('connection')->middleware('throttle:api-20')->name('banking.connections.apply');
                 Route::post('banking/connections/{connection}/account', [PortfolioBankingController::class, 'toggleAccount'])->whereNumber('connection')->name('banking.connections.account');
             });
@@ -689,6 +721,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::middleware('addon:smart_home')->group(function () {
             Route::get('smart-home', [SmartHomeController::class, 'index'])->name('smart-home.index');
             Route::post('smart-home/devices/{entity}/press', [SmartHomeController::class, 'press'])->whereNumber('entity')->name('smart-home.press');
+            Route::post('smart-home/dashboards', [SmartHomeDashboardsController::class, 'store'])->name('smart-home.dashboards.store');
+            Route::get('smart-home/dashboards/{dashboard}', [SmartHomeDashboardsController::class, 'show'])->whereNumber('dashboard')->name('smart-home.dashboards.show');
+            Route::put('smart-home/dashboards/{dashboard}', [SmartHomeDashboardsController::class, 'update'])->whereNumber('dashboard')->name('smart-home.dashboards.update');
+            Route::delete('smart-home/dashboards/{dashboard}', [SmartHomeDashboardsController::class, 'destroy'])->whereNumber('dashboard')->name('smart-home.dashboards.destroy');
+            Route::post('smart-home/dashboards/{dashboard}/cards', [SmartHomeDashboardsController::class, 'addCard'])->whereNumber('dashboard')->name('smart-home.dashboards.cards.store');
+            Route::put('smart-home/cards/{card}', [SmartHomeDashboardsController::class, 'updateCard'])->whereNumber('card')->name('smart-home.cards.update');
+            Route::delete('smart-home/cards/{card}', [SmartHomeDashboardsController::class, 'removeCard'])->whereNumber('card')->name('smart-home.cards.destroy');
+            Route::post('smart-home/cards/{card}/move', [SmartHomeDashboardsController::class, 'moveCard'])->whereNumber('card')->name('smart-home.cards.move');
             Route::get('smart-home/setup', [SmartHomeSetupController::class, 'setup'])->name('smart-home.setup');
             Route::post('smart-home/connections', [SmartHomeSetupController::class, 'storeConnection'])->middleware('throttle:api-20')->name('smart-home.connections.store');
             Route::put('smart-home/connections/{connection}', [SmartHomeSetupController::class, 'updateConnection'])->whereNumber('connection')->middleware('throttle:api-20')->name('smart-home.connections.update');
@@ -740,6 +780,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('portfolios/{portfolio}/transactions', [PortfolioWriteController::class, 'storeTransaction'])->whereNumber('portfolio')->name('portfolios.transactions.store');
             Route::put('transactions-portfolio/{transaction}', [PortfolioWriteController::class, 'updateTransaction'])->whereNumber('transaction')->name('portfolios.transactions.update');
             Route::delete('transactions-portfolio/{transaction}', [PortfolioWriteController::class, 'destroyTransaction'])->whereNumber('transaction')->name('portfolios.transactions.destroy');
+            Route::get('portfolio-overview', [PortfolioController::class, 'overview'])->middleware('throttle:api-30')->name('portfolios.overview');
             Route::get('portfolios/{portfolio}/positions', [PortfolioController::class, 'positions'])->name('portfolios.positions');
             Route::post('portfolios/{portfolio}/positions', [PortfolioController::class, 'storePosition'])->name('portfolios.positions.store');
             Route::put('positions/{position}', [PortfolioController::class, 'updatePosition'])->whereNumber('position')->name('positions.update');

@@ -3,13 +3,46 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
-## [1.179.0] – 2026-11-30
+## [1.182.0] – 2026-11-30
 
 ### Neu (Aufgaben – Beruflich/Privat trennen)
 - Im Aufgaben-Bereich gibt es jetzt oben einen **Umschalter „🏠 Privat / 💼 Arbeit"**. Jeder Arbeitsbereich (Space) lässt sich als **privat oder beruflich** markieren (unter „Bereiche verwalten"); der Umschalter zeigt jeweils nur die passenden Aufgaben. Aufgaben ohne Bereich zählen als privat.
 - Der **berufliche Bereich ist mit deinem Passwort geschützt**: beim Umschalten wird es abgefragt und bleibt danach **15 Minuten** entsperrt, dann wieder nötig. Ein „🔒 Sperren" schließt sofort wieder.
 - Hinweis: weitere Aufgaben-Ansichten (Heute, Fokus) sowie Aufwand/Zeitplanung und durchgängige Wischgesten folgen in den nächsten Schritten.
 
+## [1.181.2] – 2026-11-26
+
+### Sicherheit
+- **Siri-Kurzbefehle können nur noch etwas hinzufügen** (Einkauf, Aufgabe, Notiz, Inbox). Bisher gab ihr Zugang fast die gesamte App-Schnittstelle frei, auch zum Lesen und Löschen. Gilt auch für bereits eingerichtete Kurzbefehle; sie funktionieren weiter.
+- Symfony-Pakete auf 8.1.12 aktualisiert; schließt sieben am 25.11. gemeldete Lücken (u. a. in Mailversand und Adresserzeugung).
+
+## [1.181.1] – 2026-11-25
+
+### Behoben (App-Schnittstelle)
+- **Kaufpreis aus der App wird gespeichert:** Eine importierte Position ließ sich nicht ändern (Serverfehler), und alle weiteren Änderungen der App blieben dahinter hängen.
+- Positionen, Packlisten-Einträge und Buchungen lassen sich aus der App anlegen, auch wenn Name, Währung, Kategorie oder Art leer sind.
+
+## [1.181.0] – 2026-11-25
+
+### Neu (App-Schnittstelle – Einstellungen und Startseite)
+- **Alle Konto-Einstellungen in der App:** Profil, Passwort, Zwei-Faktor, Geräte und Browser, Sicherheitsprotokoll, Morgenbriefing, Wochenübersicht, Erinnerungen, Kalender-Abo, Google Kalender, paperless, Siri-Kurzbefehl und Konto löschen. Geschützte Änderungen verlangen das Passwort.
+- **Startseiten-Karten in der App** wie im Web, mit eigener Auswahl und Reihenfolge.
+
+## [1.180.0] – 2026-11-24
+
+### Neu (App-Schnittstelle – Portfolio-Übersicht)
+- **Gesamt-Übersicht aller Depots** für die App: Summen, Wertverlauf, jedes Depot, Verteilung nach Anlageklasse und alle Positionen mit Gewicht.
+
+## [1.179.1] – 2026-11-24
+
+### Sicherheit
+- Passkey-Bibliothek (`web-auth/webauthn-lib`) auf 5.3.17 aktualisiert; schließt mehrere gemeldete Lücken bei der Prüfung von Authenticator-Metadaten.
+
+## [1.179.0] – 2026-11-24
+
+### Neu (App-Schnittstelle – Bankabruf und Smart-Home-Dashboards)
+- **Bankabruf aus der App:** FinTS-Abruf (Depotbestand, Umsätze, Konten, Test) mit PIN und TAN bzw. Freigabe in der Banking-App; ist die PIN gespeichert, entfällt die Eingabe.
+- **Smart-Home-Dashboards in der App:** Dashboards öffnen (mit Live-Werten und Schalten), anlegen, umbenennen, löschen und die Karten anordnen (Gerät, ganzer Raum, Überschrift, Energiefluss, Wetter, Termine, Szenen).
 ## [1.178.0] – 2026-11-24
 
 ### Neu (App-Schnittstelle – Finanzen, Einkauf, Depot)

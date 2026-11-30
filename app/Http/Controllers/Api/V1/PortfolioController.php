@@ -19,6 +19,84 @@ class PortfolioController extends ApiController
         return $this->ok($this->user()->portfolios()->get(['id', 'name', 'color', 'broker', 'description']));
     }
 
+    /**
+     * The overview over all portfolios (like the web start page): totals, value over time, every
+     * depot, the allocation by asset class and all positions with their weight.
+     */
+    public function overview(Request $request): JsonResponse
+    {
+        $range = (string) $request->query('range', '3m');
+        $from = match ($range) {
+            '1w' => now()->subWeek(),
+            '1m' => now()->subMonth(),
+            '1y' => now()->subYear(),
+            'max' => now()->subYears(50),
+            default => now()->subMonths(3),
+        };
+        $depots = Portfolio::where('user_id', $this->user()->id)->orderBy('id')->get();
+        $positions = PortfolioPosition::whereIn('portfolio_id', $depots->modelKeys())->get();
+        $rows = $this->valuation->rows($positions);
+        $summary = $this->valuation->summary($rows);
+
+        $perDepot = [];
+        foreach ($rows as $row) {
+            $perDepot[$row['position']->portfolio_id][] = $row;
+        }
+
+        $depotCards = [];
+        $names = [];
+        foreach ($depots as $depot) {
+            $names[$depot->id] = $depot->name;
+            $depotSummary = $this->valuation->summary($perDepot[$depot->id] ?? []);
+            $depotCards[] = [
+                'id' => $depot->id,
+                'name' => $depot->name,
+                'color' => $depot->color,
+                'value' => $depotSummary['value'],
+                'gain' => $depotSummary['gain'],
+                'gain_percent' => $depotSummary['gain_percent'],
+                'day_change' => $depotSummary['day_change'],
+                'count' => $depotSummary['count'],
+            ];
+        }
+
+        $classes = [];
+        foreach ($rows as $row) {
+            $type = (string) ($row['position']->asset_type ?: 'other');
+            $classes[$type] = ($classes[$type] ?? 0.0) + $row['value'];
+        }
+        arsort($classes);
+
+        return $this->ok([
+            'summary' => $summary,
+            'chart' => array_map(
+                fn (array $point) => ['date' => $point['at'], 'value' => $point['value'], 'cost' => $point['cost']],
+                $this->valuation->chart($depots->modelKeys(), $from, intraday: $range === '1w'),
+            ),
+            'depots' => $depotCards,
+            'allocation' => collect($classes)->map(fn (float $value, string $type) => [
+                'type' => $type,
+                'value' => round($value, 2),
+                'percent' => $summary['value'] > 0 ? round($value / $summary['value'] * 100, 1) : 0.0,
+            ])->values()->all(),
+            'positions' => array_map(fn (array $row) => [
+                'id' => $row['position']->id,
+                'portfolio_id' => $row['position']->portfolio_id,
+                'portfolio' => $names[$row['position']->portfolio_id] ?? '',
+                'symbol' => $row['position']->symbol,
+                'name' => $row['position']->name ?: $row['security']?->name ?: $row['position']->symbol,
+                'quantity' => $row['position']->quantity,
+                'price' => $row['price'],
+                'value' => $row['value'],
+                'gain' => $row['gain'],
+                'gain_percent' => $row['gain_percent'],
+                'day_change_percent' => $row['day_change_percent'],
+                'weight' => $row['weight'],
+                'needs_cost' => $row['position']->needsManualCost(),
+            ], $rows),
+        ]);
+    }
+
     public function positions(Portfolio $portfolio): JsonResponse
     {
         $this->authorizePortfolio($portfolio);
@@ -159,7 +237,7 @@ class PortfolioController extends ApiController
         // Positions built from transactions keep their quantity; the purchase price can be corrected by hand
         // (a persistent override that survives the next recalculation, plus optional purchase fees).
         if (! $position->manual) {
-            $fees = (float) $request->validate(['fees' => ['nullable', 'numeric', 'min:0']])['fees'];
+            $fees = (float) ($request->validate(['fees' => ['nullable', 'numeric', 'min:0']])['fees'] ?? 0);
             $price = array_key_exists('avg_buy_price', $data) && (float) $position->quantity > 0
                 ? round((float) $data['avg_buy_price'] + $fees / (float) $position->quantity, 4)
                 : $position->cost_basis_override;
@@ -184,7 +262,7 @@ class PortfolioController extends ApiController
      */
     private function validatePosition(Request $request, bool $required = true): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'symbol' => [$required ? 'required' : 'sometimes', 'string', 'max:32'],
             'name' => ['nullable', 'string', 'max:255'],
             'isin' => ['nullable', 'string', 'max:20'],
@@ -194,6 +272,13 @@ class PortfolioController extends ApiController
             'asset_type' => ['nullable', 'string', 'max:32'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
+
+        // The app sends every field, empty ones as null; these columns have no empty value.
+        if (array_key_exists('name', $data)) {
+            $data['name'] ??= '';
+        }
+
+        return array_filter($data, fn (mixed $value, string $key) => $value !== null || ! in_array($key, ['currency', 'asset_type'], true), ARRAY_FILTER_USE_BOTH);
     }
 
     /**

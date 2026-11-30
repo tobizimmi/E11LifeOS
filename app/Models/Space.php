@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $color
  * @property int $position
  */
-#[Fillable(['household_id', 'created_by', 'visibility', 'name', 'icon', 'color', 'position', 'system'])]
+#[Fillable(['household_id', 'created_by', 'visibility', 'context', 'name', 'icon', 'color', 'position', 'system'])]
 class Space extends Model
 {
     /** @use HasFactory<SpaceFactory> */
@@ -31,9 +31,21 @@ class Space extends Model
 
     public const COLORS = ['indigo', 'blue', 'green', 'amber', 'red', 'purple', 'pink', 'gray'];
 
+    /** Beruflich/privat. "work" spaces sit behind the password re-prompt. */
+    public const CONTEXT_WORK = 'work';
+
+    public const CONTEXT_PERSONAL = 'personal';
+
+    public const CONTEXTS = [self::CONTEXT_WORK, self::CONTEXT_PERSONAL];
+
     protected function casts(): array
     {
         return ['system' => 'boolean'];
+    }
+
+    public function isWork(): bool
+    {
+        return $this->context === self::CONTEXT_WORK;
     }
 
     /**

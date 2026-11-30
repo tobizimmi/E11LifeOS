@@ -7368,5 +7368,11 @@
     "No monthly costs recorded yet.": "Noch keine monatlichen Kosten erfasst.",
     "Nothing planned for today.": "Für heute ist nichts geplant.",
     "rain": "Regen",
-    "The inbox is empty.": "Der Eingang ist leer."
+    "The inbox is empty.": "Der Eingang ist leer.",
+    "Private or work": "Privat oder Arbeit",
+    "Lock": "Sperren",
+    "Unlock work tasks": "Arbeitsaufgaben entsperren",
+    "Unlock": "Entsperren",
+    "Work areas are only shown after entering your password.": "Arbeitsbereiche werden erst nach Eingabe deines Passworts angezeigt.",
+    "Enter your password to show work tasks. It stays unlocked for :min minutes.": "Gib dein Passwort ein, um Arbeitsaufgaben anzuzeigen. Bleibt :min Minuten entsperrt."
 }

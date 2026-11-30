@@ -100,12 +100,17 @@ class TaskLists
     /**
      * @return array<int, array{key: string, label: string, tone: string, tasks: array<int, Item>}>
      */
-    public function groups(string $list, string $tag = '', string $search = '', string $category = '', string $space = ''): array
+    /**
+     * @param  ?list<string>  $contextSpaceKeys  when set, only tasks whose space_id (as string, '' = none)
+     *                                            is in this list are kept (beruflich/privat lens)
+     */
+    public function groups(string $list, string $tag = '', string $search = '', string $category = '', string $space = '', ?array $contextSpaceKeys = null): array
     {
         $tasks = $list === self::DONE ? $this->doneTasks() : $this->openTasks();
         $term = mb_strtolower(trim($search));
 
         $tasks = $tasks
+            ->when($contextSpaceKeys !== null, fn ($tasks) => $tasks->filter(fn (Item $task) => in_array((string) $task->space_id, $contextSpaceKeys, true)))
             ->when($tag !== '', fn ($tasks) => $tasks->filter(fn (Item $task) => $task->tags->contains('name', $tag)))
             ->when($category !== '', fn ($tasks) => $tasks->filter(fn (Item $task) => $this->category($task) === $category))
             ->when($space !== '', fn ($tasks) => $tasks->filter(fn (Item $task) => (string) $task->space_id === $space))

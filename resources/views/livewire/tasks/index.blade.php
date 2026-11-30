@@ -15,11 +15,13 @@ use App\Support\ChecklistTemplates;
 use App\Support\Links;
 use App\Support\QuickCapture;
 use App\Support\Recurrence;
+use App\Support\TaskContext;
 use App\Support\TaskInput;
 use App\Support\TaskLists;
 use App\Support\TaskPages;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
@@ -176,6 +178,58 @@ new #[Layout('layouts.app')] class extends Component
     public function filterBySpace(string $id): void
     {
         $this->space = $this->space === $id ? '' : $id;
+    }
+
+    /** Password re-prompt for the work lens. */
+    public bool $workUnlockOpen = false;
+
+    public string $unlockPassword = '';
+
+    /**
+     * Switch the beruflich/privat lens. Work needs the password (unless still unlocked); switching
+     * resets the space-chip filter because the available spaces change.
+     */
+    public function switchContext(string $to): void
+    {
+        if ($to === TaskContext::WORK) {
+            if (TaskContext::workUnlocked()) {
+                TaskContext::unlockWork();
+            } else {
+                $this->workUnlockOpen = true;
+
+                return;
+            }
+        } else {
+            TaskContext::usePersonal();
+        }
+
+        $this->space = '';
+    }
+
+    public function confirmWorkUnlock(): void
+    {
+        $this->validate(['unlockPassword' => ['required', 'string']], attributes: ['unlockPassword' => __('Password')]);
+
+        if (! Hash::check($this->unlockPassword, (string) $this->currentUser()->password)) {
+            $this->addError('unlockPassword', __('The password is incorrect.'));
+
+            return;
+        }
+
+        TaskContext::unlockWork();
+        $this->reset('unlockPassword', 'workUnlockOpen');
+        $this->space = '';
+    }
+
+    public function closeWorkUnlock(): void
+    {
+        $this->reset('unlockPassword', 'workUnlockOpen');
+    }
+
+    public function lockWork(): void
+    {
+        TaskContext::lockWork();
+        $this->space = '';
     }
 
     private function findSpace(int $id): Space
@@ -721,6 +775,8 @@ new #[Layout('layouts.app')] class extends Component
         $collection = $this->collection();
         $lists = new TaskLists($collection, $this->currentUser());
         $members = $this->members();
+        $context = TaskContext::active();
+        $contextSpaceKeys = TaskContext::spaceKeys($context, (int) $this->householdId);
         $openTask = $this->openTaskId !== '' && ctype_digit($this->openTaskId)
             ? Item::query()->forHousehold((int) $this->householdId)->visibleTo($this->currentUser())
                 ->where('collection_id', $collection->id)->with('tags')->find((int) $this->openTaskId)
@@ -731,10 +787,13 @@ new #[Layout('layouts.app')] class extends Component
             'collection' => $collection,
             'lists' => $lists,
             'counts' => $lists->counts(),
-            'groups' => $lists->groups($this->list, $this->tag, $this->search, $this->category, $this->space),
+            'groups' => $lists->groups($this->list, $this->tag, $this->search, $this->category, $this->space, $contextSpaceKeys),
             'categories' => $lists->categories(),
             'categoryCounts' => $lists->categoryCounts(),
-            'spaces' => Space::query()->visibleTo($this->currentUser(), (int) $this->householdId)->get()->keyBy('id'),
+            'spaces' => Space::query()->visibleTo($this->currentUser(), (int) $this->householdId)->where('context', $context)->get()->keyBy('id'),
+            'taskContext' => $context,
+            'workChosen' => TaskContext::chosen() === TaskContext::WORK,
+            'workUnlockMinutes' => TaskContext::UNLOCK_MINUTES,
             'linkedPages' => $openTask ? TaskPages::pagesOf($openTask, $this->currentUser()) : collect(),
             'pageOptions' => $openTask ? Item::query()->forHousehold((int) $this->householdId)->visibleTo($this->currentUser())->where('type', Item::TYPE_NOTE)
                 ->orderByRaw('space_id = ? desc', [(int) $openTask->space_id])->orderBy('title')->limit(300)->get(['id', 'title', 'icon', 'space_id']) : collect(),
@@ -887,6 +946,34 @@ new #[Layout('layouts.app')] class extends Component
             </nav>
 
             <div class="min-w-0 flex-1 space-y-4">
+                {{-- Beruflich/Privat lens (work is behind a password re-prompt) --}}
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-flex rounded-lg bg-white p-0.5 text-sm ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700" role="group" aria-label="{{ __('Private or work') }}">
+                        <button type="button" wire:click="switchContext('personal')" aria-pressed="{{ $taskContext === 'personal' ? 'true' : 'false' }}" @class(['rounded-md px-3 py-1', 'bg-indigo-600 text-white' => $taskContext === 'personal', 'text-gray-600 dark:text-gray-300' => $taskContext !== 'personal'])>🏠 {{ __('Private') }}</button>
+                        <button type="button" wire:click="switchContext('work')" aria-pressed="{{ $taskContext === 'work' ? 'true' : 'false' }}" @class(['flex items-center gap-1 rounded-md px-3 py-1', 'bg-indigo-600 text-white' => $taskContext === 'work', 'text-gray-600 dark:text-gray-300' => $taskContext !== 'work'])>💼 {{ __('Work') }}@unless ($taskContext === 'work')<span aria-hidden="true">🔒</span>@endunless</button>
+                    </div>
+                    @if ($taskContext === 'work')
+                        <button type="button" wire:click="lockWork" class="text-xs text-gray-500 underline dark:text-gray-400">🔒 {{ __('Lock') }}</button>
+                    @endif
+                </div>
+
+                @if ($workUnlockOpen)
+                    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" x-data x-on:keydown.escape.window="$wire.closeWorkUnlock()" wire:key="work-unlock">
+                        <div class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-800">
+                            <h3 class="font-semibold text-gray-900 dark:text-gray-100">💼🔒 {{ __('Unlock work tasks') }}</h3>
+                            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ __('Enter your password to show work tasks. It stays unlocked for :min minutes.', ['min' => $workUnlockMinutes]) }}</p>
+                            <form wire:submit="confirmWorkUnlock" class="mt-3 space-y-2">
+                                <input type="password" wire:model="unlockPassword" autocomplete="current-password" autofocus class="block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" placeholder="{{ __('Password') }}">
+                                <x-input-error :messages="$errors->get('unlockPassword')" />
+                                <div class="flex justify-end gap-2">
+                                    <button type="button" wire:click="closeWorkUnlock" class="rounded-lg px-3 py-2 text-sm text-gray-600 dark:text-gray-300">{{ __('Cancel') }}</button>
+                                    <x-primary-button type="submit">{{ __('Unlock') }}</x-primary-button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                @endif
+
                 {{-- Quick entry --}}
                 @if ($list !== \App\Support\TaskLists::DONE)
                     <form

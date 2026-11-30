@@ -8,6 +8,7 @@ use App\Models\ShoppingListEntry;
 use App\Support\Addons;
 use App\Support\DashboardWidgets;
 use App\Support\Portfolio\PortfolioLink;
+use App\Support\TaskContext;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
@@ -183,7 +184,7 @@ new #[Layout('layouts.app')] class extends Component
         $assigneeProperty = $tasks->systemProperty('assignee');
 
         // Tasks with a due date first (overdue on top), then the rest in manual order.
-        $openTodos = $this->visibleItems(Item::TYPE_TODO)->where('done', false)->orderBy('position')->get()
+        $openTodos = $this->visibleItems(Item::TYPE_TODO)->where('done', false)->inTaskLens(TaskContext::active(), (int) $this->householdId)->orderBy('position')->get()
             ->sortBy(fn (Item $todo) => [$dueProperty && $todo->propertyValue($dueProperty) ? 0 : 1, $dueProperty ? (string) $todo->propertyValue($dueProperty) : '', $todo->position])
             ->values();
         $openShopping = ShoppingListEntry::where('household_id', $this->householdId)->where('checked', false);

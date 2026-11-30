@@ -40,6 +40,26 @@ class SpacesAndTaskCategoriesTest extends TestCase
         $this->assertNotContains('Erledigungen', $names);
     }
 
+    public function test_the_task_lens_scope_separates_work_and_personal_items(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        $work = Space::factory()->create(['household_id' => $household->id, 'created_by' => $user->id, 'context' => 'work']);
+        $home = Space::factory()->create(['household_id' => $household->id, 'created_by' => $user->id, 'context' => 'personal']);
+        $tasks = Collection::tasksFor($household->id);
+        $base = ['household_id' => $household->id, 'type' => Item::TYPE_TODO, 'collection_id' => $tasks->id, 'created_by' => $user->id];
+        Item::factory()->create($base + ['title' => 'Arbeit', 'space_id' => $work->id]);
+        Item::factory()->create($base + ['title' => 'Privat', 'space_id' => $home->id]);
+        Item::factory()->create($base + ['title' => 'Ohne Bereich', 'space_id' => null]);
+
+        $personal = Item::query()->inTaskLens('personal', $household->id)->pluck('title')->all();
+        $this->assertContains('Privat', $personal);
+        $this->assertContains('Ohne Bereich', $personal);
+        $this->assertNotContains('Arbeit', $personal);
+
+        $this->assertSame(['Arbeit'], Item::query()->inTaskLens('work', $household->id)->pluck('title')->all());
+    }
+
     public function test_work_space_tasks_are_hidden_until_the_password_unlocks_them(): void
     {
         [$user, $household] = $this->memberWithHousehold();

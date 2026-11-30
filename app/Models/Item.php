@@ -376,6 +376,23 @@ class Item extends Model
     }
 
     /**
+     * Limits tasks to the active beruflich/privat lens: work tasks live in work spaces, everything
+     * else (incl. tasks without a space) is personal. Keeps work tasks out of the private view.
+     *
+     * @param  Builder<Item>  $query
+     */
+    public function scopeInTaskLens(Builder $query, string $lens, int $householdId): void
+    {
+        $workSpaceIds = Space::where('household_id', $householdId)->where('context', Space::CONTEXT_WORK)->pluck('id');
+
+        if ($lens === Space::CONTEXT_WORK) {
+            $query->whereIn('items.space_id', $workSpaceIds);
+        } else {
+            $query->where(fn (Builder $inner) => $inner->whereNull('items.space_id')->orWhereNotIn('items.space_id', $workSpaceIds));
+        }
+    }
+
+    /**
      * Shared items plus the user's own private ones.
      *
      * @param  Builder<Item>  $query

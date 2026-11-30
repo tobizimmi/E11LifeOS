@@ -107,6 +107,7 @@ new #[Layout('layouts.app')] class extends Component
             ->where('collection_id', $collection->id)
             ->where('created_by', Auth::id())
             ->where('done', false)
+            ->inTaskLens(\App\Support\TaskContext::active(), (int) $this->householdId)
             ->whereNotIn('id', $linked)
             ->orderBy('position')
             ->limit(100)

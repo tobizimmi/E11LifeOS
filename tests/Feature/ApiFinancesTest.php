@@ -8,6 +8,7 @@ use App\Models\FinanceBudget;
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
 
@@ -49,7 +50,7 @@ class ApiFinancesTest extends TestCase
         // On the last day of the month the upper bound used to be a date-only string, so a booking
         // stamped with a time component (sqlite) fell just outside the range. Pin the clock to a
         // month-end so this stays covered all year round.
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-04-30 09:00:00'));
+        $this->travelTo(Carbon::parse('2026-04-30 09:00:00'));
         [$user, $household] = $this->memberWithHousehold();
         $headers = ['Authorization' => 'Bearer '.$this->tokenFor($user)];
 

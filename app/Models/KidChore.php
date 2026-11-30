@@ -49,7 +49,7 @@ class KidChore extends Model
 
         return ! match ($this->frequency) {
             'daily' => $done->whereDate('done_on', $day->toDateString())->exists(),
-            'weekly' => $done->whereBetween('done_on', [$day->copy()->startOfWeek()->toDateString(), $day->copy()->endOfWeek()->toDateString()])->exists(),
+            'weekly' => $done->whereBetween('done_on', [$day->copy()->startOfWeek()->toDateString(), $day->copy()->endOfWeek()->endOfDay()])->exists(),
             default => $done->exists(),
         };
     }

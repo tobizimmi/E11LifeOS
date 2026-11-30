@@ -44,6 +44,23 @@ class ApiFinancesTest extends TestCase
         $this->assertEquals(200, $data['budgets'][0]['limit']);
     }
 
+    public function test_bookings_on_the_last_day_of_the_month_count_towards_this_month(): void
+    {
+        // On the last day of the month the upper bound used to be a date-only string, so a booking
+        // stamped with a time component (sqlite) fell just outside the range. Pin the clock to a
+        // month-end so this stays covered all year round.
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-04-30 09:00:00'));
+        [$user, $household] = $this->memberWithHousehold();
+        $headers = ['Authorization' => 'Bearer '.$this->tokenFor($user)];
+
+        $account = BankAccount::create(['household_id' => $household->id, 'user_id' => $user->id, 'name' => 'Giro']);
+        Transaction::create(['household_id' => $household->id, 'user_id' => $user->id, 'bank_account_id' => $account->id, 'booked_on' => now()->toDateString(), 'amount' => 1000, 'category' => 'other', 'import_hash' => 'eom1']);
+
+        $data = $this->getJson('/api/v1/finances', $headers)->assertOk()->json('data');
+        $this->assertEquals(1000, $data['income']);
+        $this->assertCount(1, $data['transactions']);
+    }
+
     public function test_finances_are_scoped_to_the_household(): void
     {
         [$user] = $this->memberWithHousehold();

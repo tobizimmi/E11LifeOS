@@ -3,6 +3,22 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.182.0] – 2026-11-30
+
+### Behoben (Finanzen – Monatsende)
+- Die Monats-Zeiträume (Finanz-Übersicht, Buchungsfilter, Budgets, Mietkonto, Kinder-Aufgaben) schließen jetzt den **gesamten letzten Tag** ein. Zuvor konnte am Monats- bzw. Wochenletzten eine Buchung mit Uhrzeit knapp aus dem Zeitraum fallen.
+
+### Neu (Aufgaben – Beruflich/Privat trennen)
+- Im Aufgaben-Bereich gibt es jetzt oben einen **Umschalter „🏠 Privat / 💼 Arbeit"**. Jeder Arbeitsbereich (Space) lässt sich als **privat oder beruflich** markieren (unter „Bereiche verwalten"); der Umschalter zeigt jeweils nur die passenden Aufgaben. Aufgaben ohne Bereich zählen als privat.
+- Der **berufliche Bereich ist mit deinem Passwort geschützt**: beim Umschalten wird es abgefragt und bleibt danach **15 Minuten** entsperrt, dann wieder nötig. Ein „🔒 Sperren" schließt sofort wieder.
+- Hinweis: weitere Aufgaben-Ansichten (Heute, Fokus) sowie Aufwand/Zeitplanung und durchgängige Wischgesten folgen in den nächsten Schritten.
+
+## [1.181.2] – 2026-11-26
+
+### Sicherheit
+- **Siri-Kurzbefehle können nur noch etwas hinzufügen** (Einkauf, Aufgabe, Notiz, Inbox). Bisher gab ihr Zugang fast die gesamte App-Schnittstelle frei, auch zum Lesen und Löschen. Gilt auch für bereits eingerichtete Kurzbefehle; sie funktionieren weiter.
+- Symfony-Pakete auf 8.1.12 aktualisiert; schließt sieben am 25.11. gemeldete Lücken (u. a. in Mailversand und Adresserzeugung).
+
 ## [1.181.1] – 2026-11-25
 
 ### Behoben (App-Schnittstelle)
@@ -30,7 +46,6 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 ### Neu (App-Schnittstelle – Bankabruf und Smart-Home-Dashboards)
 - **Bankabruf aus der App:** FinTS-Abruf (Depotbestand, Umsätze, Konten, Test) mit PIN und TAN bzw. Freigabe in der Banking-App; ist die PIN gespeichert, entfällt die Eingabe.
 - **Smart-Home-Dashboards in der App:** Dashboards öffnen (mit Live-Werten und Schalten), anlegen, umbenennen, löschen und die Karten anordnen (Gerät, ganzer Raum, Überschrift, Energiefluss, Wetter, Termine, Szenen).
-
 ## [1.178.0] – 2026-11-24
 
 ### Neu (App-Schnittstelle – Finanzen, Einkauf, Depot)

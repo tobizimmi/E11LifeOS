@@ -41,7 +41,7 @@ class FinanceExtrasController extends ApiController
         $term = mb_strtolower(trim((string) ($data['q'] ?? '')));
 
         $query = Transaction::where('household_id', $household->id)
-            ->when($month !== 'all', fn ($builder) => $builder->whereBetween('booked_on', [Carbon::parse($month.'-01')->toDateString(), Carbon::parse($month.'-01')->endOfMonth()->toDateString()]))
+            ->when($month !== 'all', fn ($builder) => $builder->whereBetween('booked_on', [Carbon::parse($month.'-01')->toDateString(), Carbon::parse($month.'-01')->endOfMonth()->endOfDay()]))
             ->when(! empty($data['account']), fn ($builder) => $builder->where('bank_account_id', $data['account']))
             ->when(! empty($data['category']), fn ($builder) => $builder->where('category', $data['category']))
             ->when($term !== '', fn ($builder) => $builder->where(fn ($inner) => $inner->whereRaw('LOWER(counterparty) LIKE ?', ['%'.$term.'%'])->orWhereRaw('LOWER(purpose) LIKE ?', ['%'.$term.'%'])));

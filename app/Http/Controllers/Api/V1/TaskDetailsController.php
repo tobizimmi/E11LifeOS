@@ -11,6 +11,7 @@ use App\Models\Space;
 use App\Support\ChecklistTemplates;
 use App\Support\Links;
 use App\Support\QuickCapture;
+use App\Support\Security\ApiTaskLens;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -37,6 +38,7 @@ class TaskDetailsController extends ApiController
             'category' => array_map(fn (array $option) => ['id' => $option['id'], 'name' => $option['name']], $collection->systemProperty('category')->selectOptions()),
             'members' => array_map(fn (int $id, string $name) => ['id' => $id, 'name' => $name], array_keys($members), array_values($members)),
             'me' => $this->user()->id,
+            'has_work' => Space::query()->visibleTo($this->user(), $household->id)->where('context', Space::CONTEXT_WORK)->exists(),
         ]);
     }
 
@@ -119,7 +121,7 @@ class TaskDetailsController extends ApiController
             $task = Item::query()->forHousehold($household->id)->visibleTo($this->user())
                 ->where('collection_id', Collection::tasksFor($household->id)->id)->find($id);
 
-            if ($task !== null) {
+            if ($task !== null && (ApiTaskLens::unlocked() || ! ApiTaskLens::isWork($task))) {
                 $task->forceFill(['position' => ++$position])->saveQuietly();
             }
         }
@@ -295,8 +297,11 @@ class TaskDetailsController extends ApiController
     {
         $household = $this->household();
 
-        return Item::query()->forHousehold($household->id)->visibleTo($this->user())
+        $task = Item::query()->forHousehold($household->id)->visibleTo($this->user())
             ->where('collection_id', Collection::tasksFor($household->id)->id)->find($id) ?? abort(404);
+        ApiTaskLens::guard($task);
+
+        return $task;
     }
 
     /**

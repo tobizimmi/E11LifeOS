@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.182.1] – 2026-12-01
+
+### Behoben (Finanzen – Buchungen am Monats-/Tagesanfang)
+- Eine Buchung, die genau auf den heutigen Tag fällt, wurde im Finanz-Report je nach Datenbank fälschlich **nicht mitgezählt**. Der Zeitraum deckt nun den vollen Tag ab.
+
 ## [1.182.0] – 2026-11-30
 
 ### Behoben (Finanzen – Monatsende)

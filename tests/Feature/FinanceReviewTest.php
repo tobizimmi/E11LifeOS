@@ -8,6 +8,7 @@ use App\Support\Finance\FinancePeriod;
 use App\Support\Finance\FinanceReport;
 use App\Support\Finance\TransactionReview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
@@ -62,6 +63,23 @@ class FinanceReviewTest extends TestCase
         [$from, $to] = FinancePeriod::range('6m');
         $report = FinanceReport::build(FinancePeriod::query($user, $household->id, '6m')->get(), $from, $to);
         $this->assertSame(42.50, $report['expenses']); // only one of the two 42.50 bookings counts
+    }
+
+    public function test_a_booking_at_midnight_today_still_counts_in_the_report(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01 09:00:00'));
+
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        $giro = BankAccount::factory()->create(['user_id' => $user->id, 'household_id' => $household->id, 'name' => 'Giro']);
+        Transaction::factory()->create(['bank_account_id' => $giro->id, 'amount' => -42.50, 'booked_on' => now()->startOfDay(), 'counterparty' => 'REWE', 'category' => 'groceries']);
+
+        [$from, $to] = FinancePeriod::range('6m');
+        $report = FinanceReport::build(FinancePeriod::query($user, $household->id, '6m')->get(), $from, $to);
+
+        // The period ends today; a booking stored as "today 00:00:00" must not fall outside the upper bound.
+        $this->assertSame(42.50, $report['expenses']);
     }
 
     public function test_recurring_payments_far_apart_are_not_flagged_as_duplicates(): void

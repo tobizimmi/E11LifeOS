@@ -8,6 +8,9 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 ### Neu (Dashboard – Wischgesten für Aufgaben)
 - Die **Aufgaben auf der Startseite** lassen sich jetzt wie im Aufgaben-Bereich **wischen**: nach **rechts = erledigt**, nach **links = auf morgen**. Damit funktionieren die Wischgesten auch auf dem Dashboard.
 
+### Behoben (Finanzen – Buchungen am Monats-/Tagesanfang)
+- Eine Buchung, die genau auf den heutigen Tag fällt, wurde im Finanz-Report je nach Datenbank fälschlich **nicht mitgezählt**. Der Zeitraum deckt nun den vollen Tag ab.
+
 ## [1.183.0] – 2026-11-30
 
 ### Neu (Aufgaben – Dauer, Zeitplanung & Erinnerung)

@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.185.0] – 2026-12-01
+
+### Sicherheit (App – Arbeitsaufgaben)
+- Die Trennung **Privat / Arbeit** gilt jetzt auch für die **iPhone-App**: Aufgaben aus beruflichen Bereichen erscheinen dort nicht mehr in der Aufgabenliste, in „Mein Tag“, im Kalender, im Fokus-Import, in der Aufgaben-Sammlung und in den Widgets. Zum Ansehen oder Ändern muss das Passwort bestätigt werden (15 Minuten).
+
 ## [1.184.0] – 2026-12-01
 
 ### Neu (Dashboard – Wischgesten für Aufgaben)

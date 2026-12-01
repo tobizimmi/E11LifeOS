@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Models\Household;
 use App\Models\ShoppingListEntry;
 use App\Support\Addons;
+use App\Support\Security\ApiTaskLens;
 use App\Support\SmartCapture;
 use App\Support\SmartHome\EnergyRecorder;
 use App\Support\TodayView;
@@ -24,7 +25,7 @@ class TodayController extends ApiController
     public function today(): JsonResponse
     {
         $user = $this->user();
-        $today = TodayView::for($user, $this->household()->id);
+        $today = TodayView::for($user, $this->household()->id, hiddenTaskIds: ApiTaskLens::workTaskIds($this->household()->id));
 
         return $this->ok([
             'mode' => $today['mode'],
@@ -60,7 +61,7 @@ class TodayController extends ApiController
     {
         $user = $this->user();
         $household = $this->household();
-        $today = TodayView::for($user, $household->id);
+        $today = TodayView::for($user, $household->id, hiddenTaskIds: ApiTaskLens::workTaskIds($household->id));
         $energy = $user->canUseAddon(Addons::SMART_HOME) ? EnergyRecorder::latest($household->id) : [];
 
         return $this->ok([

@@ -59,6 +59,17 @@ class DashboardTest extends TestCase
         $this->assertTrue($todo->fresh()->done);
     }
 
+    public function test_a_task_can_be_moved_to_tomorrow_from_the_dashboard(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $todo = Item::factory()->todo()->for($household)->create();
+        $this->actingAs($user);
+
+        Volt::test('dashboard')->call('postponeTodo', $todo->id);
+
+        $this->assertSame(now()->addDay()->toDateString(), $todo->fresh()->dueDate());
+    }
+
     public function test_users_without_a_household_see_a_hint(): void
     {
         $this->actingAs(User::factory()->create())

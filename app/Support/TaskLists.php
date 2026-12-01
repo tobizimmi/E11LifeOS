@@ -98,14 +98,16 @@ class TaskLists
     }
 
     /**
+     * @param  ?list<string>  $contextSpaceKeys  space_id keys ('' = none) kept by the active lens; null = no filter
      * @return array<int, array{key: string, label: string, tone: string, tasks: array<int, Item>}>
      */
-    public function groups(string $list, string $tag = '', string $search = '', string $category = '', string $space = ''): array
+    public function groups(string $list, string $tag = '', string $search = '', string $category = '', string $space = '', ?array $contextSpaceKeys = null): array
     {
         $tasks = $list === self::DONE ? $this->doneTasks() : $this->openTasks();
         $term = mb_strtolower(trim($search));
 
         $tasks = $tasks
+            ->when($contextSpaceKeys !== null, fn ($tasks) => $tasks->filter(fn (Item $task) => in_array((string) $task->space_id, $contextSpaceKeys, true)))
             ->when($tag !== '', fn ($tasks) => $tasks->filter(fn (Item $task) => $task->tags->contains('name', $tag)))
             ->when($category !== '', fn ($tasks) => $tasks->filter(fn (Item $task) => $this->category($task) === $category))
             ->when($space !== '', fn ($tasks) => $tasks->filter(fn (Item $task) => (string) $task->space_id === $space))
@@ -241,6 +243,21 @@ class TaskLists
     private function openTasks(): EloquentCollection
     {
         return $this->openTasks ??= $this->query()->where('done', false)->get();
+    }
+
+    /**
+     * Open tasks (optionally within the active lens) that still lack both a duration estimate and a
+     * date, so the UI can nudge the member to plan them.
+     *
+     * @param  ?list<string>  $contextSpaceKeys
+     * @return EloquentCollection<int, Item>
+     */
+    public function needingInfo(?array $contextSpaceKeys = null): EloquentCollection
+    {
+        return $this->openTasks()
+            ->when($contextSpaceKeys !== null, fn ($tasks) => $tasks->filter(fn (Item $task) => in_array((string) $task->space_id, $contextSpaceKeys, true)))
+            ->filter(fn (Item $task) => $task->needsSchedulingInfo())
+            ->values();
     }
 
     /**

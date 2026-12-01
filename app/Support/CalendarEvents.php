@@ -174,7 +174,7 @@ class CalendarEvents
                             }
 
                             $events[] = $isTasks
-                                ? self::event($date, self::TASKS, $item->title, route('tasks.index', ['task' => $item->id]), time: $item->due_time, taskId: $item->id, overdue: $date < today()->toDateString())
+                                ? self::event($date, self::TASKS, $item->title, route('tasks.index', ['task' => $item->id]), time: $item->start_time ?: $item->due_time, taskId: $item->id, overdue: $date < today()->toDateString(), end: $item->end_time)
                                 : self::event($date, self::DATES, trim(($collection->icon ?: '📌').' '.$item->title.' – '.$property->name), route('collections.show', ['collection' => $collection->id, 'entry' => $item->id]));
                         }
                     });

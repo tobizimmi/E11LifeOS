@@ -116,6 +116,6 @@ class FinancePeriod
             ->where('household_id', $householdId)
             ->whereNull('duplicate_of_id') // confirmed duplicates never count in reports or totals
             ->when($accountId, fn (Builder $query) => $query->where('bank_account_id', $accountId))
-            ->whereBetween('booked_on', [$from->toDateString(), $to->toDateString()]);
+            ->whereBetween('booked_on', [$from->toDateTimeString(), $to->toDateTimeString()]);
     }
 }

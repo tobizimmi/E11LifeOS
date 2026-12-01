@@ -6,6 +6,7 @@ use App\Models\Collection;
 use App\Models\FocusEntry;
 use App\Models\Household;
 use App\Models\Item;
+use App\Models\Space;
 use App\Support\QuickCapture;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -67,6 +68,7 @@ class FocusController extends ApiController
             ->where('collection_id', Collection::tasksFor($householdId)->id)
             ->where('created_by', $this->user()->id)
             ->where('done', false)
+            ->inTaskLens(Space::CONTEXT_PERSONAL, $householdId)
             ->whereNotIn('id', $linked)
             ->orderBy('position')
             ->limit(100)

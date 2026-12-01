@@ -7,6 +7,7 @@ use App\Models\Household;
 use App\Models\Item;
 use App\Models\Space;
 use App\Support\QuickCapture;
+use App\Support\Security\ApiTaskLens;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -38,9 +39,12 @@ class SpacesController extends ApiController
         $tasksId = Collection::tasksFor($household->id)->id;
         $visible = fn () => Item::query()->forHousehold($household->id)->visibleTo($this->user())->where('space_id', $item->id);
 
+        $locked = $item->context === Space::CONTEXT_WORK && ! ApiTaskLens::unlocked();
+
         return $this->ok($this->data($item) + [
+            'tasks_locked' => $locked,
             'pages' => $visible()->where('type', Item::TYPE_NOTE)->orderBy('title')->get(['id', 'title', 'icon'])->map(fn (Item $page) => ['id' => $page->id, 'title' => $page->title, 'icon' => $page->icon])->all(),
-            'tasks' => $visible()->where('collection_id', $tasksId)->where('done', false)->orderBy('position')->limit(200)->get(['id', 'title'])->map(fn (Item $task) => ['id' => $task->id, 'title' => $task->title])->all(),
+            'tasks' => $locked ? [] : $visible()->where('collection_id', $tasksId)->where('done', false)->orderBy('position')->limit(200)->get(['id', 'title'])->map(fn (Item $task) => ['id' => $task->id, 'title' => $task->title])->all(),
         ]);
     }
 
@@ -109,6 +113,7 @@ class SpacesController extends ApiController
         $household = $this->household();
         $data = $request->validate(['space' => ['present', 'nullable', 'integer']]);
         $item = Item::query()->forHousehold($household->id)->visibleTo($this->user())->where('collection_id', Collection::tasksFor($household->id)->id)->find($task) ?? abort(404);
+        ApiTaskLens::guard($item);
         $space = $data['space'] !== null ? $this->find($household, (int) $data['space']) : null;
         $item->forceFill(['space_id' => $space?->id])->save();
 

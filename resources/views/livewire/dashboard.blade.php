@@ -144,6 +144,21 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
+     * Swipe left on the dashboard: move a task to tomorrow.
+     */
+    public function postponeTodo(int $id): void
+    {
+        $todo = $this->findVisibleItem(Item::TYPE_TODO, $id);
+        $property = Collection::tasksFor($this->householdId)->systemProperty('due');
+
+        if ($property) {
+            $todo->setPropertyValue($property, now()->addDay()->toDateString());
+            $todo->save();
+            $this->dispatch('toast', message: __('Moved to tomorrow'));
+        }
+    }
+
+    /**
      * A favourite device on the dashboard: switch it like on the Smart home page.
      */
     public function pressFavorite(int $id, bool $confirmed = false): void
@@ -438,27 +453,51 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
                         <ul class="mt-3 space-y-2">
                             @forelse ($openTodos as $todo)
-                                <li wire:key="dashboard-todo-{{ $todo->id }}-{{ $todo->updated_at?->timestamp }}" class="flex items-center gap-3">
-                                    <input
-                                        type="checkbox"
-                                        wire:click="toggleTodo({{ $todo->id }})"
-                                        aria-label="{{ __('Mark as done') }}"
-                                        class="rounded-sm border-gray-300 dark:border-gray-600 text-indigo-600 shadow-xs focus:ring-indigo-500"
-                                    />
-                                    <a href="{{ route('tasks.index', ['task' => $todo->id]) }}" data-open-task="{{ $todo->id }}" class="min-w-0 flex-1 truncate text-gray-900 dark:text-gray-100 hover:underline">{{ $todo->title }}</a>
-                                    @if ($todo->isPrivate())
-                                        <x-private-badge />
-                                    @endif
-                                    @if ($dueProperty && ($due = $todo->propertyValue($dueProperty)))
-                                        <span @class([
-                                            'shrink-0 rounded-sm px-1.5 py-0.5 text-xs',
-                                            'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' => $due < now()->toDateString(),
-                                            'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' => $due === now()->toDateString(),
-                                            'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => $due > now()->toDateString(),
-                                        ])>
-                                            {{ $due === now()->toDateString() ? __('Today') : \Illuminate\Support\Carbon::parse($due)->translatedFormat('j. M') }}
-                                        </span>
-                                    @endif
+                                <li wire:key="dashboard-todo-{{ $todo->id }}-{{ $todo->updated_at?->timestamp }}">
+                                    <div
+                                        x-data="e11Swipe({
+                                            onRight: () => $wire.toggleTodo({{ $todo->id }}),
+                                            leaveOnRight: true,
+                                            onLeft: () => $wire.postponeTodo({{ $todo->id }}),
+                                        })"
+                                        class="relative overflow-hidden rounded-lg"
+                                    >
+                                        <div class="absolute inset-0 flex items-center justify-between px-3 text-sm text-white" aria-hidden="true" :class="dx > 0 ? 'bg-green-600' : (dx < 0 ? 'bg-amber-500' : '')">
+                                            <span x-show="dx > 0">✓ {{ __('Done') }}</span>
+                                            <span x-show="dx < 0" class="ml-auto">{{ __('Tomorrow') }} →</span>
+                                        </div>
+                                        <div
+                                            x-ref="content"
+                                            style="touch-action: pan-y"
+                                            x-on:pointerdown="start($event)"
+                                            x-on:pointermove="move($event)"
+                                            x-on:pointerup="end()"
+                                            x-on:pointercancel="end()"
+                                            :class="{ 'opacity-40': leaving }"
+                                            class="flex items-center gap-3 bg-white dark:bg-gray-800 py-0.5 transition-opacity duration-300"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                wire:click="toggleTodo({{ $todo->id }})"
+                                                aria-label="{{ __('Mark as done') }}"
+                                                class="rounded-sm border-gray-300 dark:border-gray-600 text-indigo-600 shadow-xs focus:ring-indigo-500"
+                                            />
+                                            <a href="{{ route('tasks.index', ['task' => $todo->id]) }}" data-open-task="{{ $todo->id }}" class="min-w-0 flex-1 truncate text-gray-900 dark:text-gray-100 hover:underline">{{ $todo->title }}</a>
+                                            @if ($todo->isPrivate())
+                                                <x-private-badge />
+                                            @endif
+                                            @if ($dueProperty && ($due = $todo->propertyValue($dueProperty)))
+                                                <span @class([
+                                                    'shrink-0 rounded-sm px-1.5 py-0.5 text-xs',
+                                                    'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' => $due < now()->toDateString(),
+                                                    'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' => $due === now()->toDateString(),
+                                                    'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => $due > now()->toDateString(),
+                                                ])>
+                                                    {{ $due === now()->toDateString() ? __('Today') : \Illuminate\Support\Carbon::parse($due)->translatedFormat('j. M') }}
+                                                </span>
+                                            @endif
+                                        </div>
+                                    </div>
                                 </li>
                             @empty
                                 <li class="text-sm text-gray-500 dark:text-gray-400">{{ __('All done!') }}</li>

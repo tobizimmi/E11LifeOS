@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.184.0] – 2026-12-01
+
+### Neu (Dashboard – Wischgesten für Aufgaben)
+- Die **Aufgaben auf der Startseite** lassen sich jetzt wie im Aufgaben-Bereich **wischen**: nach **rechts = erledigt**, nach **links = auf morgen**. Damit funktionieren die Wischgesten auch auf dem Dashboard.
+
 ## [1.183.0] – 2026-11-30
 
 ### Neu (Aufgaben – Dauer, Zeitplanung & Erinnerung)

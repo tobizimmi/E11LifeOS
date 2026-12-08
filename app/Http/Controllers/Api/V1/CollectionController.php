@@ -6,6 +6,8 @@ use App\Models\Collection;
 use App\Models\CollectionProperty;
 use App\Models\Household;
 use App\Models\Item;
+use App\Models\Space;
+use App\Support\Security\ApiTaskLens;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -47,7 +49,9 @@ class CollectionController extends ApiController
                     ])->all(),
             ],
             'items' => Item::query()->forHousehold($collection->household_id)->visibleTo($this->user())
-                ->where('collection_id', $collection->id)->orderBy('position')->orderBy('id')->get()
+                ->where('collection_id', $collection->id)
+                ->when($collection->isTasks(), fn ($query) => $query->inTaskLens(Space::CONTEXT_PERSONAL, $collection->household_id))
+                ->orderBy('position')->orderBy('id')->get()
                 ->map(fn (Item $item) => $this->itemData($item))->all(),
         ]);
     }
@@ -186,6 +190,7 @@ class CollectionController extends ApiController
             Item::query()->forHousehold($this->household()->id)->visibleTo($this->user())->whereKey($item->id)->exists(),
             404
         );
+        ApiTaskLens::guard($item);
     }
 
     private function household(): Household

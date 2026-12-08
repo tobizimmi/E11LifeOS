@@ -9,6 +9,7 @@ use App\Models\ShoppingListEntry;
 use App\Support\CalendarEvents;
 use App\Support\Navigation;
 use App\Support\PdfTheme;
+use App\Support\Security\ApiTaskLens;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -47,7 +48,7 @@ class SystemExtrasController extends ApiController
 
         return $this->ok([
             'date' => $today->toDateString(),
-            'agenda' => collect($agenda)->map(fn (array $event): array => [
+            'agenda' => collect(ApiTaskLens::withoutWorkEvents($agenda, $household->id))->map(fn (array $event): array => [
                 'time' => $event['time'] ?? null,
                 'title' => (string) $event['title'],
                 'overdue' => $event['overdue'],

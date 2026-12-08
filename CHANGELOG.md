@@ -10,6 +10,7 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
 ### Sicherheit (Abhängigkeiten aktualisiert)
 - **Laravel-Framework** und der **Passkey-Stack** (`web-auth/webauthn-lib`, `spomky-labs/cbor-php`, `spomky-labs/pki-framework`) auf die aktuellen Versionen angehoben. Damit sind die am 8.12.2026 veröffentlichten Sicherheits-Advisories behoben.
+- JS-Abhängigkeit **`ws`** auf eine gepatchte Version aktualisiert (Behebung eines DoS-Advisories).
 
 ## [1.185.0] – 2026-12-01
 

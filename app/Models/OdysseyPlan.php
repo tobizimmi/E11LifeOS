@@ -104,9 +104,7 @@ class OdysseyPlan extends Model
      */
     public function gauge(string $key): int
     {
-        $value = $this->gauges[$key] ?? 0;
-
-        return is_numeric($value) ? max(0, min(self::GAUGE_MAX, (int) $value)) : 0;
+        return max(0, min(self::GAUGE_MAX, (int) ($this->gauges[$key] ?? 0)));
     }
 
     /**
@@ -114,9 +112,7 @@ class OdysseyPlan extends Model
      */
     public function year(int $number): string
     {
-        $value = $this->years[$number - 1] ?? '';
-
-        return is_string($value) ? trim($value) : '';
+        return trim((string) ($this->years[$number - 1] ?? ''));
     }
 
     /**

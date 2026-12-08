@@ -80,6 +80,7 @@ class Navigation
             'kids' => ['home', __('Kids & pocket money'), 'star', 'kids.index', ['kids.*']],
             'work' => ['home', __('Working time & leave'), 'clock', 'work.index', ['work.*']],
             'career' => ['home', __('Career'), 'briefcase', 'career.index', ['career.*']],
+            'odyssey' => ['home', __('Odyssey plan'), 'map', 'odyssey.index', ['odyssey.*']],
             'trips' => ['travel', __('Trips'), 'paper-airplane', 'trips.index', ['trips.*']],
             'places' => ['travel', __('Places'), 'map-pin', 'places.index', ['places.*']],
             'splits' => ['travel', __('Split costs'), 'calculator', 'splits.index', ['splits.*']],

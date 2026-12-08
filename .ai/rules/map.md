@@ -33,6 +33,7 @@ So findet man ein Modul schnell: `resources/views/livewire/<modul>/` + `grep -ri
 | Immobilien/Miete/Fahrzeuge | `RealEstate/*`, `PropertyDisplay` | `real-estate`, `rental`, `vehicles` |
 | Verträge/Briefe/Karten | `ContractAssistant`, `ContractOverview`, `LetterTemplates`, `CardCode`, `CardImages` | `contracts`, `letters`, `loyalty-cards` |
 | Business/Karriere/Rechnungen | `Business/*`, `Career/*` | `business`, `career`, `work` |
+| Odyssey-Plan (Lebensdesign, *Designing Your Life*) | Model `OdysseyPlan` (3 Varianten current/alternative/wildcard; Logik im Model + Volt, kein Support-Ordner) | `odyssey` |
 | Vermögen/Netto/Cashflow | `wealth-plan`, `net-worth`, `cashflow`, `splits` (Modelle + Finance/Portfolio) | `wealth-plan`, `net-worth` |
 | Smart Home / Wetter / VPN | `SmartHome/*`, `ConnectionWatch`, `Weather`, `Vpn` | `smart-home`, `house` |
 | Lesezeichen/Links | `Bookmark*`, `PageBookmarks`, `Links`, `LinkPreview`, `ExternalLinks` | `bookmarks`, `links-panel` |

@@ -3,6 +3,20 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.186.0] – 2026-12-08
+
+### Neu (Odyssey-Plan)
+- Neuer persönlicher Bereich **Odyssey-Plan** (aus *Designing Your Life*): drei alternative Fünf-Jahres-Lebensentwürfe – **Plan A (naheliegend)**, **Plan B (Alternative)** und **Plan C (Wildcard)**. Jeder Plan lässt sich ausführlich ausfüllen und anpassen: Überschrift, Beschreibung, **Fünf-Jahres-Zeitstrahl**, offene Fragen und das **Dashboard** mit den vier Reglern **Ressourcen, Gefällt mir, Zuversicht, Stimmigkeit**. Die Übersicht vergleicht die Regler aller drei Pläne. Nur du selbst siehst deine Pläne.
+
+### Sicherheit (Abhängigkeiten aktualisiert)
+- **Laravel-Framework** und der **Passkey-Stack** (`web-auth/webauthn-lib`, `spomky-labs/cbor-php`, `spomky-labs/pki-framework`) auf die aktuellen Versionen angehoben. Damit sind die am 8.12.2026 veröffentlichten Sicherheits-Advisories behoben.
+- JS-Abhängigkeit **`ws`** auf eine gepatchte Version aktualisiert (Behebung eines DoS-Advisories).
+
+## [1.185.0] – 2026-12-01
+
+### Sicherheit (App – Arbeitsaufgaben)
+- Die Trennung **Privat / Arbeit** gilt jetzt auch für die **iPhone-App**: Aufgaben aus beruflichen Bereichen erscheinen dort nicht mehr in der Aufgabenliste, in „Mein Tag“, im Kalender, im Fokus-Import, in der Aufgaben-Sammlung und in den Widgets. Zum Ansehen oder Ändern muss das Passwort bestätigt werden (15 Minuten).
+
 ## [1.184.0] – 2026-12-01
 
 ### Neu (Dashboard – Wischgesten für Aufgaben)

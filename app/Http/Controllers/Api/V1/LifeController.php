@@ -9,6 +9,7 @@ use App\Models\Household;
 use App\Models\Item;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
+use App\Models\Space;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\CalendarEvents;
@@ -17,6 +18,7 @@ use App\Support\Finance\FinanceCategories;
 use App\Support\Finance\NetWorth;
 use App\Support\InAppNotifications;
 use App\Support\QuickCapture;
+use App\Support\Security\ApiTaskLens;
 use App\Support\ShoppingLists;
 use App\Support\SmartCapture;
 use Illuminate\Http\JsonResponse;
@@ -48,7 +50,14 @@ class LifeController extends ApiController
         $today = today()->toDateString();
         $week = today()->addDays(7)->toDateString();
 
-        $tasks = Item::query()->forHousehold($household->id)->visibleTo($this->user())
+        // Work tasks only on request (?lens=work) and after confirming the password.
+        $lens = $request->query('lens') === Space::CONTEXT_WORK ? Space::CONTEXT_WORK : Space::CONTEXT_PERSONAL;
+
+        if ($lens === Space::CONTEXT_WORK) {
+            ApiTaskLens::requireUnlocked();
+        }
+
+        $tasks = Item::query()->forHousehold($household->id)->visibleTo($this->user())->inTaskLens($lens, $household->id)
             ->where('collection_id', $collection->id)->where('done', false)->with('tags')->orderBy('position')->limit(500)->get()
             ->map(fn (Item $task) => ['task' => $task, 'due' => $due ? ((string) $task->propertyValue($due) ?: null) : null])
             ->filter(fn (array $row) => match ($filter) {
@@ -67,7 +76,9 @@ class LifeController extends ApiController
                 $assignee ? ((int) $row['task']->propertyValue($assignee) ?: null) : null,
             ));
 
-        return $this->ok($tasks);
+        $response = $this->ok($tasks);
+
+        return $lens === Space::CONTEXT_WORK ? $response->header('Cache-Control', 'no-store, private') : $response;
     }
 
     /**
@@ -110,6 +121,7 @@ class LifeController extends ApiController
         $household = $this->household();
         $item = Item::query()->forHousehold($household->id)->visibleTo($this->user())
             ->where('collection_id', Collection::tasksFor($household->id)->id)->findOrFail($task);
+        ApiTaskLens::guard($item);
         $item->update(['done' => ! $item->done]);
 
         return $this->ok(['id' => $item->id, 'done' => $item->done]);
@@ -121,6 +133,7 @@ class LifeController extends ApiController
         $collection = Collection::tasksFor($household->id);
         $item = Item::query()->forHousehold($household->id)->visibleTo($this->user())
             ->where('collection_id', $collection->id)->findOrFail($task);
+        ApiTaskLens::guard($item);
 
         $data = $request->validate([
             'title' => ['sometimes', 'string', 'max:500'],
@@ -156,6 +169,7 @@ class LifeController extends ApiController
         $household = $this->household();
         $item = Item::query()->forHousehold($household->id)->visibleTo($this->user())
             ->where('collection_id', Collection::tasksFor($household->id)->id)->findOrFail($task);
+        ApiTaskLens::guard($item);
         $item->delete();
 
         return $this->ok();
@@ -173,6 +187,7 @@ class LifeController extends ApiController
 
         $user = $this->user();
         $events = CalendarEvents::between($user, $this->household()->id, $from, $to, array_keys(CalendarEvents::sources($user)));
+        $events = ApiTaskLens::withoutWorkEvents($events, $this->household()->id);
 
         return $this->ok(array_map(fn (array $event) => [
             'date' => $event['date'],

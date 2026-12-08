@@ -8,6 +8,9 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 ### Neu (Odyssey-Plan)
 - Neuer persönlicher Bereich **Odyssey-Plan** (aus *Designing Your Life*): drei alternative Fünf-Jahres-Lebensentwürfe – **Plan A (naheliegend)**, **Plan B (Alternative)** und **Plan C (Wildcard)**. Jeder Plan lässt sich ausführlich ausfüllen und anpassen: Überschrift, Beschreibung, **Fünf-Jahres-Zeitstrahl**, offene Fragen und das **Dashboard** mit den vier Reglern **Ressourcen, Gefällt mir, Zuversicht, Stimmigkeit**. Die Übersicht vergleicht die Regler aller drei Pläne. Nur du selbst siehst deine Pläne.
 
+### Sicherheit (Abhängigkeiten aktualisiert)
+- **Laravel-Framework** und der **Passkey-Stack** (`web-auth/webauthn-lib`, `spomky-labs/cbor-php`, `spomky-labs/pki-framework`) auf die aktuellen Versionen angehoben. Damit sind die am 8.12.2026 veröffentlichten Sicherheits-Advisories behoben.
+
 ## [1.185.0] – 2026-12-01
 
 ### Sicherheit (App – Arbeitsaufgaben)

@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.185.0] – 2026-12-08
+
+### Neu (Odyssey-Plan)
+- Neuer persönlicher Bereich **Odyssey-Plan** (aus *Designing Your Life*): drei alternative Fünf-Jahres-Lebensentwürfe – **Plan A (naheliegend)**, **Plan B (Alternative)** und **Plan C (Wildcard)**. Jeder Plan lässt sich ausführlich ausfüllen und anpassen: Überschrift, Beschreibung, **Fünf-Jahres-Zeitstrahl**, offene Fragen und das **Dashboard** mit den vier Reglern **Ressourcen, Gefällt mir, Zuversicht, Stimmigkeit**. Die Übersicht vergleicht die Regler aller drei Pläne. Nur du selbst siehst deine Pläne.
+
 ## [1.184.0] – 2026-12-01
 
 ### Neu (Dashboard – Wischgesten für Aufgaben)

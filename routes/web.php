@@ -136,6 +136,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('journal/{entry}/photos/{index}', JournalPhotoController::class)->whereNumber(['entry', 'index'])->name('journal.photo');
     Volt::route('career', 'career.index')->name('career.index');
     Route::get('career/cv', CareerCvController::class)->middleware('throttle:20,1')->name('career.cv');
+    Volt::route('odyssey', 'odyssey.index')->name('odyssey.index');
     Volt::route('trips', 'trips.index')->name('trips.index');
     Volt::route('kids', 'kids.index')->name('kids.index');
     Volt::route('spaces', 'spaces.index')->name('spaces.index');

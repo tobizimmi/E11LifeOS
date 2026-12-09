@@ -2,9 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\Collection;
 use App\Models\Household;
+use App\Models\Item;
 use App\Models\OdysseyPlan;
+use App\Models\OdysseySnapshot;
+use App\Support\CalendarEvents;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
@@ -140,5 +145,81 @@ class OdysseyPlanTest extends TestCase
 
         $this->assertSame(OdysseyPlan::GAUGE_MAX, $plan->gauge('resources'));
         $this->assertSame(0, $plan->gauge('liking'));
+    }
+
+    public function test_the_next_small_step_becomes_a_task_due_in_a_week(): void
+    {
+        $this->travelTo(Carbon::parse('2026-06-01 09:00:00'));
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        Volt::test('odyssey.index')
+            ->call('switchTo', 'current')
+            ->set('form.next_step', 'Mit einer Tischlerin sprechen')
+            ->call('createTask');
+
+        $task = Item::where('type', Item::TYPE_TODO)->where('title', 'Mit einer Tischlerin sprechen')->sole();
+        $due = Collection::tasksFor($household->id)->systemProperty('due');
+        $this->assertSame(now()->addDays(7)->toDateString(), $task->propertyValue($due));
+    }
+
+    public function test_a_manual_snapshot_is_saved(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        OdysseyPlan::create(['user_id' => $user->id, 'household_id' => $household->id, 'variant' => 'current', 'title' => 'Mein Plan']);
+
+        Volt::test('odyssey.index')->call('saveSnapshot');
+
+        $snapshot = OdysseySnapshot::where('user_id', $user->id)->sole();
+        $this->assertSame(OdysseySnapshot::REASON_MANUAL, $snapshot->reason);
+        $this->assertNotEmpty($snapshot->payload);
+    }
+
+    public function test_plans_can_be_shared_read_only_with_a_member(): void
+    {
+        [$owner, $household] = $this->memberWithHousehold();
+        $partner = $this->addMemberTo($household);
+        OdysseyPlan::create(['user_id' => $owner->id, 'household_id' => $household->id, 'variant' => 'current', 'title' => 'Teilplan']);
+
+        $this->actingAs($owner);
+        Volt::test('odyssey.index')->call('shareWith', $partner->id);
+        $this->assertDatabaseHas('odyssey_shares', ['owner_user_id' => $owner->id, 'viewer_user_id' => $partner->id]);
+
+        $this->actingAs($partner);
+        Volt::test('odyssey.index')
+            ->call('viewOf', $owner->id)
+            ->assertSet('viewing', $owner->id)
+            ->call('switchTo', 'current')
+            ->assertSee('Teilplan');
+
+        $this->actingAs($owner);
+        Volt::test('odyssey.index')->call('unshareFrom', $partner->id);
+        $this->assertDatabaseMissing('odyssey_shares', ['owner_user_id' => $owner->id, 'viewer_user_id' => $partner->id]);
+    }
+
+    public function test_a_dated_timeline_year_shows_up_in_the_calendar(): void
+    {
+        $this->travelTo(Carbon::parse('2026-06-01 09:00:00'));
+        [$user, $household] = $this->memberWithHousehold();
+        OdysseyPlan::create([
+            'user_id' => $user->id, 'household_id' => $household->id, 'variant' => 'current',
+            'years' => ['Umzug ans Meer'], 'year_dates' => ['2026-06-15'],
+        ]);
+
+        $events = CalendarEvents::between($user, $household->id, now()->subWeek(), now()->addMonth(), [CalendarEvents::LIFE]);
+
+        $this->assertNotNull(collect($events)->firstWhere('title', '🧭 Umzug ans Meer'));
+    }
+
+    public function test_the_yearly_command_snapshots_started_plans_once(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        OdysseyPlan::create(['user_id' => $user->id, 'household_id' => $household->id, 'variant' => 'current', 'title' => 'Jahresplan']);
+
+        $this->artisan('odyssey:snapshot')->assertSuccessful();
+        $this->artisan('odyssey:snapshot')->assertSuccessful();
+
+        $this->assertSame(1, OdysseySnapshot::where('user_id', $user->id)->count());
     }
 }

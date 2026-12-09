@@ -27,6 +27,7 @@ use App\Http\Controllers\ItemLinkController;
 use App\Http\Controllers\JournalPhotoController;
 use App\Http\Controllers\MealPlanPdfController;
 use App\Http\Controllers\NetworkDriveController;
+use App\Http\Controllers\OdysseyPlanPdfController;
 use App\Http\Controllers\OfflineCaptureController;
 use App\Http\Controllers\PublicCollectionController;
 use App\Http\Controllers\PublicDocumentController;
@@ -137,6 +138,7 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('career', 'career.index')->name('career.index');
     Route::get('career/cv', CareerCvController::class)->middleware('throttle:20,1')->name('career.cv');
     Volt::route('odyssey', 'odyssey.index')->name('odyssey.index');
+    Route::get('odyssey/pdf', OdysseyPlanPdfController::class)->middleware('throttle:20,1')->name('odyssey.pdf');
     Volt::route('trips', 'trips.index')->name('trips.index');
     Volt::route('kids', 'kids.index')->name('kids.index');
     Volt::route('spaces', 'spaces.index')->name('spaces.index');

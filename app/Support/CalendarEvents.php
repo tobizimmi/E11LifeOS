@@ -8,6 +8,7 @@ use App\Models\Collection;
 use App\Models\Invoice;
 use App\Models\Item;
 use App\Models\MealPlan;
+use App\Models\OdysseyPlan;
 use App\Models\RealEstateTenant;
 use App\Models\User;
 use App\Support\Life\LifeDates;
@@ -101,6 +102,10 @@ class CalendarEvents
         if (in_array(self::LIFE, $allowed, true)) {
             foreach (LifeDates::between($user, $from, $until) as $event) {
                 $events[] = self::event($event['date'], self::LIFE, $event['title'], $event['url'], overdue: $event['date'] < today()->toDateString());
+            }
+
+            foreach (OdysseyPlan::milestones($user, $from, $until) as $event) {
+                $events[] = self::event($event['date'], self::LIFE, '🧭 '.$event['title'], route('odyssey.index', ['tab' => $event['variant']]), overdue: $event['date'] < today()->toDateString());
             }
         }
 

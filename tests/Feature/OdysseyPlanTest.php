@@ -190,8 +190,9 @@ class OdysseyPlanTest extends TestCase
         Volt::test('odyssey.index')
             ->call('viewOf', $owner->id)
             ->assertSet('viewing', $owner->id)
+            ->assertSee('Teilplan')
             ->call('switchTo', 'current')
-            ->assertSee('Teilplan');
+            ->assertSet('form.title', 'Teilplan');
 
         $this->actingAs($owner);
         Volt::test('odyssey.index')->call('unshareFrom', $partner->id);

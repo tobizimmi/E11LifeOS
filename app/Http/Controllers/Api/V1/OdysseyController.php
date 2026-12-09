@@ -63,7 +63,7 @@ class OdysseyController extends ApiController
             'next_step' => ['nullable', 'string', 'max:500'],
             'weather' => ['nullable', 'string', 'max:500'],
             'gauges' => ['array'],
-            'gauges.*' => ['integer', 'min:0', 'max:'.OdysseyPlan::GAUGE_MAX],
+            'gauges.*' => ['integer'],
         ]);
 
         $plan = $this->plan($variant);
@@ -216,18 +216,36 @@ class OdysseyController extends ApiController
      */
     private function planData(?OdysseyPlan $plan, string $variant): array
     {
+        if ($plan === null) {
+            return [
+                'variant' => $variant,
+                'title' => null,
+                'summary' => null,
+                'years' => array_fill(0, OdysseyPlan::YEARS, ''),
+                'year_dates' => array_fill(0, OdysseyPlan::YEARS, null),
+                'questions' => array_fill(0, OdysseyPlan::QUESTIONS, ''),
+                'next_step' => null,
+                'weather' => null,
+                'gauges' => collect(OdysseyPlan::GAUGES)->mapWithKeys(fn (string $key) => [$key => 0])->all(),
+                'started' => false,
+                'updated_at' => null,
+            ];
+        }
+
+        $questions = is_array($plan->questions) ? $plan->questions : [];
+
         return [
             'variant' => $variant,
-            'title' => $plan?->title,
-            'summary' => $plan?->summary,
-            'years' => array_map(fn (int $n) => $plan?->year($n) ?? '', range(1, OdysseyPlan::YEARS)),
-            'year_dates' => array_map(fn (int $n) => $plan?->yearDate($n), range(1, OdysseyPlan::YEARS)),
-            'questions' => array_map(fn (int $i) => (string) (($plan?->questions ?? [])[$i] ?? ''), range(0, OdysseyPlan::QUESTIONS - 1)),
-            'next_step' => $plan?->next_step,
-            'weather' => $plan?->weather,
-            'gauges' => collect(OdysseyPlan::GAUGES)->mapWithKeys(fn (string $key) => [$key => $plan?->gauge($key) ?? 0])->all(),
-            'started' => $plan?->isStarted() ?? false,
-            'updated_at' => $plan?->updated_at?->toIso8601String(),
+            'title' => $plan->title,
+            'summary' => $plan->summary,
+            'years' => array_map(fn (int $n) => $plan->year($n), range(1, OdysseyPlan::YEARS)),
+            'year_dates' => array_map(fn (int $n) => $plan->yearDate($n), range(1, OdysseyPlan::YEARS)),
+            'questions' => array_map(fn (int $i) => (string) ($questions[$i] ?? ''), range(0, OdysseyPlan::QUESTIONS - 1)),
+            'next_step' => $plan->next_step,
+            'weather' => $plan->weather,
+            'gauges' => collect(OdysseyPlan::GAUGES)->mapWithKeys(fn (string $key) => [$key => $plan->gauge($key)])->all(),
+            'started' => $plan->isStarted(),
+            'updated_at' => $plan->updated_at?->toIso8601String(),
         ];
     }
 }

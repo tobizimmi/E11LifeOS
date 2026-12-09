@@ -140,7 +140,7 @@ class OdysseyPlan extends Model
     {
         $values = array_map(fn (string $key) => $this->gauge($key), self::GAUGES);
 
-        return $values === [] ? 0.0 : array_sum($values) / count($values);
+        return array_sum($values) / count($values);
     }
 
     /**

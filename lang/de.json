@@ -7409,5 +7409,10 @@
     "Two or three questions this plan raises – things you would need to find out or try.": "Zwei oder drei Fragen, die dieser Plan aufwirft – Dinge, die du herausfinden oder ausprobieren müsstest.",
     "Question :n": "Frage :n",
     "Rate this plan honestly – 0 (empty) to :max (full).": "Bewerte diesen Plan ehrlich – 0 (leer) bis :max (voll).",
-    "Back to overview": "Zurück zur Übersicht"
+    "Back to overview": "Zurück zur Übersicht",
+    "Changes are saved automatically.": "Änderungen werden automatisch gespeichert.",
+    "Last saved :time": "Zuletzt gespeichert :time",
+    "Clear plan": "Plan leeren",
+    "Clear this plan? This cannot be undone.": "Diesen Plan leeren? Das kann nicht rückgängig gemacht werden.",
+    "Plan cleared.": "Plan geleert."
 }

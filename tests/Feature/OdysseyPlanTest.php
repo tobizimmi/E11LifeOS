@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Household;
 use App\Models\OdysseyPlan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Volt\Volt;
@@ -49,7 +50,34 @@ class OdysseyPlanTest extends TestCase
         $this->assertSame(3, $plan->gauge('confidence'));
     }
 
-    public function test_a_gauge_above_the_maximum_is_rejected(): void
+    public function test_edits_are_auto_saved_without_pressing_save(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        Volt::test('odyssey.index')
+            ->call('switchTo', 'current')
+            ->set('form.summary', 'Automatisch gespeichert');
+
+        $plan = OdysseyPlan::where('user_id', $user->id)->where('variant', 'current')->sole();
+        $this->assertSame('Automatisch gespeichert', $plan->summary);
+    }
+
+    public function test_switching_tabs_does_not_lose_edits(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        Volt::test('odyssey.index')
+            ->call('switchTo', 'wildcard')
+            ->set('form.title', 'Nicht verlieren')
+            ->call('switchTo', 'overview')
+            ->assertSet('tab', 'overview');
+
+        $this->assertSame('Nicht verlieren', OdysseyPlan::where('user_id', $user->id)->where('variant', 'wildcard')->sole()->title);
+    }
+
+    public function test_a_gauge_above_the_maximum_is_clamped(): void
     {
         [$user] = $this->memberWithHousehold();
         $this->actingAs($user);
@@ -58,7 +86,26 @@ class OdysseyPlanTest extends TestCase
             ->set('tab', 'current')
             ->set('form.gauges.resources', 99)
             ->call('save')
-            ->assertHasErrors('form.gauges.resources');
+            ->assertHasNoErrors();
+
+        $this->assertSame(OdysseyPlan::GAUGE_MAX, OdysseyPlan::where('user_id', $user->id)->where('variant', 'current')->sole()->gauge('resources'));
+    }
+
+    public function test_a_plan_can_be_cleared(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        $plan = OdysseyPlan::create([
+            'user_id' => $user->id, 'household_id' => $household->id, 'variant' => 'current',
+            'title' => 'Weg damit', 'gauges' => ['resources' => 4],
+        ]);
+
+        Volt::test('odyssey.index')->call('switchTo', 'current')->call('clear');
+
+        $plan->refresh();
+        $this->assertNull($plan->title);
+        $this->assertSame(0, $plan->gauge('resources'));
     }
 
     public function test_plans_are_private_to_each_member(): void
@@ -72,6 +119,19 @@ class OdysseyPlanTest extends TestCase
             ->get(route('odyssey.index'))
             ->assertOk()
             ->assertDontSee('Geheimplan');
+    }
+
+    public function test_plans_are_shown_regardless_of_the_current_household(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $otherHousehold = Household::factory()->create();
+
+        OdysseyPlan::create(['user_id' => $user->id, 'household_id' => $otherHousehold->id, 'variant' => 'current', 'title' => 'Mein Lebensplan']);
+
+        $this->actingAs($user)
+            ->get(route('odyssey.index'))
+            ->assertOk()
+            ->assertSee('Mein Lebensplan');
     }
 
     public function test_the_model_clamps_out_of_range_gauge_values(): void

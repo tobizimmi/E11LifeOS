@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property int $id
  * @property int $user_id
- * @property int $household_id
+ * @property ?int $household_id
  * @property string $variant
  * @property ?string $title
  * @property ?string $summary

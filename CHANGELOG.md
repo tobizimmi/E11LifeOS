@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.187.0] – 2026-12-09
+
+### Verbessert (Odyssey-Plan)
+- **Automatisches Speichern:** Eingaben werden jetzt beim Verlassen eines Feldes und beim Tab-Wechsel automatisch gesichert – **kein Datenverlust** mehr, wenn man zwischen den Plänen wechselt oder die Seite verlässt. „Zuletzt gespeichert" wird angezeigt.
+- **Plan leeren:** Jeder Plan lässt sich mit einer Rückfrage wieder vollständig zurücksetzen.
+- Interne Korrekturen: Pläne werden unabhängig vom aktuell gewählten Haushalt angezeigt, und das Löschen eines Haushalts entfernt die persönlichen Pläne nicht mehr.
+
 ## [1.186.0] – 2026-12-08
 
 ### Neu (Odyssey-Plan)

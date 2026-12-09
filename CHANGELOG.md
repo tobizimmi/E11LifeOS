@@ -3,6 +3,17 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.188.0] – 2026-12-09
+
+### Neu (Odyssey-Plan – vom Plan zur Tat)
+- **Nächster kleiner Schritt:** Jeder Plan hat jetzt ein Feld für den nächsten kleinen Schritt, der sich mit einem Klick **als Aufgabe anlegen** lässt (automatisch fällig in 7 Tagen).
+- **Zeitstrahl im Kalender:** Jede Jahres-Zeile kann ein **Datum** bekommen – der Meilenstein erscheint dann im **Kalender** (unter „Leben & Vorsorge").
+- **KI-Hilfe:** Pro Plan **„Mit KI brainstormen"** (Entwurf für Überschrift, Beschreibung und die fünf Jahre) und **„Fragen vorschlagen"** – füllt nur leere Felder, du behältst die Kontrolle. (Nur wenn KI auf dem Server aktiv ist.)
+- **Verlauf & Snapshots:** Du kannst jederzeit einen **Snapshot** aller drei Pläne speichern; zusätzlich wird einmal im Jahr automatisch einer angelegt. Im Tab **„Verlauf"** siehst du, wie du früher gedacht hast.
+- **Export & Teilen:** Pläne als **PDF** exportieren und optional **schreibgeschützt mit einem Haushaltsmitglied teilen**.
+- **Reflexion & Übersicht:** Reflexions-Zeile („Wetterbericht") je Plan, Regler-Werte als Zahl in der Übersicht und ein Hinweis, welcher Plan aktuell am besten abschneidet.
+- **Mobile-App:** Der Odyssey-Plan ist jetzt auch über die App-Schnittstelle verfügbar.
+
 ## [1.187.0] – 2026-12-09
 
 ### Verbessert (Odyssey-Plan)

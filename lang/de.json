@@ -7477,5 +7477,8 @@
     "Nicely done. Let’s tidy up for tomorrow.": "Schön gemacht. Räumen wir für morgen auf.",
     "No habits for today.": "Keine Gewohnheiten für heute.",
     "Step :n of :total": "Schritt :n von :total",
-    "Finish": "Fertig"
+    "Finish": "Fertig",
+    "Open :title": ":title öffnen",
+    "Add a task": "Aufgabe hinzufügen",
+    "Add a task … e.g. “Call back tomorrow !high”": "Aufgabe hinzufügen … z. B. „Morgen zurückrufen !hoch“"
 }

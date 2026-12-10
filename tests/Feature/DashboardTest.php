@@ -94,6 +94,20 @@ class DashboardTest extends TestCase
         Volt::test('dashboard')->call('loadWidgets')->assertSee('Werkstatt anschauen');
     }
 
+    public function test_a_task_can_be_added_inline_from_the_dashboard(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        Volt::test('dashboard')
+            ->set('newTask', 'Neue Dashboard-Aufgabe')
+            ->call('addDashboardTask')
+            ->assertSet('newTask', '');
+
+        $titles = Item::where('household_id', $household->id)->where('type', Item::TYPE_TODO)->get()->pluck('title');
+        $this->assertTrue($titles->contains('Neue Dashboard-Aufgabe'));
+    }
+
     public function test_users_without_a_household_see_a_hint(): void
     {
         $this->actingAs(User::factory()->create())

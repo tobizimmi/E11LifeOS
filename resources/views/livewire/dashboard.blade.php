@@ -47,6 +47,8 @@ new #[Layout('layouts.app')] class extends Component
 
     public bool $customizing = false;
 
+    public string $newTask = '';
+
     /**
      * Cards that need slow queries or outside services are filled in after the page is shown.
      */
@@ -162,6 +164,20 @@ new #[Layout('layouts.app')] class extends Component
     /**
      * A favourite device on the dashboard: switch it like on the Smart home page.
      */
+    public function addDashboardTask(): void
+    {
+        $title = trim($this->newTask);
+
+        if ($title === '') {
+            return;
+        }
+
+        \App\Support\QuickCapture::task($this->currentUser(), (int) $this->householdId, $title);
+        $this->newTask = '';
+        $this->dispatch('celebrate');
+        $this->dispatch('toast', message: __('Task added'));
+    }
+
     public function pressFavorite(int $id, bool $confirmed = false): void
     {
         $entity = \App\Models\SmartHomeEntity::where('household_id', $this->householdId)->where('favorite', true)->with('connection')->find($id) ?? abort(404);
@@ -391,7 +407,7 @@ new #[Layout('layouts.app')] class extends Component
                                         @else
                                             <span class="w-5 shrink-0 text-center" aria-hidden="true">{{ $sourceIcons[$event['source']] ?? '•' }}</span>
                                         @endif
-                                        <a href="{{ $event['url'] }}" wire:navigate @class(['min-w-0 flex-1 truncate text-sm text-gray-900 hover:underline dark:text-gray-100', 'font-semibold' => $today['next'] && $event === $today['next']])>{{ $event['title'] }}</a>
+                                        <a href="{{ $event['url'] }}" @if ($event['task_id']) data-open-task="{{ $event['task_id'] }}" @else wire:navigate @endif @class(['min-w-0 flex-1 truncate text-sm text-gray-900 hover:underline dark:text-gray-100', 'font-semibold' => $today['next'] && $event === $today['next']])>{{ $event['title'] }}</a>
                                     </li>
                                 @endforeach
                             </ol>
@@ -526,7 +542,7 @@ new #[Layout('layouts.app')] class extends Component
                         @if ($overdueCount > 0)
                             <p class="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{{ trans_choice(':count task is overdue|:count tasks are overdue', $overdueCount) }}</p>
                         @endif
-                        <ul class="mt-3 space-y-2">
+                        <ul class="mt-3 space-y-1">
                             @forelse ($openTodos as $todo)
                                 <li wire:key="dashboard-todo-{{ $todo->id }}-{{ $todo->updated_at?->timestamp }}">
                                     <div
@@ -549,35 +565,42 @@ new #[Layout('layouts.app')] class extends Component
                                             x-on:pointerup="end()"
                                             x-on:pointercancel="end()"
                                             :class="{ 'opacity-40': leaving }"
-                                            class="flex items-center gap-3 bg-white dark:bg-gray-800 py-0.5 transition-opacity duration-300"
+                                            class="group flex items-center gap-3 rounded-lg bg-white px-1.5 py-1.5 transition hover:bg-gray-50 dark:bg-gray-800 dark:hover:bg-gray-700/40"
                                         >
                                             <input
                                                 type="checkbox"
                                                 wire:click="toggleTodo({{ $todo->id }})"
-                                                aria-label="{{ __('Mark as done') }}"
-                                                class="rounded-sm border-gray-300 dark:border-gray-600 text-indigo-600 shadow-xs focus:ring-indigo-500"
+                                                aria-label="{{ __('Mark :title as done', ['title' => $todo->title]) }}"
+                                                class="size-5 shrink-0 rounded-full border-gray-300 dark:border-gray-600 text-emerald-600 shadow-xs focus:ring-emerald-500"
                                             />
-                                            <a href="{{ route('tasks.index', ['task' => $todo->id]) }}" data-open-task="{{ $todo->id }}" class="min-w-0 flex-1 truncate text-gray-900 dark:text-gray-100 hover:underline">{{ $todo->title }}</a>
-                                            @if ($todo->isPrivate())
-                                                <x-private-badge />
-                                            @endif
-                                            @if ($dueProperty && ($due = $todo->propertyValue($dueProperty)))
-                                                <span @class([
-                                                    'shrink-0 rounded-sm px-1.5 py-0.5 text-xs',
-                                                    'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' => $due < now()->toDateString(),
-                                                    'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' => $due === now()->toDateString(),
-                                                    'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => $due > now()->toDateString(),
-                                                ])>
-                                                    {{ $due === now()->toDateString() ? __('Today') : \Illuminate\Support\Carbon::parse($due)->translatedFormat('j. M') }}
-                                                </span>
-                                            @endif
+                                            <a href="{{ route('tasks.index', ['task' => $todo->id]) }}" data-open-task="{{ $todo->id }}" class="flex min-w-0 flex-1 items-center gap-2" aria-label="{{ __('Open :title', ['title' => $todo->title]) }}">
+                                                <span class="min-w-0 flex-1 truncate text-gray-900 group-hover:underline dark:text-gray-100">{{ $todo->title }}</span>
+                                                @if ($todo->isPrivate())
+                                                    <x-private-badge />
+                                                @endif
+                                                @if ($dueProperty && ($due = $todo->propertyValue($dueProperty)))
+                                                    <span @class([
+                                                        'shrink-0 rounded-sm px-1.5 py-0.5 text-xs',
+                                                        'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' => $due < now()->toDateString(),
+                                                        'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' => $due === now()->toDateString(),
+                                                        'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => $due > now()->toDateString(),
+                                                    ])>
+                                                        {{ $due === now()->toDateString() ? __('Today') : \Illuminate\Support\Carbon::parse($due)->translatedFormat('j. M') }}
+                                                    </span>
+                                                @endif
+                                                <span class="shrink-0 text-gray-300 opacity-0 transition group-hover:opacity-100 dark:text-gray-600" aria-hidden="true">→</span>
+                                            </a>
                                         </div>
                                     </div>
                                 </li>
                             @empty
-                                <li class="text-sm text-gray-500 dark:text-gray-400">{{ __('All done!') }}</li>
+                                <li class="rounded-lg bg-gray-50 px-3 py-4 text-center text-sm text-gray-500 dark:bg-gray-900/40 dark:text-gray-400">🎉 {{ __('All done!') }}</li>
                             @endforelse
                         </ul>
+                        <form wire:submit="addDashboardTask" class="mt-3 flex items-center gap-2 border-t border-gray-100 pt-3 dark:border-gray-700">
+                            <span class="text-lg leading-none text-gray-400" aria-hidden="true">＋</span>
+                            <input type="text" wire:model="newTask" maxlength="255" placeholder="{{ __('Add a task … e.g. “Call back tomorrow !high”') }}" aria-label="{{ __('Add a task') }}" class="min-w-0 flex-1 border-0 border-b border-transparent bg-transparent px-0 py-1 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:ring-0 dark:text-gray-100" />
+                        </form>
                     </section>
                                 @break
                             @case('energy')

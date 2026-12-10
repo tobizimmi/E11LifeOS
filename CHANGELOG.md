@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.192.0] – 2026-12-10
+
+### Verbessert (Startseite – Aufgaben direkt bedienbar)
+- Die **„Offenen Aufgaben"** auf der Startseite sind jetzt klar interaktiv: ein **großes rundes Häkchen** erledigt die Aufgabe direkt, und die **ganze Zeile öffnet die Aufgabe** als schnelles Fenster – ohne die Seite zu verlassen (mit Hover-Hervorhebung und Pfeil-Hinweis).
+- **Neue Aufgabe direkt in der Karte eintippen**: unten in „Offene Aufgaben" gibt es jetzt ein Eingabefeld (erkennt Datum, !Priorität, @Person, #Tags).
+- Auch Aufgaben im **„Heute"-Block** öffnen sich jetzt an Ort und Stelle statt auf eine andere Seite zu springen.
+
 ## [1.191.0] – 2026-12-10
 
 ### Neu (Geführte Tagesroutine)

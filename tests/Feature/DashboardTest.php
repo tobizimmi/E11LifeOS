@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Collection;
+use App\Models\Dashboard;
 use App\Models\Item;
 use App\Models\OdysseyPlan;
 use App\Models\ShoppingListEntry;
@@ -92,6 +93,61 @@ class DashboardTest extends TestCase
         $this->actingAs($user);
 
         Volt::test('dashboard')->call('loadWidgets')->assertSee('Werkstatt anschauen');
+    }
+
+    public function test_a_task_can_be_added_inline_from_the_dashboard(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        Volt::test('dashboard')
+            ->set('newTask', 'Neue Dashboard-Aufgabe')
+            ->call('addDashboardTask')
+            ->assertSet('newTask', '');
+
+        $titles = Item::where('household_id', $household->id)->where('type', Item::TYPE_TODO)->get()->pluck('title');
+        $this->assertTrue($titles->contains('Neue Dashboard-Aufgabe'));
+    }
+
+    public function test_dashboards_can_be_created_and_become_active(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        $component = Volt::test('dashboard')
+            ->set('newDashboardName', 'Arbeit')
+            ->call('createDashboard');
+
+        $this->assertSame(2, Dashboard::where('user_id', $user->id)->count());
+        $new = Dashboard::where('user_id', $user->id)->where('name', 'Arbeit')->sole();
+        $component->assertSet('activeDashboardId', $new->id);
+    }
+
+    public function test_cards_are_saved_per_dashboard(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        $component = Volt::test('dashboard')->call('createDashboard');
+        $newId = $component->get('activeDashboardId');
+
+        $component->call('toggleWidget', 'tasks');
+
+        $this->assertNotContains('tasks', Dashboard::findOrFail($newId)->widgetKeys());
+        $other = Dashboard::where('user_id', $user->id)->where('id', '!=', $newId)->first();
+        $this->assertContains('tasks', $other->widgetKeys());
+    }
+
+    public function test_a_device_specific_dashboard_is_auto_selected(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        $component = Volt::test('dashboard')->call('createDashboard');
+        $mobileId = $component->get('activeDashboardId');
+        $component->call('setDashboardDevice', $mobileId, 'mobile');
+
+        $component->set('activeDashboardId', null)->call('autoSelectForDevice', 'mobile')->assertSet('activeDashboardId', $mobileId);
     }
 
     public function test_users_without_a_household_see_a_hint(): void

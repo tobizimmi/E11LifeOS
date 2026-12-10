@@ -3,6 +3,31 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.194.0] – 2026-12-10
+
+### Verbessert
+- Der **Wochenplan** ist jetzt ein **eigener Menüpunkt** (unter „Alltag", gleich über den Rezepten) – in der Webversion und in der WebApp direkt erreichbar, statt erst über die Rezepte. Du kannst ihn wie jeden Menüpunkt anpinnen oder ausblenden, und häufiges Öffnen zählt auf den Wochenplan selbst. (Nur sichtbar, wenn das Rezepte-Modul aktiv ist.)
+
+## [1.193.0] – 2026-12-10
+
+### Neu (Mehrere Dashboards)
+- Du kannst jetzt **mehrere Startseiten anlegen und umschalten** – z. B. eine fürs Handy und eine für den Laptop, oder privat und beruflich. Oben erscheint ein **Umschalter**, sobald es mehr als eine gibt.
+- **Automatisch nach Gerät:** Markierst du ein Dashboard als „Handy" bzw. „Computer", wird es auf dem passenden Gerät automatisch gezeigt (deine manuelle Auswahl wird pro Gerät gemerkt).
+- **Editor** unter „Dashboard anpassen": Dashboards **anlegen, umbenennen, Gerät zuweisen, löschen** – und je Dashboard die **Karten an/aus schalten und sortieren** (Drag & Drop bleibt). Dein bisheriges Layout wird automatisch zur ersten Startseite.
+- *(Als Nächstes geplant: eigene Inhaltsblöcke wie Notizen/Links/Einbettungen, Spalten/Breite pro Karte, sowie Export/Import als YAML/JSON.)*
+
+## [1.192.1] – 2026-12-10
+
+### Sicherheit (Entwickler-Werkzeug aktualisiert)
+- Das Entwickler-Paket **Laravel Boost** (und die mitgelieferte `laravel/mcp`) auf aktuelle Versionen angehoben, um ein Advisory zu beheben. Betrifft nur die Entwicklungsumgebung, nicht die Live-App.
+
+## [1.192.0] – 2026-12-10
+
+### Verbessert (Startseite – Aufgaben direkt bedienbar)
+- Die **„Offenen Aufgaben"** auf der Startseite sind jetzt klar interaktiv: ein **großes rundes Häkchen** erledigt die Aufgabe direkt, und die **ganze Zeile öffnet die Aufgabe** als schnelles Fenster – ohne die Seite zu verlassen (mit Hover-Hervorhebung und Pfeil-Hinweis).
+- **Neue Aufgabe direkt in der Karte eintippen**: unten in „Offene Aufgaben" gibt es jetzt ein Eingabefeld (erkennt Datum, !Priorität, @Person, #Tags).
+- Auch Aufgaben im **„Heute"-Block** öffnen sich jetzt an Ort und Stelle statt auf eine andere Seite zu springen.
+
 ## [1.191.0] – 2026-12-10
 
 ### Neu (Geführte Tagesroutine)

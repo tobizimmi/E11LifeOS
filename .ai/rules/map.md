@@ -42,7 +42,7 @@ So findet man ein Modul schnell: `resources/views/livewire/<modul>/` + `grep -ri
 | Scan/Barcode/QR | `Barcode`, `QrCode`, `CardCode`, `ProductLookup`, `SmartCapture`, `QuickCapture` | `scan`, `quick-capture` |
 | Journal/Zitate/Gewohnheiten | `Life/HabitTracker`, `MorningBriefing`, `WeeklyDigest` | `journal`, `quotes` |
 | Wunschliste | `WishlistPrices`, `PriceFinder` | `wishlist` |
-| Profil/2FA/Einstellungen | `TwoFactor`, `AppSettings`, `Addons`, `Navigation`, `DashboardWidgets` | `profile`, `modules`, `navigation`, `dashboard` |
+| Profil/2FA/Einstellungen | `TwoFactor`, `AppSettings`, `Addons`, `Navigation`, `DashboardWidgets`, `Dashboards` (+ Model `Dashboard`: mehrere benannte Dashboards je Nutzer, Karten je Dashboard in `widgets`, `device` any/mobile/desktop; Auto-Wahl nach Gerät + Umschalter; legacy `users.dashboard_widgets` wird beim ersten Laden ins Default-Dashboard migriert) | `profile`, `modules`, `navigation`, `dashboard` |
 | Inbox/Schnellerfassung | `InboxActions`, `QuickCapture`, `ConvertsToTask`, `TaskInput` | `inbox` |
 | KI-Infrastruktur | `StructuredAi` (Basis), `AiFeatures`, `AiException`, diverse `*Ai` | — |
 

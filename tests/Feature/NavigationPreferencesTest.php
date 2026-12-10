@@ -42,6 +42,26 @@ class NavigationPreferencesTest extends TestCase
         $this->assertSame([], Navigation::preferences($user->fresh())['hidden']);
     }
 
+    public function test_meal_plan_is_its_own_menu_entry_gated_by_the_recipes_addon(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        // The recipes addon is on by default, so the weekly meal plan is reachable as its own item.
+        $this->assertArrayHasKey('meal_plan', Navigation::modules($user));
+        $this->get(route('dashboard'))->assertOk()->assertSee(route('recipes.plan'));
+
+        // Visiting the plan counts towards the meal-plan entry, not the recipes one.
+        foreach (range(1, 5) as $visit) {
+            $this->get(route('recipes.plan'))->assertOk();
+        }
+        $this->assertContains('meal_plan', Navigation::frequent($user));
+
+        // Without the recipes addon the entry disappears again.
+        $household->setAddon('recipes', false);
+        $this->assertArrayNotHasKey('meal_plan', Navigation::modules($user->fresh()));
+    }
+
     public function test_often_visited_modules_are_suggested(): void
     {
         [$user] = $this->memberWithHousehold();

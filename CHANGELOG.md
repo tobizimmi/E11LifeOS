@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.188.1] – 2026-12-10
+
+### Behoben (Tägliche Sicherung)
+- Die **geplante tägliche Datenbank-Sicherung** scheiterte zuletzt mit „Allowed memory size exhausted", weil der Scheduler mit knappem Speicher (128 MB) lief und die Datenbank gewachsen ist. Der Sicherungs-Befehl hebt das Speicherlimit jetzt selbst an (wie schon beim Deploy).
+
 ## [1.188.0] – 2026-12-09
 
 ### Neu (Odyssey-Plan – vom Plan zur Tat)

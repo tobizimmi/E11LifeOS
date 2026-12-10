@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.190.0] – 2026-12-10
+
+### Neu (Startseite – verdichtetes „Heute"-Cockpit)
+- Die Startseite zeigt jetzt oben – **nur wenn relevant** – drei kompakte Karten: **🔴 Überfälliges** (mit „erledigt"/„morgen" direkt), **🧭 dein nächster kleiner Schritt** aus dem Odyssey-Plan und **💶 Budget diesen Monat** (knappe/überschrittene Budgets mit Balken). So siehst du das Wichtigste auf einen Blick, ohne durch Module zu klicken.
+
 ## [1.189.0] – 2026-12-10
 
 ### Verbessert (Schnell-Erfassung & kleine Freuden)

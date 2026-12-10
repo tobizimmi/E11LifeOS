@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Collection;
 use App\Models\Item;
+use App\Models\OdysseyPlan;
 use App\Models\ShoppingListEntry;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -68,6 +70,28 @@ class DashboardTest extends TestCase
         Volt::test('dashboard')->call('postponeTodo', $todo->id);
 
         $this->assertSame(now()->addDay()->toDateString(), $todo->fresh()->dueDate());
+    }
+
+    public function test_overdue_tasks_are_surfaced_on_the_dashboard(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $todo = Item::factory()->todo()->for($household)->create(['title' => 'Längst überfällig']);
+        $todo->setPropertyValue(Collection::tasksFor($household->id)->systemProperty('due'), now()->subWeek()->toDateString());
+        $todo->save();
+
+        $this->actingAs($user);
+
+        Volt::test('dashboard')->assertSee('Längst überfällig');
+    }
+
+    public function test_the_odyssey_next_step_is_shown_on_the_dashboard(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        OdysseyPlan::create(['user_id' => $user->id, 'household_id' => $household->id, 'variant' => 'current', 'next_step' => 'Werkstatt anschauen']);
+
+        $this->actingAs($user);
+
+        Volt::test('dashboard')->call('loadWidgets')->assertSee('Werkstatt anschauen');
     }
 
     public function test_users_without_a_household_see_a_hint(): void

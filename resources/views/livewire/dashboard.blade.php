@@ -216,6 +216,18 @@ new #[Layout('layouts.app')] class extends Component
             'assigneeProperty' => $assigneeProperty,
             'openTodoCount' => $openTodos->count(),
             'overdueCount' => $dueProperty ? $openTodos->filter(fn (Item $todo) => ($todo->propertyValue($dueProperty) ?? '9999') < now()->toDateString())->count() : 0,
+            'overdueTodos' => $dueProperty ? $openTodos->filter(fn (Item $todo) => ($todo->propertyValue($dueProperty) ?? '9999') < now()->toDateString())->take(self::LIST_LIMIT)->values() : collect(),
+            'odysseyNextSteps' => $this->widgetsLoaded
+                ? \App\Models\OdysseyPlan::where('user_id', $this->currentUser()->id)->get()
+                    ->filter(fn ($plan) => trim((string) $plan->next_step) !== '')
+                    ->map(fn ($plan) => ['variant' => $plan->variant, 'label' => \App\Models\OdysseyPlan::variants()[$plan->variant]['label'] ?? $plan->variant, 'step' => (string) $plan->next_step])
+                    ->values()
+                : collect(),
+            'budgetAlerts' => ($this->widgetsLoaded && $this->currentUser()->canUseAddon(\App\Support\Addons::FINANCE))
+                ? collect(\App\Support\Finance\Budgets::status($this->currentUser(), (int) $this->householdId))
+                    ->filter(fn ($row) => $row['percent'] >= 80 || $row['remaining'] < 0)
+                    ->sortByDesc('percent')->take(3)->values()
+                : collect(),
             'openTodos' => $openTodos->take(self::LIST_LIMIT),
             'recentNotes' => $this->visibleItems(Item::TYPE_NOTE)->latest('updated_at')->limit(self::LIST_LIMIT)->get(),
             'openShoppingCount' => (clone $openShopping)->count(),
@@ -394,6 +406,65 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
                     @endif
                 </section>
+
+                @if ($overdueTodos->isNotEmpty())
+                    <section class="rounded-2xl bg-red-50 p-5 shadow-xs sm:p-6 dark:bg-red-900/20" aria-labelledby="overdue-heading">
+                        <h3 id="overdue-heading" class="font-semibold text-red-700 dark:text-red-300">🔴 {{ trans_choice(':count task is overdue|:count tasks are overdue', $overdueCount) }}</h3>
+                        <ul class="mt-3 space-y-2">
+                            @foreach ($overdueTodos as $todo)
+                                <li wire:key="overdue-{{ $todo->id }}" class="flex items-center gap-3">
+                                    <input type="checkbox" wire:click="toggleTodo({{ $todo->id }})" aria-label="{{ __('Mark as done') }}" class="rounded-sm border-gray-300 dark:border-gray-600 text-emerald-600 shadow-xs focus:ring-emerald-500">
+                                    <a href="{{ route('tasks.index', ['task' => $todo->id]) }}" data-open-task="{{ $todo->id }}" class="min-w-0 flex-1 truncate text-gray-900 dark:text-gray-100 hover:underline">{{ $todo->title }}</a>
+                                    @if ($dueProperty && ($due = $todo->propertyValue($dueProperty)))
+                                        <span class="shrink-0 rounded-sm bg-red-100 px-1.5 py-0.5 text-xs text-red-700 dark:bg-red-900/40 dark:text-red-300">{{ \Illuminate\Support\Carbon::parse($due)->translatedFormat('j. M') }}</span>
+                                    @endif
+                                    <button type="button" wire:click="postponeTodo({{ $todo->id }})" class="shrink-0 text-xs font-medium text-amber-700 hover:underline dark:text-amber-400">{{ __('Tomorrow') }} →</button>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
+                @endif
+
+                @if ($odysseyNextSteps->isNotEmpty())
+                    <section class="rounded-2xl bg-white p-5 shadow-xs sm:p-6 dark:bg-gray-800" aria-labelledby="odyssey-heading">
+                        <div class="flex items-center justify-between gap-3">
+                            <h3 id="odyssey-heading" class="font-semibold text-gray-900 dark:text-gray-100">🧭 {{ __('Your next small step') }}</h3>
+                            <a href="{{ route('odyssey.index') }}" wire:navigate class="text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Odyssey plan') }} →</a>
+                        </div>
+                        <ul class="mt-3 space-y-2">
+                            @foreach ($odysseyNextSteps as $next)
+                                <li wire:key="odyssey-{{ $next['variant'] }}">
+                                    <a href="{{ route('odyssey.index', ['tab' => $next['variant']]) }}" wire:navigate class="flex items-start gap-2 text-sm hover:underline">
+                                        <span class="shrink-0 text-gray-400 dark:text-gray-500">{{ $next['label'] }}:</span>
+                                        <span class="min-w-0 flex-1 text-gray-900 dark:text-gray-100">{{ $next['step'] }}</span>
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
+                @endif
+
+                @if ($budgetAlerts->isNotEmpty())
+                    <section class="rounded-2xl bg-white p-5 shadow-xs sm:p-6 dark:bg-gray-800" aria-labelledby="budget-heading">
+                        <div class="flex items-center justify-between gap-3">
+                            <h3 id="budget-heading" class="font-semibold text-gray-900 dark:text-gray-100">💶 {{ __('Budget this month') }}</h3>
+                            <a href="{{ route('finance.index') }}" wire:navigate class="text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Finances') }} →</a>
+                        </div>
+                        <ul class="mt-3 space-y-2">
+                            @foreach ($budgetAlerts as $alert)
+                                <li wire:key="budget-{{ $loop->index }}">
+                                    <div class="flex items-center justify-between gap-2 text-sm">
+                                        <span class="min-w-0 flex-1 truncate text-gray-900 dark:text-gray-100">{{ $alert['icon'] }} {{ $alert['label'] }}</span>
+                                        <span @class(['shrink-0 tabular-nums font-medium', 'text-red-600 dark:text-red-400' => $alert['remaining'] < 0, 'text-amber-600 dark:text-amber-400' => $alert['remaining'] >= 0])>{{ number_format($alert['spent'], 0, ',', '.') }} / {{ number_format($alert['available'], 0, ',', '.') }} €</span>
+                                    </div>
+                                    <span class="mt-1 block h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ (int) min(100, $alert['percent']) }}">
+                                        <span @class(['block h-full rounded-full', 'bg-red-500' => $alert['remaining'] < 0, 'bg-amber-500' => $alert['remaining'] >= 0]) style="width: {{ min(100, $alert['percent']) }}%"></span>
+                                    </span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
+                @endif
 
                 <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
                     <div class="flex items-center justify-between gap-3 mb-3">

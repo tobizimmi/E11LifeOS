@@ -16,6 +16,8 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
   Migrationen) und `app:install` (Migrationen) laufen daher mit `php -d memory_limit=-1`, sonst „Allowed memory size
   exhausted" (DB wächst). Backup-Fehler **stoppt** den Deploy bewusst (kein Migrieren ohne Backup) – dann ist neuer
   Code schon ausgerollt, aber Migrationen fehlen → Hotfix nötig. Laufzeit-PHP (pm2) = `/opt/plesk/php/8.4/bin/php`.
+  Der **geplante** `backup:run` (Scheduler, nicht Deploy) läuft ohne `-d`-Flag → `App\Console\Commands\RunBackup`
+  setzt deshalb selbst `ini_set('memory_limit', '-1')` (gleiche OOM-Falle beim DB-Dump).
 - Version: oberster Eintrag in `CHANGELOG.md` ist die aktuelle Version (gelesen von `app/Support/AppVersion.php`).
   Jede nutzersichtbare Änderung bekommt einen CHANGELOG-Eintrag (deutsch, Abschnitt „Neu/Verbessert/Behoben (…)").
 - Commit-Footer: `Co-Authored-By: Claude …` + `Claude-Session: …` (siehe Session-Reminder). Committer-E-Mail muss

@@ -60,6 +60,7 @@ class Navigation
             'shopping' => ['everyday', __('Shopping List'), 'shopping-cart', 'shopping-list.index', ['shopping-list.*']],
             'cards' => ['everyday', __('Loyalty cards'), 'credit-card', 'loyalty-cards.index', ['loyalty-cards.*']],
             'pantry' => ['everyday', __('Pantry'), 'archive-box', 'pantry.index', ['pantry.*']],
+            'meal_plan' => $user->canUseAddon(Addons::RECIPES) ? ['everyday', __('Meal plan'), 'calendar-days', 'recipes.plan', ['recipes.plan', 'recipes.planner']] : null,
             'recipes' => $user->canUseAddon(Addons::RECIPES) ? ['everyday', __('Recipes'), 'book-open', 'recipes.index', ['recipes.*']] : null,
             'finance' => $finance ? ['money', __('Finances'), 'banknotes', 'finance.index', ['finance.*']] : null,
             'portfolio' => $portfolio ? ['money', __('Portfolio'), 'arrow-trending-up', 'portfolio.index', ['portfolio.*']] : null,

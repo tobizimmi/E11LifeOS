@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.194.0] – 2026-12-10
+
+### Verbessert
+- Der **Wochenplan** ist jetzt ein **eigener Menüpunkt** (unter „Alltag", gleich über den Rezepten) – in der Webversion und in der WebApp direkt erreichbar, statt erst über die Rezepte. Du kannst ihn wie jeden Menüpunkt anpinnen oder ausblenden, und häufiges Öffnen zählt auf den Wochenplan selbst. (Nur sichtbar, wenn das Rezepte-Modul aktiv ist.)
+
 ## [1.193.0] – 2026-12-10
 
 ### Neu (Mehrere Dashboards)

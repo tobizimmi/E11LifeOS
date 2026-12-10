@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.193.0] – 2026-12-10
+
+### Neu (Mehrere Dashboards)
+- Du kannst jetzt **mehrere Startseiten anlegen und umschalten** – z. B. eine fürs Handy und eine für den Laptop, oder privat und beruflich. Oben erscheint ein **Umschalter**, sobald es mehr als eine gibt.
+- **Automatisch nach Gerät:** Markierst du ein Dashboard als „Handy" bzw. „Computer", wird es auf dem passenden Gerät automatisch gezeigt (deine manuelle Auswahl wird pro Gerät gemerkt).
+- **Editor** unter „Dashboard anpassen": Dashboards **anlegen, umbenennen, Gerät zuweisen, löschen** – und je Dashboard die **Karten an/aus schalten und sortieren** (Drag & Drop bleibt). Dein bisheriges Layout wird automatisch zur ersten Startseite.
+- *(Als Nächstes geplant: eigene Inhaltsblöcke wie Notizen/Links/Einbettungen, Spalten/Breite pro Karte, sowie Export/Import als YAML/JSON.)*
+
 ## [1.192.1] – 2026-12-10
 
 ### Sicherheit (Entwickler-Werkzeug aktualisiert)

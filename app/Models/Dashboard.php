@@ -54,6 +54,6 @@ class Dashboard extends Model
         $all = DashboardWidgets::all();
         $keys = is_array($this->widgets) ? $this->widgets : [];
 
-        return array_values(array_unique(array_filter($keys, fn ($key) => is_string($key) && array_key_exists($key, $all))));
+        return array_values(array_unique(array_filter($keys, fn (string $key) => array_key_exists($key, $all))));
     }
 }

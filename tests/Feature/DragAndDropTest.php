@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Collection;
+use App\Models\Dashboard;
 use App\Models\Item;
-use App\Support\DashboardWidgets;
 use App\Support\TaskLists;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -44,7 +44,7 @@ class DragAndDropTest extends TestCase
 
         Volt::test('dashboard')->call('sortWidget', 'pages', 0);
         // The hidden portfolio card keeps its place at the end.
-        $this->assertSame(['pages', 'tasks', 'shopping', 'portfolio'], DashboardWidgets::forUser($user->fresh()));
+        $this->assertSame(['pages', 'tasks', 'shopping', 'portfolio'], Dashboard::where('user_id', $user->id)->sole()->widgets);
 
         Volt::test('dashboard')->call('sortWidget', 'portfolio', 0)->assertNotFound();
     }

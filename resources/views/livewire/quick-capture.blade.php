@@ -37,6 +37,7 @@ new class extends Component
 
             $this->reset('title');
             $this->dispatch('item-captured');
+            $this->dispatch('celebrate');
             $this->dispatch('toast', message: $message, action: $undo ? ['label' => __('Undo'), 'event' => 'capture-undo', 'params' => ['undo' => $undo]] : null);
 
             return;
@@ -54,6 +55,7 @@ new class extends Component
 
         $this->reset('title');
         $this->dispatch('item-captured');
+        $this->dispatch('celebrate');
         $this->dispatch('toast', message: $validated['target'] === 'task' ? __('Task added') : __('Saved to inbox.'));
     }
     /**
@@ -114,12 +116,16 @@ new class extends Component
         <x-primary-button type="submit" class="flex-1 justify-center sm:flex-none">{{ __('Capture') }}</x-primary-button>
     </div>
     <x-input-error :messages="$errors->get('title')" />
+    @if ($detected)
+        <div class="flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-sm dark:bg-indigo-900/30" aria-live="polite" wire:key="capture-preview">
+            <span class="text-gray-500 dark:text-gray-400">{{ __('Will be created as') }}</span>
+            <span class="font-semibold text-indigo-700 dark:text-indigo-300">{{ $detected['label'] }}</span>
+        </div>
+    @endif
     <div class="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <x-private-checkbox id="quick-capture-private" wire:model="isPrivate" />
         <span class="text-xs text-gray-400">
-            @if ($detected)
-                {{ __('Becomes:') }} <span class="font-medium text-indigo-600 dark:text-indigo-400">{{ $detected['label'] }}</span>
-            @elseif ($target === 'auto')
+            @if ($target === 'auto')
                 {{ __('Shopping list, expense, appointment, device or inbox – recognised from the text.') }}
             @else
                 {{ $target === 'task' ? __('Dates, times, !priority, @name and #tags are recognised.') : __('Sort it into tasks, pages or the shopping list later.') }}

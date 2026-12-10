@@ -48,6 +48,7 @@ use App\Http\Controllers\Api\V1\MarketController;
 use App\Http\Controllers\Api\V1\MealPlanController;
 use App\Http\Controllers\Api\V1\MealPlannerController;
 use App\Http\Controllers\Api\V1\NotificationSettingsController;
+use App\Http\Controllers\Api\V1\OdysseyController;
 use App\Http\Controllers\Api\V1\OffersController;
 use App\Http\Controllers\Api\V1\PageController;
 use App\Http\Controllers\Api\V1\PantryController;
@@ -404,6 +405,18 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('work/settings', [WorkController::class, 'saveSettings'])->name('work.settings');
         Route::put('work/days/{date}', [WorkController::class, 'saveDay'])->where('date', '\d{4}-\d{2}-\d{2}')->name('work.days.save');
         Route::delete('work/days/{date}', [WorkController::class, 'clearDay'])->where('date', '\d{4}-\d{2}-\d{2}')->name('work.days.clear');
+
+        Route::get('odyssey', [OdysseyController::class, 'index'])->name('odyssey.index');
+        Route::put('odyssey/shares', [OdysseyController::class, 'share'])->name('odyssey.share');
+        Route::delete('odyssey/shares/{user}', [OdysseyController::class, 'unshare'])->whereNumber('user')->name('odyssey.unshare');
+        Route::get('odyssey/shared/{owner}', [OdysseyController::class, 'shared'])->whereNumber('owner')->name('odyssey.shared');
+        Route::post('odyssey/snapshot', [OdysseyController::class, 'snapshot'])->name('odyssey.snapshot');
+        Route::get('odyssey/snapshots/{snapshot}', [OdysseyController::class, 'showSnapshot'])->whereNumber('snapshot')->name('odyssey.snapshot.show');
+        Route::get('odyssey/pdf', [OdysseyController::class, 'pdf'])->middleware('throttle:api-20')->name('odyssey.pdf');
+        Route::put('odyssey/{variant}', [OdysseyController::class, 'update'])->where('variant', 'current|alternative|wildcard')->name('odyssey.update');
+        Route::delete('odyssey/{variant}', [OdysseyController::class, 'clear'])->where('variant', 'current|alternative|wildcard')->name('odyssey.clear');
+        Route::post('odyssey/{variant}/task', [OdysseyController::class, 'task'])->where('variant', 'current|alternative|wildcard')->name('odyssey.task');
+        Route::post('odyssey/{variant}/ai', [OdysseyController::class, 'ai'])->where('variant', 'current|alternative|wildcard')->middleware('throttle:api-20')->name('odyssey.ai');
 
         Route::get('career', [CareerController::class, 'index'])->name('career.index');
         Route::post('career', [CareerController::class, 'store'])->name('career.store');

@@ -23,6 +23,11 @@ class RunBackup extends Command
 {
     public function handle(): int
     {
+        // The scheduled run uses the server's default PHP (128 MB memory_limit); the database dump
+        // needs more as the database grows. Lift the limit for this batch job, mirroring the
+        // deploy-time invocation (php -d memory_limit=-1 artisan backup:run).
+        @ini_set('memory_limit', '-1');
+
         $directory = (string) config('backup.path');
         $keep = max(1, (int) config('backup.keep'));
         File::ensureDirectoryExists($directory);

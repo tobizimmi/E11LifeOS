@@ -3,6 +3,46 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.191.0] – 2026-12-10
+
+### Neu (Geführte Tagesroutine)
+- Neuer Bereich **Tagesroutine** (unter „Alltag", auch direkt von der Startseite): ein kurzer **geführter Flow** statt freier Navigation. **Morgens**: Tag im Blick → Überfälliges aufräumen → was heute zählt. **Abends**: Tagesbilanz → Offenes auf morgen → Gewohnheiten abhaken. Aufgaben lassen sich direkt erledigen oder auf morgen schieben; am Ende gibt's eine kleine Feier.
+
+## [1.190.0] – 2026-12-10
+
+### Neu (Startseite – verdichtetes „Heute"-Cockpit)
+- Die Startseite zeigt jetzt oben – **nur wenn relevant** – drei kompakte Karten: **🔴 Überfälliges** (mit „erledigt"/„morgen" direkt), **🧭 dein nächster kleiner Schritt** aus dem Odyssey-Plan und **💶 Budget diesen Monat** (knappe/überschrittene Budgets mit Balken). So siehst du das Wichtigste auf einen Blick, ohne durch Module zu klicken.
+
+## [1.189.0] – 2026-12-10
+
+### Verbessert (Schnell-Erfassung & kleine Freuden)
+- Die **Schnell-Erfassung** zeigt jetzt gut sichtbar als Chip, **was aus deinem Text wird** (Aufgabe, Ausgabe, Einkaufsliste, Termin …) – schon beim Tippen, bevor du speicherst.
+- Neuer **„+"-Knopf am Desktop** (unten rechts): öffnet die Erfassung von jeder Seite. Am Handy weiterhin in der unteren Leiste, am Desktop zusätzlich per **⌘K**.
+- Kleine **Feier** beim Abhaken einer Aufgabe und beim Erfassen (Konfetti + sanfte Haptik) – respektiert die Einstellung „Bewegung reduzieren".
+
+## [1.188.1] – 2026-12-10
+
+### Behoben (Tägliche Sicherung)
+- Die **geplante tägliche Datenbank-Sicherung** scheiterte zuletzt mit „Allowed memory size exhausted", weil der Scheduler mit knappem Speicher (128 MB) lief und die Datenbank gewachsen ist. Der Sicherungs-Befehl hebt das Speicherlimit jetzt selbst an (wie schon beim Deploy).
+
+## [1.188.0] – 2026-12-09
+
+### Neu (Odyssey-Plan – vom Plan zur Tat)
+- **Nächster kleiner Schritt:** Jeder Plan hat jetzt ein Feld für den nächsten kleinen Schritt, der sich mit einem Klick **als Aufgabe anlegen** lässt (automatisch fällig in 7 Tagen).
+- **Zeitstrahl im Kalender:** Jede Jahres-Zeile kann ein **Datum** bekommen – der Meilenstein erscheint dann im **Kalender** (unter „Leben & Vorsorge").
+- **KI-Hilfe:** Pro Plan **„Mit KI brainstormen"** (Entwurf für Überschrift, Beschreibung und die fünf Jahre) und **„Fragen vorschlagen"** – füllt nur leere Felder, du behältst die Kontrolle. (Nur wenn KI auf dem Server aktiv ist.)
+- **Verlauf & Snapshots:** Du kannst jederzeit einen **Snapshot** aller drei Pläne speichern; zusätzlich wird einmal im Jahr automatisch einer angelegt. Im Tab **„Verlauf"** siehst du, wie du früher gedacht hast.
+- **Export & Teilen:** Pläne als **PDF** exportieren und optional **schreibgeschützt mit einem Haushaltsmitglied teilen**.
+- **Reflexion & Übersicht:** Reflexions-Zeile („Wetterbericht") je Plan, Regler-Werte als Zahl in der Übersicht und ein Hinweis, welcher Plan aktuell am besten abschneidet.
+- **Mobile-App:** Der Odyssey-Plan ist jetzt auch über die App-Schnittstelle verfügbar.
+
+## [1.187.0] – 2026-12-09
+
+### Verbessert (Odyssey-Plan)
+- **Automatisches Speichern:** Eingaben werden jetzt beim Verlassen eines Feldes und beim Tab-Wechsel automatisch gesichert – **kein Datenverlust** mehr, wenn man zwischen den Plänen wechselt oder die Seite verlässt. „Zuletzt gespeichert" wird angezeigt.
+- **Plan leeren:** Jeder Plan lässt sich mit einer Rückfrage wieder vollständig zurücksetzen.
+- Interne Korrekturen: Pläne werden unabhängig vom aktuell gewählten Haushalt angezeigt, und das Löschen eines Haushalts entfernt die persönlichen Pläne nicht mehr.
+
 ## [1.186.0] – 2026-12-08
 
 ### Neu (Odyssey-Plan)

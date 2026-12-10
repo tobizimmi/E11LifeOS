@@ -16,6 +16,8 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
   Migrationen) und `app:install` (Migrationen) laufen daher mit `php -d memory_limit=-1`, sonst „Allowed memory size
   exhausted" (DB wächst). Backup-Fehler **stoppt** den Deploy bewusst (kein Migrieren ohne Backup) – dann ist neuer
   Code schon ausgerollt, aber Migrationen fehlen → Hotfix nötig. Laufzeit-PHP (pm2) = `/opt/plesk/php/8.4/bin/php`.
+  Der **geplante** `backup:run` (Scheduler, nicht Deploy) läuft ohne `-d`-Flag → `App\Console\Commands\RunBackup`
+  setzt deshalb selbst `ini_set('memory_limit', '-1')` (gleiche OOM-Falle beim DB-Dump).
 - Version: oberster Eintrag in `CHANGELOG.md` ist die aktuelle Version (gelesen von `app/Support/AppVersion.php`).
   Jede nutzersichtbare Änderung bekommt einen CHANGELOG-Eintrag (deutsch, Abschnitt „Neu/Verbessert/Behoben (…)").
 - Commit-Footer: `Co-Authored-By: Claude …` + `Claude-Session: …` (siehe Session-Reminder). Committer-E-Mail muss
@@ -45,6 +47,11 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
   Tabs!). Generische Collections sind **invariant** (`Collection<string,float>` ≠ `Collection<non-falsy-string,float>`)
   → im Zweifel `array<...>` statt `Collection` übergeben. `$model->relation` (z. B. `$connection->user`) ist oft
   `Model|null` → vor Nutzung `instanceof` prüfen.
+
+## UI-Feedback (Toast, Feier, Haptik)
+- Kurzbestätigung: `$this->dispatch('toast', message: …, action: [...])` (Layout rendert es, optional „Undo"-Button).
+- Kleine Erfolge feiern: `$this->dispatch('celebrate')` → `app.js` (`window.Livewire.on('celebrate')`) löst `window.E11Celebrate()` aus (Konfetti + `E11Haptic`), respektiert `prefers-reduced-motion`. Nur für echte Mini-Erfolge (Aufgabe erledigt, erfasst), nicht inflationär.
+- Globale Erfassung: Events `open-create` / `open-search` öffnen die `search-palette` (⌘K/Strg+K; Handy: untere Leiste „+"; Desktop: schwebender „+"-Button im Layout).
 
 ## Übersetzungen `lang/de.json`
 - **Insertion-Order, NICHT sortiert.** Neue Keys **anhängen** (nie das File neu sortieren/serialisieren – riesiger

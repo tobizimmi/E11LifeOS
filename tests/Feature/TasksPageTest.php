@@ -67,6 +67,7 @@ class TasksPageTest extends TestCase
     public function test_a_quick_entry_creates_a_task_with_date_priority_repetition_assignee_and_tags(): void
     {
         [$user, $household] = $this->memberWithHousehold();
+        $user->update(['name' => 'Tom Keller']); // deterministic: must not also start with "anna", or "@anna" is ambiguous
         $partner = $this->addMemberTo($household);
         $partner->update(['name' => 'Anna Schmidt']);
         $this->actingAs($user);

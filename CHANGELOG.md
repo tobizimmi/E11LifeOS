@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.192.1] – 2026-12-10
+
+### Sicherheit (Entwickler-Werkzeug aktualisiert)
+- Das Entwickler-Paket **Laravel Boost** (und die mitgelieferte `laravel/mcp`) auf aktuelle Versionen angehoben, um ein Advisory zu beheben. Betrifft nur die Entwicklungsumgebung, nicht die Live-App.
+
 ## [1.192.0] – 2026-12-10
 
 ### Verbessert (Startseite – Aufgaben direkt bedienbar)

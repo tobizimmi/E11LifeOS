@@ -54,6 +54,7 @@ class Navigation
             'kiosk' => ['everyday', __('Family screen'), 'squares-2x2', 'kiosk.index', ['kiosk.*']],
             'journal' => ['everyday', __('Routines & journal'), 'face-smile', 'journal.index', ['journal.*']],
             'focus' => ['everyday', __('Focus & time boxing'), 'viewfinder-circle', 'focus.index', ['focus.*']],
+            'routine' => ['everyday', __('Daily routine'), 'sparkles', 'routine.index', ['routine.*']],
             'bookmarks' => ['everyday', __('Bookmarks & read later'), 'bookmark', 'bookmarks.index', ['bookmarks.*']],
             'mail' => ['everyday', __('Mail'), 'envelope', 'mail.index', ['mail.*']],
             'shopping' => ['everyday', __('Shopping List'), 'shopping-cart', 'shopping-list.index', ['shopping-list.*']],

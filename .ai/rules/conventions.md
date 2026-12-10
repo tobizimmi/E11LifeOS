@@ -48,6 +48,11 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
   → im Zweifel `array<...>` statt `Collection` übergeben. `$model->relation` (z. B. `$connection->user`) ist oft
   `Model|null` → vor Nutzung `instanceof` prüfen.
 
+## UI-Feedback (Toast, Feier, Haptik)
+- Kurzbestätigung: `$this->dispatch('toast', message: …, action: [...])` (Layout rendert es, optional „Undo"-Button).
+- Kleine Erfolge feiern: `$this->dispatch('celebrate')` → `app.js` (`window.Livewire.on('celebrate')`) löst `window.E11Celebrate()` aus (Konfetti + `E11Haptic`), respektiert `prefers-reduced-motion`. Nur für echte Mini-Erfolge (Aufgabe erledigt, erfasst), nicht inflationär.
+- Globale Erfassung: Events `open-create` / `open-search` öffnen die `search-palette` (⌘K/Strg+K; Handy: untere Leiste „+"; Desktop: schwebender „+"-Button im Layout).
+
 ## Übersetzungen `lang/de.json`
 - **Insertion-Order, NICHT sortiert.** Neue Keys **anhängen** (nie das File neu sortieren/serialisieren – riesiger
   Diff). Sicher per kleinem Python-Skript mit `OrderedDict` und `json.dump(..., ensure_ascii=False, indent=4)` +

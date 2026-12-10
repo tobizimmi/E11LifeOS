@@ -133,6 +133,7 @@ new #[Layout('layouts.app')] class extends Component
         if ($todo->rescheduledTo) {
             $this->announceReschedule($todo);
         } elseif ($todo->done) {
+            $this->dispatch('celebrate');
             $this->dispatch('toast', message: __('Done: :title', ['title' => \Illuminate\Support\Str::limit($todo->title, 40)]), action: ['label' => __('Undo'), 'event' => 'dashboard-task-undo', 'params' => ['taskId' => $todo->id]]);
         }
     }

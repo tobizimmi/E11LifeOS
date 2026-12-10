@@ -7480,5 +7480,19 @@
     "Finish": "Fertig",
     "Open :title": ":title öffnen",
     "Add a task": "Aufgabe hinzufügen",
-    "Add a task … e.g. “Call back tomorrow !high”": "Aufgabe hinzufügen … z. B. „Morgen zurückrufen !hoch“"
+    "Add a task … e.g. “Call back tomorrow !high”": "Aufgabe hinzufügen … z. B. „Morgen zurückrufen !hoch“",
+    "For the phone": "Fürs Handy",
+    "For the computer": "Für den Computer",
+    "Your dashboards": "Deine Dashboards",
+    "Save several – e.g. one for the phone and one for the computer, or private and work. A device-specific one is shown automatically on that device.": "Speichere mehrere – z. B. eins fürs Handy und eins für den Computer, oder privat und beruflich. Ein geräte-spezifisches wird auf dem jeweiligen Gerät automatisch angezeigt.",
+    "Editing": "In Bearbeitung",
+    "Dashboard name": "Dashboard-Name",
+    "Show on": "Anzeigen auf",
+    "Any device": "Jedes Gerät",
+    "Computer": "Computer",
+    "Delete dashboard :name": "Dashboard :name löschen",
+    "New dashboard (e.g. “Work”, “Mobile”)": "Neues Dashboard (z. B. „Arbeit“, „Mobil“)",
+    "Cards on “:name” – choose which you see and in which order.": "Karten auf „:name“ – wähle, welche du siehst und in welcher Reihenfolge.",
+    "Reset cards to default": "Karten auf Standard zurücksetzen",
+    "My dashboard": "Mein Dashboard"
 }

@@ -134,6 +134,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('drives/google/connect', [GoogleDriveController::class, 'connect'])->middleware('throttle:10,1')->name('drives.google.connect');
     Volt::route('work', 'work.index')->name('work.index');
     Volt::route('journal', 'journal.index')->name('journal.index');
+    Volt::route('routine', 'routine.index')->name('routine.index');
     Route::get('journal/{entry}/photos/{index}', JournalPhotoController::class)->whereNumber(['entry', 'index'])->name('journal.photo');
     Volt::route('career', 'career.index')->name('career.index');
     Route::get('career/cv', CareerCvController::class)->middleware('throttle:20,1')->name('career.cv');

@@ -360,7 +360,10 @@ new #[Layout('layouts.app')] class extends Component
                         @php($sourceIcons = ['tasks' => '✅', 'dates' => '📌', 'meals' => '🍳', 'real_estate' => '🏠', 'business' => '💼', 'portfolio' => '📈', 'life' => '🗂️', 'external' => '🗓️'])
                         <div class="flex flex-wrap items-baseline justify-between gap-2">
                             <h3 id="today-heading" class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $today['mode'] === 'morning' ? '🌅' : ($today['mode'] === 'day' ? '☀️' : '🌙') }} {{ $today['title'] }}</h3>
-                            <a href="{{ route('calendar.index') }}" wire:navigate class="text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Calendar') }} →</a>
+                            <span class="flex items-center gap-3">
+                                <a href="{{ route('routine.index') }}" wire:navigate class="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">{{ $today['mode'] === 'evening' ? '🌙 '.__('Evening routine') : '☀️ '.__('Morning routine') }} →</a>
+                                <a href="{{ route('calendar.index') }}" wire:navigate class="text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Calendar') }} →</a>
+                            </span>
                         </div>
                         <div class="mt-2 flex flex-wrap gap-2 text-xs">
                             @if ($today['next'])

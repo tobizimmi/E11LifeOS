@@ -22,7 +22,7 @@ So findet man ein Modul schnell: `resources/views/livewire/<modul>/` + `grep -ri
 ## Weitere Module (Support-Ordner ↔ Livewire-Ordner)
 | Bereich | Support | Livewire-Views |
 |---|---|---|
-| Aufgaben/Fokus/Heute | `TaskInput`, `TaskLists`, `TaskPages`, `TodayView`, `DeadlineTasks` (Life) | `tasks`, `focus`, `review` |
+| Aufgaben/Fokus/Heute | `TaskInput`, `TaskLists`, `TaskPages`, `TodayView`, `DeadlineTasks` (Life) | `tasks`, `focus`, `review`, `routine` (geführte Morgen-/Abend-Routine; nutzt `TodayView`, `HabitTracker`, Task-Due-Property) |
 | Notizen/Wiki/Seiten | `PageTree`, `PageTemplates`, `PageRevisions`, `PageMover`, `NoteMarkdown`, `Mentions` | `notes`, `pages`, `spaces` |
 | Sammlungen/DB | `Collections/*`, `CollectionTemplates`, `CollectionReport`, `InsertableLists` | `collections` |
 | Einkauf/Vorrat/Rezepte | `Shopping/*`, `ShoppingLists`, `Pantry`, `Recipe*`, `MealPlan*`, `IngredientUnits` | `shopping-list`, `pantry`, `recipes` |

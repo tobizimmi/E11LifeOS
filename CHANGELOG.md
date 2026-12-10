@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.191.0] – 2026-12-10
+
+### Neu (Geführte Tagesroutine)
+- Neuer Bereich **Tagesroutine** (unter „Alltag", auch direkt von der Startseite): ein kurzer **geführter Flow** statt freier Navigation. **Morgens**: Tag im Blick → Überfälliges aufräumen → was heute zählt. **Abends**: Tagesbilanz → Offenes auf morgen → Gewohnheiten abhaken. Aufgaben lassen sich direkt erledigen oder auf morgen schieben; am Ende gibt's eine kleine Feier.
+
 ## [1.190.0] – 2026-12-10
 
 ### Neu (Startseite – verdichtetes „Heute"-Cockpit)

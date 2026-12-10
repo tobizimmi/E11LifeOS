@@ -86,6 +86,18 @@
                     {{-- Optional action, e.g. "Undo": dispatches a Livewire event ($this->dispatch('toast', message: ..., action: ['label' => ..., 'event' => ..., 'params' => [...]])) --}}
                     <button type="button" x-show="action" x-text="action?.label" x-on:click="Livewire.dispatch(action.event, action.params ?? {}); visible = false" class="font-semibold text-indigo-300 dark:text-indigo-700 hover:underline"></button>
                 </div>
+
+                {{-- Desktop: a quick-create button always in reach (phones have "+" in the tab bar). Opens the same capture palette as ⌘K. --}}
+                <button
+                    type="button"
+                    x-data
+                    x-on:click="$dispatch('open-create')"
+                    class="hidden lg:flex fixed bottom-6 right-6 z-40 h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg transition hover:bg-indigo-500 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2"
+                    aria-label="{{ __('Create') }}"
+                    title="{{ __('Create') }} (⌘K)"
+                >
+                    <x-icon name="plus" class="h-6 w-6" stroke-width="2" />
+                </button>
             </div>
 
             {{-- Tab bar on phones: the most used places and "create" in thumb reach --}}

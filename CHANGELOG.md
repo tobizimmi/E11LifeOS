@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.189.0] – 2026-12-10
+
+### Verbessert (Schnell-Erfassung & kleine Freuden)
+- Die **Schnell-Erfassung** zeigt jetzt gut sichtbar als Chip, **was aus deinem Text wird** (Aufgabe, Ausgabe, Einkaufsliste, Termin …) – schon beim Tippen, bevor du speicherst.
+- Neuer **„+"-Knopf am Desktop** (unten rechts): öffnet die Erfassung von jeder Seite. Am Handy weiterhin in der unteren Leiste, am Desktop zusätzlich per **⌘K**.
+- Kleine **Feier** beim Abhaken einer Aufgabe und beim Erfassen (Konfetti + sanfte Haptik) – respektiert die Einstellung „Bewegung reduzieren".
+
 ## [1.188.1] – 2026-12-10
 
 ### Behoben (Tägliche Sicherung)

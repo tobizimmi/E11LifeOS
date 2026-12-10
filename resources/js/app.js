@@ -1082,6 +1082,9 @@ document.addEventListener('livewire:init', () => {
             handleExpiredSession(payload);
         });
     });
+
+    // Any component can celebrate a small win with $this->dispatch('celebrate').
+    window.Livewire.on('celebrate', () => window.E11Celebrate?.());
 });
 
 /*
@@ -1455,6 +1458,81 @@ window.E11Haptic = (duration = 8) => {
     } catch {
         // Not allowed here – feedback stays visual.
     }
+};
+
+/**
+ * A brief, cheerful confetti burst for small wins (completing a task, capturing something). Gives a
+ * haptic tap too. Honours prefers-reduced-motion: then only the haptic fires, no animation. No
+ * dependency – a tiny canvas that removes itself after ~1 second.
+ */
+window.E11Celebrate = (options = {}) => {
+    try {
+        window.E11Haptic?.(12);
+    } catch {
+        // haptic is best-effort
+    }
+
+    if (typeof document === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        return;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
+    Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '60' });
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    const colors = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#38bdf8'];
+    const originX = (options.x ?? 0.5) * width;
+    const originY = (options.y ?? 0.42) * height;
+    const particles = Array.from({ length: 70 }, () => {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 4 + Math.random() * 6;
+        return {
+            x: originX,
+            y: originY,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 4,
+            size: 5 + Math.random() * 5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rot: Math.random() * Math.PI,
+            vr: (Math.random() - 0.5) * 0.3,
+            life: 1,
+        };
+    });
+
+    const start = performance.now();
+    const duration = 1100;
+    const tick = (now) => {
+        const elapsed = now - start;
+        ctx.clearRect(0, 0, width, height);
+        particles.forEach((p) => {
+            p.vy += 0.25;
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rot += p.vr;
+            p.life = Math.max(0, 1 - elapsed / duration);
+            ctx.save();
+            ctx.globalAlpha = p.life;
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            ctx.restore();
+        });
+        if (elapsed < duration) {
+            requestAnimationFrame(tick);
+        } else {
+            canvas.remove();
+        }
+    };
+    requestAnimationFrame(tick);
 };
 
 /**

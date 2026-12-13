@@ -7495,5 +7495,19 @@
     "Cards on “:name” – choose which you see and in which order.": "Karten auf „:name“ – wähle, welche du siehst und in welcher Reihenfolge.",
     "Reset cards to default": "Karten auf Standard zurücksetzen",
     "My dashboard": "Mein Dashboard",
-    "This task no longer exists.": "Diese Aufgabe gibt es nicht mehr."
+    "This task no longer exists.": "Diese Aufgabe gibt es nicht mehr.",
+    "Quantities (e.g. T-shirts) are scaled to the :days days of this trip.": "Mengen (z. B. T-Shirts) werden auf die :days Reisetage angepasst.",
+    "Edit packing templates": "Packlisten-Vorlagen bearbeiten",
+    "Packed of :item": "Gepackt von :item",
+    "One fewer": "Eins weniger",
+    "Packing templates": "Packlisten-Vorlagen",
+    "Reusable packing lists. A \"per 7 days\" quantity is scaled to the length of a trip (rounded up) when you add the template.": "Wiederverwendbare Packlisten. Eine Menge „pro 7 Tage“ wird beim Hinzufügen auf die Reiselänge angepasst (immer aufgerundet).",
+    "Your packing templates": "Deine Packlisten-Vorlagen",
+    "New template": "Neue Vorlage",
+    "No packing templates yet. Create one here, or save a trip's packing list as a template.": "Noch keine Packlisten-Vorlagen. Lege hier eine an oder speichere die Packliste einer Reise als Vorlage.",
+    "Delete the template :name?": "Vorlage :name löschen?",
+    "Qty = per 7 days · tick \"scales\" so it grows with the trip": "Anz. = pro 7 Tage · „skaliert“ ankreuzen, damit es mit der Reise wächst",
+    "scales": "skaliert",
+    "Packing template saved.": "Packlisten-Vorlage gespeichert.",
+    "Packing template deleted.": "Packlisten-Vorlage gelöscht."
 }

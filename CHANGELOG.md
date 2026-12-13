@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.195.3] – 2026-12-13
+
+### Verbessert
+- Wird eine **Packlisten-Vorlage als Aufgabe/Checkliste** (oder als Checklisten-Seite) eingefügt, steht jetzt die **Anzahl** am Teil (z. B. „T-Shirts × 4"). Aufgaben haben keine Reiselänge, daher wird die in der Vorlage hinterlegte 7-Tage-Zahl verwendet; eine Menge von 1 bleibt ohne Zusatz.
+
 ## [1.195.2] – 2026-12-13
 
 ### Verbessert

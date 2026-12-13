@@ -332,7 +332,7 @@ new #[Layout('layouts.app')] class extends Component
     private function checklistTemplates(): array
     {
         $own = ChecklistTemplate::query()->visibleTo($this->currentUser(), (int) $this->householdId)->orderBy('name')->get()
-            ->mapWithKeys(fn (ChecklistTemplate $template) => ['own-'.$template->id => ['name' => $template->name, 'icon' => $template->icon ?: '📋', 'anchor' => __('Due'), 'default_offset' => 0, 'tasks' => $template->tasks, 'own' => true]])
+            ->mapWithKeys(fn (ChecklistTemplate $template) => ['own-'.$template->id => ['name' => $template->name, 'icon' => $template->icon ?: '📋', 'anchor' => __('Due'), 'default_offset' => 0, 'tasks' => $template->taskPlan(), 'own' => true]])
             ->all();
 
         return array_map(fn (array $template) => $template + ['own' => false], ChecklistTemplates::builtIn()) + $own;

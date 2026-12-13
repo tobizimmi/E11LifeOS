@@ -105,7 +105,7 @@ class InsertableLists
         return match ($kind) {
             'packing' => isset(TripPlanner::templates()[$id]) ? self::byCategory(TripPlanner::templates()[$id]['items']) : null,
             'checklist' => isset(ChecklistTemplates::builtIn()[$id]) ? self::byTask(ChecklistTemplates::builtIn()[$id]['tasks']) : null,
-            'template' => ($template = ChecklistTemplate::query()->visibleTo($user, $householdId)->find((int) $id)) ? ($template->packing ? self::byCategory($template->items()) : self::byTask($template->tasks)) : null,
+            'template' => ($template = ChecklistTemplate::query()->visibleTo($user, $householdId)->find((int) $id)) ? ($template->packing ? self::byCategory($template->packingPlan()) : self::byTask($template->taskPlan())) : null,
             'shopping' => ($list = ShoppingList::where('household_id', $householdId)->find((int) $id))
                 ? ['' => $list->entries()->where('checked', false)->orderBy('position')->get()->map(fn ($entry) => trim($entry->quantity.' '.$entry->label))->all()]
                 : null,
@@ -168,7 +168,7 @@ class InsertableLists
     }
 
     /**
-     * @param  list<array{0: string, 1: string}>  $items
+     * @param  list<array{0: string, 1: string, 2?: int, 3?: bool}>  $items
      * @return array<string, list<string>>
      */
     private static function byCategory(array $items): array
@@ -178,7 +178,7 @@ class InsertableLists
 
         foreach ($items as $item) {
             $category = $categories[$item[1]] ?? $categories['other'];
-            $sections[$category['icon'].' '.$category['label']][] = (string) $item[0];
+            $sections[$category['icon'].' '.$category['label']][] = ChecklistTemplate::labelWithQuantity((string) $item[0], (int) ($item[2] ?? 1));
         }
 
         // In the order of the categories.

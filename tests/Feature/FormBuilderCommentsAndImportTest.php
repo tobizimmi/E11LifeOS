@@ -148,7 +148,8 @@ class FormBuilderCommentsAndImportTest extends TestCase
 
         [$stranger] = $this->memberWithHousehold();
         $this->actingAs($stranger);
-        Volt::test('entries.activity', ['itemId' => $entry->id])->assertNotFound();
+        // A member who may not see the entry gets an empty panel (no comments), not a 404 page.
+        Volt::test('entries.activity', ['itemId' => $entry->id])->assertOk()->assertViewHas('commentCount', 0)->assertDontSee('Ich übernehme die Garage.');
     }
 
     public function test_a_csv_file_is_imported_with_column_mapping(): void

@@ -463,7 +463,20 @@ new #[Layout('layouts.app')] class extends Component
 
     public function openTask(int $taskId): void
     {
-        $this->openTaskId = (string) $this->findTask($taskId)->id;
+        $task = Item::query()
+            ->forHousehold((int) $this->householdId)
+            ->visibleTo($this->currentUser())
+            ->where('collection_id', $this->collection()->id)
+            ->find($taskId);
+
+        if (! $task) {
+            $this->reset('openTaskId');
+            $this->dispatch('toast', message: __('This task no longer exists.'));
+
+            return;
+        }
+
+        $this->openTaskId = (string) $task->id;
         $this->tagSuggestions = [];
     }
 
@@ -741,7 +754,11 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteTask(int $taskId): void
     {
-        $this->findTask($taskId)->delete();
+        Item::query()
+            ->forHousehold((int) $this->householdId)
+            ->visibleTo($this->currentUser())
+            ->where('collection_id', $this->collection()->id)
+            ->find($taskId)?->delete();
 
         if ((int) $this->openTaskId === $taskId) {
             $this->closeTask();

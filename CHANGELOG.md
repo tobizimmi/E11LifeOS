@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.194.1] – 2026-12-13
+
+### Behoben
+- Beim Öffnen einer bereits **gelöschten** (oder nicht mehr sichtbaren) Aufgabe – etwa über einen veralteten Link auf der Startseite – erschien eine **404-Seite**. Jetzt kommt stattdessen ein kurzer Hinweis und du bleibst, wo du bist. Auch mehrfaches Löschen derselben Aufgabe löst keinen Fehler mehr aus.
+
 ## [1.194.0] – 2026-12-10
 
 ### Verbessert

@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.195.1] – 2026-12-13
+
+### Sicherheit
+- Entwicklungs-Pakete `laravel/pint` und `masterminds/html5` aktualisiert, um neue Sicherheits-Advisories zu schließen (kein Einfluss auf Funktionen).
+
 ## [1.195.0] – 2026-12-13
 
 ### Neu (Packlisten mit Mengen)

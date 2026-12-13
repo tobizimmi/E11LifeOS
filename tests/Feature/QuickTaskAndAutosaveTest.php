@@ -73,6 +73,19 @@ class QuickTaskAndAutosaveTest extends TestCase
         $component->call('openTask', $task->id)->assertOk()->assertSet('openTaskId', '')->assertDispatched('toast');
     }
 
+    public function test_the_activity_panel_renders_empty_for_a_deleted_entry_instead_of_404(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $tasks = Collection::tasksFor($household->id);
+        $task = Item::factory()->todo()->create(['household_id' => $household->id, 'collection_id' => $tasks->id, 'title' => 'Weg', 'created_by' => $user->id]);
+
+        $this->actingAs($user);
+        // The entry is deleted while its detail panel (with this activity child) is still on screen.
+        $task->delete();
+
+        Volt::test('entries.activity', ['itemId' => $task->id])->assertOk()->assertViewHas('commentCount', 0);
+    }
+
     public function test_an_inbox_entry_opens_in_place_and_can_be_sorted(): void
     {
         [$user, $household] = $this->memberWithHousehold();

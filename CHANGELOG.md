@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.195.4] – 2026-12-13
+
+### Behoben
+- Weitere Ursache der **404-Seite beim Löschen einer Aufgabe**: Das Kommentar-/Aktivitäts-Panel im geöffneten Aufgaben-Detail konnte nach dem Löschen noch einmal rendern und warf dann einen 404. Es zeigt jetzt eine leere Aktivität statt der Fehlerseite.
+
 ## [1.195.3] – 2026-12-13
 
 ### Verbessert

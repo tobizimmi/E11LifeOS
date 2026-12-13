@@ -140,8 +140,8 @@ class TripPlanner
         $added = 0;
 
         foreach ($items as $item) {
-            $label = mb_substr(trim((string) ($item[0] ?? '')), 0, 150);
-            $category = (string) ($item[1] ?? 'other');
+            $label = mb_substr(trim((string) $item[0]), 0, 150);
+            $category = (string) $item[1];
 
             if ($label === '' || in_array(mb_strtolower($label).'|'.mb_strtolower((string) $person), $existing, true)) {
                 continue;

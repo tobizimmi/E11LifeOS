@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.195.2] – 2026-12-13
+
+### Verbessert
+- Die **Packlisten-Vorlagen** sind jetzt direkt über die **Reisen-Übersicht** erreichbar (Link oben rechts), nicht mehr nur aus einer geöffneten Reise. So kannst du Vorlagen auch anlegen/bearbeiten, bevor du eine Reise hast. (Die eigentliche Packliste bleibt innerhalb einer Reise unter „Organisieren → Packliste".)
+
 ## [1.195.1] – 2026-12-13
 
 ### Sicherheit

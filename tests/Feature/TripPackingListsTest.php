@@ -125,6 +125,29 @@ class TripPackingListsTest extends TestCase
         $this->assertFalse($item->packed);
     }
 
+    public function test_packing_quantities_appear_in_tasks_and_pages(): void
+    {
+        [$anna, $household] = $this->memberWithHousehold();
+        $template = ChecklistTemplate::create([
+            'household_id' => $household->id,
+            'created_by' => $anna->id,
+            'name' => 'Sommer',
+            'icon' => '🧳',
+            'visibility' => Item::VISIBILITY_SHARED,
+            'tasks' => [['title' => 'Sommer', 'offset' => -1, 'subtasks' => ['Shirt', 'Passport']]],
+            'packing' => [['Shirt', 'clothes', 4, true], ['Passport', 'documents', 1, false]],
+        ]);
+
+        // The count is shown when more than one is needed; a single item stays plain.
+        $this->assertSame(['Shirt × 4', 'Passport'], $template->taskPlan()[0]['subtasks']);
+        $this->assertSame("- [ ] Shirt × 4\n- [ ] Passport", $template->toMarkdown());
+
+        $this->actingAs($anna);
+        Volt::test('tasks.index')->call('openTemplates')->call('chooseTemplate', 'own-'.$template->id)->call('applyTemplate');
+        $task = Item::where('type', Item::TYPE_TODO)->where('title', 'Sommer')->sole();
+        $this->assertSame(['Shirt × 4', 'Passport'], array_column($task->subtasks(), 'text'));
+    }
+
     public function test_the_packing_template_editor_creates_a_scaling_template(): void
     {
         [$anna, $household] = $this->memberWithHousehold();

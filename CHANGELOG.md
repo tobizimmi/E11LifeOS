@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.195.0] – 2026-12-13
+
+### Neu (Packlisten mit Mengen)
+- Packlisten-Teile haben jetzt eine **Menge mit Pack-Zähler** (z. B. „2/8 gepackt"). Ein Teil mit Menge 1 bleibt ein einfaches Häkchen.
+- Beim Hinzufügen einer Vorlage wird die Menge **automatisch an die Reiselänge angepasst** – Basis ist eine Angabe **pro 7 Tage**, und es wird **immer aufgerundet** (z. B. 4 T-Shirts/7 Tage → bei 10 Tagen 6). Die eingebauten Vorlagen haben dafür sinnvolle Werte bekommen (Kleidung skaliert, Dokumente/Technik bleiben fest).
+- Beim manuellen Hinzufügen kannst du direkt eine **Anzahl** angeben.
+- Neuer **Editor für eigene Packlisten-Vorlagen** (Reisen → Packliste → „Packlisten-Vorlagen bearbeiten"): Teile, Kategorie und die 7-Tage-Menge festlegen und je Teil „skaliert" an-/ausschalten.
+
 ## [1.194.1] – 2026-12-13
 
 ### Behoben

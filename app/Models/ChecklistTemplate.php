@@ -76,6 +76,24 @@ class ChecklistTemplate extends Model
     }
 
     /**
+     * Packing items with their per-7-days quantity and whether they scale with the trip length.
+     * Falls back to a fixed quantity of one for templates saved before quantities existed.
+     *
+     * @return list<array{0: string, 1: string, 2: int, 3: bool}>
+     */
+    public function packingPlan(): array
+    {
+        if (! $this->packing) {
+            return array_map(fn (array $item) => [$item[0], $item[1], 1, false], $this->items());
+        }
+
+        return array_values(array_map(
+            fn (array $item) => [(string) $item[0], (string) $item[1], max(1, (int) ($item[2] ?? 1)), (bool) ($item[3] ?? false)],
+            array_filter($this->packing, fn ($item) => is_array($item) && isset($item[0], $item[1])),
+        ));
+    }
+
+    /**
      * The template as a Markdown checklist for a page (one heading per task).
      */
     public function toMarkdown(): string

@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\ChecklistTemplate;
 use App\Models\Item;
 use App\Models\Trip;
+use App\Support\Life\TripPlanner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
@@ -57,7 +59,7 @@ class TripPackingListsTest extends TestCase
 
         $template = ChecklistTemplate::sole();
         $this->assertTrue($template->isPrivate());
-        $this->assertSame([['Stirnlampe', 'electronics'], ['Isomatte', 'other']], $template->packing);
+        $this->assertSame([['Stirnlampe', 'electronics', 1, false], ['Isomatte', 'other', 1, false]], $template->packing);
 
         Volt::test('trips.show', ['trip' => $other->id])->set('tab', 'packing')->assertSee('Zeltwochenende')
             ->set('template', 'own-'.$template->id)->call('applyTemplate');
@@ -75,5 +77,77 @@ class TripPackingListsTest extends TestCase
         Volt::test('trips.show', ['trip' => $trip->id])->set('tab', 'packing')->assertDontSee('Zeltwochenende')
             ->set('template', 'own-'.$template->id)->call('applyTemplate')->assertNotFound();
         Volt::test('pages.index')->call('createFromTemplate', 'checklist:'.$template->id)->assertNotFound();
+    }
+
+    public function test_quantities_scale_to_the_trip_length_and_round_up(): void
+    {
+        $this->assertSame(10, TripPlanner::scaledQuantity(7, true, 10));
+        $this->assertSame(6, TripPlanner::scaledQuantity(4, true, 10));   // ceil(40/7) = 6
+        $this->assertSame(2, TripPlanner::scaledQuantity(1, true, 10));   // ceil(10/7) = 2
+        $this->assertSame(1, TripPlanner::scaledQuantity(1, false, 10));  // fixed, never scales
+        $this->assertSame(5, TripPlanner::scaledQuantity(5, true, 7));    // a 7-day trip keeps the base
+
+        [$anna, $household] = $this->memberWithHousehold();
+        // Ten days (arrival + nine nights).
+        $trip = Trip::factory()->create(['household_id' => $household->id, 'created_by' => $anna->id, 'starts_on' => Carbon::parse('2026-07-01'), 'ends_on' => Carbon::parse('2026-07-10')]);
+
+        TripPlanner::addItems($trip, [['Shirt', 'clothes', 4, true], ['Passport', 'documents', 1, false]]);
+
+        $this->assertSame(6, $trip->packingItems()->where('label', 'Shirt')->sole()->quantity);
+        $this->assertSame(1, $trip->packingItems()->where('label', 'Passport')->sole()->quantity);
+    }
+
+    public function test_a_multi_quantity_item_is_packed_with_the_counter(): void
+    {
+        [$anna, $household] = $this->memberWithHousehold();
+        $trip = Trip::factory()->create(['household_id' => $household->id, 'created_by' => $anna->id]);
+        $item = $trip->packingItems()->create(['label' => 'Socks', 'category' => 'clothes', 'quantity' => 3, 'position' => 1]);
+
+        $this->actingAs($anna);
+        $component = Volt::test('trips.show', ['trip' => $trip->id])->set('tab', 'packing');
+
+        $component->call('adjustPacked', $item->id, 1)->call('adjustPacked', $item->id, 1);
+        $this->assertSame(2, $item->fresh()->packed_count);
+        $this->assertFalse($item->fresh()->packed);
+
+        $component->call('adjustPacked', $item->id, 1);
+        $item->refresh();
+        $this->assertSame(3, $item->packed_count);
+        $this->assertTrue($item->packed);
+
+        // Never below zero or above the quantity.
+        $component->call('adjustPacked', $item->id, 1);
+        $this->assertSame(3, $item->fresh()->packed_count);
+
+        $component->call('unpackAll');
+        $item->refresh();
+        $this->assertSame(0, $item->packed_count);
+        $this->assertFalse($item->packed);
+    }
+
+    public function test_the_packing_template_editor_creates_a_scaling_template(): void
+    {
+        [$anna, $household] = $this->memberWithHousehold();
+        $trip = Trip::factory()->create(['household_id' => $household->id, 'created_by' => $anna->id, 'starts_on' => Carbon::parse('2026-07-01'), 'ends_on' => Carbon::parse('2026-07-10')]);
+
+        $this->actingAs($anna);
+        Volt::test('trips.packing-templates')
+            ->call('startCreating')
+            ->set('form.name', 'Sommer')
+            ->set('form.items', [
+                ['label' => 'Shirt', 'category' => 'clothes', 'per7' => 7, 'scale' => true],
+                ['label' => 'Charger', 'category' => 'electronics', 'per7' => 1, 'scale' => false],
+            ])
+            ->call('save')->assertHasNoErrors();
+
+        $template = ChecklistTemplate::where('name', 'Sommer')->sole();
+        $this->assertSame([['Shirt', 'clothes', 7, true], ['Charger', 'electronics', 1, false]], $template->packing);
+
+        // Applied to a ten-day trip the scaling item grows, the fixed one does not.
+        Volt::test('trips.show', ['trip' => $trip->id])->set('tab', 'packing')
+            ->set('template', 'own-'.$template->id)->call('applyTemplate');
+
+        $this->assertSame(10, $trip->packingItems()->where('label', 'Shirt')->sole()->quantity);
+        $this->assertSame(1, $trip->packingItems()->where('label', 'Charger')->sole()->quantity);
     }
 }

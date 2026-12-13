@@ -37,7 +37,7 @@ So findet man ein Modul schnell: `resources/views/livewire/<modul>/` + `grep -ri
 | Vermögen/Netto/Cashflow | `wealth-plan`, `net-worth`, `cashflow`, `splits` (Modelle + Finance/Portfolio) | `wealth-plan`, `net-worth` |
 | Smart Home / Wetter / VPN | `SmartHome/*`, `ConnectionWatch`, `Weather`, `Vpn` | `smart-home`, `house` |
 | Lesezeichen/Links | `Bookmark*`, `PageBookmarks`, `Links`, `LinkPreview`, `ExternalLinks` | `bookmarks`, `links-panel` |
-| Reisen | `Life/TripItinerary`, `GroupTrip` | `trips` |
+| Reisen | `Life/TripItinerary`, `Life/TripPlanner` (Packlisten-Vorlagen, Mengen pro Teil skalieren mit Reiselänge = ceil(per7·Tage/7); `scaledQuantity`/`tripDays`), `GroupTrip`; Models `Trip`, `TripPackingItem` (`quantity`/`packed_count`), `ChecklistTemplate` (`packing` = [label, category, per7, scale]; Editor-View `trips.packing-templates`) | `trips` |
 | Helpdesk/Admin/Betrieb | `Helpdesk/*`, `Admin/*`, `Operations/*`, `Onboarding`, `ActivityLog` | `admin`, `support`, `provision`, `emergency` |
 | Scan/Barcode/QR | `Barcode`, `QrCode`, `CardCode`, `ProductLookup`, `SmartCapture`, `QuickCapture` | `scan`, `quick-capture` |
 | Journal/Zitate/Gewohnheiten | `Life/HabitTracker`, `MorningBriefing`, `WeeklyDigest` | `journal`, `quotes` |

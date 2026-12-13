@@ -138,7 +138,8 @@ class TasksPageTest extends TestCase
             ->assertSee('Längst erledigt');
 
         $secret = Item::where('title', 'Geheim vom Partner')->sole();
-        Volt::test('tasks.index')->call('openTask', $secret->id)->assertNotFound();
+        // A task the member may not see does not open (and no longer 404s the whole page).
+        Volt::test('tasks.index')->call('openTask', $secret->id)->assertOk()->assertSet('openTaskId', '')->assertDispatched('toast');
     }
 
     public function test_completing_a_task_can_be_undone(): void

@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.196.1] – 2026-12-14
+
+### Sicherheit
+- `livewire/livewire` auf 3.8.14 aktualisiert (schließt GHSA-vw9g-2c4c-g767; kein Einfluss auf Funktionen).
+
 ## [1.196.0] – 2026-12-14
 
 ### Neu & Verbessert (Checklisten-Editor)

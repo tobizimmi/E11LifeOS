@@ -7509,5 +7509,15 @@
     "Qty = per 7 days · tick \"scales\" so it grows with the trip": "Anz. = pro 7 Tage · „skaliert“ ankreuzen, damit es mit der Reise wächst",
     "scales": "skaliert",
     "Packing template saved.": "Packlisten-Vorlage gespeichert.",
-    "Packing template deleted.": "Packlisten-Vorlage gelöscht."
+    "Packing template deleted.": "Packlisten-Vorlage gelöscht.",
+    "Reusable checklists. Pick a simple list to tick off, or a packing list with a count per item (a \"per 7 days\" count scales with the trip length, rounded up).": "Wiederverwendbare Checklisten. Wähle eine einfache Liste zum Abhaken oder eine Packliste mit Anzahl je Teil (eine Zahl „pro 7 Tage“ skaliert mit der Reiselänge, aufgerundet).",
+    "Your checklist templates": "Deine Checklisten-Vorlagen",
+    "Simple checklist": "Einfache Checkliste",
+    "Packing list with quantities": "Packliste mit Mengen",
+    "With quantities": "Mit Mengen",
+    "Simple": "Einfach",
+    "No checklist templates yet. Create one here, or save a trip's packing list as a template.": "Noch keine Checklisten-Vorlagen. Lege hier eine an oder speichere die Packliste einer Reise als Vorlage.",
+    "Checklist template saved.": "Checklisten-Vorlage gespeichert.",
+    "Checklist template deleted.": "Checklisten-Vorlage gelöscht.",
+    "Create & edit checklist templates": "Checklisten-Vorlagen erstellen & bearbeiten"
 }

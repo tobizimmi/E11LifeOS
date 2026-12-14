@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.198.0] – 2026-12-14
+
+### Verbessert (Mail-Ansicht)
+- **Liste**: Absender-**Avatar** (Initialen), ungelesene fett markiert, mit Betreff und einer **Vorschauzeile**; Datum, Stern und 📎 kompakt rechts.
+- **Lese-Ansicht**: aufgeräumter Kopf mit Avatar, Absendername und E-Mail-Adresse; bessere Lesbarkeit des Mailtexts.
+- **Aktionen kompakter**: Antworten/Archivieren/Löschen bleiben sichtbar; seltener genutzte Aktionen (Stern, gelesen/ungelesen, Weiterleiten) liegen jetzt in einem **„⋯ Mehr"-Menü**.
+- **Anhänge** als **Karten** mit Typ-Symbol, Dateigröße und Aktionen (Herunterladen, → Paperless).
+
 ## [1.197.0] – 2026-12-14
 
 ### Verbessert (Mail)

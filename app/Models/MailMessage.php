@@ -76,6 +76,35 @@ class MailMessage extends Model
     }
 
     /**
+     * One or two letters for the sender avatar.
+     */
+    public function senderInitials(): string
+    {
+        $label = trim($this->fromLabel());
+        $parts = preg_split('/[\s@._-]+/u', $label) ?: [];
+        $parts = array_values(array_filter($parts, fn (string $part) => $part !== ''));
+
+        if ($parts === []) {
+            return '?';
+        }
+
+        $first = mb_strtoupper(mb_substr($parts[0], 0, 1));
+        $second = count($parts) > 1 ? mb_strtoupper(mb_substr($parts[count($parts) - 1], 0, 1)) : '';
+
+        return $first.$second;
+    }
+
+    /**
+     * A short one-line preview of the mail body for the list.
+     */
+    public function preview(int $limit = 120): string
+    {
+        $text = trim((string) preg_replace('/\s+/u', ' ', (string) $this->body_text));
+
+        return \Illuminate\Support\Str::limit($text, $limit);
+    }
+
+    /**
      * The member's own messages (through the account they belong to).
      *
      * @param  Builder<MailMessage>  $query

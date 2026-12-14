@@ -1583,6 +1583,7 @@ new #[Layout('layouts.app')] class extends Component
                     @endforeach
                 </ul>
                 <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ __('Your own templates: open a task with sub-items and choose “Save as checklist template”.') }}</p>
+                <a href="{{ route('trips.packing-templates') }}" wire:navigate class="mt-1 inline-block text-xs text-indigo-600 hover:underline dark:text-indigo-400">✏️ {{ __('Create & edit checklist templates') }}</a>
             @else
                 <form wire:submit="applyTemplate" id="checklist-form" class="space-y-4">
                     <p class="font-medium text-gray-900 dark:text-gray-100">{{ $chosen['icon'] }} {{ $chosen['name'] }}</p>

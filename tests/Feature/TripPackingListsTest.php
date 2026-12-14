@@ -155,11 +155,11 @@ class TripPackingListsTest extends TestCase
 
         $this->actingAs($anna);
         Volt::test('trips.packing-templates')
-            ->call('startCreating')
+            ->call('startCreating', 'quantity')
             ->set('form.name', 'Sommer')
             ->set('form.items', [
-                ['label' => 'Shirt', 'category' => 'clothes', 'per7' => 7, 'scale' => true],
-                ['label' => 'Charger', 'category' => 'electronics', 'per7' => 1, 'scale' => false],
+                ['label' => 'Shirt', 'category' => 'clothes', 'quantity' => 7, 'scale' => true],
+                ['label' => 'Charger', 'category' => 'electronics', 'quantity' => 1, 'scale' => false],
             ])
             ->call('save')->assertHasNoErrors();
 
@@ -172,5 +172,30 @@ class TripPackingListsTest extends TestCase
 
         $this->assertSame(10, $trip->packingItems()->where('label', 'Shirt')->sole()->quantity);
         $this->assertSame(1, $trip->packingItems()->where('label', 'Charger')->sole()->quantity);
+    }
+
+    public function test_a_simple_checklist_has_no_quantities_and_the_mode_can_be_switched(): void
+    {
+        [$anna] = $this->memberWithHousehold();
+        $this->actingAs($anna);
+
+        Volt::test('trips.packing-templates')
+            ->call('startCreating', 'simple')
+            ->assertSet('mode', 'simple')
+            ->set('form.name', 'Morgenroutine')
+            ->set('form.items', [['label' => 'Zähne putzen', 'category' => 'other', 'quantity' => 1, 'scale' => false]])
+            ->call('save')->assertHasNoErrors();
+
+        $template = ChecklistTemplate::where('name', 'Morgenroutine')->sole();
+        $this->assertNull($template->packing);
+        $this->assertSame(['Zähne putzen'], $template->taskPlan()[0]['subtasks']);
+
+        // Editing opens in simple mode; switching to quantities and saving stores a packing list.
+        Volt::test('trips.packing-templates')->call('edit', $template->id)->assertSet('mode', 'simple')
+            ->call('setMode', 'quantity')
+            ->set('form.items.0.quantity', 3)
+            ->call('save')->assertHasNoErrors();
+
+        $this->assertSame([['Zähne putzen', 'other', 3, false]], $template->fresh()->packing);
     }
 }

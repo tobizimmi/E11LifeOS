@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.196.0] – 2026-12-14
+
+### Neu & Verbessert (Checklisten-Editor)
+- Der Vorlagen-Editor bearbeitet jetzt **alle eigenen Checklisten** (nicht mehr nur Packlisten) und ist auch direkt aus dem **Aufgaben-Vorlagen-Menü** erreichbar („Checklisten-Vorlagen erstellen & bearbeiten").
+- Pro Vorlage wählbar: **Einfache Checkliste** (nur abhaken) oder **Mit Mengen** (Anzahl je Teil; eine Zahl „pro 7 Tage" kann optional mit der Reiselänge skalieren). Der Modus lässt sich jederzeit umschalten.
+- Hinweis zu den Zahlen in Aufgaben: Sie erscheinen nur, wenn in der Vorlage eine **Menge größer als 1** gesetzt ist (z. B. „T-Shirts × 4"); Dinge mit Menge 1 bleiben bewusst ohne Zahl. Bereits früher erstellte Listen bekommen die Zahl erst beim erneuten Einfügen.
+
 ## [1.195.4] – 2026-12-13
 
 ### Behoben

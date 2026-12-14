@@ -332,7 +332,7 @@ new #[Layout('layouts.app')] class extends Component
     private function checklistTemplates(): array
     {
         $own = ChecklistTemplate::query()->visibleTo($this->currentUser(), (int) $this->householdId)->orderBy('name')->get()
-            ->mapWithKeys(fn (ChecklistTemplate $template) => ['own-'.$template->id => ['name' => $template->name, 'icon' => $template->icon ?: '📋', 'anchor' => __('Due'), 'default_offset' => 0, 'tasks' => $template->tasks, 'own' => true]])
+            ->mapWithKeys(fn (ChecklistTemplate $template) => ['own-'.$template->id => ['name' => $template->name, 'icon' => $template->icon ?: '📋', 'anchor' => __('Due'), 'default_offset' => 0, 'tasks' => $template->taskPlan(), 'own' => true]])
             ->all();
 
         return array_map(fn (array $template) => $template + ['own' => false], ChecklistTemplates::builtIn()) + $own;
@@ -463,7 +463,20 @@ new #[Layout('layouts.app')] class extends Component
 
     public function openTask(int $taskId): void
     {
-        $this->openTaskId = (string) $this->findTask($taskId)->id;
+        $task = Item::query()
+            ->forHousehold((int) $this->householdId)
+            ->visibleTo($this->currentUser())
+            ->where('collection_id', $this->collection()->id)
+            ->find($taskId);
+
+        if (! $task) {
+            $this->reset('openTaskId');
+            $this->dispatch('toast', message: __('This task no longer exists.'));
+
+            return;
+        }
+
+        $this->openTaskId = (string) $task->id;
         $this->tagSuggestions = [];
     }
 
@@ -741,7 +754,11 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteTask(int $taskId): void
     {
-        $this->findTask($taskId)->delete();
+        Item::query()
+            ->forHousehold((int) $this->householdId)
+            ->visibleTo($this->currentUser())
+            ->where('collection_id', $this->collection()->id)
+            ->find($taskId)?->delete();
 
         if ((int) $this->openTaskId === $taskId) {
             $this->closeTask();
@@ -1566,6 +1583,7 @@ new #[Layout('layouts.app')] class extends Component
                     @endforeach
                 </ul>
                 <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ __('Your own templates: open a task with sub-items and choose “Save as checklist template”.') }}</p>
+                <a href="{{ route('trips.packing-templates') }}" wire:navigate class="mt-1 inline-block text-xs text-indigo-600 hover:underline dark:text-indigo-400">✏️ {{ __('Create & edit checklist templates') }}</a>
             @else
                 <form wire:submit="applyTemplate" id="checklist-form" class="space-y-4">
                     <p class="font-medium text-gray-900 dark:text-gray-100">{{ $chosen['icon'] }} {{ $chosen['name'] }}</p>

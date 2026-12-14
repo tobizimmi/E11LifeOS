@@ -141,6 +141,7 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('odyssey', 'odyssey.index')->name('odyssey.index');
     Route::get('odyssey/pdf', OdysseyPlanPdfController::class)->middleware('throttle:20,1')->name('odyssey.pdf');
     Volt::route('trips', 'trips.index')->name('trips.index');
+    Volt::route('trips/packing-templates', 'trips.packing-templates')->name('trips.packing-templates');
     Volt::route('kids', 'kids.index')->name('kids.index');
     Volt::route('spaces', 'spaces.index')->name('spaces.index');
     Volt::route('spaces/{space}', 'spaces.show')->whereNumber('space')->name('spaces.show');

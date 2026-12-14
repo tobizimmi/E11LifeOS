@@ -27,10 +27,15 @@ new class extends Component
 
     public bool $showHistory = false;
 
-    private function item(): Item
+    private function itemOrNull(): ?Item
     {
         return Item::query()->forHousehold((int) $this->householdId)->visibleTo($this->currentUser())
-            ->whereNotNull('collection_id')->find($this->itemId) ?? abort(404);
+            ->whereNotNull('collection_id')->find($this->itemId);
+    }
+
+    private function item(): Item
+    {
+        return $this->itemOrNull() ?? abort(404);
     }
 
     public function addComment(WebPush $push): void
@@ -60,7 +65,14 @@ new class extends Component
 
     public function with(): array
     {
-        $item = $this->item();
+        $item = $this->itemOrNull();
+
+        // The entry may have just been deleted while this panel was still on screen; render an empty
+        // timeline instead of a 404 page.
+        if (! $item) {
+            return ['timeline' => collect(), 'commentCount' => 0, 'historyCount' => 0];
+        }
+
         $comments = $item->comments()->with('user:id,name')->latest()->limit($this->limit)->get()
             ->map(fn (Comment $comment) => ['type' => 'comment', 'at' => $comment->created_at, 'model' => $comment]);
         $activities = $this->showHistory

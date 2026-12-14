@@ -76,16 +76,67 @@ class ChecklistTemplate extends Model
     }
 
     /**
+     * Packing items with their per-7-days quantity and whether they scale with the trip length.
+     * Falls back to a fixed quantity of one for templates saved before quantities existed.
+     *
+     * @return list<array{0: string, 1: string, 2: int, 3: bool}>
+     */
+    public function packingPlan(): array
+    {
+        if (! $this->packing) {
+            return array_map(fn (array $item) => [$item[0], $item[1], 1, false], $this->items());
+        }
+
+        return array_values(array_map(
+            fn (array $item) => [(string) $item[0], (string) $item[1], max(1, (int) ($item[2] ?? 1)), (bool) ($item[3] ?? false)],
+            array_filter($this->packing, fn ($item) => is_array($item) && isset($item[0], $item[1])),
+        ));
+    }
+
+    /**
+     * A sub-item label with its quantity shown when more than one is needed ("Shirt × 4").
+     */
+    public static function labelWithQuantity(string $label, int $quantity): string
+    {
+        return $quantity > 1 ? $label.' × '.$quantity : $label;
+    }
+
+    /**
+     * The tasks of the template for creating to-dos or a page. For a packing template the quantity
+     * is shown in each sub-item ("Shirt × 4"); tasks have no trip length, so the per-7-days number
+     * is used as the count.
+     *
+     * @return list<array{title: string, offset: int, subtasks: list<string>}>
+     */
+    public function taskPlan(): array
+    {
+        if ($this->packing) {
+            $title = (string) ($this->tasks[0]['title'] ?? $this->name);
+            $offset = (int) ($this->tasks[0]['offset'] ?? 0);
+            $subtasks = array_map(fn (array $item) => self::labelWithQuantity($item[0], $item[2]), $this->packingPlan());
+
+            return [['title' => $title, 'offset' => $offset, 'subtasks' => $subtasks]];
+        }
+
+        return array_values(array_map(fn (array $task) => [
+            'title' => (string) ($task['title'] ?? ''),
+            'offset' => (int) ($task['offset'] ?? 0),
+            'subtasks' => array_values(array_map('strval', (array) ($task['subtasks'] ?? []))),
+        ], $this->tasks));
+    }
+
+    /**
      * The template as a Markdown checklist for a page (one heading per task).
      */
     public function toMarkdown(): string
     {
         $blocks = [];
+        $tasks = $this->taskPlan();
 
-        foreach ($this->tasks as $task) {
-            $lines = count($this->tasks) > 1 ? ['## '.$task['title'], ''] : [];
+        foreach ($tasks as $task) {
+            $lines = count($tasks) > 1 ? ['## '.$task['title'], ''] : [];
 
-            foreach ((array) ($task['subtasks'] ?? []) as $subtask) {
+            foreach ($task['subtasks'] as $subtask) {
                 $lines[] = '- [ ] '.$subtask;
             }
 

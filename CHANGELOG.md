@@ -3,6 +3,46 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.196.0] – 2026-12-14
+
+### Neu & Verbessert (Checklisten-Editor)
+- Der Vorlagen-Editor bearbeitet jetzt **alle eigenen Checklisten** (nicht mehr nur Packlisten) und ist auch direkt aus dem **Aufgaben-Vorlagen-Menü** erreichbar („Checklisten-Vorlagen erstellen & bearbeiten").
+- Pro Vorlage wählbar: **Einfache Checkliste** (nur abhaken) oder **Mit Mengen** (Anzahl je Teil; eine Zahl „pro 7 Tage" kann optional mit der Reiselänge skalieren). Der Modus lässt sich jederzeit umschalten.
+- Hinweis zu den Zahlen in Aufgaben: Sie erscheinen nur, wenn in der Vorlage eine **Menge größer als 1** gesetzt ist (z. B. „T-Shirts × 4"); Dinge mit Menge 1 bleiben bewusst ohne Zahl. Bereits früher erstellte Listen bekommen die Zahl erst beim erneuten Einfügen.
+
+## [1.195.4] – 2026-12-13
+
+### Behoben
+- Weitere Ursache der **404-Seite beim Löschen einer Aufgabe**: Das Kommentar-/Aktivitäts-Panel im geöffneten Aufgaben-Detail konnte nach dem Löschen noch einmal rendern und warf dann einen 404. Es zeigt jetzt eine leere Aktivität statt der Fehlerseite.
+
+## [1.195.3] – 2026-12-13
+
+### Verbessert
+- Wird eine **Packlisten-Vorlage als Aufgabe/Checkliste** (oder als Checklisten-Seite) eingefügt, steht jetzt die **Anzahl** am Teil (z. B. „T-Shirts × 4"). Aufgaben haben keine Reiselänge, daher wird die in der Vorlage hinterlegte 7-Tage-Zahl verwendet; eine Menge von 1 bleibt ohne Zusatz.
+
+## [1.195.2] – 2026-12-13
+
+### Verbessert
+- Die **Packlisten-Vorlagen** sind jetzt direkt über die **Reisen-Übersicht** erreichbar (Link oben rechts), nicht mehr nur aus einer geöffneten Reise. So kannst du Vorlagen auch anlegen/bearbeiten, bevor du eine Reise hast. (Die eigentliche Packliste bleibt innerhalb einer Reise unter „Organisieren → Packliste".)
+
+## [1.195.1] – 2026-12-13
+
+### Sicherheit
+- Entwicklungs-Pakete `laravel/pint` und `masterminds/html5` aktualisiert, um neue Sicherheits-Advisories zu schließen (kein Einfluss auf Funktionen).
+
+## [1.195.0] – 2026-12-13
+
+### Neu (Packlisten mit Mengen)
+- Packlisten-Teile haben jetzt eine **Menge mit Pack-Zähler** (z. B. „2/8 gepackt"). Ein Teil mit Menge 1 bleibt ein einfaches Häkchen.
+- Beim Hinzufügen einer Vorlage wird die Menge **automatisch an die Reiselänge angepasst** – Basis ist eine Angabe **pro 7 Tage**, und es wird **immer aufgerundet** (z. B. 4 T-Shirts/7 Tage → bei 10 Tagen 6). Die eingebauten Vorlagen haben dafür sinnvolle Werte bekommen (Kleidung skaliert, Dokumente/Technik bleiben fest).
+- Beim manuellen Hinzufügen kannst du direkt eine **Anzahl** angeben.
+- Neuer **Editor für eigene Packlisten-Vorlagen** (Reisen → Packliste → „Packlisten-Vorlagen bearbeiten"): Teile, Kategorie und die 7-Tage-Menge festlegen und je Teil „skaliert" an-/ausschalten.
+
+## [1.194.1] – 2026-12-13
+
+### Behoben
+- Beim Öffnen einer bereits **gelöschten** (oder nicht mehr sichtbaren) Aufgabe – etwa über einen veralteten Link auf der Startseite – erschien eine **404-Seite**. Jetzt kommt stattdessen ein kurzer Hinweis und du bleibst, wo du bist. Auch mehrfaches Löschen derselben Aufgabe löst keinen Fehler mehr aus.
+
 ## [1.194.0] – 2026-12-10
 
 ### Verbessert

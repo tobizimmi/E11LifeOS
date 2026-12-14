@@ -94,6 +94,10 @@ new #[Layout('layouts.app')] class extends Component
     <div class="py-6">
         <div class="mx-auto max-w-4xl space-y-5 px-4 sm:px-6 lg:px-8">
 
+            <div class="flex justify-end">
+                <a href="{{ route('trips.packing-templates') }}" wire:navigate class="text-sm text-indigo-600 hover:underline dark:text-indigo-400">🧳 {{ __('Packing templates') }}</a>
+            </div>
+
             @if ($showForm)
                 <form wire:submit="create" class="grid gap-3 rounded-2xl bg-white p-5 shadow-xs sm:grid-cols-6 dark:bg-gray-800">
                     <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('Title') }}<input type="text" wire:model="trip.title" class="{{ $input }}" placeholder="{{ __('e.g. Summer holiday') }}" autofocus><x-input-error :messages="$errors->get('trip.title')" /></label>

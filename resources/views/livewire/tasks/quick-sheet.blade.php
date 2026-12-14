@@ -51,9 +51,22 @@ new class extends Component
     #[On('open-task')]
     public function open(int $id): void
     {
-        $this->taskId = $id;
-        $this->task();
+        $task = $this->householdId === null
+            ? null
+            : Item::query()->forHousehold((int) $this->householdId)->visibleTo($this->currentUser())
+                ->where('collection_id', $this->collection()->id)->find($id);
+
+        // Confirm either way so the opening link never hard-navigates to a stale task URL.
         $this->dispatch('task-sheet-shown', id: $id);
+
+        if (! $task) {
+            $this->taskId = null;
+            $this->dispatch('toast', message: __('This task no longer exists.'));
+
+            return;
+        }
+
+        $this->taskId = $task->id;
     }
 
     public function close(): void

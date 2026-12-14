@@ -64,7 +64,7 @@ new #[Layout('layouts.app')] class extends Component
     /**
      * @var array{label: string, category: string, person: string}
      */
-    public array $item = ['label' => '', 'category' => 'other', 'person' => ''];
+    public array $item = ['label' => '', 'category' => 'other', 'person' => '', 'quantity' => 1];
 
     public string $template = 'beach';
 
@@ -991,11 +991,13 @@ new #[Layout('layouts.app')] class extends Component
             'item.label' => ['required', 'string', 'max:150'],
             'item.category' => ['required', Rule::in(array_keys(TripPlanner::categories()))],
             'item.person' => ['nullable', 'string', 'max:60'],
+            'item.quantity' => ['required', 'integer', 'min:1', 'max:99'],
         ], attributes: ['item.label' => __('Item')])['item'];
 
         $trip = $this->findTrip();
-        $trip->packingItems()->create(['owner_id' => $this->packingOwner(), 'label' => $data['label'], 'category' => $data['category'], 'person' => $data['person'] ?: null, 'position' => (int) $trip->packingItems()->max('position') + 1]);
+        $trip->packingItems()->create(['owner_id' => $this->packingOwner(), 'label' => $data['label'], 'category' => $data['category'], 'quantity' => (int) $data['quantity'], 'person' => $data['person'] ?: null, 'position' => (int) $trip->packingItems()->max('position') + 1]);
         $this->item['label'] = '';
+        $this->item['quantity'] = 1;
     }
 
     /**
@@ -1021,7 +1023,7 @@ new #[Layout('layouts.app')] class extends Component
 
         if (str_starts_with($this->template, 'own-')) {
             $template = ChecklistTemplate::query()->visibleTo($this->currentUser(), (int) $this->householdId)->find((int) substr($this->template, 4)) ?? abort(404);
-            $added = TripPlanner::addItems($trip, $template->items(), $person, $this->packingOwner());
+            $added = TripPlanner::addItems($trip, $template->packingPlan(), $person, $this->packingOwner());
         } else {
             abort_unless(array_key_exists($this->template, TripPlanner::templates()), 422);
             $added = TripPlanner::applyTemplate($trip, $this->template, $person, $this->packingOwner());
@@ -1044,7 +1046,16 @@ new #[Layout('layouts.app')] class extends Component
     public function togglePacked(int $id): void
     {
         $item = $this->findPackingItem($id);
-        $item->update(['packed' => ! $item->packed]);
+        $item->setPackedCount($item->packed ? 0 : max(1, $item->quantity));
+    }
+
+    /**
+     * One more / one fewer of a multi-quantity item (e.g. the third of five T-shirts).
+     */
+    public function adjustPacked(int $id, int $delta): void
+    {
+        $item = $this->findPackingItem($id);
+        $item->setPackedCount($item->packed_count + $delta);
     }
 
     public function deleteItem(int $id): void
@@ -1054,7 +1065,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function unpackAll(): void
     {
-        $this->findTrip()->packingItems()->when($this->packingOwner(), fn ($query, $owner) => $query->where('owner_id', $owner), fn ($query) => $query->whereNull('owner_id'))->update(['packed' => false]);
+        $this->findTrip()->packingItems()->when($this->packingOwner(), fn ($query, $owner) => $query->where('owner_id', $owner), fn ($query) => $query->whereNull('owner_id'))->update(['packed' => false, 'packed_count' => 0]);
     }
 
     private function findFeedback(int $id): TripFeedback
@@ -2005,6 +2016,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @endforeach
                             </select>
                         </label>
+                        <label class="w-20 text-sm text-gray-700 dark:text-gray-300">{{ __('Qty') }}<input type="number" min="1" max="99" wire:model="item.quantity" class="{{ $input }}"><x-input-error :messages="$errors->get('item.quantity')" /></label>
                         <label class="w-28 text-sm text-gray-700 dark:text-gray-300">{{ __('For') }}<input type="text" wire:model="item.person" list="trip-people" class="{{ $input }}" placeholder="{{ __('everyone') }}"></label>
                         <x-primary-button>{{ __('Add') }}</x-primary-button>
                     </form>
@@ -2033,6 +2045,10 @@ new #[Layout('layouts.app')] class extends Component
                             <button type="button" wire:click="unpackAll" class="ms-auto rounded-lg px-3 py-2 text-xs text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700">↺ {{ __('Unpack all') }}</button>
                         @endif
                     </form>
+                    <p class="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-gray-500 dark:text-gray-400">
+                        <span>{{ __('Quantities (e.g. T-shirts) are scaled to the :days days of this trip.', ['days' => \App\Support\Life\TripPlanner::tripDays($trip)]) }}</span>
+                        <a href="{{ route('trips.packing-templates') }}" wire:navigate class="text-indigo-600 underline dark:text-indigo-400">{{ __('Edit packing templates') }}</a>
+                    </p>
 
                     @if ($packingItems->isNotEmpty())
                         <details class="mt-3 border-t border-gray-100 pt-3 dark:border-gray-700">
@@ -2057,11 +2073,23 @@ new #[Layout('layouts.app')] class extends Component
                                 <ul class="mt-2 space-y-1">
                                     @foreach ($items as $entry)
                                         <li wire:key="pack-{{ $entry->id }}" class="group flex items-center gap-2 text-sm">
-                                            <label class="flex min-w-0 flex-1 items-center gap-2 py-1 pointer-coarse:py-2">
-                                                <input type="checkbox" @checked($entry->packed) wire:click="togglePacked({{ $entry->id }})" class="rounded-sm border-gray-300 text-indigo-600 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-900">
-                                                <span @class(['min-w-0 truncate', 'text-gray-400 line-through dark:text-gray-500' => $entry->packed, 'text-gray-900 dark:text-gray-100' => ! $entry->packed])>{{ $entry->label }}</span>
-                                                @if ($entry->person)<span class="shrink-0 rounded-full bg-indigo-50 px-2 text-xs text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">{{ $entry->person }}</span>@endif
-                                            </label>
+                                            @if ($entry->quantity > 1)
+                                                <div class="flex min-w-0 flex-1 items-center gap-2 py-1 pointer-coarse:py-2">
+                                                    <span @class(['min-w-0 flex-1 truncate', 'text-gray-400 line-through dark:text-gray-500' => $entry->packed, 'text-gray-900 dark:text-gray-100' => ! $entry->packed])>{{ $entry->label }}</span>
+                                                    @if ($entry->person)<span class="shrink-0 rounded-full bg-indigo-50 px-2 text-xs text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">{{ $entry->person }}</span>@endif
+                                                    <div class="flex shrink-0 items-center gap-1" role="group" aria-label="{{ __('Packed of :item', ['item' => $entry->label]) }}">
+                                                        <button type="button" wire:click="adjustPacked({{ $entry->id }}, -1)" @disabled($entry->packed_count <= 0) class="flex h-6 w-6 items-center justify-center rounded-full text-gray-600 ring-1 ring-gray-300 hover:bg-gray-100 disabled:opacity-30 dark:text-gray-300 dark:ring-gray-600 dark:hover:bg-gray-700" aria-label="{{ __('One fewer') }}">−</button>
+                                                        <span class="w-10 text-center text-xs tabular-nums {{ $entry->packed ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'text-gray-600 dark:text-gray-300' }}">{{ $entry->packed_count }}/{{ $entry->quantity }}</span>
+                                                        <button type="button" wire:click="adjustPacked({{ $entry->id }}, 1)" @disabled($entry->packed_count >= $entry->quantity) class="flex h-6 w-6 items-center justify-center rounded-full text-gray-600 ring-1 ring-gray-300 hover:bg-gray-100 disabled:opacity-30 dark:text-gray-300 dark:ring-gray-600 dark:hover:bg-gray-700" aria-label="{{ __('One more') }}">＋</button>
+                                                    </div>
+                                                </div>
+                                            @else
+                                                <label class="flex min-w-0 flex-1 items-center gap-2 py-1 pointer-coarse:py-2">
+                                                    <input type="checkbox" @checked($entry->packed) wire:click="togglePacked({{ $entry->id }})" class="rounded-sm border-gray-300 text-indigo-600 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-900">
+                                                    <span @class(['min-w-0 truncate', 'text-gray-400 line-through dark:text-gray-500' => $entry->packed, 'text-gray-900 dark:text-gray-100' => ! $entry->packed])>{{ $entry->label }}</span>
+                                                    @if ($entry->person)<span class="shrink-0 rounded-full bg-indigo-50 px-2 text-xs text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">{{ $entry->person }}</span>@endif
+                                                </label>
+                                            @endif
                                             <button type="button" wire:click="deleteItem({{ $entry->id }})" class="rounded-sm p-1 text-gray-400 opacity-0 hover:text-red-600 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100" aria-label="{{ __('Remove :item', ['item' => $entry->label]) }}">✕</button>
                                         </li>
                                     @endforeach

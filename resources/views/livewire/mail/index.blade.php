@@ -49,6 +49,13 @@ new #[Layout('layouts.app')] class extends Component
 
     public string $flash = '';
 
+    /**
+     * After turning a mail into a task/note/inbox entry, offer to open it or stay in the mail.
+     *
+     * @var array{message: string, label: string, url: string}|null
+     */
+    public ?array $created = null;
+
     // ── Account form ─────────────────────────────────────────────────
     public bool $showAccountForm = false;
 
@@ -274,6 +281,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->openId = $message->id;
         $this->showHtml = true;
         $this->loadImages = false;
+        $this->created = null;
 
         if (! $message->is_read) {
             $message->forceFill(['is_read' => true])->save();
@@ -288,6 +296,7 @@ new #[Layout('layouts.app')] class extends Component
     public function close(): void
     {
         $this->openId = null;
+        $this->created = null;
     }
 
     // ── Compose / reply / forward (SMTP) ─────────────────────────────
@@ -761,7 +770,7 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         $this->markProcessed($message, 'task');
-        $this->flash = __('Added as a task.');
+        $this->offerToOpen(__('Added as a task.'), __('Open task'), $task ? route('tasks.index', ['task' => $task->id]) : route('tasks.index'));
     }
 
     public function toInbox(int $id): void
@@ -779,7 +788,7 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         $this->markProcessed($message, 'inbox');
-        $this->flash = __('Saved to the inbox.');
+        $this->offerToOpen(__('Saved to the inbox.'), __('Open inbox'), route('inbox.index'));
     }
 
     public function toNote(int $id): void
@@ -793,10 +802,10 @@ new #[Layout('layouts.app')] class extends Component
         $subject = (string) ($message->subject ?: __('Mail without subject'));
         $text = trim($subject."\n\n".(string) $message->body_text);
 
-        QuickCapture::note($this->currentUser(), (int) $this->householdId, $text !== '' ? $text : $subject);
+        $note = QuickCapture::note($this->currentUser(), (int) $this->householdId, $text !== '' ? $text : $subject);
 
         $this->markProcessed($message, 'note');
-        $this->flash = __('Saved as a note.');
+        $this->offerToOpen(__('Saved as a note.'), __('Open note'), $note ? route('pages.index', ['item' => $note->id]) : route('pages.index'));
     }
 
     public function toShoppingList(int $id): void
@@ -818,7 +827,31 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         $this->markProcessed($message, 'shopping');
-        $this->flash = trans_choice(':count item added.|:count items added.', $lines->count(), ['count' => $lines->count()]);
+        $this->offerToOpen(
+            trans_choice(':count item added.|:count items added.', $lines->count(), ['count' => $lines->count()]),
+            __('Open shopping list'),
+            route('shopping-list.index'),
+        );
+    }
+
+    /**
+     * Shows the "stay in the mail or open what you just created" prompt in the reader.
+     */
+    private function offerToOpen(string $message, string $label, string $url): void
+    {
+        $this->created = ['message' => $message, 'label' => $label, 'url' => $url];
+    }
+
+    public function openCreated(): void
+    {
+        if ($this->created !== null) {
+            $this->redirect($this->created['url'], navigate: true);
+        }
+    }
+
+    public function dismissCreated(): void
+    {
+        $this->created = null;
     }
 
     private function openMessageOwned(int $id): ?MailMessage
@@ -1115,11 +1148,11 @@ new #[Layout('layouts.app')] class extends Component
             <p class="text-gray-600 dark:text-gray-300">{{ __('No mail account yet. Add your IMAP account or connect Proton via the Proton Bridge.') }}</p>
         </div>
     @else
-        {{-- Account chips --}}
-        <div class="mb-4 flex flex-wrap gap-2">
+        {{-- Account chips: one scrollable row so they never fill the screen on a phone --}}
+        <div class="mb-3 -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             @foreach ($this->accounts as $account)
                 <button type="button" wire:click="selectAccount({{ $account->id }})"
-                    class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm {{ $this->selectedAccountId === $account->id ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200' : 'border-gray-300 text-gray-700 dark:border-gray-700 dark:text-gray-200' }}">
+                    class="flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm {{ $this->selectedAccountId === $account->id ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200' : 'border-gray-300 text-gray-700 dark:border-gray-700 dark:text-gray-200' }}">
                     <span>{{ $account->isProton() ? '🛡️' : '📧' }}</span>
                     <span class="truncate max-w-[12rem]">{{ $account->label }}</span>
                     @if (($this->unreadCounts[$account->id] ?? 0) > 0)
@@ -1146,10 +1179,10 @@ new #[Layout('layouts.app')] class extends Component
             </div>
 
             @if (count($this->folders) > 1)
-                <div class="mb-3 flex flex-wrap gap-1.5">
+                <div class="mb-3 -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     @foreach ($this->folders as $folderName)
                         <button type="button" wire:click="openFolder(@js($folderName))"
-                            class="rounded-full px-3 py-1 text-xs {{ $folder === $folderName ? 'bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300' }}">
+                            class="shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs {{ $folder === $folderName ? 'bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300' }}">
                             {{ __($folderName) }}
                         </button>
                     @endforeach
@@ -1246,6 +1279,17 @@ new #[Layout('layouts.app')] class extends Component
                             <span class="self-center text-xs text-emerald-600 dark:text-emerald-300">✓ {{ __('Already taken over') }}</span>
                         @endif
                     </div>
+
+                    @if ($this->created)
+                        <div class="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-800 dark:bg-emerald-900/30">
+                            <span class="font-medium text-emerald-800 dark:text-emerald-200">✓ {{ $this->created['message'] }}</span>
+                            <span class="text-emerald-700 dark:text-emerald-300">{{ __('Open it and keep editing, or stay in the mail?') }}</span>
+                            <span class="ms-auto flex gap-2">
+                                <button type="button" wire:click="openCreated" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500">{{ $this->created['label'] }} →</button>
+                                <button type="button" wire:click="dismissCreated" class="rounded-lg border border-emerald-300 px-3 py-1.5 text-sm text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:text-emerald-200 dark:hover:bg-emerald-900/50">{{ __('Stay in the mail') }}</button>
+                            </span>
+                        </div>
+                    @endif
 
                     @if ($this->threadSiblings->isNotEmpty())
                         <div class="mt-5 border-t border-gray-100 pt-4 dark:border-gray-800">

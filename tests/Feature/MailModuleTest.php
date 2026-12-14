@@ -147,6 +147,22 @@ class MailModuleTest extends TestCase
         $this->assertTrue(Item::query()->where('type', Item::TYPE_TODO)->where('title', 'Müll rausbringen')->exists());
     }
 
+    public function test_turning_a_mail_into_a_task_offers_to_open_it(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        $account = MailAccount::factory()->create(['user_id' => $user->id, 'household_id' => $household->id]);
+        $message = MailMessage::factory()->for($account, 'account')->create(['subject' => 'Termin bestätigen']);
+
+        $component = Volt::test('mail.index')->call('selectAccount', $account->id)->call('open', $message->id)->call('toTask', $message->id);
+        $task = Item::query()->where('type', Item::TYPE_TODO)->where('title', 'Termin bestätigen')->sole();
+
+        $component->assertSet('created.url', route('tasks.index', ['task' => $task->id]))
+            ->assertSee(__('Open it and keep editing, or stay in the mail?'))
+            ->call('openCreated')->assertRedirect(route('tasks.index', ['task' => $task->id]));
+    }
+
     public function test_a_mail_can_be_turned_into_shopping_items(): void
     {
         [$user, $household] = $this->memberWithHousehold();

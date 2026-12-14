@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * A mail synced from a {@see MailAccount}'s IMAP folder. Headers and bodies are kept encrypted so
@@ -73,6 +74,64 @@ class MailMessage extends Model
     public function fromLabel(): string
     {
         return $this->from_name ?: ($this->from_address ?: __('Unknown sender'));
+    }
+
+    /**
+     * One or two letters for the sender avatar.
+     */
+    public function senderInitials(): string
+    {
+        $label = trim($this->fromLabel());
+        $parts = preg_split('/[\s@._-]+/u', $label) ?: [];
+        $parts = array_values(array_filter($parts, fn (string $part) => $part !== ''));
+
+        if ($parts === []) {
+            return '?';
+        }
+
+        $first = mb_strtoupper(mb_substr($parts[0], 0, 1));
+        $second = count($parts) > 1 ? mb_strtoupper(mb_substr($parts[count($parts) - 1], 0, 1)) : '';
+
+        return $first.$second;
+    }
+
+    /**
+     * A short one-line preview of the mail body for the list.
+     */
+    public function preview(int $limit = 120): string
+    {
+        $text = trim((string) preg_replace('/\s+/u', ' ', (string) $this->body_text));
+
+        return Str::limit($text, $limit);
+    }
+
+    /**
+     * An emoji that fits an attachment's content type.
+     */
+    public function attachmentIcon(string $mime): string
+    {
+        return match (true) {
+            str_starts_with($mime, 'image/') => '🖼️',
+            str_starts_with($mime, 'audio/') => '🎵',
+            str_starts_with($mime, 'video/') => '🎞️',
+            str_contains($mime, 'pdf') => '📕',
+            (bool) preg_match('/zip|compressed|rar|7z|tar/', $mime) => '🗜️',
+            (bool) preg_match('/word|document/', $mime) => '📄',
+            (bool) preg_match('/sheet|excel|csv/', $mime) => '📊',
+            default => '📎',
+        };
+    }
+
+    /**
+     * A human-readable file size, e.g. "1.2 MB".
+     */
+    public function humanSize(int $bytes): string
+    {
+        return match (true) {
+            $bytes >= 1048576 => number_format($bytes / 1048576, 1).' MB',
+            $bytes >= 1024 => number_format($bytes / 1024, 0).' KB',
+            default => $bytes.' B',
+        };
     }
 
     /**

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * A mail synced from a {@see MailAccount}'s IMAP folder. Headers and bodies are kept encrypted so
@@ -101,7 +102,7 @@ class MailMessage extends Model
     {
         $text = trim((string) preg_replace('/\s+/u', ' ', (string) $this->body_text));
 
-        return \Illuminate\Support\Str::limit($text, $limit);
+        return Str::limit($text, $limit);
     }
 
     /**

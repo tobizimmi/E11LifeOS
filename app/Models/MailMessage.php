@@ -106,6 +106,35 @@ class MailMessage extends Model
     }
 
     /**
+     * An emoji that fits an attachment's content type.
+     */
+    public function attachmentIcon(string $mime): string
+    {
+        return match (true) {
+            str_starts_with($mime, 'image/') => '🖼️',
+            str_starts_with($mime, 'audio/') => '🎵',
+            str_starts_with($mime, 'video/') => '🎞️',
+            str_contains($mime, 'pdf') => '📕',
+            (bool) preg_match('/zip|compressed|rar|7z|tar/', $mime) => '🗜️',
+            (bool) preg_match('/word|document/', $mime) => '📄',
+            (bool) preg_match('/sheet|excel|csv/', $mime) => '📊',
+            default => '📎',
+        };
+    }
+
+    /**
+     * A human-readable file size, e.g. "1.2 MB".
+     */
+    public function humanSize(int $bytes): string
+    {
+        return match (true) {
+            $bytes >= 1048576 => number_format($bytes / 1048576, 1).' MB',
+            $bytes >= 1024 => number_format($bytes / 1024, 0).' KB',
+            default => $bytes.' B',
+        };
+    }
+
+    /**
      * The member's own messages (through the account they belong to).
      *
      * @param  Builder<MailMessage>  $query

@@ -1235,21 +1235,15 @@ new #[Layout('layouts.app')] class extends Component
                             <h3 class="mb-2 text-xs font-medium uppercase text-gray-400">📎 {{ trans_choice(':count attachment|:count attachments', count($msg->attachments_meta)) }}</h3>
                             <div class="grid gap-2 sm:grid-cols-2">
                                 @foreach ($msg->attachments_meta as $index => $attachment)
-                                    @php
-                                        $mime = (string) ($attachment['mime'] ?? '');
-                                        $icon = str_starts_with($mime, 'image/') ? '🖼️' : (str_starts_with($mime, 'audio/') ? '🎵' : (str_starts_with($mime, 'video/') ? '🎞️' : (str_contains($mime, 'pdf') ? '📕' : (preg_match('/zip|compressed|rar|7z|tar/', $mime) ? '🗜️' : (preg_match('/word|document/', $mime) ? '📄' : (preg_match('/sheet|excel|csv/', $mime) ? '📊' : '📎'))))));
-                                        $bytes = (int) ($attachment['size'] ?? 0);
-                                        $size = $bytes >= 1048576 ? number_format($bytes / 1048576, 1).' MB' : ($bytes >= 1024 ? number_format($bytes / 1024, 0).' KB' : $bytes.' B');
-                                    @endphp
                                     <div class="flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 p-2.5 dark:border-gray-700 dark:bg-gray-800/50" wire:key="att-{{ $msg->id }}-{{ $index }}">
-                                        <span class="text-2xl" aria-hidden="true">{{ $icon }}</span>
+                                        <span class="text-2xl" aria-hidden="true">{{ $msg->attachmentIcon((string) ($attachment['mime'] ?? '')) }}</span>
                                         <div class="min-w-0 flex-1">
                                             <p class="truncate text-sm text-gray-800 dark:text-gray-200" title="{{ $attachment['name'] }}">{{ $attachment['name'] }}</p>
-                                            <p class="text-xs text-gray-400">{{ $size }}</p>
+                                            <p class="text-xs text-gray-400">{{ $msg->humanSize((int) ($attachment['size'] ?? 0)) }}</p>
                                         </div>
                                         <button type="button" wire:click="downloadAttachment({{ $msg->id }}, {{ $index }})" wire:loading.attr="disabled" wire:target="downloadAttachment({{ $msg->id }}, {{ $index }})"
                                             class="shrink-0 rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700" title="{{ __('Download') }}" aria-label="{{ __('Download') }}">↓</button>
-                                        @if ($this->paperlessConnected && in_array($mime, $this::PAPERLESS_TYPES, true))
+                                        @if ($this->paperlessConnected && in_array($attachment['mime'] ?? '', $this::PAPERLESS_TYPES, true))
                                             <button type="button" wire:click="toPaperless({{ $msg->id }}, {{ $index }})" wire:loading.attr="disabled" wire:target="toPaperless({{ $msg->id }}, {{ $index }})"
                                                 class="shrink-0 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50" title="{{ __('Archive to Paperless') }}">→ P</button>
                                         @endif

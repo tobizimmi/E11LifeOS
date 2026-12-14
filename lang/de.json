@@ -7522,5 +7522,6 @@
     "Create & edit checklist templates": "Checklisten-Vorlagen erstellen & bearbeiten",
     "Open note": "Notiz öffnen",
     "Open it and keep editing, or stay in the mail?": "Öffnen und weiterbearbeiten oder in der Mail bleiben?",
-    "Stay in the mail": "In der Mail bleiben"
+    "Stay in the mail": "In der Mail bleiben",
+    ":count attachment|:count attachments": ":count Anhang|:count Anhänge"
 }

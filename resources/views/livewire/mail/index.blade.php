@@ -1198,46 +1198,64 @@ new #[Layout('layouts.app')] class extends Component
                 @php($msg = $this->openMessage)
                 <div class="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-900">
                     <button type="button" wire:click="close" class="mb-3 text-sm text-indigo-600 dark:text-indigo-300">← {{ __('Back to list') }}</button>
-                    <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $msg->subject ?: __('Mail without subject') }}</h2>
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $msg->fromLabel() }} @if($msg->date) · {{ $msg->date->isoFormat('LLL') }} @endif</p>
+                    <div class="flex items-start gap-3">
+                        <span class="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 text-sm font-semibold text-white">{{ $msg->senderInitials() }}</span>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="text-lg font-semibold leading-snug text-gray-900 dark:text-gray-100">{{ $msg->subject ?: __('Mail without subject') }}</h2>
+                            <p class="mt-0.5 truncate text-sm font-medium text-gray-700 dark:text-gray-200">{{ $msg->fromLabel() }}</p>
+                            <p class="text-xs text-gray-400 dark:text-gray-500">@if ($msg->from_name && $msg->from_address){{ $msg->from_address }} · @endif@if ($msg->date){{ $msg->date->isoFormat('LLL') }}@endif</p>
+                        </div>
+                    </div>
 
-                    <div class="mt-3 flex flex-wrap gap-2">
-                        <button type="button" wire:click="toggleFlag({{ $msg->id }})" title="{{ $msg->is_flagged ? __('Remove star') : __('Mark with star') }}"
-                            class="rounded-lg border px-3 py-1.5 text-sm {{ $msg->is_flagged ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-900/40 dark:text-amber-200' : 'border-gray-300 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800' }}">
-                            {{ $msg->is_flagged ? '⭐' : '☆' }} {{ __('Star') }}
-                        </button>
-                        <button type="button" wire:click="toggleRead({{ $msg->id }})" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">
-                            {{ $msg->is_read ? '📩 '.__('Mark as unread') : '📖 '.__('Mark as read') }}
-                        </button>
+                    <div class="mt-4 flex flex-wrap items-center gap-2" x-data="{ more: false }">
+                        @if ($this->selectedAccount->smtp_host)
+                            <button type="button" wire:click="reply({{ $msg->id }})" class="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 dark:border-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">↩️ {{ __('Reply') }}</button>
+                        @endif
                         @if ($msg->folder !== $this::ARCHIVE_FOLDER)
-                            <button type="button" wire:click="archive({{ $msg->id }})" wire:loading.attr="disabled" wire:target="archive({{ $msg->id }})" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800">
-                                🗄️ {{ __('Archive') }}
-                            </button>
+                            <button type="button" wire:click="archive({{ $msg->id }})" wire:loading.attr="disabled" wire:target="archive({{ $msg->id }})" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800">🗄️ {{ __('Archive') }}</button>
                         @endif
                         <button type="button" wire:click="trash({{ $msg->id }})" wire:loading.attr="disabled" wire:target="trash({{ $msg->id }})"
                             wire:confirm="{{ __('Move this mail to the trash on the server?') }}"
-                            class="rounded-lg border border-rose-300 px-3 py-1.5 text-sm text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-900/40">
-                            🗑️ {{ __('Delete') }}
-                        </button>
+                            class="rounded-lg border border-rose-300 px-3 py-1.5 text-sm text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-900/40">🗑️ {{ __('Delete') }}</button>
+
+                        <div class="relative" x-on:keydown.escape.window="more = false">
+                            <button type="button" x-on:click="more = ! more" :aria-expanded="more" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">⋯ {{ __('More') }}</button>
+                            <div x-show="more" x-cloak x-transition x-on:click.outside="more = false" class="absolute z-20 mt-1 w-60 rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                                <button type="button" wire:click="toggleFlag({{ $msg->id }})" x-on:click="more = false" class="block w-full rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700">{{ $msg->is_flagged ? '⭐ '.__('Remove star') : '☆ '.__('Mark with star') }}</button>
+                                <button type="button" wire:click="toggleRead({{ $msg->id }})" x-on:click="more = false" class="block w-full rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700">{{ $msg->is_read ? '📩 '.__('Mark as unread') : '📖 '.__('Mark as read') }}</button>
+                                @if ($this->selectedAccount->smtp_host)
+                                    <button type="button" wire:click="forward({{ $msg->id }})" x-on:click="more = false" class="block w-full rounded-lg px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700">↪️ {{ __('Forward') }}</button>
+                                @endif
+                            </div>
+                        </div>
                     </div>
 
                     @if ($msg->has_attachments && $msg->attachments_meta)
-                        <div class="mt-3 flex flex-wrap gap-2">
-                            @foreach ($msg->attachments_meta as $index => $attachment)
-                                <span class="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-2 py-1 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-                                    📎 {{ $attachment['name'] }}
-                                    <button type="button" wire:click="downloadAttachment({{ $msg->id }}, {{ $index }})" wire:loading.attr="disabled" wire:target="downloadAttachment({{ $msg->id }}, {{ $index }})"
-                                        class="rounded bg-gray-600 px-1.5 py-0.5 text-[11px] font-medium text-white hover:bg-gray-500 disabled:opacity-50" title="{{ __('Download') }}">
-                                        ↓ {{ __('Download') }}
-                                    </button>
-                                    @if ($this->paperlessConnected && in_array($attachment['mime'], $this::PAPERLESS_TYPES, true))
-                                        <button type="button" wire:click="toPaperless({{ $msg->id }}, {{ $index }})" wire:loading.attr="disabled" wire:target="toPaperless({{ $msg->id }}, {{ $index }})"
-                                            class="rounded bg-indigo-600 px-1.5 py-0.5 text-[11px] font-medium text-white hover:bg-indigo-500 disabled:opacity-50" title="{{ __('Archive to Paperless') }}">
-                                            → Paperless
-                                        </button>
-                                    @endif
-                                </span>
-                            @endforeach
+                        <div class="mt-4">
+                            <h3 class="mb-2 text-xs font-medium uppercase text-gray-400">📎 {{ trans_choice(':count attachment|:count attachments', count($msg->attachments_meta)) }}</h3>
+                            <div class="grid gap-2 sm:grid-cols-2">
+                                @foreach ($msg->attachments_meta as $index => $attachment)
+                                    @php
+                                        $mime = (string) ($attachment['mime'] ?? '');
+                                        $icon = str_starts_with($mime, 'image/') ? '🖼️' : (str_starts_with($mime, 'audio/') ? '🎵' : (str_starts_with($mime, 'video/') ? '🎞️' : (str_contains($mime, 'pdf') ? '📕' : (preg_match('/zip|compressed|rar|7z|tar/', $mime) ? '🗜️' : (preg_match('/word|document/', $mime) ? '📄' : (preg_match('/sheet|excel|csv/', $mime) ? '📊' : '📎'))))));
+                                        $bytes = (int) ($attachment['size'] ?? 0);
+                                        $size = $bytes >= 1048576 ? number_format($bytes / 1048576, 1).' MB' : ($bytes >= 1024 ? number_format($bytes / 1024, 0).' KB' : $bytes.' B');
+                                    @endphp
+                                    <div class="flex items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 p-2.5 dark:border-gray-700 dark:bg-gray-800/50" wire:key="att-{{ $msg->id }}-{{ $index }}">
+                                        <span class="text-2xl" aria-hidden="true">{{ $icon }}</span>
+                                        <div class="min-w-0 flex-1">
+                                            <p class="truncate text-sm text-gray-800 dark:text-gray-200" title="{{ $attachment['name'] }}">{{ $attachment['name'] }}</p>
+                                            <p class="text-xs text-gray-400">{{ $size }}</p>
+                                        </div>
+                                        <button type="button" wire:click="downloadAttachment({{ $msg->id }}, {{ $index }})" wire:loading.attr="disabled" wire:target="downloadAttachment({{ $msg->id }}, {{ $index }})"
+                                            class="shrink-0 rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700" title="{{ __('Download') }}" aria-label="{{ __('Download') }}">↓</button>
+                                        @if ($this->paperlessConnected && in_array($mime, $this::PAPERLESS_TYPES, true))
+                                            <button type="button" wire:click="toPaperless({{ $msg->id }}, {{ $index }})" wire:loading.attr="disabled" wire:target="toPaperless({{ $msg->id }}, {{ $index }})"
+                                                class="shrink-0 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50" title="{{ __('Archive to Paperless') }}">→ P</button>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
                         </div>
                     @endif
 
@@ -1259,15 +1277,9 @@ new #[Layout('layouts.app')] class extends Component
                             srcdoc="{{ $srcdoc }}"
                             class="mt-4 h-[60vh] w-full rounded-lg border border-gray-200 bg-white dark:border-gray-700"></iframe>
                     @else
-                        <div class="mt-4 whitespace-pre-wrap break-words text-sm text-gray-800 dark:text-gray-200">{{ $msg->body_text ?: __('(No text content.)') }}</div>
+                        <div class="mt-4 max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-800 dark:text-gray-200">{{ $msg->body_text ?: __('(No text content.)') }}</div>
                     @endif
 
-                    @if ($this->selectedAccount->smtp_host)
-                        <div class="mt-4 flex flex-wrap gap-2">
-                            <button type="button" wire:click="reply({{ $msg->id }})" class="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-sm text-indigo-700 dark:border-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">↩️ {{ __('Reply') }}</button>
-                            <button type="button" wire:click="forward({{ $msg->id }})" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">↪️ {{ __('Forward') }}</button>
-                        </div>
-                    @endif
 
                     <div class="mt-5 flex flex-wrap gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
                         <span class="self-center text-xs font-medium uppercase text-gray-400">{{ __('Use in the tool') }}:</span>
@@ -1374,16 +1386,26 @@ new #[Layout('layouts.app')] class extends Component
                                     x-ref="content" style="touch-action: pan-y"
                                     x-on:pointerdown="start($event)" x-on:pointermove="move($event)" x-on:pointerup="end()" x-on:pointercancel="end()"
                                     :class="{ 'opacity-40': leaving }"
-                                    class="relative flex w-full items-center gap-3 px-4 py-3 text-left transition-opacity duration-300 hover:bg-gray-50 dark:hover:bg-gray-800 {{ $message->is_read ? 'bg-white dark:bg-gray-900' : 'bg-indigo-50/40 dark:bg-indigo-900/10' }}">
-                                    @unless ($message->is_read)<span class="h-2 w-2 shrink-0 rounded-full bg-indigo-500"></span>@else<span class="h-2 w-2 shrink-0"></span>@endunless
-                                    <span class="w-40 shrink-0 truncate text-sm {{ $message->is_read ? 'text-gray-600 dark:text-gray-400' : 'font-semibold text-gray-900 dark:text-gray-100' }}">{{ $message->fromLabel() }}</span>
-                                    <span class="flex-1 truncate text-sm {{ $message->is_read ? 'text-gray-600 dark:text-gray-400' : 'font-medium text-gray-900 dark:text-gray-100' }}">{{ $message->subject ?: __('Mail without subject') }}</span>
-                                    @if (trim($this->search) !== '')<span class="shrink-0 rounded-full bg-gray-100 px-1.5 text-[11px] text-gray-500 dark:bg-gray-800 dark:text-gray-400">{{ __($message->folder) }}</span>@endif
-                                    @if ($row['count'] > 1)<span class="shrink-0 rounded-full bg-gray-200 px-1.5 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ $row['count'] }}</span>@endif
-                                    @if ($message->is_flagged)<span class="text-xs">⭐</span>@endif
-                                    @if ($message->has_attachments)<span class="text-xs text-gray-400">📎</span>@endif
-                                    @if ($message->processed_as)<span class="text-xs text-emerald-500">✓</span>@endif
-                                    <span class="w-24 shrink-0 text-right text-xs text-gray-400">{{ $message->date?->isoFormat('DD.MM.') }}</span>
+                                    class="relative flex w-full items-start gap-3 px-3 py-3 text-left transition-opacity duration-300 hover:bg-gray-50 dark:hover:bg-gray-800 {{ $message->is_read ? 'bg-white dark:bg-gray-900' : 'bg-indigo-50/40 dark:bg-indigo-900/10' }}">
+                                    <span class="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 text-xs font-semibold text-white">
+                                        {{ $message->senderInitials() }}
+                                        @unless ($message->is_read)<span class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-indigo-500 dark:border-gray-900"></span>@endunless
+                                    </span>
+                                    <span class="min-w-0 flex-1">
+                                        <span class="flex items-center gap-2">
+                                            <span class="min-w-0 flex-1 truncate text-sm {{ $message->is_read ? 'text-gray-700 dark:text-gray-300' : 'font-semibold text-gray-900 dark:text-gray-100' }}">{{ $message->fromLabel() }}</span>
+                                            @if ($message->is_flagged)<span class="shrink-0 text-xs">⭐</span>@endif
+                                            @if ($message->has_attachments)<span class="shrink-0 text-xs text-gray-400">📎</span>@endif
+                                            @if ($message->processed_as)<span class="shrink-0 text-xs text-emerald-500" title="{{ __('Already taken over') }}">✓</span>@endif
+                                            @if ($row['count'] > 1)<span class="shrink-0 rounded-full bg-gray-200 px-1.5 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ $row['count'] }}</span>@endif
+                                            <span class="shrink-0 text-xs text-gray-400">{{ $message->date?->isoFormat('DD.MM.') }}</span>
+                                        </span>
+                                        <span class="mt-0.5 block truncate text-sm {{ $message->is_read ? 'text-gray-600 dark:text-gray-400' : 'font-medium text-gray-900 dark:text-gray-100' }}">
+                                            {{ $message->subject ?: __('Mail without subject') }}
+                                            @if (trim($this->search) !== '')<span class="ms-1 rounded-full bg-gray-100 px-1.5 text-[11px] text-gray-500 dark:bg-gray-800 dark:text-gray-400">{{ __($message->folder) }}</span>@endif
+                                        </span>
+                                        @if ($message->preview() !== '')<span class="mt-0.5 block truncate text-xs text-gray-400 dark:text-gray-500">{{ $message->preview() }}</span>@endif
+                                    </span>
                                 </button>
                             </div>
                         @endforeach

@@ -57,6 +57,7 @@ class Navigation
             'focus' => ['focus_future', __('Focus & time boxing'), 'viewfinder-circle', 'focus.index', ['focus.*']],
             'routine' => ['focus_future', __('Daily routine'), 'sparkles', 'routine.index', ['routine.*']],
             'impulses' => ['focus_future', __('Impulses (Birkenbihl)'), 'light-bulb', 'impulses.index', ['impulses.*']],
+            'reflect' => ['focus_future', __('Reflection'), 'pencil', 'reflect.index', ['reflect.*']],
             'bookmarks' => ['everyday', __('Bookmarks & read later'), 'bookmark', 'bookmarks.index', ['bookmarks.*']],
             'mail' => ['everyday', __('Mail'), 'envelope', 'mail.index', ['mail.*']],
             'shopping' => ['everyday', __('Shopping List'), 'shopping-cart', 'shopping-list.index', ['shopping-list.*']],

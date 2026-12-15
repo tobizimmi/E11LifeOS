@@ -41,6 +41,7 @@ So findet man ein Modul schnell: `resources/views/livewire/<modul>/` + `grep -ri
 | Helpdesk/Admin/Betrieb | `Helpdesk/*`, `Admin/*`, `Operations/*`, `Onboarding`, `ActivityLog` | `admin`, `support`, `provision`, `emergency` |
 | Scan/Barcode/QR | `Barcode`, `QrCode`, `CardCode`, `ProductLookup`, `SmartCapture`, `QuickCapture` | `scan`, `quick-capture` |
 | Journal/Zitate/Gewohnheiten | `Life/HabitTracker`, `MorningBriefing`, `WeeklyDigest` | `journal`, `quotes` |
+| Fokus & Zukunft (Nav-Gruppe `focus_future`) | bündelt Module `odyssey`, `routine`, `focus`, `journal` + neu `impulses`; `Support/Birkenbihl` (`methods()`/`impulseFor(Carbon)` – eigene Zusammenfassungen gehirn-gerechter Methoden, deterministischer Tagesimpuls); View `impulses.index` (gelesen/gemerkt in `users.focus_data` JSON); Dashboard-Widget `impulse` (Tagesimpuls, in `DashboardWidgets::DEFAULT`) | `impulses` |
 | Wunschliste | `WishlistPrices`, `PriceFinder` | `wishlist` |
 | Profil/2FA/Einstellungen | `TwoFactor`, `AppSettings`, `Addons`, `Navigation`, `DashboardWidgets`, `Dashboards` (+ Model `Dashboard`: mehrere benannte Dashboards je Nutzer, Karten je Dashboard in `widgets`, `device` any/mobile/desktop; Auto-Wahl nach Gerät + Umschalter; legacy `users.dashboard_widgets` wird beim ersten Laden ins Default-Dashboard migriert) | `profile`, `modules`, `navigation`, `dashboard` |
 | Inbox/Schnellerfassung | `InboxActions`, `QuickCapture`, `ConvertsToTask`, `TaskInput` | `inbox` |

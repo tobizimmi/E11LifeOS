@@ -100,7 +100,7 @@ new #[Layout('layouts.app')] class extends Component
     private function loadEntry(): void
     {
         $entry = $this->currentEntry();
-        $this->entry = collect(['grateful', 'great_day', 'highlights', 'better', 'notes'])->mapWithKeys(fn (string $field) => [$field => (string) $entry?->{$field}])->all();
+        $this->entry = collect(['grateful', 'great_day', 'highlights', 'better', 'notes', 'reflection'])->mapWithKeys(fn (string $field) => [$field => (string) $entry?->{$field}])->all();
     }
 
     public function updatedEntry(): void
@@ -314,6 +314,7 @@ new #[Layout('layouts.app')] class extends Component
             'journalEntry' => $entry,
             'moods' => Journal::moods(),
             'questions' => Journal::questions(),
+            'reflectionQuestion' => Journal::reflectionQuestion($day),
             'activities' => $this->tab === 'today' ? Journal::activities($user) : [],
             'context' => $this->tab === 'today' && $this->householdId ? Journal::dayContext($user, (int) $this->householdId, $day) : null,
             'onThisDay' => $this->tab === 'today' ? Journal::onThisDay($user, $day) : collect(),
@@ -441,6 +442,11 @@ new #[Layout('layouts.app')] class extends Component
                             </div>
                         @endforeach
                     </div>
+                    <label class="mt-4 block rounded-xl bg-indigo-50/60 p-3 dark:bg-indigo-900/20">
+                        <span class="text-xs font-semibold uppercase tracking-wide text-indigo-500 dark:text-indigo-300">🤔 {{ __('Reflection of the day') }}</span>
+                        <span class="mt-0.5 block text-sm text-gray-800 dark:text-gray-200">{{ $reflectionQuestion }}</span>
+                        <textarea wire:model.blur="entry.reflection" rows="2" placeholder="{{ __('Take a moment …') }}" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"></textarea>
+                    </label>
                     <label class="mt-4 block">
                         <span class="text-sm text-gray-800 dark:text-gray-200">{{ __('Notes') }}</span>
                         <textarea wire:model.blur="entry.notes" rows="4" placeholder="{{ __('What moved you today?') }}" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"></textarea>

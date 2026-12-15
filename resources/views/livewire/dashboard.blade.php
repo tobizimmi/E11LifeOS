@@ -336,6 +336,7 @@ new #[Layout('layouts.app')] class extends Component
         $shows = fn (string $widget) => $this->widgetsLoaded && in_array($widget, $widgets, true);
 
         return $data + [
+            'impulse' => \App\Support\Birkenbihl::impulseFor(now()),
             'today' => $this->widgetsLoaded ? \App\Support\TodayView::for($this->currentUser(), $this->householdId) : null,
             'onboarding' => \App\Support\Onboarding::isVisible($this->currentUser()) ? \App\Support\Onboarding::steps($this->currentUser()) : null,
             'tasksCollection' => $tasks,
@@ -845,6 +846,17 @@ new #[Layout('layouts.app')] class extends Component
                                 <li class="text-sm text-gray-500 dark:text-gray-400">{{ __('Nothing to buy.') }}</li>
                             @endforelse
                         </ul>
+                    </section>
+                                @break
+                            @case('impulse')
+                    <section class="rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 p-6 text-white shadow-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 class="text-xs font-semibold uppercase tracking-wide text-indigo-100">💡 {{ __('Daily impulse') }}</h2>
+                            <a href="{{ route('impulses.index') }}" wire:navigate class="shrink-0 text-xs text-indigo-100 hover:text-white hover:underline">{{ __('More') }} →</a>
+                        </div>
+                        <h3 class="mt-2 text-base font-semibold">{{ $impulse['icon'] }} {{ $impulse['title'] }}</h3>
+                        <p class="mt-1 text-sm text-indigo-50">{{ $impulse['tip'] }}</p>
+                        <p class="mt-2 text-[11px] text-indigo-200">{{ __('after Vera F. Birkenbihl') }}</p>
                     </section>
                                 @break
                             @case('pages')

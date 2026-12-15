@@ -67,6 +67,42 @@ class Journal
         ];
     }
 
+    /**
+     * A reflection question that rotates by the day – a different gentle prompt each day.
+     *
+     * @return list<string>
+     */
+    public static function reflectionQuestions(): array
+    {
+        return [
+            __('What am I avoiding right now – and what would a first small step be?'),
+            __('When did I feel truly alive today?'),
+            __('What drained my energy – and what gave me energy?'),
+            __('What would I do if I knew I could not fail?'),
+            __('Whom could I thank – and haven\'t yet?'),
+            __('What did I learn today, even if it was small?'),
+            __('What am I worrying about that I cannot influence?'),
+            __('What would make tomorrow 1% better?'),
+            __('What am I proud of this week?'),
+            __('Which habit is quietly shaping my life right now?'),
+            __('What would my future self thank me for doing today?'),
+            __('What did I say "yes" to that I should have declined?'),
+            __('Where did I grow by leaving my comfort zone?'),
+            __('What truly matters to me – and does my day reflect it?'),
+            __('What could I let go of to feel lighter?'),
+        ];
+    }
+
+    /**
+     * Today's rotating reflection question.
+     */
+    public static function reflectionQuestion(Carbon $date): string
+    {
+        $questions = self::reflectionQuestions();
+
+        return $questions[$date->dayOfYear % count($questions)];
+    }
+
     public static function storePhoto(UploadedFile $image, User $user): string
     {
         $decoded = (new ImageManager(new Driver))->read($image->getRealPath());

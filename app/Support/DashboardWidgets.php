@@ -15,7 +15,7 @@ use Illuminate\Support\Carbon;
  */
 class DashboardWidgets
 {
-    public const DEFAULT = ['weather', 'deadlines', 'life', 'tasks', 'habits', 'shopping', 'meals', 'portfolio', 'real_estate', 'tax', 'freedom', 'costs', 'pages', 'inbox', 'energy', 'smart_home', 'smart_home_board'];
+    public const DEFAULT = ['weather', 'deadlines', 'life', 'tasks', 'habits', 'impulse', 'shopping', 'meals', 'portfolio', 'real_estate', 'tax', 'freedom', 'costs', 'pages', 'inbox', 'energy', 'smart_home', 'smart_home_board'];
 
     private const DEADLINE_DAYS = 30;
 
@@ -42,6 +42,7 @@ class DashboardWidgets
             'energy' => ['label' => __('Energy today'), 'icon' => '⚡'],
             'smart_home' => ['label' => __('Favourite devices'), 'icon' => '💡'],
             'smart_home_board' => ['label' => __('Smart home dashboard'), 'icon' => '🧩'],
+            'impulse' => ['label' => __('Daily impulse'), 'icon' => '💡'],
         ];
     }
 

@@ -24,9 +24,10 @@ use Illuminate\Support\Carbon;
  * @property ?string $highlights
  * @property ?string $better
  * @property ?string $notes
+ * @property ?string $reflection
  * @property ?array<int, string> $photos
  */
-#[Fillable(['user_id', 'date', 'mood', 'activities', 'grateful', 'great_day', 'highlights', 'better', 'notes', 'photos'])]
+#[Fillable(['user_id', 'date', 'mood', 'activities', 'grateful', 'great_day', 'highlights', 'better', 'notes', 'reflection', 'photos'])]
 class JournalEntry extends Model
 {
     /** @use HasFactory<JournalEntryFactory> */
@@ -49,6 +50,7 @@ class JournalEntry extends Model
             'highlights' => 'encrypted',
             'better' => 'encrypted',
             'notes' => 'encrypted',
+            'reflection' => 'encrypted',
         ];
     }
 
@@ -61,7 +63,7 @@ class JournalEntry extends Model
             return false;
         }
 
-        foreach ([$this->grateful, $this->great_day, $this->highlights, $this->better, $this->notes] as $text) {
+        foreach ([$this->grateful, $this->great_day, $this->highlights, $this->better, $this->notes, $this->reflection] as $text) {
             if (trim((string) $text) !== '') {
                 return false;
             }

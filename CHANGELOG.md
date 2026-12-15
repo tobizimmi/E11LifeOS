@@ -3,6 +3,35 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.202.0] – 2026-12-15
+
+### Verbessert (Vera-Birkenbihl-Lernbereich vertieft)
+- **„Mehr erfahren" bei jedem Impuls**: Jede Methode hat jetzt eine ausführlichere Erklärung und eine konkrete Mini-Übung zum Ausprobieren – aufklappbar, damit die Liste kompakt bleibt.
+- **Schaubilder**: Anschauliche, mitwachsende Grafiken zu zentralen Methoden – Vergessenskurve mit Wiederholungen, Stress-Leistungs-Kurve, ABC-Gerüst, Wissensinseln, Fokus-Wellen und KaGa-Mindmap. Passen sich automatisch an Hell-/Dunkel-Modus an.
+
+## [1.201.0] – 2026-12-15
+
+### Neu & Verbessert (Fokus & Zukunft ausgebaut)
+- **Fokus-Überblick** (neue Startseite des Bereichs): Tagesimpuls, nächste Ziel-Schritte, Routine & Timeboxing von heute und die letzten Tagebuch-Einträge an einem Ort – plus **Werte & Leitsätze** (dein Entscheidungs-Kompass).
+- **Zielplan nach der Mandala-Chart-Methode**: Hauptziel in die Mitte, 8 Unterziele drumherum, je 8 konkrete Maßnahmen – aus einem großen Ziel wird ein klarer Plan.
+- **Reflexion erweitert**: zusätzlich **„3 gute Dinge" (Dankbarkeit)** als positives Gegenstück zum Aufreger und ein **Wochen-/Monats-Rückblick** (Was lief gut / behalte ich / ändere ich).
+- **Rotierende Reflexionsfrage im Tagebuch**: jeden Tag eine andere, sanfte Frage zum Nachdenken.
+- Die Menü-Gruppe „Fokus & Zukunft" ist neu sortiert: Überblick → Das beste Ich → Zielplan → Tagesroutine → Fokus & Timeboxing → Routinen & Tagebuch → Reflexion → Impulse.
+
+## [1.200.0] – 2026-12-15
+
+### Neu (Reflexions-Werkzeuge in „Fokus & Zukunft")
+- **Aufreger & Umdeuten**: Schreib auf, worüber du dich aufgeregt hast, und deute es gehirn-gerecht um – mit Leitfragen (Was kann ich beeinflussen? Was lerne ich daraus? Was würde ich einem Freund raten?).
+- **ABC-Liste**: Thema wählen und zu den Buchstaben A–Z Assoziationen sammeln – aktiviert dein Vorwissen (nach Vera F. Birkenbihl).
+- Beide Werkzeuge liegen im neuen Menüpunkt **„Reflexion"** (Bereich „Fokus & Zukunft") und sind privat.
+
+## [1.199.0] – 2026-12-15
+
+### Neu (Fokus & Zukunft)
+- Neuer Menübereich **„Fokus & Zukunft"** bündelt **Das beste Ich (Odyssey-Plan), Tagesroutine, Fokus & Timeboxing, Routinen & Tagebuch** sowie den neuen Bereich **Impulse**.
+- **Impulse (nach Birkenbihl)**: ein Lernbereich mit Kernmethoden gehirn-gerechten Lernens als Karten zum **Merken/Abhaken** – eigene Zusammenfassungen ihrer öffentlich bekannten Ansätze (keine Zitate).
+- **Tagesimpuls auf dem Dashboard**: täglich ein wechselnder Impuls mit Link zum Lernbereich. Neue Karte „Tagesimpuls" – bei bestehenden Dashboards über „Dashboard anpassen" hinzufügbar.
+
 ## [1.198.0] – 2026-12-14
 
 ### Verbessert (Mail-Ansicht)

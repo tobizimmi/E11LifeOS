@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\JournalEntry;
 use App\Models\ReflectionEntry;
 use App\Support\Birkenbihl;
+use App\Support\Life\Journal;
 use App\Support\Navigation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -32,9 +34,68 @@ class FocusImpulsesTest extends TestCase
         $this->assertArrayHasKey('focus_future', Navigation::groups());
         $this->assertArrayHasKey('impulses', $modules);
 
-        foreach (['impulses', 'journal', 'focus', 'routine', 'odyssey'] as $key) {
+        foreach (['focus_hub', 'odyssey', 'mandala', 'impulses', 'reflect', 'journal', 'focus', 'routine'] as $key) {
             $this->assertSame('focus_future', $modules[$key]['group'], $key.' is in Focus & future');
         }
+    }
+
+    public function test_the_focus_hub_shows_values_and_overview(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        Volt::test('focus.hub')->assertOk()
+            ->set('newValue', 'Ehrlichkeit')->call('addValue')
+            ->assertSee('Ehrlichkeit');
+
+        $this->assertContains('Ehrlichkeit', $user->fresh()->focus_data['values']);
+
+        Volt::test('focus.hub')->call('removeValue', 0);
+        $this->assertSame([], $user->fresh()->focus_data['values']);
+    }
+
+    public function test_the_mandala_chart_saves_edits_and_deletes(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        Volt::test('mandala.index')->call('startCreating')
+            ->set('center', 'Halbmarathon')
+            ->set('themes.0', 'Training')
+            ->set('actions.0.0', '3x pro Woche laufen')
+            ->call('save')->assertHasNoErrors();
+
+        $entry = ReflectionEntry::where('kind', ReflectionEntry::KIND_MANDALA)->sole();
+        $this->assertSame('Halbmarathon', $entry->title);
+        $this->assertSame('Training', $entry->data['themes'][0]);
+        $this->assertSame(['3x pro Woche laufen'], $entry->data['actions'][0]);
+
+        Volt::test('mandala.index')->call('edit', $entry->id)->assertSet('center', 'Halbmarathon')
+            ->call('delete', $entry->id);
+        $this->assertModelMissing($entry);
+    }
+
+    public function test_the_journal_has_a_rotating_reflection_question(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        Volt::test('journal.index')->assertSee(Journal::reflectionQuestion(now()))
+            ->set('entry.reflection', 'Mehr Pausen machen')->call('updatedEntry');
+
+        $this->assertSame('Mehr Pausen machen', JournalEntry::where('user_id', $user->id)->sole()->reflection);
+    }
+
+    public function test_review_and_gratitude_reflections_save(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        Volt::test('reflect.index')->set('tab', 'gratitude')->set('gratitude.g1', 'Sonne')->call('saveGratitude')->assertHasNoErrors();
+        $this->assertSame(['Sonne'], ReflectionEntry::where('kind', ReflectionEntry::KIND_GRATITUDE)->sole()->data['items']);
+
+        Volt::test('reflect.index')->set('tab', 'retro')->set('retro.good', 'Viel geschafft')->call('saveRetro')->assertHasNoErrors();
+        $this->assertSame('Viel geschafft', ReflectionEntry::where('kind', ReflectionEntry::KIND_RETRO)->sole()->data['good']);
     }
 
     public function test_the_learning_area_keeps_and_marks_impulses(): void

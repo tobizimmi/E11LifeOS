@@ -25,6 +25,12 @@ class ReflectionEntry extends Model
 
     public const KIND_ABC = 'abc';
 
+    public const KIND_RETRO = 'retro';
+
+    public const KIND_GRATITUDE = 'gratitude';
+
+    public const KIND_MANDALA = 'mandala';
+
     protected function casts(): array
     {
         return ['data' => 'array'];

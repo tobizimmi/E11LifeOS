@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.199.0] – 2026-12-15
+
+### Neu (Fokus & Zukunft)
+- Neuer Menübereich **„Fokus & Zukunft"** bündelt **Das beste Ich (Odyssey-Plan), Tagesroutine, Fokus & Timeboxing, Routinen & Tagebuch** sowie den neuen Bereich **Impulse**.
+- **Impulse (nach Birkenbihl)**: ein Lernbereich mit Kernmethoden gehirn-gerechten Lernens als Karten zum **Merken/Abhaken** – eigene Zusammenfassungen ihrer öffentlich bekannten Ansätze (keine Zitate).
+- **Tagesimpuls auf dem Dashboard**: täglich ein wechselnder Impuls mit Link zum Lernbereich. Neue Karte „Tagesimpuls" – bei bestehenden Dashboards über „Dashboard anpassen" hinzufügbar.
+
 ## [1.198.0] – 2026-12-14
 
 ### Verbessert (Mail-Ansicht)

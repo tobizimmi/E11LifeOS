@@ -96,7 +96,7 @@ class Journal
     /**
      * Today's rotating reflection question.
      */
-    public static function reflectionQuestion(\Illuminate\Support\Carbon $date): string
+    public static function reflectionQuestion(Carbon $date): string
     {
         $questions = self::reflectionQuestions();
 

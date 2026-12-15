@@ -81,7 +81,7 @@ class FocusImpulsesTest extends TestCase
         $this->actingAs($user);
 
         Volt::test('journal.index')->assertSee(Journal::reflectionQuestion(now()))
-            ->set('entry.reflection', 'Mehr Pausen machen')->call('updatedEntry');
+            ->set('entry.reflection', 'Mehr Pausen machen');
 
         $this->assertSame('Mehr Pausen machen', JournalEntry::where('user_id', $user->id)->sole()->reflection);
     }

@@ -100,7 +100,8 @@ new #[Layout('layouts.app')] class extends Component
 
         <div class="space-y-2">
             @forelse ($methods as $method)
-                <div class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800" wire:key="m-{{ $method['key'] }}">
+                @php($diagram = \App\Support\Birkenbihl::diagram($method['key']))
+                <div class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800" wire:key="m-{{ $method['key'] }}" x-data="{ open: false }">
                     <div class="flex items-start gap-3">
                         <span class="text-2xl" aria-hidden="true">{{ $method['icon'] }}</span>
                         <div class="min-w-0 flex-1">
@@ -109,7 +110,27 @@ new #[Layout('layouts.app')] class extends Component
                             <p class="mt-1.5 text-sm font-medium text-indigo-700 dark:text-indigo-300">💡 {{ $method['tip'] }}</p>
                         </div>
                     </div>
-                    <div class="mt-3 flex flex-wrap gap-2 border-t border-gray-100 pt-3 dark:border-gray-700">
+
+                    {{-- Deep-dive: longer explanation, exercise and a diagram --}}
+                    <div x-show="open" x-collapse x-cloak class="mt-3 space-y-3 border-t border-gray-100 pt-3 dark:border-gray-700">
+                        <p class="text-sm leading-relaxed text-gray-700 dark:text-gray-200">{{ $method['detail'] }}</p>
+                        <div class="rounded-xl bg-indigo-50 p-3 dark:bg-indigo-900/30">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-indigo-500 dark:text-indigo-300">{{ __('Try it') }}</p>
+                            <p class="mt-1 text-sm text-indigo-900 dark:text-indigo-100">{{ $method['practice'] }}</p>
+                        </div>
+                        @if ($diagram)
+                            <div class="rounded-xl border border-gray-100 bg-gray-50/60 p-3 text-indigo-600 dark:border-gray-700 dark:bg-gray-900/40 dark:text-indigo-300">
+                                {!! $diagram !!}
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-gray-700">
+                        <button type="button" @click="open = ! open" class="flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium text-indigo-600 ring-1 ring-indigo-200 hover:bg-indigo-50 dark:text-indigo-300 dark:ring-indigo-800 dark:hover:bg-indigo-900/30">
+                            <span x-text="open ? '{{ __('Show less') }}' : '{{ __('Learn more') }}'"></span>
+                            <span x-show="! open" aria-hidden="true">↓</span>
+                            <span x-show="open" aria-hidden="true">↑</span>
+                        </button>
                         <button type="button" wire:click="toggleKept('{{ $method['key'] }}')" @class(['rounded-lg px-3 py-1.5 text-sm', 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' => in_array($method['key'], $kept, true), 'text-gray-600 ring-1 ring-gray-300 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-600 dark:hover:bg-gray-700' => ! in_array($method['key'], $kept, true)])>{{ in_array($method['key'], $kept, true) ? '★ '.__('Kept') : '☆ '.__('Keep') }}</button>
                         <button type="button" wire:click="toggleRead('{{ $method['key'] }}')" @class(['rounded-lg px-3 py-1.5 text-sm', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200' => in_array($method['key'], $read, true), 'text-gray-600 ring-1 ring-gray-300 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-600 dark:hover:bg-gray-700' => ! in_array($method['key'], $read, true)])>{{ in_array($method['key'], $read, true) ? '✓ '.__('Read') : __('Mark as read') }}</button>
                     </div>

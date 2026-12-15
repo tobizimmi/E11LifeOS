@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.202.0] – 2026-12-15
+
+### Verbessert (Vera-Birkenbihl-Lernbereich vertieft)
+- **„Mehr erfahren" bei jedem Impuls**: Jede Methode hat jetzt eine ausführlichere Erklärung und eine konkrete Mini-Übung zum Ausprobieren – aufklappbar, damit die Liste kompakt bleibt.
+- **Schaubilder**: Anschauliche, mitwachsende Grafiken zu zentralen Methoden – Vergessenskurve mit Wiederholungen, Stress-Leistungs-Kurve, ABC-Gerüst, Wissensinseln, Fokus-Wellen und KaGa-Mindmap. Passen sich automatisch an Hell-/Dunkel-Modus an.
+
 ## [1.201.0] – 2026-12-15
 
 ### Neu & Verbessert (Fokus & Zukunft ausgebaut)

@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.200.0] – 2026-12-15
+
+### Neu (Reflexions-Werkzeuge in „Fokus & Zukunft")
+- **Aufreger & Umdeuten**: Schreib auf, worüber du dich aufgeregt hast, und deute es gehirn-gerecht um – mit Leitfragen (Was kann ich beeinflussen? Was lerne ich daraus? Was würde ich einem Freund raten?).
+- **ABC-Liste**: Thema wählen und zu den Buchstaben A–Z Assoziationen sammeln – aktiviert dein Vorwissen (nach Vera F. Birkenbihl).
+- Beide Werkzeuge liegen im neuen Menüpunkt **„Reflexion"** (Bereich „Fokus & Zukunft") und sind privat.
+
 ## [1.199.0] – 2026-12-15
 
 ### Neu (Fokus & Zukunft)

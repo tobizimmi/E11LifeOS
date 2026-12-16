@@ -94,6 +94,12 @@ new #[Layout('layouts.app')] class extends Component
         $this->reset('newNote');
     }
 
+    public function toggleReminder(): void
+    {
+        $data = $this->currentUser()->focus_data ?? [];
+        $this->saveFocus(['impulse_reminder' => ! (bool) ($data['impulse_reminder'] ?? false)]);
+    }
+
     public function removeNote(string $id): void
     {
         $data = $this->currentUser()->focus_data ?? [];
@@ -160,6 +166,9 @@ new #[Layout('layouts.app')] class extends Component
             'seenToday' => in_array(now()->toDateString(), $log, true),
             'streak' => $this->streak($log),
             'notes' => array_reverse(array_values(array_filter((array) ($data['notes'] ?? []), 'is_array'))),
+            'reminderOn' => (bool) ($data['impulse_reminder'] ?? false),
+            'readCount' => count($this->listOf('read')),
+            'methodCount' => $methods->count(),
         ];
     }
 }; ?>
@@ -192,6 +201,30 @@ new #[Layout('layouts.app')] class extends Component
             <button type="button" wire:click="toggleSeenToday" @class(['mt-3 rounded-lg px-3 py-1.5 text-sm font-medium transition', 'bg-white text-indigo-700' => $seenToday, 'bg-white/15 text-white hover:bg-white/25' => ! $seenToday])>
                 {{ $seenToday ? '✓ '.__('Done today') : __('Mark as done today') }}
             </button>
+        </section>
+
+        {{-- Progress, reminder & exercises --}}
+        <section class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
+            <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="rounded-xl bg-gray-50 py-2 dark:bg-gray-900/40">
+                    <p class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $readCount }}/{{ $methodCount }}</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Read') }}</p>
+                </div>
+                <div class="rounded-xl bg-gray-50 py-2 dark:bg-gray-900/40">
+                    <p class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $keptCount }}</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Kept') }}</p>
+                </div>
+                <div class="rounded-xl bg-gray-50 py-2 dark:bg-gray-900/40">
+                    <p class="text-lg font-semibold text-gray-900 dark:text-gray-100">🔥 {{ $streak }}</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Day streak') }}</p>
+                </div>
+            </div>
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 dark:border-gray-700">
+                <a href="{{ route('learn-tools.index') }}" wire:navigate class="rounded-lg bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/40 dark:text-indigo-200">🛠️ {{ __('Practice exercises') }}</a>
+                <button type="button" wire:click="toggleReminder" @class(['rounded-lg px-3 py-1.5 text-sm', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200' => $reminderOn, 'text-gray-600 ring-1 ring-gray-300 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-600' => ! $reminderOn])>
+                    {{ $reminderOn ? '🔔 '.__('Daily reminder on') : '🔕 '.__('Remind me daily') }}
+                </button>
+            </div>
         </section>
 
         <div class="flex items-center justify-between">

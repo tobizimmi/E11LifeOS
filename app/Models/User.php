@@ -14,13 +14,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Spatie\LaravelPasskeys\Models\Concerns\HasPasskeys;
 use Spatie\LaravelPasskeys\Models\Concerns\InteractsWithPasskeys;
 
 /**
  * @property array{pinned?: list<string>, hidden?: list<string>, board?: int|null}|null $nav_preferences
  * @property array{topics?: array<string, string>}|null $notification_prefs
- * @property array{read?: list<string>, kept?: list<string>}|null $focus_data
+ * @property array<string, mixed>|null $focus_data
  * @property array<int, mixed>|null $dashboard_widgets
  */
 #[Fillable(['name', 'email', 'password', 'reminder_emails', 'weekly_digest', 'weekly_digest_day', 'weekly_digest_hour', 'morning_briefing', 'morning_briefing_hour', 'weather_place', 'weather_latitude', 'weather_longitude', 'tax_rate', 'tax_children', 'postal_address', 'insurance_answers', 'retirement_plan', 'cashflow_manual_only', 'cashflow_categories', 'career_profile', 'dismissed_subscriptions', 'bank_alerts', 'calendar_feed_options', 'push_quiet_from', 'push_quiet_until', 'push_bundle', 'pushover_all', 'mail_swipe_right', 'mail_swipe_left', 'notification_prefs', 'focus_data'])]
@@ -204,6 +205,37 @@ class User extends Authenticatable implements HasPasskeys
     public function hasPaperless(): bool
     {
         return PaperlessInstance::query()->availableTo($this)->exists();
+    }
+
+    /**
+     * Appends a free-text note to the member's focus notes (capped at 50, newest last).
+     */
+    public function addFocusNote(string $text): void
+    {
+        $text = trim($text);
+
+        if ($text === '') {
+            return;
+        }
+
+        $data = $this->focus_data ?? [];
+        $notes = array_values(array_filter((array) ($data['notes'] ?? []), 'is_array'));
+
+        if (count($notes) >= 50) {
+            return;
+        }
+
+        $notes[] = ['id' => (string) Str::random(8), 'text' => mb_substr($text, 0, 2000), 'created' => now()->toDateString()];
+        $data['notes'] = $notes;
+        $this->forceFill(['focus_data' => $data])->save();
+    }
+
+    /**
+     * Whether the member opted in to the daily learning-impulse reminder.
+     */
+    public function wantsImpulseReminder(): bool
+    {
+        return (bool) (($this->focus_data ?? [])['impulse_reminder'] ?? false);
     }
 
     /**

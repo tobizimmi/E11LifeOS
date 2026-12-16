@@ -210,6 +210,35 @@ class FocusImpulsesTest extends TestCase
         $this->assertSame([], $user->fresh()->focus_data['notes']);
     }
 
+    public function test_the_learning_exercises_save_to_notes(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        Volt::test('learn-tools.index')
+            ->set('abcTopic', 'Lernen')->set('abc.A', 'Assoziation')->call('saveAbc')->assertHasNoErrors()
+            ->set('tab', 'kawa')->set('kawaWord', 'Tee')->set('kawa.0', 'trinken')->call('saveKawa')->assertHasNoErrors()
+            ->set('tab', 'decode')->set('decodeSentence', 'Je suis')->set('decode.0', 'Ich')->set('decodeSteps.decode', true)->call('saveDecode')->assertHasNoErrors();
+
+        $texts = collect($user->fresh()->focus_data['notes'])->pluck('text');
+        $this->assertCount(3, $texts);
+        $this->assertTrue($texts->contains(fn (string $text) => str_contains($text, 'ABC')));
+        $this->assertTrue($texts->contains(fn (string $text) => str_contains($text, 'KaWa – TEE')));
+        $this->assertTrue($texts->contains(fn (string $text) => str_contains($text, 'Je suis') && str_contains($text, '[Ich]')));
+    }
+
+    public function test_the_daily_impulse_reminder_reaches_opted_in_members(): void
+    {
+        [$keen, $household] = $this->memberWithHousehold();
+        $quiet = $this->addMemberTo($household);
+        $keen->forceFill(['focus_data' => ['impulse_reminder' => true]])->save();
+
+        $this->artisan('impulses:remind')->assertSuccessful();
+
+        $this->assertSame(1, $keen->fresh()->notifications()->count());
+        $this->assertSame(0, $quiet->fresh()->notifications()->count());
+    }
+
     public function test_the_focus_hub_shows_recent_reflections(): void
     {
         [$user, $household] = $this->memberWithHousehold();

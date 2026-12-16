@@ -137,6 +137,7 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('routine', 'routine.index')->name('routine.index');
     Volt::route('focus-hub', 'focus.hub')->name('focus-hub.index');
     Volt::route('impulses', 'impulses.index')->name('impulses.index');
+    Volt::route('learn-tools', 'learn-tools.index')->name('learn-tools.index');
     Volt::route('reflect', 'reflect.index')->name('reflect.index');
     Volt::route('mandala', 'mandala.index')->name('mandala.index');
     Route::get('journal/{entry}/photos/{index}', JournalPhotoController::class)->whereNumber(['entry', 'index'])->name('journal.photo');

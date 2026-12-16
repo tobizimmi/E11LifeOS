@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.206.0] – 2026-12-16
+
+### Neu (Fokus-Bereich: Übungen, Fortschritt, Erinnerung)
+- **Lern-Übungen** (neue Seite): interaktiver **ABC-Listen-Builder**, **KaWa-Builder** und ein **Dekodier-Werkzeug** (Birkenbihls Sprachmethode: Satz Wort für Wort dekodieren + 4-Schritte-Checkliste). Jedes Ergebnis lässt sich direkt in „Meine Notizen" speichern.
+- **Fortschritts-Überblick** im Lernbereich: gelesen X/N, behalten, 🔥-Tage-Serie auf einen Blick.
+- **Tägliche Erinnerung** an den Tagesimpuls: opt-in-Schalter; eine geplante Benachrichtigung (In-App/Push) bringt morgens den Impuls des Tages.
+
 ## [1.205.0] – 2026-12-16
 
 ### Neu (Birkenbihl-Lernbereich vertieft)

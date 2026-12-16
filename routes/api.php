@@ -159,6 +159,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('tasks/{task}/details', [TaskDetailsController::class, 'update'])->whereNumber('task')->name('tasks.details');
         Route::post('tasks/{task}/subtasks', [TaskDetailsController::class, 'addSubtask'])->whereNumber('task')->name('tasks.subtasks.store');
         Route::post('tasks/{task}/subtasks/{subtask}/toggle', [TaskDetailsController::class, 'toggleSubtask'])->whereNumber('task')->where('subtask', '[A-Za-z0-9]+')->name('tasks.subtasks.toggle');
+        Route::post('tasks/{task}/subtasks/{subtask}/adjust', [TaskDetailsController::class, 'adjustSubtask'])->whereNumber('task')->where('subtask', '[A-Za-z0-9]+')->name('tasks.subtasks.adjust');
         Route::delete('tasks/{task}/subtasks/{subtask}', [TaskDetailsController::class, 'destroySubtask'])->whereNumber('task')->where('subtask', '[A-Za-z0-9]+')->name('tasks.subtasks.destroy');
         Route::post('tasks/{task}/rotation/{member}', [TaskDetailsController::class, 'toggleRotation'])->whereNumber(['task', 'member'])->name('tasks.rotation');
         Route::post('tasks/{task}/pages', [TaskDetailsController::class, 'linkPage'])->whereNumber('task')->name('tasks.pages.store');

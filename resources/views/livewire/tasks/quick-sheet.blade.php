@@ -133,7 +133,7 @@ new class extends Component
             return;
         }
 
-        $subtasks[] = ['id' => Str::random(8), 'text' => mb_substr($text, 0, 255), 'done' => false];
+        $subtasks[] = Item::makeSubtask($text);
         $task->setSubtasks($subtasks);
         $task->save();
     }
@@ -141,7 +141,17 @@ new class extends Component
     public function toggleSubtask(string $subtaskId): void
     {
         $task = $this->task();
-        $task->setSubtasks(array_map(fn (array $subtask) => $subtask['id'] === $subtaskId ? array_merge($subtask, ['done' => ! ($subtask['done'] ?? false)]) : $subtask, $task->subtasks()));
+        $task->setSubtasks($task->subtasksWithToggled($subtaskId));
+        $task->save();
+    }
+
+    /**
+     * Moves a quantity subtask's packed count by $delta (clamped to 0..qty).
+     */
+    public function adjustSubtask(string $subtaskId, int $delta): void
+    {
+        $task = $this->task();
+        $task->setSubtasks($task->subtasksWithAdjusted($subtaskId, $delta));
         $task->save();
     }
 
@@ -221,6 +231,13 @@ new class extends Component
                             <li wire:key="quick-subtask-{{ $subtask['id'] }}" class="flex items-center gap-2">
                                 <input type="checkbox" wire:click="toggleSubtask('{{ $subtask['id'] }}')" @checked($subtask['done'] ?? false) class="h-4 w-4 rounded-sm border-gray-300 text-green-600 dark:border-gray-600" aria-label="{{ $subtask['text'] }}" />
                                 <span @class(['flex-1 text-sm', 'text-gray-400 line-through' => $subtask['done'] ?? false, 'text-gray-800 dark:text-gray-200' => ! ($subtask['done'] ?? false)])>{{ $subtask['text'] }}</span>
+                                @if (($subtask['qty'] ?? 1) > 1)
+                                    <div class="flex shrink-0 items-center gap-0.5 rounded-lg ring-1 ring-gray-200 dark:ring-gray-600" role="group" aria-label="{{ $subtask['text'] }}">
+                                        <button type="button" wire:click="adjustSubtask('{{ $subtask['id'] }}', -1)" @disabled(($subtask['packed'] ?? 0) <= 0) class="px-2 py-0.5 text-gray-500 hover:text-indigo-600 disabled:opacity-30 dark:text-gray-400" aria-label="{{ __('One less') }}">−</button>
+                                        <span @class(['min-w-[2.75rem] text-center text-xs tabular-nums', 'font-semibold text-green-600 dark:text-green-400' => $subtask['done'] ?? false, 'text-gray-600 dark:text-gray-300' => ! ($subtask['done'] ?? false)])>{{ $subtask['packed'] ?? 0 }}/{{ $subtask['qty'] }}</span>
+                                        <button type="button" wire:click="adjustSubtask('{{ $subtask['id'] }}', 1)" @disabled(($subtask['packed'] ?? 0) >= $subtask['qty']) class="px-2 py-0.5 text-gray-500 hover:text-indigo-600 disabled:opacity-30 dark:text-gray-400" aria-label="{{ __('One more') }}">＋</button>
+                                    </div>
+                                @endif
                             </li>
                         @endforeach
                     </ul>

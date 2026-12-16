@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.204.0] – 2026-12-16
+
+### Neu (Fokus-Bereich erweitert)
+- **Lern-Streak**: Markiere den Tagesimpuls als „heute erledigt" – eine 🔥-Serie zählt die zusammenhängenden Tage und motiviert dranzubleiben.
+- **Eigene Notizen** im Lernbereich: Halte eigene Erkenntnisse, Methoden und Merker fest (hinzufügen/löschen).
+- **Reflexions-Verlauf im Fokus-Überblick**: Die letzten Reflexionen (Aufreger, Dankbarkeit, Rückblick, ABC-Liste) auf einen Blick, mit Sprung zur Reflexion.
+
 ## [1.203.0] – 2026-12-16
 
 ### Verbessert (Mengen-Zähler bei Teilaufgaben)

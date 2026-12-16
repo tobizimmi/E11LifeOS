@@ -36,6 +36,23 @@ class ReflectionEntry extends Model
         return ['data' => 'array'];
     }
 
+    /**
+     * Icon and label for the entry's kind, for compact history lists.
+     *
+     * @return array{icon: string, label: string}
+     */
+    public function badge(): array
+    {
+        return match ($this->kind) {
+            self::KIND_AUFREGER => ['icon' => '😤', 'label' => __('Upset & reframe')],
+            self::KIND_ABC => ['icon' => '🔤', 'label' => __('ABC list')],
+            self::KIND_RETRO => ['icon' => '🔄', 'label' => __('Review')],
+            self::KIND_GRATITUDE => ['icon' => '🙏', 'label' => __('Three good things')],
+            self::KIND_MANDALA => ['icon' => '🎯', 'label' => __('Goal plan (Mandala)')],
+            default => ['icon' => '🪞', 'label' => __('Reflection')],
+        };
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

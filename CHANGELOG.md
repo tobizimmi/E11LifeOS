@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.205.0] – 2026-12-16
+
+### Neu (Birkenbihl-Lernbereich vertieft)
+- **Kurz-Einführung** „Gehirn-gerecht lernen" (wer Vera F. Birkenbihl war, ihre Kernidee) – aufklappbar oben im Lernbereich.
+- **Beispiel + häufiger Fehler** bei jeder Methode: ein konkretes, ausgefülltes Beispiel und der typische Stolperstein – im „Mehr erfahren"-Bereich.
+- **Drei weitere Methoden**: Dein inneres Archiv, Mit W-Fragen durchdringen, Denke „sowohl-als-auch".
+
 ## [1.204.0] – 2026-12-16
 
 ### Neu (Fokus-Bereich erweitert)

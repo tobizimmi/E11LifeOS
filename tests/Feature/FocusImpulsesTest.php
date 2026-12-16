@@ -165,6 +165,22 @@ class FocusImpulsesTest extends TestCase
         $this->assertModelExists($mine);
     }
 
+    public function test_every_method_has_an_example_and_there_is_an_intro(): void
+    {
+        $this->assertNotEmpty(Birkenbihl::intro()['body']);
+
+        foreach (Birkenbihl::methods() as $method) {
+            $extras = Birkenbihl::extras($method['key']);
+            $this->assertNotNull($extras, "missing extras for {$method['key']}");
+            $this->assertArrayHasKey('example', $extras);
+            $this->assertArrayHasKey('pitfall', $extras);
+        }
+
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        Volt::test('impulses.index')->assertSee(__('Learning the brain-friendly way'))->assertSee(__('Common mistake'));
+    }
+
     public function test_the_impulse_streak_counts_marked_days(): void
     {
         [$user] = $this->memberWithHousehold();

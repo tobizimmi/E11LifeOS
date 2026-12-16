@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ChecklistTemplate;
+use App\Models\Collection;
 use App\Models\Item;
 use App\Models\Trip;
 use App\Support\Life\TripPlanner;
@@ -145,7 +146,36 @@ class TripPackingListsTest extends TestCase
         $this->actingAs($anna);
         Volt::test('tasks.index')->call('openTemplates')->call('chooseTemplate', 'own-'.$template->id)->call('applyTemplate');
         $task = Item::where('type', Item::TYPE_TODO)->where('title', 'Sommer')->sole();
-        $this->assertSame(['Shirt × 4', 'Passport'], array_column($task->subtasks(), 'text'));
+
+        // In a task the "× 4" becomes a real quantity counter: clean label plus qty, packed starts at 0.
+        [$shirt, $passport] = $task->subtasks();
+        $this->assertSame(['Shirt', 4, 0, false], [$shirt['text'], $shirt['qty'], $shirt['packed'], $shirt['done']]);
+        $this->assertSame('Passport', $passport['text']);
+        $this->assertArrayNotHasKey('qty', $passport);
+    }
+
+    public function test_a_quantity_subtask_is_packed_with_the_counter(): void
+    {
+        [$anna, $household] = $this->memberWithHousehold();
+        $this->actingAs($anna);
+        $tasks = Collection::tasksFor($household->id);
+        $task = Item::factory()->todo()->create(['household_id' => $household->id, 'collection_id' => $tasks->id, 'title' => 'Packen']);
+
+        $component = Volt::test('tasks.index')->call('openTask', $task->id)->call('addSubtask', $task->id, 'Wasser × 3');
+        $subtask = $task->fresh()->subtasks()[0];
+        $this->assertSame(['Wasser', 3, 0, false], [$subtask['text'], $subtask['qty'], $subtask['packed'], $subtask['done']]);
+
+        // Each + raises the packed count; done flips once it reaches the quantity, and it never overshoots.
+        $component->call('adjustSubtask', $task->id, $subtask['id'], 1)->call('adjustSubtask', $task->id, $subtask['id'], 1);
+        $this->assertSame([2, false], [($s = $task->fresh()->subtasks()[0])['packed'], $s['done']]);
+        $component->call('adjustSubtask', $task->id, $subtask['id'], 1)->call('adjustSubtask', $task->id, $subtask['id'], 1);
+        $this->assertSame([3, true], [($s = $task->fresh()->subtasks()[0])['packed'], $s['done']]);
+
+        // The checkbox toggle empties a full counter; the minus button never drops below zero.
+        $component->call('toggleSubtask', $task->id, $subtask['id']);
+        $this->assertSame([0, false], [($s = $task->fresh()->subtasks()[0])['packed'], $s['done']]);
+        $component->call('adjustSubtask', $task->id, $subtask['id'], -1);
+        $this->assertSame(0, $task->fresh()->subtasks()[0]['packed']);
     }
 
     public function test_the_packing_template_editor_creates_a_scaling_template(): void

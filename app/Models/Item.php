@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * @property ?array<string, mixed> $content
@@ -507,16 +508,116 @@ class Item extends Model
     }
 
     /**
-     * Checklist of a task (content.subtasks).
+     * Checklist of a task (content.subtasks). Plain items keep {id, text, done}; items with a
+     * quantity also carry qty and packed and count as done once packed reaches qty.
      *
-     * @return array<int, array{id: string, text: string, done: bool}>
+     * @return array<int, array{id: string, text: string, done: bool, qty?: int, packed?: int}>
      */
     public function subtasks(): array
     {
-        return array_values(array_filter(
-            (array) ($this->content['subtasks'] ?? []),
-            fn ($subtask) => is_array($subtask) && isset($subtask['id'], $subtask['text']),
+        return array_values(array_map(
+            fn (array $subtask) => self::normalizeSubtask($subtask),
+            array_filter(
+                (array) ($this->content['subtasks'] ?? []),
+                fn ($subtask) => is_array($subtask) && isset($subtask['id'], $subtask['text']),
+            ),
         ));
+    }
+
+    /**
+     * Splits a trailing quantity marker ("Shirt × 4") off a label.
+     *
+     * @return array{0: string, 1: int}
+     */
+    public static function splitQuantity(string $text): array
+    {
+        if (preg_match('/^(.*\S)\s*×\s*(\d{1,4})\s*$/u', $text, $matches)) {
+            return [trim($matches[1]), max(1, (int) $matches[2])];
+        }
+
+        return [trim($text), 1];
+    }
+
+    /**
+     * Builds a fresh subtask from a label, turning a trailing "× N" into a real quantity counter.
+     *
+     * @return array{id: string, text: string, done: bool, qty?: int, packed?: int}
+     */
+    public static function makeSubtask(string $text): array
+    {
+        [$label, $qty] = self::splitQuantity(trim($text));
+        $subtask = ['id' => Str::random(8), 'text' => mb_substr($label, 0, 255), 'done' => false];
+
+        return $qty > 1 ? [...$subtask, 'qty' => $qty, 'packed' => 0] : $subtask;
+    }
+
+    /**
+     * Normalises a stored subtask: enforces the quantity bounds and keeps done in sync with packed.
+     *
+     * @param  array<string, mixed>  $subtask
+     * @return array{id: string, text: string, done: bool, qty?: int, packed?: int}
+     */
+    public static function normalizeSubtask(array $subtask): array
+    {
+        $qty = max(1, (int) ($subtask['qty'] ?? 1));
+        $done = (bool) ($subtask['done'] ?? false);
+
+        if ($qty <= 1) {
+            return ['id' => (string) $subtask['id'], 'text' => (string) $subtask['text'], 'done' => $done];
+        }
+
+        $packed = max(0, min($qty, (int) ($subtask['packed'] ?? ($done ? $qty : 0))));
+
+        return [
+            'id' => (string) $subtask['id'],
+            'text' => (string) $subtask['text'],
+            'done' => $packed >= $qty,
+            'qty' => $qty,
+            'packed' => $packed,
+        ];
+    }
+
+    /**
+     * The subtasks with one item toggled: a quantity item flips between empty and full, a plain
+     * item flips its done flag. Ready for setSubtasks().
+     *
+     * @return array<int, array{id: string, text: string, done: bool, qty?: int, packed?: int}>
+     */
+    public function subtasksWithToggled(string $subtaskId): array
+    {
+        return array_map(function (array $subtask) use ($subtaskId) {
+            if ($subtask['id'] !== $subtaskId) {
+                return $subtask;
+            }
+
+            if (($subtask['qty'] ?? 1) > 1) {
+                $packed = ($subtask['done'] ?? false) ? 0 : (int) $subtask['qty'];
+
+                return [...$subtask, 'packed' => $packed, 'done' => $packed >= (int) $subtask['qty']];
+            }
+
+            return [...$subtask, 'done' => ! ($subtask['done'] ?? false)];
+        }, $this->subtasks());
+    }
+
+    /**
+     * The subtasks with one quantity item's packed count moved by $delta (clamped to 0..qty).
+     * Ready for setSubtasks().
+     *
+     * @return array<int, array{id: string, text: string, done: bool, qty?: int, packed?: int}>
+     */
+    public function subtasksWithAdjusted(string $subtaskId, int $delta): array
+    {
+        return array_map(function (array $subtask) use ($subtaskId, $delta) {
+            if ($subtask['id'] !== $subtaskId || ($subtask['qty'] ?? 1) <= 1) {
+                return $subtask;
+            }
+
+            $qty = (int) $subtask['qty'];
+            $packed = max(0, min($qty, (int) ($subtask['packed'] ?? 0) + $delta));
+
+            return [...$subtask, 'packed' => $packed, 'done' => $packed >= $qty];
+        }, $this->subtasks());
     }
 
     /**

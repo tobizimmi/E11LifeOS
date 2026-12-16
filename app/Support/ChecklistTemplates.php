@@ -7,7 +7,6 @@ use App\Models\Collection;
 use App\Models\Item;
 use App\Models\User;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 /**
  * Checklists for things that come up again and again (moving house, a holiday, the tax
@@ -103,7 +102,7 @@ class ChecklistTemplates
                 $task->setPropertyValue($due, $due->normalizeValue($anchor->copy()->addDays((int) $definition['offset'])->toDateString(), []));
             }
 
-            $task->setSubtasks(array_map(fn (string $text) => ['id' => Str::random(8), 'text' => mb_substr($text, 0, 255), 'done' => false], $definition['subtasks']));
+            $task->setSubtasks(array_map(fn (string $text) => Item::makeSubtask($text), $definition['subtasks']));
             $task->save();
         }
 
@@ -123,7 +122,7 @@ class ChecklistTemplates
             'tasks' => [[
                 'title' => $task->title,
                 'offset' => 0,
-                'subtasks' => array_values(array_map(fn (array $subtask) => (string) $subtask['text'], $task->subtasks())),
+                'subtasks' => array_values(array_map(fn (array $subtask) => ChecklistTemplate::labelWithQuantity((string) $subtask['text'], (int) ($subtask['qty'] ?? 1)), $task->subtasks())),
             ]],
         ]);
     }

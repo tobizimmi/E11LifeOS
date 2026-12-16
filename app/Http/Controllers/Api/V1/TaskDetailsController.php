@@ -224,7 +224,7 @@ class TaskDetailsController extends ApiController
         $subtasks = $item->subtasks();
         abort_if(count($subtasks) >= self::MAX_SUBTASKS, 422, __('Too many entries.'));
 
-        $subtasks[] = ['id' => Str::random(8), 'text' => trim($data['text']), 'done' => false];
+        $subtasks[] = Item::makeSubtask($data['text']);
         $item->setSubtasks($subtasks);
         $item->save();
 
@@ -234,7 +234,20 @@ class TaskDetailsController extends ApiController
     public function toggleSubtask(int $task, string $subtask): JsonResponse
     {
         $item = $this->find($task);
-        $item->setSubtasks(array_map(fn (array $entry) => $entry['id'] === $subtask ? array_merge($entry, ['done' => ! $entry['done']]) : $entry, $item->subtasks()));
+        $item->setSubtasks($item->subtasksWithToggled($subtask));
+        $item->save();
+
+        return $this->ok($this->detail($item));
+    }
+
+    /**
+     * Moves a quantity subtask's packed count by the given delta (clamped to 0..qty).
+     */
+    public function adjustSubtask(Request $request, int $task, string $subtask): JsonResponse
+    {
+        $data = $request->validate(['delta' => ['required', 'integer', 'min:-1', 'max:1']]);
+        $item = $this->find($task);
+        $item->setSubtasks($item->subtasksWithAdjusted($subtask, (int) $data['delta']));
         $item->save();
 
         return $this->ok($this->detail($item));
@@ -329,7 +342,13 @@ class TaskDetailsController extends ApiController
             'space' => $task->space_id,
             'notes' => $task->body(),
             'tags' => $task->tags()->pluck('name')->all(),
-            'subtasks' => array_map(fn (array $entry) => ['id' => (string) $entry['id'], 'text' => (string) $entry['text'], 'done' => $entry['done']], $task->subtasks()),
+            'subtasks' => array_map(fn (array $entry) => array_filter([
+                'id' => (string) $entry['id'],
+                'text' => (string) $entry['text'],
+                'done' => $entry['done'],
+                'qty' => $entry['qty'] ?? null,
+                'packed' => $entry['packed'] ?? null,
+            ], fn ($value) => $value !== null), $task->subtasks()),
             'rotation' => $task->rotation(),
             'pages' => collect($overview['linked'])->filter(fn (array $node) => ($node['page'] ?? false) === true)->map(fn (array $node) => ['id' => $node['id'] ?? null, 'title' => $node['title'] ?? '', 'removable' => (bool) ($node['removable'] ?? false)])->values()->all(),
             'options' => [

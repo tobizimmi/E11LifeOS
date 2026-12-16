@@ -3,6 +3,19 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.204.0] – 2026-12-16
+
+### Neu (Fokus-Bereich erweitert)
+- **Lern-Streak**: Markiere den Tagesimpuls als „heute erledigt" – eine 🔥-Serie zählt die zusammenhängenden Tage und motiviert dranzubleiben.
+- **Eigene Notizen** im Lernbereich: Halte eigene Erkenntnisse, Methoden und Merker fest (hinzufügen/löschen).
+- **Reflexions-Verlauf im Fokus-Überblick**: Die letzten Reflexionen (Aufreger, Dankbarkeit, Rückblick, ABC-Liste) auf einen Blick, mit Sprung zur Reflexion.
+
+## [1.203.0] – 2026-12-16
+
+### Verbessert (Mengen-Zähler bei Teilaufgaben)
+- Teilaufgaben mit einer Menge (z. B. aus einer Packliste „Shirt × 4") zeigen jetzt einen **echten Zähler** mit −/＋ statt des „× N"-Textes: Du hakst Stück für Stück ab (0/4, 1/4 …) und die Teilaufgabe gilt als erledigt, sobald die Menge erreicht ist.
+- Beim manuellen Anlegen einer Teilaufgabe wird ein angehängtes „× N" automatisch in einen Zähler umgewandelt. Gilt in der Aufgaben-Detailansicht, im Schnell-Sheet und in der Mobile-API.
+
 ## [1.202.0] – 2026-12-15
 
 ### Verbessert (Vera-Birkenbihl-Lernbereich vertieft)

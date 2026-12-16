@@ -5,6 +5,7 @@ use App\Models\FocusEntry;
 use App\Models\Habit;
 use App\Models\JournalEntry;
 use App\Models\OdysseyPlan;
+use App\Models\ReflectionEntry;
 use App\Support\Birkenbihl;
 use App\Support\Life\HabitTracker;
 use Livewire\Attributes\Layout;
@@ -91,6 +92,9 @@ new #[Layout('layouts.app')] class extends Component
                 ->orderByRaw('start_minute is null')->orderBy('start_minute')->orderBy('position')->get(),
             'journalRecent' => JournalEntry::where('user_id', $user->id)->orderByDesc('date')->limit(3)->get(),
             'values' => $this->values(),
+            'reflectionRecent' => ReflectionEntry::query()->forUser($user)
+                ->whereIn('kind', [ReflectionEntry::KIND_AUFREGER, ReflectionEntry::KIND_GRATITUDE, ReflectionEntry::KIND_RETRO, ReflectionEntry::KIND_ABC])
+                ->latest()->limit(5)->get(),
         ];
     }
 }; ?>
@@ -174,6 +178,26 @@ new #[Layout('layouts.app')] class extends Component
                 </ul>
             </section>
         </div>
+
+        {{-- Recent reflections --}}
+        <section class="{{ $card }}">
+            <div class="flex items-center justify-between">
+                <h3 class="font-semibold text-gray-900 dark:text-gray-100">🪞 {{ __('Recent reflections') }}</h3>
+                <a href="{{ route('reflect.index') }}" wire:navigate class="text-xs text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Open') }} →</a>
+            </div>
+            <ul class="mt-2 space-y-1.5 text-sm">
+                @forelse ($reflectionRecent as $entry)
+                    @php($badge = $entry->badge())
+                    <li class="flex items-baseline gap-2">
+                        <span class="shrink-0" aria-hidden="true">{{ $badge['icon'] }}</span>
+                        <span class="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-300"><span class="text-gray-400">{{ $badge['label'] }}:</span> {{ $entry->title ?: '—' }}</span>
+                        <span class="shrink-0 text-xs text-gray-400 dark:text-gray-500">{{ $entry->created_at?->isoFormat('DD.MM.') }}</span>
+                    </li>
+                @empty
+                    <li class="text-gray-500 dark:text-gray-400">{{ __('No reflections yet – start with a trigger or three good things.') }}</li>
+                @endforelse
+            </ul>
+        </section>
 
         {{-- Values & guiding principles --}}
         <section class="{{ $card }}">

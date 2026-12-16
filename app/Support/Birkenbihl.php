@@ -145,6 +145,33 @@ class Birkenbihl
                 'detail' => __('Attention runs in waves, not marathons. Short, focused blocks with real breaks keep the mind fresh and use the memory boost that happens at the start and the end of each session.'),
                 'practice' => __('Set a 25-minute timer, work on one thing only, then take a real 5-minute break away from the screen. Repeat.'),
             ],
+            [
+                'key' => 'inner_archive',
+                'icon' => '🗄️',
+                'title' => __('Your inner archive'),
+                'summary' => __('Think of memory as an archive you keep filling, not a box that fills up. The more you file away well, the easier new things find a place.'),
+                'tip' => __('File new knowledge consciously: where does it belong, what is it next to?'),
+                'detail' => __('Memory is not a container that runs full – it is an archive that works better the more it holds, because new things attach to what is already filed. Good filing (clear context, links, images) is what makes retrieval easy later.'),
+                'practice' => __('After learning, ask: "Under which drawer do I file this, and what is it next to?" The act of filing is the act of remembering.'),
+            ],
+            [
+                'key' => 'w_questions',
+                'icon' => '❓',
+                'title' => __('Dig in with W-questions'),
+                'summary' => __('Who, what, why, how, what-if: questions force the brain to process actively instead of just reading over the surface.'),
+                'tip' => __('Turn a heading into questions before you read on.'),
+                'detail' => __('A question puts the brain into search mode, and searching is what stores. Asking who/what/why/how/what-if about a topic turns passive reading into active understanding and surfaces exactly the gaps you still have.'),
+                'practice' => __('Before reading a section, write three questions you expect it to answer. Read to answer them.'),
+            ],
+            [
+                'key' => 'both_and',
+                'icon' => '⚖️',
+                'title' => __('Think "both-and"'),
+                'summary' => __('Many things are not either-or but both-and. Complementary thinking opens solutions that a forced choice hides.'),
+                'tip' => __('When stuck on "either A or B", ask: how could it be both?'),
+                'detail' => __('Framing a question as either-or often hides the better answer. Complementary thinking asks how two seemingly opposite things can both be true or both have their place – which is where many creative solutions live.'),
+                'practice' => __('Take a decision you framed as either-or and write one option that keeps the good of both sides.'),
+            ],
         ];
     }
 
@@ -172,6 +199,49 @@ class Birkenbihl
         }
 
         return null;
+    }
+
+    /**
+     * A short intro to the idea behind the learning area (original wording, not a quote).
+     *
+     * @return array{title: string, body: string}
+     */
+    public static function intro(): array
+    {
+        return [
+            'title' => __('Learning the brain-friendly way'),
+            'body' => __('Vera F. Birkenbihl (1946–2011) was a German management trainer and author who made "brain-friendly learning" ("gehirn-gerechtes Lernen") popular. Her core idea: learning is easy when it fits how the brain works – understand before you memorise, connect to what you already know, use images and emotion, and drop the pressure. The impulses below turn that idea into small, practical steps (original summaries, not quotes).'),
+        ];
+    }
+
+    /**
+     * A worked example and a common mistake for a method, to make it concrete. Null for none.
+     *
+     * @return array{example: string, pitfall: string}|null
+     */
+    public static function extras(string $key): ?array
+    {
+        $extras = [
+            'brain_friendly' => ['example' => __('Instead of memorising "capital of Australia = Canberra", you picture why: a planned compromise city between rival Sydney and Melbourne – now it sticks.'), 'pitfall' => __('Re-reading the same page feels like learning but mostly builds false confidence.')],
+            'abc_list' => ['example' => __('Topic "healthy living": A = apples, B = breathing, C = cooking fresh, D = daily walk … you surprise yourself how much comes up.'), 'pitfall' => __('Forcing every single letter – skip the hard ones and come back; the point is flow, not completeness.')],
+            'kawa' => ['example' => __('LERNEN → L = leicht, E = eigene Fragen, R = Ruhe, N = neu verknüpfen, E = Emotion, N = nochmal.'), 'pitfall' => __('Searching for the "perfect" word per letter – the first fitting association is usually the most telling.')],
+            'kaga' => ['example' => __('For "photosynthesis" you draw a sun, an arrow to a leaf, bubbles for oxygen – the picture recalls the process at a glance.'), 'pitfall' => __('Trying to draw beautifully. Rough symbols anchor just as well – it is about the links, not the art.')],
+            'no_non_learners' => ['example' => __('"I can\'t do languages" often means the school method (grammar drills) did not fit – decoding and listening may work far better.'), 'pitfall' => __('Mistaking "this method failed" for "I failed".')],
+            'humor' => ['example' => __('To remember that "Nostalgie" fades rose-tinted memories, picture glasses with rose lenses that make everything look cosy.'), 'pitfall' => __('Forcing a joke onto dry content and giving up – start with a single playful image.')],
+            'stress_blocks' => ['example' => __('Before a test the mind goes blank; two slow breaths bring the known answers back within seconds.'), 'pitfall' => __('Pushing harder when blocked – that deepens the block instead of clearing it.')],
+            'knowledge_islands' => ['example' => __('A new word "benevolent" docks onto the known "bene" (good, as in benefit) – instantly meaningful.'), 'pitfall' => __('Learning a fact in isolation with no hook to anything you already know.')],
+            'decode' => ['example' => __('"Je m\'appelle Anna" decodes word-for-word as "I me call Anna" – the reflexive structure becomes visible.'), 'pitfall' => __('Jumping straight to a smooth translation and losing the foreign structure you were trying to feel.')],
+            'pygmalion' => ['example' => __('A teacher told that a class is gifted tends to teach more warmly – and the class really does better.'), 'pitfall' => __('Low expectations becoming a quiet self-fulfilling prophecy.')],
+            'aha' => ['example' => __('Instead of being told the formula, you notice the pattern in three examples yourself – and never forget it.'), 'pitfall' => __('Skipping ahead to the solution and robbing yourself of the insight.')],
+            'self_motivation' => ['example' => __('"I learn Spanish because I want to talk with my partner\'s family" carries far longer than "for the exam".'), 'pitfall' => __('Relying on willpower alone instead of a reason that actually pulls you.')],
+            'spaced' => ['example' => __('A word reviewed after 10 min, a day and a week is remembered far longer than one crammed ten times in an hour.'), 'pitfall' => __('Cramming everything the night before – it fades almost as fast as it came.')],
+            'chunks' => ['example' => __('Four focused 25-minute blocks get more done than two draining hours in one sitting.'), 'pitfall' => __('"Just finishing this one thing" until focus is long gone and the time was wasted.')],
+            'inner_archive' => ['example' => __('You file a new recipe next to similar dishes you already cook – later it comes to mind with them.'), 'pitfall' => __('Dumping facts in without a drawer – unfiled, they are as good as lost.')],
+            'w_questions' => ['example' => __('Heading "The water cycle" → "What drives it? Why does it rain? What if it stopped?" You now read with purpose.'), 'pitfall' => __('Reading passively and realising at the end you cannot say what it was about.')],
+            'both_and' => ['example' => __('"Work or family?" reframed: a fixed focus block for work AND a protected evening for family – both get their place.'), 'pitfall' => __('Forcing an either-or and discarding a solution that could have held both.')],
+        ];
+
+        return $extras[$key] ?? null;
     }
 
     /**

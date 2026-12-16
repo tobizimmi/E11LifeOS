@@ -94,6 +94,12 @@ new #[Layout('layouts.app')] class extends Component
         $this->reset('newNote');
     }
 
+    public function toggleReminder(): void
+    {
+        $data = $this->currentUser()->focus_data ?? [];
+        $this->saveFocus(['impulse_reminder' => ! (bool) ($data['impulse_reminder'] ?? false)]);
+    }
+
     public function removeNote(string $id): void
     {
         $data = $this->currentUser()->focus_data ?? [];
@@ -160,6 +166,9 @@ new #[Layout('layouts.app')] class extends Component
             'seenToday' => in_array(now()->toDateString(), $log, true),
             'streak' => $this->streak($log),
             'notes' => array_reverse(array_values(array_filter((array) ($data['notes'] ?? []), 'is_array'))),
+            'reminderOn' => (bool) ($data['impulse_reminder'] ?? false),
+            'readCount' => count($this->listOf('read')),
+            'methodCount' => $methods->count(),
         ];
     }
 }; ?>
@@ -170,7 +179,14 @@ new #[Layout('layouts.app')] class extends Component
     </x-slot>
 
     <div class="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
-        <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('Short impulses for learning and getting better, in the spirit of Vera F. Birkenbihl\'s publicly known methods (summaries, not quotes).') }}</p>
+        @php($intro = \App\Support\Birkenbihl::intro())
+        <details class="group rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
+            <summary class="flex cursor-pointer items-center justify-between text-sm font-medium text-gray-800 marker:content-none dark:text-gray-100">
+                <span>ℹ️ {{ $intro['title'] }}</span>
+                <span class="text-gray-400 transition group-open:rotate-180" aria-hidden="true">⌄</span>
+            </summary>
+            <p class="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-300">{{ $intro['body'] }}</p>
+        </details>
 
         {{-- Today's impulse --}}
         <section class="rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 p-5 text-white shadow-xs">
@@ -187,6 +203,30 @@ new #[Layout('layouts.app')] class extends Component
             </button>
         </section>
 
+        {{-- Progress, reminder & exercises --}}
+        <section class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
+            <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="rounded-xl bg-gray-50 py-2 dark:bg-gray-900/40">
+                    <p class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $readCount }}/{{ $methodCount }}</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Read') }}</p>
+                </div>
+                <div class="rounded-xl bg-gray-50 py-2 dark:bg-gray-900/40">
+                    <p class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $keptCount }}</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Kept') }}</p>
+                </div>
+                <div class="rounded-xl bg-gray-50 py-2 dark:bg-gray-900/40">
+                    <p class="text-lg font-semibold text-gray-900 dark:text-gray-100">🔥 {{ $streak }}</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Day streak') }}</p>
+                </div>
+            </div>
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 dark:border-gray-700">
+                <a href="{{ route('learn-tools.index') }}" wire:navigate class="rounded-lg bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/40 dark:text-indigo-200">🛠️ {{ __('Practice exercises') }}</a>
+                <button type="button" wire:click="toggleReminder" @class(['rounded-lg px-3 py-1.5 text-sm', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200' => $reminderOn, 'text-gray-600 ring-1 ring-gray-300 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-600' => ! $reminderOn])>
+                    {{ $reminderOn ? '🔔 '.__('Daily reminder on') : '🔕 '.__('Remind me daily') }}
+                </button>
+            </div>
+        </section>
+
         <div class="flex items-center justify-between">
             <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-400">{{ __('All impulses') }}</h3>
             @if ($keptCount > 0 || $onlyKept)
@@ -197,6 +237,7 @@ new #[Layout('layouts.app')] class extends Component
         <div class="space-y-2">
             @forelse ($methods as $method)
                 @php($diagram = \App\Support\Birkenbihl::diagram($method['key']))
+                @php($extras = \App\Support\Birkenbihl::extras($method['key']))
                 <div class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800" wire:key="m-{{ $method['key'] }}" x-data="{ open: false }">
                     <div class="flex items-start gap-3">
                         <span class="text-2xl" aria-hidden="true">{{ $method['icon'] }}</span>
@@ -214,6 +255,18 @@ new #[Layout('layouts.app')] class extends Component
                             <p class="text-xs font-semibold uppercase tracking-wide text-indigo-500 dark:text-indigo-300">{{ __('Try it') }}</p>
                             <p class="mt-1 text-sm text-indigo-900 dark:text-indigo-100">{{ $method['practice'] }}</p>
                         </div>
+                        @if ($extras)
+                            <div class="grid gap-2 sm:grid-cols-2">
+                                <div class="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-900/20">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-300">✅ {{ __('Example') }}</p>
+                                    <p class="mt-1 text-sm text-emerald-900 dark:text-emerald-100">{{ $extras['example'] }}</p>
+                                </div>
+                                <div class="rounded-xl bg-amber-50 p-3 dark:bg-amber-900/20">
+                                    <p class="text-xs font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-300">⚠️ {{ __('Common mistake') }}</p>
+                                    <p class="mt-1 text-sm text-amber-900 dark:text-amber-100">{{ $extras['pitfall'] }}</p>
+                                </div>
+                            </div>
+                        @endif
                         @if ($diagram)
                             <div class="rounded-xl border border-gray-100 bg-gray-50/60 p-3 text-indigo-600 dark:border-gray-700 dark:bg-gray-900/40 dark:text-indigo-300">
                                 {!! $diagram !!}

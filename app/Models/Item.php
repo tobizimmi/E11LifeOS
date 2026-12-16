@@ -591,12 +591,12 @@ class Item extends Model
             }
 
             if (($subtask['qty'] ?? 1) > 1) {
-                $packed = ($subtask['done'] ?? false) ? 0 : (int) $subtask['qty'];
+                $packed = $subtask['done'] ? 0 : (int) $subtask['qty'];
 
                 return [...$subtask, 'packed' => $packed, 'done' => $packed >= (int) $subtask['qty']];
             }
 
-            return [...$subtask, 'done' => ! ($subtask['done'] ?? false)];
+            return [...$subtask, 'done' => ! $subtask['done']];
         }, $this->subtasks());
     }
 

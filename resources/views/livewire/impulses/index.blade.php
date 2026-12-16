@@ -2,7 +2,7 @@
 
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Support\Birkenbihl;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
 
@@ -17,9 +17,92 @@ new #[Layout('layouts.app')] class extends Component
 
     public bool $onlyKept = false;
 
+    public string $newNote = '';
+
+    private const MAX_NOTES = 50;
+
     protected function requiresHousehold(): bool
     {
         return false;
+    }
+
+    /**
+     * Stores a patch into the user's focus_data (shared store for the whole focus area).
+     *
+     * @param  array<string, mixed>  $patch
+     */
+    private function saveFocus(array $patch): void
+    {
+        $user = $this->currentUser();
+        $user->forceFill(['focus_data' => [...($user->focus_data ?? []), ...$patch]])->save();
+    }
+
+    /**
+     * Marks (or unmarks) today's impulse as seen; drives the learning streak.
+     */
+    public function toggleSeenToday(): void
+    {
+        $data = $this->currentUser()->focus_data ?? [];
+        $log = array_values(array_filter((array) ($data['impulse_log'] ?? []), 'is_string'));
+        $today = now()->toDateString();
+
+        $log = in_array($today, $log, true)
+            ? array_values(array_diff($log, [$today]))
+            : array_slice([...$log, $today], -120);
+
+        $this->saveFocus(['impulse_log' => $log]);
+    }
+
+    /**
+     * Consecutive days (ending today or yesterday) the impulse was marked seen.
+     *
+     * @param  array<int, string>  $log
+     */
+    private function streak(array $log): int
+    {
+        $seen = array_flip($log);
+        $cursor = now()->startOfDay();
+
+        if (! isset($seen[$cursor->toDateString()])) {
+            $cursor->subDay();
+        }
+
+        $streak = 0;
+
+        while (isset($seen[$cursor->toDateString()])) {
+            $streak++;
+            $cursor->subDay();
+        }
+
+        return $streak;
+    }
+
+    public function addNote(): void
+    {
+        $text = trim($this->newNote);
+        $data = $this->currentUser()->focus_data ?? [];
+        $notes = array_values(array_filter((array) ($data['notes'] ?? []), 'is_array'));
+
+        if ($text === '' || count($notes) >= self::MAX_NOTES) {
+            $this->reset('newNote');
+
+            return;
+        }
+
+        $notes[] = ['id' => (string) Str::random(8), 'text' => mb_substr($text, 0, 2000), 'created' => now()->toDateString()];
+        $this->saveFocus(['notes' => $notes]);
+        $this->reset('newNote');
+    }
+
+    public function removeNote(string $id): void
+    {
+        $data = $this->currentUser()->focus_data ?? [];
+        $notes = array_values(array_filter(
+            (array) ($data['notes'] ?? []),
+            fn ($note) => is_array($note) && ($note['id'] ?? null) !== $id,
+        ));
+
+        $this->saveFocus(['notes' => $notes]);
     }
 
     /**
@@ -65,6 +148,8 @@ new #[Layout('layouts.app')] class extends Component
     {
         $kept = $this->listOf('kept');
         $methods = collect(Birkenbihl::methods());
+        $data = $this->currentUser()->focus_data ?? [];
+        $log = array_values(array_filter((array) ($data['impulse_log'] ?? []), 'is_string'));
 
         return [
             'methods' => ($this->onlyKept ? $methods->filter(fn (array $method) => in_array($method['key'], $kept, true)) : $methods)->values(),
@@ -72,6 +157,9 @@ new #[Layout('layouts.app')] class extends Component
             'read' => $this->listOf('read'),
             'kept' => $kept,
             'keptCount' => count($kept),
+            'seenToday' => in_array(now()->toDateString(), $log, true),
+            'streak' => $this->streak($log),
+            'notes' => array_reverse(array_values(array_filter((array) ($data['notes'] ?? []), 'is_array'))),
         ];
     }
 }; ?>
@@ -86,9 +174,17 @@ new #[Layout('layouts.app')] class extends Component
 
         {{-- Today's impulse --}}
         <section class="rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 p-5 text-white shadow-xs">
-            <p class="text-xs font-semibold uppercase tracking-wide text-indigo-100">{{ __('Today\'s impulse') }}</p>
+            <div class="flex items-start justify-between gap-3">
+                <p class="text-xs font-semibold uppercase tracking-wide text-indigo-100">{{ __('Today\'s impulse') }}</p>
+                @if ($streak > 0)
+                    <span class="shrink-0 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">🔥 {{ trans_choice(':count day|:count days', $streak) }}</span>
+                @endif
+            </div>
             <h3 class="mt-1 text-lg font-semibold">{{ $today['icon'] }} {{ $today['title'] }}</h3>
             <p class="mt-1 text-sm text-indigo-50">{{ $today['tip'] }}</p>
+            <button type="button" wire:click="toggleSeenToday" @class(['mt-3 rounded-lg px-3 py-1.5 text-sm font-medium transition', 'bg-white text-indigo-700' => $seenToday, 'bg-white/15 text-white hover:bg-white/25' => ! $seenToday])>
+                {{ $seenToday ? '✓ '.__('Done today') : __('Mark as done today') }}
+            </button>
         </section>
 
         <div class="flex items-center justify-between">
@@ -139,6 +235,33 @@ new #[Layout('layouts.app')] class extends Component
                 <p class="rounded-2xl bg-white p-5 text-sm text-gray-500 shadow-xs dark:bg-gray-800 dark:text-gray-400">{{ __('Nothing kept yet – tap "Keep" on an impulse to collect your favourites here.') }}</p>
             @endforelse
         </div>
+
+        {{-- My own notes --}}
+        <section class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
+            <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-400">📝 {{ __('My notes') }}</h3>
+            <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ __('Your own insights, methods and reminders for learning.') }}</p>
+
+            <form wire:submit="addNote" class="mt-3 flex items-start gap-2">
+                <textarea wire:model="newNote" rows="2" maxlength="2000" placeholder="{{ __('Write down what you want to remember …') }}" class="min-w-0 flex-1 rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"></textarea>
+                <button type="submit" class="shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">{{ __('Add') }}</button>
+            </form>
+
+            @if ($notes !== [])
+                <ul class="mt-3 space-y-2">
+                    @foreach ($notes as $note)
+                        <li wire:key="note-{{ $note['id'] }}" class="group flex items-start gap-2 rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40">
+                            <div class="min-w-0 flex-1">
+                                <p class="whitespace-pre-line break-words text-sm text-gray-800 dark:text-gray-100">{{ $note['text'] }}</p>
+                                @if (! empty($note['created']))
+                                    <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">{{ \Illuminate\Support\Carbon::parse($note['created'])->format('d.m.Y') }}</p>
+                                @endif
+                            </div>
+                            <button type="button" wire:click="removeNote('{{ $note['id'] }}')" class="shrink-0 text-gray-400 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100" aria-label="{{ __('Remove') }}">×</button>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
 
         <p class="text-xs text-gray-400 dark:text-gray-500">{{ __('Based on the approaches of Vera F. Birkenbihl. Original summaries for learning purposes.') }}</p>
     </div>

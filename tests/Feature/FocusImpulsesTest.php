@@ -164,4 +164,42 @@ class FocusImpulsesTest extends TestCase
 
         $this->assertModelExists($mine);
     }
+
+    public function test_the_impulse_streak_counts_marked_days(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        // A day marked yesterday plus today gives a streak of two; unmarking today drops it to one.
+        $user->forceFill(['focus_data' => ['impulse_log' => [now()->subDay()->toDateString()]]])->save();
+        Volt::test('impulses.index')->assertSet('newNote', '')->call('toggleSeenToday')->assertSee('🔥');
+
+        $this->assertContains(now()->toDateString(), $user->fresh()->focus_data['impulse_log']);
+
+        Volt::test('impulses.index')->call('toggleSeenToday');
+        $this->assertNotContains(now()->toDateString(), $user->fresh()->focus_data['impulse_log']);
+    }
+
+    public function test_the_learning_area_keeps_personal_notes(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        $component = Volt::test('impulses.index')->set('newNote', 'KaWa für "Fokus" bauen')->call('addNote')->assertSet('newNote', '');
+        $notes = $user->fresh()->focus_data['notes'];
+        $this->assertCount(1, $notes);
+        $this->assertSame('KaWa für "Fokus" bauen', $notes[0]['text']);
+
+        $component->call('removeNote', $notes[0]['id']);
+        $this->assertSame([], $user->fresh()->focus_data['notes']);
+    }
+
+    public function test_the_focus_hub_shows_recent_reflections(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        ReflectionEntry::create(['user_id' => $user->id, 'household_id' => $household->id, 'kind' => ReflectionEntry::KIND_GRATITUDE, 'title' => 'Sonne genossen', 'data' => ['items' => ['Sonne']]]);
+
+        Volt::test('focus.hub')->assertSee(__('Recent reflections'))->assertSee('Sonne genossen');
+    }
 }

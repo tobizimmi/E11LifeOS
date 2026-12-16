@@ -7,7 +7,6 @@ use App\Models\Collection;
 use App\Models\Item;
 use App\Models\User;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 /**
  * Checklists for things that come up again and again (moving house, a holiday, the tax

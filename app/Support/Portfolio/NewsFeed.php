@@ -113,7 +113,7 @@ class NewsFeed
                 'feed' => $feed,
                 'summary' => $item['summary'],
                 'thumbnail' => $item['thumbnail'] ? mb_substr($item['thumbnail'], 0, 1000) : null,
-                'published_at' => $item['published_at'] ?? now(),
+                'published_at' => ($item['published_at'] && $item['published_at']->year >= 2000) ? $item['published_at'] : now(),
             ]);
             $stored++;
         }
@@ -177,10 +177,19 @@ class NewsFeed
                 $published = null;
             }
 
+            // Guard the published_at column (TIMESTAMP, minimum 1970-01-01 00:00:01 UTC): clamp a
+            // future date to now and drop an implausibly old one (e.g. a feed reporting the Unix
+            // epoch), which MySQL would otherwise reject on insert.
+            if ($published && $published->isFuture()) {
+                $published = now();
+            } elseif ($published && $published->year < 2000) {
+                $published = null;
+            }
+
             $items[] = [
                 'title' => $title,
                 'url' => $link,
-                'published_at' => $published?->isFuture() ? now() : $published,
+                'published_at' => $published,
                 'source' => isset($entry->source) ? trim((string) $entry->source) : null,
                 'summary' => $summary !== '' && $summary !== $title ? mb_substr($summary, 0, 500) : null,
                 'thumbnail' => $thumbnail ?: null,

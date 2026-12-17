@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.207.0] – 2026-12-17
+
+### Verbessert (Übungen verständlicher mit Beispielen)
+- Jede Lern-Übung (ABC-Liste, KaWa, Dekodieren) zeigt jetzt ein **konkretes Beispiel** und hat einen **„Beispiel laden"-Button**, der die Felder ausfüllt – so ist sofort klar, wie es geht.
+
 ## [1.206.0] – 2026-12-16
 
 ### Neu (Fokus-Bereich: Übungen, Fortschritt, Erinnerung)

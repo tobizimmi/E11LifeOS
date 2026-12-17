@@ -171,4 +171,20 @@ class PortfolioMarketTest extends TestCase
         Volt::test('portfolio.news')->assertSee('SAP hebt Prognose an')->assertDontSee('DAX im Plus')->set('filter', 'market')->assertSee('DAX im Plus');
         $this->get(route('portfolio.security', ['symbol' => 'SAP.DE']))->assertOk()->assertSee('SAP: Analysten optimistisch');
     }
+
+    public function test_an_implausible_publish_date_does_not_break_storage(): void
+    {
+        // A feed reporting the Unix epoch must not reach the TIMESTAMP column as 1970-01-01.
+        $rss = '<?xml version="1.0"?><rss><channel>'
+            .'<item><title>Uralte Meldung</title><link>https://example.com/old</link><pubDate>Thu, 01 Jan 1970 00:00:00 +0000</pubDate></item>'
+            .'</channel></rss>';
+
+        $this->assertNull(NewsFeed::parse($rss)[0]['published_at']);
+
+        Http::fake(['*' => Http::response($rss)]);
+        $this->artisan('portfolio:fetch-news')->assertSuccessful();
+
+        $article = NewsArticle::where('url', 'https://example.com/old')->sole();
+        $this->assertGreaterThanOrEqual(2000, $article->published_at->year);
+    }
 }

@@ -92,6 +92,46 @@ new #[Layout('layouts.app')] class extends Component
         $this->dispatch('toast', message: __('Saved to my notes.'));
     }
 
+    /**
+     * Prefill the ABC exercise with a worked example so it is clear how it works.
+     */
+    public function loadAbcExample(): void
+    {
+        $this->abcTopic = __('Holiday');
+        $this->abc = [
+            'A' => __('arrange arrival'),
+            'B' => __('beach towel'),
+            'C' => __('charger & cable'),
+            'M' => __('medication'),
+            'S' => __('sun cream'),
+        ];
+    }
+
+    /**
+     * Prefill the KaWa exercise with a worked example.
+     */
+    public function loadKawaExample(): void
+    {
+        $this->kawaWord = 'FOKUS';
+        $this->kawa = [
+            __('Focus on one thing'),
+            __('Omit distractions'),
+            __('Keep blocks short'),
+            __('Undisturbed time'),
+            __('Stop signals (breaks)'),
+        ];
+    }
+
+    /**
+     * Prefill the decoding exercise with a worked example.
+     */
+    public function loadDecodeExample(): void
+    {
+        $this->decodeSentence = "Je m'appelle Anna";
+        $this->decode = ['ich', __('me-call'), 'Anna'];
+        $this->decodeSteps = ['decode' => true];
+    }
+
     public function saveAbc(): void
     {
         $topic = trim($this->abcTopic);
@@ -191,6 +231,10 @@ new #[Layout('layouts.app')] class extends Component
         @if ($tab === 'abc')
             <form wire:submit="saveAbc" class="space-y-3 rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
                 <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('Pick a topic and jot one association per letter. Flow matters more than filling every letter.') }}</p>
+                <div class="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm dark:bg-emerald-900/20">
+                    <span class="text-emerald-900 dark:text-emerald-100">✅ {{ __('Example') }}: {{ __('Topic "Holiday" → A = arrange arrival, B = beach towel, C = charger …') }}</span>
+                    <button type="button" wire:click="loadAbcExample" class="rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100 dark:bg-gray-800 dark:text-emerald-200 dark:ring-emerald-800">{{ __('Load example') }}</button>
+                </div>
                 <input type="text" wire:model="abcTopic" maxlength="120" placeholder="{{ __('Topic (e.g. healthy living)') }}" class="{{ $input }}">
                 <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                     @foreach (range('A', 'Z') as $letter)
@@ -208,6 +252,10 @@ new #[Layout('layouts.app')] class extends Component
         @if ($tab === 'kawa')
             <form wire:submit="saveKawa" class="space-y-3 rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
                 <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('Write a key word, then find a fitting term for each of its letters.') }}</p>
+                <div class="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm dark:bg-emerald-900/20">
+                    <span class="text-emerald-900 dark:text-emerald-100">✅ {{ __('Example') }}: {{ __('FOKUS → F = focus on one thing, O = omit distractions, K = keep blocks short …') }}</span>
+                    <button type="button" wire:click="loadKawaExample" class="rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100 dark:bg-gray-800 dark:text-emerald-200 dark:ring-emerald-800">{{ __('Load example') }}</button>
+                </div>
                 <input type="text" wire:model.live="kawaWord" maxlength="40" placeholder="{{ __('Key word (e.g. FOCUS)') }}" class="{{ $input }}">
                 @if ($this->kawaLetters() !== [])
                     <div class="space-y-1.5">
@@ -229,6 +277,10 @@ new #[Layout('layouts.app')] class extends Component
         @if ($tab === 'decode')
             <form wire:submit="saveDecode" class="space-y-3 rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
                 <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('Birkenbihl\'s language method: decode a foreign sentence word-for-word first, then listen actively and passively.') }}</p>
+                <div class="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm dark:bg-emerald-900/20">
+                    <span class="text-emerald-900 dark:text-emerald-100">✅ {{ __('Example') }}: {{ __('"Je m\'appelle Anna" → word-for-word "I me-call Anna".') }}</span>
+                    <button type="button" wire:click="loadDecodeExample" class="rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100 dark:bg-gray-800 dark:text-emerald-200 dark:ring-emerald-800">{{ __('Load example') }}</button>
+                </div>
                 <input type="text" wire:model.live="decodeSentence" maxlength="255" placeholder="{{ __('Foreign sentence (e.g. Je m\'appelle Anna)') }}" class="{{ $input }}">
                 @if ($this->decodeTokens() !== [])
                     <div class="space-y-1.5">

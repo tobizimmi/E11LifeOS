@@ -227,6 +227,19 @@ class FocusImpulsesTest extends TestCase
         $this->assertTrue($texts->contains(fn (string $text) => str_contains($text, 'Je suis') && str_contains($text, '[Ich]')));
     }
 
+    public function test_the_exercises_can_prefill_a_worked_example(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        Volt::test('learn-tools.index')
+            ->call('loadKawaExample')->assertSet('kawaWord', 'FOKUS')
+            ->call('loadDecodeExample')->assertSet('decodeSentence', "Je m'appelle Anna")
+            ->call('saveKawa')->assertHasNoErrors();
+
+        $this->assertStringContainsString('KaWa – FOKUS', $user->fresh()->focus_data['notes'][0]['text']);
+    }
+
     public function test_the_daily_impulse_reminder_reaches_opted_in_members(): void
     {
         [$keen, $household] = $this->memberWithHousehold();

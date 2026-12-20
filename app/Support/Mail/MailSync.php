@@ -155,6 +155,7 @@ class MailSync
                 'is_read' => $fetched['seen'],
                 'has_attachments' => $attachments !== [],
                 'attachments_meta' => $attachments !== [] ? $attachments : null,
+                'unsubscribe' => mb_substr(trim($message->headers['list-unsubscribe'] ?? ''), 0, 2000) ?: null,
             ],
         );
     }

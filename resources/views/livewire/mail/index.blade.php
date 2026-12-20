@@ -1455,6 +1455,14 @@ new #[Layout('layouts.app')] class extends Component
                         </div>
                     </div>
 
+                    @php($unsubscribeUrl = $msg->unsubscribeUrl())
+                    @if ($unsubscribeUrl)
+                        <div class="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-gray-50 px-4 py-2.5 text-sm dark:bg-gray-800/60">
+                            <span class="text-gray-600 dark:text-gray-300">📪 {{ __('This message was sent from a mailing list.') }}</span>
+                            <a href="{{ $unsubscribeUrl }}" target="_blank" rel="noopener noreferrer nofollow" class="ms-auto shrink-0 rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-indigo-700 ring-1 ring-gray-300 hover:bg-gray-50 dark:bg-gray-900 dark:text-indigo-300 dark:ring-gray-600">{{ __('Unsubscribe') }}</a>
+                        </div>
+                    @endif
+
                     @if ($msg->has_attachments && $msg->attachments_meta)
                         <div class="mt-4">
                             <h3 class="mb-2 text-xs font-medium uppercase text-gray-400">📎 {{ trans_choice(':count attachment|:count attachments', count($msg->attachments_meta)) }}</h3>

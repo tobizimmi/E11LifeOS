@@ -192,6 +192,33 @@ class MailModuleTest extends TestCase
         Storage::disk(Attachment::DISK)->assertExists($attachment->path);
     }
 
+    public function test_a_mailing_list_mail_shows_an_unsubscribe_button(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        $account = MailAccount::factory()->create(['user_id' => $user->id, 'household_id' => $household->id]);
+        $message = MailMessage::factory()->for($account, 'account')->create([
+            'subject' => 'Newsletter', 'body_text' => 'Angebote',
+            'unsubscribe' => '<https://shop.example/unsub?token=abc>, <mailto:unsub@shop.example>',
+        ]);
+
+        $this->assertSame('https://shop.example/unsub?token=abc', $message->unsubscribeUrl());
+
+        Volt::test('mail.index')->call('selectAccount', $account->id)->call('open', $message->id)
+            ->assertSee(__('Unsubscribe'))
+            ->assertSee('https://shop.example/unsub?token=abc', false);
+    }
+
+    public function test_the_unsubscribe_target_falls_back_to_a_mailto_link(): void
+    {
+        $this->assertSame(
+            'mailto:leave@list.example?subject=unsubscribe',
+            MailMessage::factory()->make(['unsubscribe' => '<mailto:leave@list.example?subject=unsubscribe>'])->unsubscribeUrl(),
+        );
+        $this->assertNull(MailMessage::factory()->make(['unsubscribe' => null])->unsubscribeUrl());
+    }
+
     public function test_a_ref_link_reopens_the_mail_after_it_was_archived(): void
     {
         [$user, $household] = $this->memberWithHousehold();

@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.212.0] – 2026-12-20
+
+### Neu (Newsletter-Erkennung & Abbestellen)
+- Mails von einer **Verteilerliste/Newsletter** werden erkannt (`List-Unsubscribe`-Header) und zeigen im Lesefenster einen Hinweis mit **„Abbestellen"-Button** – ein Klick öffnet den Abmelde-Link (oder die vorbereitete Abmelde-Mail).
+
 ## [1.211.0] – 2026-12-20
 
 ### Behoben (Lesefenster jetzt auch zuverlässig auf iPhone/iOS)

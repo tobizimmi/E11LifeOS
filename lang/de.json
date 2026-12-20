@@ -7797,5 +7797,7 @@
     "Saved to the files.": "In den Dateien gespeichert.",
     "Open file": "Datei öffnen",
     "This file type cannot be saved to the files.": "Dieser Dateityp kann nicht in den Dateien gespeichert werden.",
-    "The attachment could not be saved.": "Der Anhang konnte nicht gespeichert werden."
+    "The attachment could not be saved.": "Der Anhang konnte nicht gespeichert werden.",
+    "This message was sent from a mailing list.": "Diese Nachricht wurde von einer Verteilerliste gesendet.",
+    "Unsubscribe": "Abbestellen"
 }

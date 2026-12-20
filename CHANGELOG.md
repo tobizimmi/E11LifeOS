@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.214.0] – 2026-12-20
+
+### Behoben (Lesefenster: die ganze Seite scrollt, kein innerer Scroll)
+- Bei eingepassten (skalierten) Mails blieb bisher ein **innerer Scrollbereich**, weil das Skalieren nur die Optik verkleinert, nicht die Layout-Höhe. Jetzt wird die Höhe korrekt gesetzt – die **gesamte Seite scrollt** wie bei modernen Mail-Apps.
+
 ## [1.213.0] – 2026-12-20
 
 ### Behoben (Lesefenster: kein Aufblitzen beim Bilder-Laden)

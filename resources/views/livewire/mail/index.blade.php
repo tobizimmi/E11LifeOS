@@ -1516,12 +1516,19 @@ new #[Layout('layouts.app')] class extends Component
                                 fit() {
                                     try {
                                         const f = $refs.frame; const doc = f.contentDocument; if (! doc) return;
-                                        const c = doc.getElementById('e11mail'); if (! c) return;
-                                        c.style.transform = 'none'; c.style.width = '';
+                                        const body = doc.body; const c = doc.getElementById('e11mail'); if (! c) return;
+                                        // Reset any earlier fit so measurements are of the natural layout.
+                                        c.style.transform = 'none'; c.style.width = ''; body.style.height = ''; body.style.overflow = '';
                                         const vw = f.clientWidth; const cw = Math.max(c.scrollWidth, c.offsetWidth);
                                         const s = (cw > vw + 1 && cw > 0) ? vw / cw : 1;
-                                        if (s < 1) { c.style.width = cw + 'px'; c.style.transform = 'scale(' + s + ')'; }
-                                        this.h = Math.min(Math.max(Math.ceil(c.getBoundingClientRect().height), 80), 40000);
+                                        if (s < 1) { c.style.width = cw + 'px'; }
+                                        const naturalH = Math.max(c.offsetHeight, c.scrollHeight);
+                                        if (s < 1) { c.style.transform = 'scale(' + s + ')'; }
+                                        const h = Math.ceil(naturalH * s);
+                                        // transform:scale does not shrink the layout box, so pin the body to the scaled
+                                        // height (and clip the leftover) – otherwise the frame scrolls internally.
+                                        body.style.height = h + 'px'; body.style.overflow = 'hidden';
+                                        this.h = Math.min(Math.max(h, 80), 40000);
                                     } catch (e) {}
                                 },
                                 boot() {

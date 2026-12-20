@@ -7,7 +7,7 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
 ### Verbessert (Mail: moderneres Layout & Anhang-Weiterverwendung)
 - **Zweispaltige Ansicht am Desktop** (Proton-Stil): Mail-Liste links, Lesefenster rechts (mitscrollend); am Handy ersetzt das Lesefenster die Liste.
-- **Lesefenster überarbeitet**: wird nie mehr **seitlich oder unten abgeschnitten** – seitlicher Überlauf wird unterbunden, und falls die automatische Höhe am Gerät nicht greift, bleibt der Inhalt scrollbar.
+- **Lesefenster wie moderne Mail-Apps**: HTML-Mails behalten ihr Layout, werden aber **passend auf die Bildschirmbreite skaliert** (Tabellen-Newsletter brechen nicht mehr, nichts wird seitlich abgeschnitten). Die Höhe sitzt exakt auf dem Inhalt – **kein separater Scrollkasten** mehr.
 - **Anhänge direkt „In Dateien speichern"**: pro Anhang ein 📁-Button, der die Datei in die Haushalts-Dateien übernimmt (überall weiterverwendbar) – zusätzlich zu Download und Paperless.
 
 ## [1.208.0] – 2026-12-20

@@ -10,6 +10,10 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
   `memory_limit` via `@ini_set` auf ≥512M), `MAX_PART_BYTES = 30 MiB`, überspringt zu große Parts.
 - `MailIntake` triggert Automationen bei eingehender Mail; Anhänge können nach **Paperless** übernommen werden.
 
+## Lesefenster & Newsletter
+- HTML-Ansicht im **iframe ohne Skripte** (`sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"`, kein `allow-scripts` → XSS-sicher). Mail in `<div id="e11mail">`; die **Elternseite (Alpine `fit()`/`boot()`)** misst `contentDocument` und skaliert zu breite Mails per `transform:scale` auf die Breite, setzt die Höhe exakt (iOS-zuverlässig, weil kein In-Frame-Skript). `MailHtml::render()` strippt `<style>`/aktives HTML, blockt Remote-Bilder bis `loadImages`.
+- **Newsletter**: `List-Unsubscribe`-Header → `mail_messages.unsubscribe` (encrypted), `MailMessage::unsubscribeUrl()` (https bevorzugt, sonst mailto) → „Abbestellen"-Banner im Reader.
+
 ## Neue-Mail-Push
 - `SyncMailAccounts::notifyNewMail()` sendet pro Konto eine Push mit `category: NotificationCategory::Mail->value`
   (→ Spur „Mails", getrennt vom Rest). Nur wenn `account->notify_new_mail`.

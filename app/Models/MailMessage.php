@@ -36,9 +36,10 @@ use Illuminate\Support\Str;
  * @property bool $is_flagged
  * @property bool $has_attachments
  * @property ?array<int, array{name: string, mime: string, size: int}> $attachments_meta
+ * @property ?string $unsubscribe
  * @property ?string $processed_as
  */
-#[Fillable(['mail_account_id', 'folder', 'uid', 'message_id', 'in_reply_to', 'references_ids', 'thread_key', 'from_address', 'from_name', 'to_addresses', 'subject', 'body_text', 'body_html', 'date', 'size', 'is_read', 'is_flagged', 'has_attachments', 'attachments_meta', 'processed_as'])]
+#[Fillable(['mail_account_id', 'folder', 'uid', 'message_id', 'in_reply_to', 'references_ids', 'thread_key', 'from_address', 'from_name', 'to_addresses', 'subject', 'body_text', 'body_html', 'date', 'size', 'is_read', 'is_flagged', 'has_attachments', 'attachments_meta', 'unsubscribe', 'processed_as'])]
 class MailMessage extends Model
 {
     /** @use HasFactory<MailMessageFactory> */
@@ -60,7 +61,31 @@ class MailMessage extends Model
             'is_flagged' => 'boolean',
             'has_attachments' => 'boolean',
             'attachments_meta' => 'encrypted:array',
+            'unsubscribe' => 'encrypted',
         ];
+    }
+
+    /**
+     * The unsubscribe target for a mailing-list mail (RFC 2369 List-Unsubscribe): a https URL if one
+     * is offered, otherwise a mailto link. Null when the mail is not from a list.
+     */
+    public function unsubscribeUrl(): ?string
+    {
+        $header = trim((string) $this->unsubscribe);
+
+        if ($header === '') {
+            return null;
+        }
+
+        if (preg_match('/<\s*(https?:\/\/[^>\s]+)\s*>/i', $header, $matches)) {
+            return trim($matches[1]);
+        }
+
+        if (preg_match('/<\s*(mailto:[^>\s]+)\s*>/i', $header, $matches)) {
+            return trim($matches[1]);
+        }
+
+        return null;
     }
 
     /**

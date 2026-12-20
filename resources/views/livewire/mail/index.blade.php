@@ -1438,10 +1438,18 @@ new #[Layout('layouts.app')] class extends Component
                     @endif
 
                     @if ($this->renderedHtml)
-                        @php($srcdoc = '<!doctype html><html><head><meta charset="utf-8"><base target="_blank"></head><body style="margin:0;padding:8px;font-family:system-ui,sans-serif;color:#111;background:#fff;">'.$this->renderedHtml['html'].'</body></html>')
-                        <iframe wire:key="html-{{ $msg->id }}-{{ $loadImages ? '1' : '0' }}" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"
-                            srcdoc="{{ $srcdoc }}"
-                            class="mt-4 h-[60vh] w-full rounded-lg border border-gray-200 bg-white dark:border-gray-700"></iframe>
+                        @php($mailStyle = 'html{-webkit-text-size-adjust:100%}body{margin:0;padding:16px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.55;color:#111;background:#fff;overflow-wrap:break-word;word-break:break-word}img,video{max-width:100%!important;height:auto}table{max-width:100%!important}a{color:#4f46e5}blockquote{margin:0 0 0 .5rem;padding-left:.75rem;border-left:3px solid #e5e7eb;color:#555}pre{white-space:pre-wrap;word-break:break-word}')
+                        @php($mailScript = 'function h(){parent.postMessage({e11MailHeight:Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)},"*")}window.addEventListener("load",h);window.addEventListener("resize",h);setTimeout(h,250);setTimeout(h,1200);try{new ResizeObserver(h).observe(document.documentElement)}catch(e){}')
+                        @php($srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base target="_blank"><style>'.$mailStyle.'</style></head><body>'.$this->renderedHtml['html'].'<script>'.$mailScript.'</script></body></html>')
+                        {{-- Seamless, responsive reader: the sandboxed frame (no allow-same-origin) reports its height so there is no inner scrollbox or horizontal cut-off. --}}
+                        <div class="mt-4" wire:key="html-wrap-{{ $msg->id }}-{{ $loadImages ? '1' : '0' }}"
+                            x-data="{ h: 360 }"
+                            x-init="window.addEventListener('message', (e) => { if ($refs.frame && e.source === $refs.frame.contentWindow && e.data && e.data.e11MailHeight) { h = Math.min(Math.max(e.data.e11MailHeight, 120), 20000) } })">
+                            <iframe x-ref="frame" :style="'height:' + h + 'px'" wire:key="html-{{ $msg->id }}-{{ $loadImages ? '1' : '0' }}"
+                                sandbox="allow-popups allow-popups-to-escape-sandbox allow-scripts" referrerpolicy="no-referrer" scrolling="no"
+                                srcdoc="{{ $srcdoc }}"
+                                class="block w-full rounded-xl bg-white"></iframe>
+                        </div>
                     @else
                         <div class="mt-4 max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-800 dark:text-gray-200">{{ $msg->body_text ?: __('(No text content.)') }}</div>
                     @endif

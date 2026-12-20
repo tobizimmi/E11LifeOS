@@ -9,6 +9,7 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 - Beim **Erstellen aus einer Mail** (Aufgabe/Notiz/Inbox) kannst du jetzt wählen, was übernommen wird: **Text**, **Anhänge** und/oder eine **Verknüpfung zur Mail** – frei kombinierbar.
 - Die **Mail-Verknüpfung bleibt gültig, auch wenn die Mail ins Archiv verschoben wird** (Auflösung über die stabile Message-ID statt der Datenbank-ID). Ein Klick auf „📧 Mail öffnen" springt direkt zur Mail zurück.
 - Übernommene **Anhänge landen in den Dateien** und sind damit überall im Tool weiterverwendbar (an Aufgaben/Seiten anhängen, einbetten).
+- **Moderneres Lesefenster**: HTML-Mails werden jetzt responsiv und nahtlos dargestellt (kein fester Rahmen, kein innerer Scrollkasten, kein horizontales Abschneiden) – die Höhe passt sich dem Inhalt an.
 
 ## [1.207.0] – 2026-12-17
 

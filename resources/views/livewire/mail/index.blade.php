@@ -1526,7 +1526,20 @@ new #[Layout('layouts.app')] class extends Component
                                 },
                                 boot() {
                                     this.fit();
-                                    try { $refs.frame.contentDocument.querySelectorAll('img').forEach((i) => i.addEventListener('load', () => this.fit())); } catch (e) {}
+                                    try {
+                                        const doc = $refs.frame.contentDocument;
+                                        doc.querySelectorAll('img').forEach((i) => i.addEventListener('load', () => this.fit()));
+                                        // Re-fit on every layout change inside the mail (e.g. images loading via the
+                                        // button), so it never flashes the un-fitted state. Guarded against a loop.
+                                        if (window.ResizeObserver) {
+                                            this._ro = new ResizeObserver(() => {
+                                                if (this._busy) return;
+                                                this._busy = true;
+                                                requestAnimationFrame(() => { this.fit(); this._busy = false; });
+                                            });
+                                            this._ro.observe(doc.body);
+                                        }
+                                    } catch (e) {}
                                     [200, 800, 2000].forEach((t) => setTimeout(() => this.fit(), t));
                                 },
                             }"

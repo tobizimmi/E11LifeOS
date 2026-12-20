@@ -7792,5 +7792,10 @@
     "Take over attachments (into the files)": "Anhänge übernehmen (in die Dateien)",
     "Link to the mail (keeps working after archiving)": "Mit der Mail verknüpfen (funktioniert auch nach dem Archivieren)",
     "Creating …": "Wird erstellt …",
-    ":count attachment taken over.|:count attachments taken over.": ":count Anhang übernommen.|:count Anhänge übernommen."
+    ":count attachment taken over.|:count attachments taken over.": ":count Anhang übernommen.|:count Anhänge übernommen.",
+    "Save to files": "In Dateien speichern",
+    "Saved to the files.": "In den Dateien gespeichert.",
+    "Open file": "Datei öffnen",
+    "This file type cannot be saved to the files.": "Dieser Dateityp kann nicht in den Dateien gespeichert werden.",
+    "The attachment could not be saved.": "Der Anhang konnte nicht gespeichert werden."
 }

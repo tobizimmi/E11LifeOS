@@ -171,6 +171,27 @@ class MailModuleTest extends TestCase
         $this->assertSame('task', $message->fresh()->processed_as);
     }
 
+    public function test_an_attachment_can_be_saved_to_the_files(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        Storage::fake(Attachment::DISK);
+
+        $account = MailAccount::factory()->create(['user_id' => $user->id, 'household_id' => $household->id]);
+        $message = MailMessage::factory()->for($account, 'account')->create([
+            'folder' => 'INBOX', 'uid' => 77, 'subject' => 'Vertrag', 'has_attachments' => true,
+            'attachments_meta' => [['name' => 'vertrag.pdf', 'mime' => 'application/pdf', 'size' => 12]],
+        ]);
+        $this->app->instance(Mailbox::class, $this->mailboxWithAttachment('vertrag.pdf', 'application/pdf', '%PDF-1.4 fake'));
+
+        Volt::test('mail.index')->call('selectAccount', $account->id)->call('open', $message->id)
+            ->call('saveAttachmentToFiles', $message->id, 0);
+
+        $attachment = Attachment::query()->where('household_id', $household->id)->where('original_name', 'vertrag.pdf')->sole();
+        $this->assertNull($attachment->item_id);
+        Storage::disk(Attachment::DISK)->assertExists($attachment->path);
+    }
+
     public function test_a_ref_link_reopens_the_mail_after_it_was_archived(): void
     {
         [$user, $household] = $this->memberWithHousehold();

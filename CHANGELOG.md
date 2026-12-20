@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.209.0] – 2026-12-20
+
+### Verbessert (Mail: moderneres Layout & Anhang-Weiterverwendung)
+- **Zweispaltige Ansicht am Desktop** (Proton-Stil): Mail-Liste links, Lesefenster rechts (mitscrollend); am Handy ersetzt das Lesefenster die Liste.
+- **Lesefenster überarbeitet**: wird nie mehr **seitlich oder unten abgeschnitten** – seitlicher Überlauf wird unterbunden, und falls die automatische Höhe am Gerät nicht greift, bleibt der Inhalt scrollbar.
+- **Anhänge direkt „In Dateien speichern"**: pro Anhang ein 📁-Button, der die Datei in die Haushalts-Dateien übernimmt (überall weiterverwendbar) – zusätzlich zu Download und Paperless.
+
 ## [1.208.0] – 2026-12-20
 
 ### Neu (Mail: Übernahme-Auswahl & stabile Verlinkung)

@@ -938,46 +938,97 @@ new #[Layout('layouts.app')] class extends Component
         $imported = 0;
 
         foreach (($message->attachments_meta ?? []) as $index => $meta) {
-            if (! is_array($meta) || ! isset($meta['name'], $meta['mime'])) {
-                continue;
+            if (is_array($meta) && $this->importAttachment($message, (int) $index, $meta, $item->id) !== null) {
+                $imported++;
             }
-
-            $extension = strtolower(pathinfo((string) $meta['name'], PATHINFO_EXTENSION));
-
-            if (! in_array($extension, Attachment::EXTENSIONS, true) || (int) ($meta['size'] ?? 0) > Attachment::MAX_KILOBYTES * 1024) {
-                continue;
-            }
-
-            $data = $this->fetchAttachment($message, $index, $meta);
-
-            if ($data === null) {
-                continue;
-            }
-
-            if (VirusScanner::isEnabled()) {
-                $scan = app(VirusScanner::class)->scanString($data['content']);
-
-                if ($scan['status'] === VirusScanner::INFECTED || ($scan['status'] === VirusScanner::UNAVAILABLE && config('security.clamav.fail_closed'))) {
-                    continue;
-                }
-            }
-
-            $path = 'attachments/'.$item->household_id.'/'.Str::uuid().'.'.$extension;
-            Storage::disk(Attachment::DISK)->put($path, $data['content']);
-
-            Attachment::create([
-                'household_id' => $item->household_id,
-                'item_id' => $item->id,
-                'created_by' => $this->currentUser()->id,
-                'path' => $path,
-                'original_name' => mb_substr((string) $meta['name'], 0, 255),
-                'mime_type' => (string) $meta['mime'],
-                'size' => (int) ($meta['size'] ?? 0),
-            ]);
-            $imported++;
         }
 
         return $imported;
+    }
+
+    /**
+     * Saves a single attachment into the household files (not tied to an item), so it can be reused
+     * anywhere in the tool (embedded in a page, attached to a task, …).
+     */
+    public function saveAttachmentToFiles(int $id, int $index): void
+    {
+        $message = $this->openMessageOwned($id);
+
+        if (! $message) {
+            return;
+        }
+
+        $meta = ($message->attachments_meta ?? [])[$index] ?? null;
+
+        if (! is_array($meta)) {
+            $this->flash = __('This attachment is not available.');
+
+            return;
+        }
+
+        $extension = strtolower(pathinfo((string) ($meta['name'] ?? ''), PATHINFO_EXTENSION));
+
+        if (! in_array($extension, Attachment::EXTENSIONS, true)) {
+            $this->flash = __('This file type cannot be saved to the files.');
+
+            return;
+        }
+
+        $attachment = $this->importAttachment($message, $index, $meta, null);
+
+        if ($attachment === null) {
+            $this->flash = __('The attachment could not be saved.');
+
+            return;
+        }
+
+        $this->offerToOpen(__('Saved to the files.'), __('Open file'), $attachment->url());
+    }
+
+    /**
+     * Fetches one attachment from the server, validates type/size, virus-scans it when enabled and
+     * stores it as a household {@see Attachment} (optionally linked to an item). Null on any failure.
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    private function importAttachment(MailMessage $message, int $index, array $meta, ?int $itemId): ?Attachment
+    {
+        if (! isset($meta['name'], $meta['mime'])) {
+            return null;
+        }
+
+        $extension = strtolower(pathinfo((string) $meta['name'], PATHINFO_EXTENSION));
+
+        if (! in_array($extension, Attachment::EXTENSIONS, true) || (int) ($meta['size'] ?? 0) > Attachment::MAX_KILOBYTES * 1024) {
+            return null;
+        }
+
+        $data = $this->fetchAttachment($message, $index, $meta);
+
+        if ($data === null) {
+            return null;
+        }
+
+        if (VirusScanner::isEnabled()) {
+            $scan = app(VirusScanner::class)->scanString($data['content']);
+
+            if ($scan['status'] === VirusScanner::INFECTED || ($scan['status'] === VirusScanner::UNAVAILABLE && config('security.clamav.fail_closed'))) {
+                return null;
+            }
+        }
+
+        $path = 'attachments/'.$this->householdId.'/'.Str::uuid().'.'.$extension;
+        Storage::disk(Attachment::DISK)->put($path, $data['content']);
+
+        return Attachment::create([
+            'household_id' => (int) $this->householdId,
+            'item_id' => $itemId,
+            'created_by' => $this->currentUser()->id,
+            'path' => $path,
+            'original_name' => mb_substr((string) $meta['name'], 0, 255),
+            'mime_type' => (string) $meta['mime'],
+            'size' => (int) ($meta['size'] ?? 0),
+        ]);
     }
 
     public function toShoppingList(int $id): void
@@ -1365,11 +1416,13 @@ new #[Layout('layouts.app')] class extends Component
                 <div class="mb-3 rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{{ __('Last error') }}: {{ $this->selectedAccount->last_error }}</div>
             @endif
 
-            {{-- Reader --}}
+            {{-- Message list + reader: side by side on desktop, reader replaces the list on mobile --}}
+            <div @class(['lg:items-start lg:gap-4', 'lg:grid lg:grid-cols-[360px_minmax(0,1fr)]' => $this->openMessage])>
+            {{-- Reader (right pane on desktop) --}}
             @if ($this->openMessage)
                 @php($msg = $this->openMessage)
-                <div class="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-900">
-                    <button type="button" wire:click="close" class="mb-3 text-sm text-indigo-600 dark:text-indigo-300">← {{ __('Back to list') }}</button>
+                <div class="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-900 lg:order-2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+                    <button type="button" wire:click="close" class="mb-3 text-sm text-indigo-600 dark:text-indigo-300 lg:hidden">← {{ __('Back to list') }}</button>
                     <div class="flex items-start gap-3">
                         <span class="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 text-sm font-semibold text-white">{{ $msg->senderInitials() }}</span>
                         <div class="min-w-0 flex-1">
@@ -1415,6 +1468,10 @@ new #[Layout('layouts.app')] class extends Component
                                         </div>
                                         <button type="button" wire:click="downloadAttachment({{ $msg->id }}, {{ $index }})" wire:loading.attr="disabled" wire:target="downloadAttachment({{ $msg->id }}, {{ $index }})"
                                             class="shrink-0 rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700" title="{{ __('Download') }}" aria-label="{{ __('Download') }}">↓</button>
+                                        @if (in_array(strtolower(pathinfo((string) ($attachment['name'] ?? ''), PATHINFO_EXTENSION)), \App\Models\Attachment::EXTENSIONS, true))
+                                            <button type="button" wire:click="saveAttachmentToFiles({{ $msg->id }}, {{ $index }})" wire:loading.attr="disabled" wire:target="saveAttachmentToFiles({{ $msg->id }}, {{ $index }})"
+                                                class="shrink-0 rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700" title="{{ __('Save to files') }}" aria-label="{{ __('Save to files') }}">📁</button>
+                                        @endif
                                         @if ($this->paperlessConnected && in_array($attachment['mime'] ?? '', $this::PAPERLESS_TYPES, true))
                                             <button type="button" wire:click="toPaperless({{ $msg->id }}, {{ $index }})" wire:loading.attr="disabled" wire:target="toPaperless({{ $msg->id }}, {{ $index }})"
                                                 class="shrink-0 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50" title="{{ __('Archive to Paperless') }}">→ P</button>
@@ -1438,17 +1495,18 @@ new #[Layout('layouts.app')] class extends Component
                     @endif
 
                     @if ($this->renderedHtml)
-                        @php($mailStyle = 'html{-webkit-text-size-adjust:100%}body{margin:0;padding:16px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.55;color:#111;background:#fff;overflow-wrap:break-word;word-break:break-word}img,video{max-width:100%!important;height:auto}table{max-width:100%!important}a{color:#4f46e5}blockquote{margin:0 0 0 .5rem;padding-left:.75rem;border-left:3px solid #e5e7eb;color:#555}pre{white-space:pre-wrap;word-break:break-word}')
-                        @php($mailScript = 'function h(){parent.postMessage({e11MailHeight:Math.max(document.body.scrollHeight,document.documentElement.scrollHeight)},"*")}window.addEventListener("load",h);window.addEventListener("resize",h);setTimeout(h,250);setTimeout(h,1200);try{new ResizeObserver(h).observe(document.documentElement)}catch(e){}')
+                        @php($mailStyle = 'html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden}html{-webkit-text-size-adjust:100%}body{padding:16px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.55;color:#111;background:#fff;overflow-wrap:anywhere;word-break:break-word}*{max-width:100%!important}img,video{height:auto!important}table{table-layout:fixed!important;width:100%!important}a{color:#4f46e5}blockquote{margin:0 0 0 .5rem;padding-left:.75rem;border-left:3px solid #e5e7eb;color:#555}pre{white-space:pre-wrap;word-break:break-word}')
+                        @php($mailScript = 'function h(){var y=Math.max(document.body.scrollHeight,document.documentElement.scrollHeight,document.body.offsetHeight);parent.postMessage({e11MailHeight:y},"*")}window.addEventListener("load",h);window.addEventListener("resize",h);document.addEventListener("DOMContentLoaded",h);setTimeout(h,200);setTimeout(h,800);setTimeout(h,2000);try{new ResizeObserver(h).observe(document.documentElement);document.querySelectorAll("img").forEach(function(i){i.addEventListener("load",h)})}catch(e){}')
                         @php($srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base target="_blank"><style>'.$mailStyle.'</style></head><body>'.$this->renderedHtml['html'].'<script>'.$mailScript.'</script></body></html>')
-                        {{-- Seamless, responsive reader: the sandboxed frame (no allow-same-origin) reports its height so there is no inner scrollbox or horizontal cut-off. --}}
-                        <div class="mt-4" wire:key="html-wrap-{{ $msg->id }}-{{ $loadImages ? '1' : '0' }}"
-                            x-data="{ h: 360 }"
-                            x-init="window.addEventListener('message', (e) => { if ($refs.frame && e.source === $refs.frame.contentWindow && e.data && e.data.e11MailHeight) { h = Math.min(Math.max(e.data.e11MailHeight, 120), 20000) } })">
-                            <iframe x-ref="frame" :style="'height:' + h + 'px'" wire:key="html-{{ $msg->id }}-{{ $loadImages ? '1' : '0' }}"
-                                sandbox="allow-popups allow-popups-to-escape-sandbox allow-scripts" referrerpolicy="no-referrer" scrolling="no"
+                        {{-- Responsive reader: the sandboxed frame (no allow-same-origin) reports its height so it grows with the content. It stays scrollable as a fallback, so the mail is never cut off if the height message does not arrive on a device. --}}
+                        <div class="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700" wire:key="html-wrap-{{ $msg->id }}-{{ $loadImages ? '1' : '0' }}"
+                            x-data="{ h: 0 }"
+                            x-init="window.addEventListener('message', (e) => { if ($refs.frame && e.source === $refs.frame.contentWindow && e.data && e.data.e11MailHeight) { h = Math.min(Math.max(e.data.e11MailHeight + 4, 160), 40000) } })">
+                            <iframe x-ref="frame" :style="h ? 'height:' + h + 'px' : ''" wire:key="html-{{ $msg->id }}-{{ $loadImages ? '1' : '0' }}"
+                                sandbox="allow-popups allow-popups-to-escape-sandbox allow-scripts" referrerpolicy="no-referrer"
                                 srcdoc="{{ $srcdoc }}"
-                                class="block w-full rounded-xl bg-white"></iframe>
+                                class="block w-full bg-white"
+                                x-bind:class="h ? '' : 'h-[75vh]'"></iframe>
                         </div>
                     @else
                         <div class="mt-4 max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-800 dark:text-gray-200">{{ $msg->body_text ?: __('(No text content.)') }}</div>
@@ -1518,7 +1576,10 @@ new #[Layout('layouts.app')] class extends Component
                         </div>
                     @endif
                 </div>
-            @else
+            @endif
+
+            {{-- Message list (left pane); hidden on mobile while a mail is open --}}
+            <div @class(['min-w-0 lg:order-1', 'hidden lg:block' => $this->openMessage])>
                 {{-- Drafts --}}
                 @if ($this->selectedAccount->smtp_host && $this->drafts->isNotEmpty())
                     <div class="mb-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
@@ -1611,7 +1672,8 @@ new #[Layout('layouts.app')] class extends Component
                         @endforeach
                     </div>
                 @endif
-            @endif
+            </div>{{-- /message list (left pane) --}}
+            </div>{{-- /list + reader grid --}}
         @endif
     @endif
 

@@ -1,6 +1,8 @@
 <?php
 
 use App\Livewire\Concerns\InteractsWithHousehold;
+use App\Models\Attachment;
+use App\Models\Item;
 use App\Models\MailAccount;
 use App\Models\MailDraft;
 use App\Models\MailMessage;
@@ -17,7 +19,9 @@ use App\Support\QuickCapture;
 use App\Support\Security\VirusScanner;
 use App\Support\ShoppingLists;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
@@ -55,6 +59,18 @@ new #[Layout('layouts.app')] class extends Component
      * @var array{message: string, label: string, url: string}|null
      */
     public ?array $created = null;
+
+    // ── Create-from-mail chooser (text / attachments / link) ─────────
+    /** The mail currently being turned into a task/note/inbox entry, or null when closed. */
+    public ?int $creatingFromId = null;
+
+    public string $createTarget = 'task';
+
+    public bool $createWithText = true;
+
+    public bool $createWithAttachments = false;
+
+    public bool $createWithLink = true;
 
     // ── Account form ─────────────────────────────────────────────────
     public bool $showAccountForm = false;
@@ -112,6 +128,41 @@ new #[Layout('layouts.app')] class extends Component
 
     /** The message being replied to/forwarded, for In-Reply-To/References headers. */
     public ?int $composeReplyToId = null;
+
+    /**
+     * Opening the module with ?ref=<message-id> jumps straight to that mail. The lookup is by the
+     * RFC Message-ID, which survives a folder move, so a link from a task/note still works after the
+     * mail was archived (the sync re-creates the row in its new folder with the same message_id).
+     */
+    public function mount(): void
+    {
+        $ref = trim((string) request()->query('ref', ''));
+
+        if ($ref !== '') {
+            $this->openByRef($ref);
+        }
+    }
+
+    private function openByRef(string $messageId): void
+    {
+        $householdId = $this->householdId ?? $this->currentUser()->currentHousehold()?->id;
+
+        if ($householdId === null) {
+            return;
+        }
+
+        $message = MailMessage::query()
+            ->forUser($this->currentUser(), (int) $householdId)
+            ->where('message_id', $messageId)
+            ->orderByDesc('date')
+            ->first();
+
+        if ($message) {
+            $this->selectedAccountId = $message->mail_account_id;
+            $this->folder = $message->folder;
+            $this->openId = $message->id;
+        }
+    }
 
     /**
      * @return Collection<int, MailAccount>
@@ -755,57 +806,178 @@ new #[Layout('layouts.app')] class extends Component
         unset($this->messages);
     }
 
-    public function toTask(int $id): void
+    /**
+     * Opens the "create from this mail" chooser (text / attachments / link) for the given target.
+     */
+    public function startCreate(int $id, string $target): void
     {
-        $message = $this->openMessageOwned($id);
-
-        if (! $message) {
+        if (! $this->openMessageOwned($id)) {
             return;
         }
 
-        $task = QuickCapture::task($this->currentUser(), (int) $this->householdId, (string) ($message->subject ?: __('Mail without subject')));
+        $this->creatingFromId = $id;
+        $this->createTarget = in_array($target, ['task', 'note', 'inbox'], true) ? $target : 'task';
+        $this->createWithText = true;
+        $this->createWithAttachments = false;
+        $this->createWithLink = true;
+    }
 
-        if ($task && $message->body_text) {
-            $task->forceFill(['content' => ['body' => $message->body_text]])->saveQuietly();
+    public function cancelCreate(): void
+    {
+        $this->creatingFromId = null;
+    }
+
+    public function confirmCreate(): void
+    {
+        $id = $this->creatingFromId;
+        $this->creatingFromId = null;
+
+        $message = $id ? $this->openMessageOwned($id) : null;
+
+        if ($message) {
+            $this->createFromMail($message, $this->createTarget, $this->createWithText, $this->createWithAttachments, $this->createWithLink);
         }
+    }
 
-        $this->markProcessed($message, 'task');
-        $this->offerToOpen(__('Added as a task.'), __('Open task'), $task ? route('tasks.index', ['task' => $task->id]) : route('tasks.index'));
+    public function toTask(int $id): void
+    {
+        $this->runCreate($id, 'task');
     }
 
     public function toInbox(int $id): void
     {
-        $message = $this->openMessageOwned($id);
-
-        if (! $message) {
-            return;
-        }
-
-        $item = QuickCapture::inbox($this->currentUser(), (int) $this->householdId, (string) ($message->subject ?: __('Mail without subject')));
-
-        if ($item && $message->body_text) {
-            $item->forceFill(['content' => ['body' => $message->body_text]])->saveQuietly();
-        }
-
-        $this->markProcessed($message, 'inbox');
-        $this->offerToOpen(__('Saved to the inbox.'), __('Open inbox'), route('inbox.index'));
+        $this->runCreate($id, 'inbox');
     }
 
     public function toNote(int $id): void
     {
+        $this->runCreate($id, 'note');
+    }
+
+    private function runCreate(int $id, string $target): void
+    {
         $message = $this->openMessageOwned($id);
 
-        if (! $message) {
-            return;
+        if ($message) {
+            $this->createFromMail($message, $target, true, false, true);
+        }
+    }
+
+    /**
+     * Turns a mail into a task/note/inbox entry, carrying over the chosen pieces: the body text, the
+     * attachments (imported into the household files, reusable everywhere) and/or a stable link back
+     * to the mail that still resolves after the mail is archived.
+     */
+    private function createFromMail(MailMessage $message, string $target, bool $withText, bool $withAttachments, bool $withLink): void
+    {
+        $user = $this->currentUser();
+        $householdId = (int) $this->householdId;
+        $subject = (string) ($message->subject ?: __('Mail without subject'));
+
+        $parts = [];
+
+        if ($withText && trim((string) $message->body_text) !== '') {
+            $parts[] = trim((string) $message->body_text);
         }
 
-        $subject = (string) ($message->subject ?: __('Mail without subject'));
-        $text = trim($subject."\n\n".(string) $message->body_text);
+        if ($withLink && $message->message_id) {
+            $parts[] = $this->mailLinkMarkdown($message);
+        }
 
-        $note = QuickCapture::note($this->currentUser(), (int) $this->householdId, $text !== '' ? $text : $subject);
+        $body = trim(implode("\n\n", $parts));
 
-        $this->markProcessed($message, 'note');
-        $this->offerToOpen(__('Saved as a note.'), __('Open note'), $note ? route('pages.index', ['item' => $note->id]) : route('pages.index'));
+        if ($target === 'note') {
+            $noteText = trim($subject."\n\n".$body);
+            $item = QuickCapture::note($user, $householdId, $noteText !== '' ? $noteText : $subject);
+        } elseif ($target === 'inbox') {
+            $item = QuickCapture::inbox($user, $householdId, $subject);
+        } else {
+            $target = 'task';
+            $item = QuickCapture::task($user, $householdId, $subject);
+        }
+
+        if ($item && $target !== 'note' && $body !== '') {
+            $item->forceFill(['content' => [...((array) $item->content), 'body' => $body]])->saveQuietly();
+        }
+
+        $imported = 0;
+
+        if ($withAttachments && $item && ($message->attachments_meta ?? []) !== []) {
+            $imported = $this->importAttachmentsToItem($message, $item);
+        }
+
+        $this->markProcessed($message, $target);
+
+        [$label, $url, $done] = match ($target) {
+            'note' => [__('Open note'), $item ? route('pages.index', ['item' => $item->id]) : route('pages.index'), __('Saved as a note.')],
+            'inbox' => [__('Open inbox'), route('inbox.index'), __('Saved to the inbox.')],
+            default => [__('Open task'), $item ? route('tasks.index', ['task' => $item->id]) : route('tasks.index'), __('Added as a task.')],
+        };
+
+        if ($imported > 0) {
+            $done .= ' '.trans_choice(':count attachment taken over.|:count attachments taken over.', $imported, ['count' => $imported]);
+        }
+
+        $this->offerToOpen($done, $label, $url);
+    }
+
+    /**
+     * A Markdown link that reopens this mail by its stable Message-ID (survives archiving).
+     */
+    private function mailLinkMarkdown(MailMessage $message): string
+    {
+        return '[📧 '.__('Open mail').']('.route('mail.index', ['ref' => $message->message_id]).')';
+    }
+
+    /**
+     * Imports the mail's attachments into the household files and links them to the item, so they
+     * can be reused anywhere in the tool. Returns how many were taken over.
+     */
+    private function importAttachmentsToItem(MailMessage $message, Item $item): int
+    {
+        $imported = 0;
+
+        foreach (($message->attachments_meta ?? []) as $index => $meta) {
+            if (! is_array($meta) || ! isset($meta['name'], $meta['mime'])) {
+                continue;
+            }
+
+            $extension = strtolower(pathinfo((string) $meta['name'], PATHINFO_EXTENSION));
+
+            if (! in_array($extension, Attachment::EXTENSIONS, true) || (int) ($meta['size'] ?? 0) > Attachment::MAX_KILOBYTES * 1024) {
+                continue;
+            }
+
+            $data = $this->fetchAttachment($message, $index, $meta);
+
+            if ($data === null) {
+                continue;
+            }
+
+            if (VirusScanner::isEnabled()) {
+                $scan = app(VirusScanner::class)->scanString($data['content']);
+
+                if ($scan['status'] === VirusScanner::INFECTED || ($scan['status'] === VirusScanner::UNAVAILABLE && config('security.clamav.fail_closed'))) {
+                    continue;
+                }
+            }
+
+            $path = 'attachments/'.$item->household_id.'/'.Str::uuid().'.'.$extension;
+            Storage::disk(Attachment::DISK)->put($path, $data['content']);
+
+            Attachment::create([
+                'household_id' => $item->household_id,
+                'item_id' => $item->id,
+                'created_by' => $this->currentUser()->id,
+                'path' => $path,
+                'original_name' => mb_substr((string) $meta['name'], 0, 255),
+                'mime_type' => (string) $meta['mime'],
+                'size' => (int) ($meta['size'] ?? 0),
+            ]);
+            $imported++;
+        }
+
+        return $imported;
     }
 
     public function toShoppingList(int $id): void
@@ -1277,14 +1449,40 @@ new #[Layout('layouts.app')] class extends Component
 
                     <div class="mt-5 flex flex-wrap gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
                         <span class="self-center text-xs font-medium uppercase text-gray-400">{{ __('Use in the tool') }}:</span>
-                        <button type="button" wire:click="toTask({{ $msg->id }})" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">✅ {{ __('Task') }}</button>
+                        <button type="button" wire:click="startCreate({{ $msg->id }}, 'task')" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">✅ {{ __('Task') }}</button>
+                        <button type="button" wire:click="startCreate({{ $msg->id }}, 'note')" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">📝 {{ __('Note') }}</button>
+                        <button type="button" wire:click="startCreate({{ $msg->id }}, 'inbox')" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">📥 {{ __('Inbox') }}</button>
                         <button type="button" wire:click="toShoppingList({{ $msg->id }})" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">🛒 {{ __('Shopping list') }}</button>
-                        <button type="button" wire:click="toNote({{ $msg->id }})" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">📝 {{ __('Note') }}</button>
-                        <button type="button" wire:click="toInbox({{ $msg->id }})" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">📥 {{ __('Inbox') }}</button>
                         @if ($msg->processed_as)
                             <span class="self-center text-xs text-emerald-600 dark:text-emerald-300">✓ {{ __('Already taken over') }}</span>
                         @endif
                     </div>
+
+                    {{-- Create-from-mail chooser: pick what to carry over --}}
+                    @if ($creatingFromId === $msg->id)
+                        <div class="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 dark:border-indigo-800 dark:bg-indigo-900/20" wire:key="create-{{ $msg->id }}">
+                            <p class="text-sm font-medium text-gray-800 dark:text-gray-100">{{ __('Create from this mail') }}</p>
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                                @foreach (['task' => '✅ '.__('Task'), 'note' => '📝 '.__('Note'), 'inbox' => '📥 '.__('Inbox')] as $key => $lbl)
+                                    <button type="button" wire:click="$set('createTarget', '{{ $key }}')" @class(['rounded-full px-3 py-1 text-sm', 'bg-indigo-600 text-white' => $createTarget === $key, 'bg-white text-gray-700 ring-1 ring-gray-300 dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-600' => $createTarget !== $key])>{{ $lbl }}</button>
+                                @endforeach
+                            </div>
+                            <div class="mt-3 space-y-2">
+                                <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200"><input type="checkbox" wire:model="createWithText" class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600"> {{ __('Take over the text') }}</label>
+                                @if ($msg->has_attachments)
+                                    <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200"><input type="checkbox" wire:model="createWithAttachments" class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600"> {{ __('Take over attachments (into the files)') }}</label>
+                                @endif
+                                <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200"><input type="checkbox" wire:model="createWithLink" class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600"> {{ __('Link to the mail (keeps working after archiving)') }}</label>
+                            </div>
+                            <div class="mt-3 flex gap-2">
+                                <button type="button" wire:click="confirmCreate" wire:loading.attr="disabled" wire:target="confirmCreate" class="rounded-lg bg-indigo-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+                                    <span wire:loading.remove wire:target="confirmCreate">{{ __('Create') }}</span>
+                                    <span wire:loading wire:target="confirmCreate">{{ __('Creating …') }}</span>
+                                </button>
+                                <button type="button" wire:click="cancelCreate" class="rounded-lg border border-gray-300 px-4 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">{{ __('Cancel') }}</button>
+                            </div>
+                        </div>
+                    @endif
 
                     @if ($this->created)
                         <div class="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-800 dark:bg-emerald-900/30">

@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.213.0] – 2026-12-20
+
+### Behoben (Lesefenster: kein Aufblitzen beim Bilder-Laden)
+- Wenn externe Bilder über den Button geladen werden, passt sich die Mail jetzt **sofort** wieder ein (per ResizeObserver auf jede Größenänderung), statt kurz im un-eingepassten Zustand aufzublitzen.
+
 ## [1.212.0] – 2026-12-20
 
 ### Neu (Newsletter-Erkennung & Abbestellen)

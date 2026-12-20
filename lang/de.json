@@ -7785,5 +7785,12 @@
     "me-call": "mich-nenne",
     "Topic \"Holiday\" → A = arrange arrival, B = beach towel, C = charger …": "Thema „Urlaub“ → A = Anreise organisieren, B = Badetuch, C = Ladegerät …",
     "FOKUS → F = focus on one thing, O = omit distractions, K = keep blocks short …": "FOKUS → F = Fokus auf eine Sache, O = ohne Ablenkung, K = kurze Blöcke …",
-    "\"Je m'appelle Anna\" → word-for-word \"I me-call Anna\".": "„Je m'appelle Anna“ → Wort für Wort „ich mich-nenne Anna“."
+    "\"Je m'appelle Anna\" → word-for-word \"I me-call Anna\".": "„Je m'appelle Anna“ → Wort für Wort „ich mich-nenne Anna“.",
+    "Open mail": "Mail öffnen",
+    "Create from this mail": "Aus dieser Mail erstellen",
+    "Take over the text": "Text übernehmen",
+    "Take over attachments (into the files)": "Anhänge übernehmen (in die Dateien)",
+    "Link to the mail (keeps working after archiving)": "Mit der Mail verknüpfen (funktioniert auch nach dem Archivieren)",
+    "Creating …": "Wird erstellt …",
+    ":count attachment taken over.|:count attachments taken over.": ":count Anhang übernommen.|:count Anhänge übernommen."
 }

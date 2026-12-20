@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.208.0] – 2026-12-20
+
+### Neu (Mail: Übernahme-Auswahl & stabile Verlinkung)
+- Beim **Erstellen aus einer Mail** (Aufgabe/Notiz/Inbox) kannst du jetzt wählen, was übernommen wird: **Text**, **Anhänge** und/oder eine **Verknüpfung zur Mail** – frei kombinierbar.
+- Die **Mail-Verknüpfung bleibt gültig, auch wenn die Mail ins Archiv verschoben wird** (Auflösung über die stabile Message-ID statt der Datenbank-ID). Ein Klick auf „📧 Mail öffnen" springt direkt zur Mail zurück.
+- Übernommene **Anhänge landen in den Dateien** und sind damit überall im Tool weiterverwendbar (an Aufgaben/Seiten anhängen, einbetten).
+
 ## [1.207.0] – 2026-12-17
 
 ### Verbessert (Übungen verständlicher mit Beispielen)

@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.211.0] – 2026-12-20
+
+### Behoben (Lesefenster jetzt auch zuverlässig auf iPhone/iOS)
+- Das Lesefenster passte HTML-Mails auf iOS bisher nicht ein (seitlich abgeschnitten), weil das Skalier-Skript **innerhalb** des Mail-Rahmens auf iOS nicht lief. Jetzt übernimmt die **Seite selbst** das Messen und Einpassen (Branchenstandard: isolierter Rahmen **ohne Skripte**, Größenanpassung von außen). Ergebnis: responsive Mails in voller Breite, feste Breiten sauber eingepasst – auf iPhone wie Desktop.
+
 ## [1.210.0] – 2026-12-20
 
 ### Behoben (Lesefenster wie moderne Mail-Apps)

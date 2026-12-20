@@ -1496,14 +1496,35 @@ new #[Layout('layouts.app')] class extends Component
 
                     @if ($this->renderedHtml)
                         {{-- Fit-to-width reader (like modern mail apps): the mail keeps its own layout but is scaled down to the screen width, so tables are never broken and nothing is cut off sideways. The frame reports its scaled height, so it grows with the content and has no separate scrollbar. --}}
+                        {{-- Reader like modern mail apps: an isolated iframe with NO scripts (XSS-safe), but
+                             same-origin so the parent page can measure and fit the mail. Scripts never run
+                             in the frame; the parent (Alpine) scales a too-wide mail to the width and sets
+                             the exact height – reliable on iOS, where an in-frame script would not run. --}}
                         @php($mailStyle = 'html{-webkit-text-size-adjust:100%;margin:0;padding:0}body{margin:0;padding:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.5;color:#111;background:#fff;overflow-x:hidden}#e11mail{transform-origin:top left}img,video{max-width:100%;height:auto}a{color:#4f46e5}')
-                        @php($mailScript = 'var c=document.getElementById("e11mail");function fit(){if(!c)return;c.style.transform="none";c.style.width="";var vw=document.documentElement.clientWidth;var cw=Math.max(c.scrollWidth,c.offsetWidth);var s=(cw>vw+1&&cw>0)?vw/cw:1;if(s<1){c.style.width=cw+"px";c.style.transform="scale("+s+")"}var y=Math.ceil(c.getBoundingClientRect().height);parent.postMessage({e11MailHeight:y},"*")}window.addEventListener("load",fit);window.addEventListener("resize",fit);document.addEventListener("DOMContentLoaded",fit);setTimeout(fit,200);setTimeout(fit,800);setTimeout(fit,2000);try{document.querySelectorAll("img").forEach(function(i){i.addEventListener("load",fit)})}catch(e){}')
-                        @php($srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base target="_blank"><style>'.$mailStyle.'</style></head><body><div id="e11mail">'.$this->renderedHtml['html'].'</div><script>'.$mailScript.'</script></body></html>')
+                        @php($srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base target="_blank"><style>'.$mailStyle.'</style></head><body><div id="e11mail">'.$this->renderedHtml['html'].'</div></body></html>')
                         <div class="-mx-5 mt-4" wire:key="html-wrap-{{ $msg->id }}-{{ $loadImages ? '1' : '0' }}"
-                            x-data="{ h: 0 }"
-                            x-init="window.addEventListener('message', (e) => { if ($refs.frame && e.source === $refs.frame.contentWindow && e.data && e.data.e11MailHeight) { h = Math.min(Math.max(e.data.e11MailHeight, 120), 40000) } })">
-                            <iframe x-ref="frame" :style="h ? 'height:' + h + 'px' : ''" wire:key="html-{{ $msg->id }}-{{ $loadImages ? '1' : '0' }}"
-                                sandbox="allow-popups allow-popups-to-escape-sandbox allow-scripts" referrerpolicy="no-referrer"
+                            x-data="{
+                                h: 0,
+                                fit() {
+                                    try {
+                                        const f = $refs.frame; const doc = f.contentDocument; if (! doc) return;
+                                        const c = doc.getElementById('e11mail'); if (! c) return;
+                                        c.style.transform = 'none'; c.style.width = '';
+                                        const vw = f.clientWidth; const cw = Math.max(c.scrollWidth, c.offsetWidth);
+                                        const s = (cw > vw + 1 && cw > 0) ? vw / cw : 1;
+                                        if (s < 1) { c.style.width = cw + 'px'; c.style.transform = 'scale(' + s + ')'; }
+                                        this.h = Math.min(Math.max(Math.ceil(c.getBoundingClientRect().height), 80), 40000);
+                                    } catch (e) {}
+                                },
+                                boot() {
+                                    this.fit();
+                                    try { $refs.frame.contentDocument.querySelectorAll('img').forEach((i) => i.addEventListener('load', () => this.fit())); } catch (e) {}
+                                    [200, 800, 2000].forEach((t) => setTimeout(() => this.fit(), t));
+                                },
+                            }"
+                            x-init="window.addEventListener('resize', () => fit())">
+                            <iframe x-ref="frame" x-on:load="boot()" :style="h ? 'height:' + h + 'px' : ''" wire:key="html-{{ $msg->id }}-{{ $loadImages ? '1' : '0' }}"
+                                sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"
                                 srcdoc="{{ $srcdoc }}"
                                 class="block w-full bg-white"
                                 x-bind:class="h ? '' : 'h-[70vh]'"></iframe>

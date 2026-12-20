@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.210.0] – 2026-12-20
+
+### Behoben (Lesefenster wie moderne Mail-Apps)
+- HTML-Mails werden jetzt korrekt dargestellt: **responsive Newsletter füllen die volle Breite in voller Schriftgröße** (randlos), **fixe Breiten werden sauber auf den Bildschirm eingepasst** – ohne seitliches Abschneiden und **ohne separaten Scrollkasten**. (Die vorige Fassung skalierte bzw. begrenzte responsive Mails nicht richtig.)
+
 ## [1.209.0] – 2026-12-20
 
 ### Verbessert (Mail: moderneres Layout & Anhang-Weiterverwendung)

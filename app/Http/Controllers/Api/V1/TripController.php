@@ -30,7 +30,7 @@ class TripController extends ApiController
     public function show(Trip $trip): JsonResponse
     {
         $this->authorizeTrip($trip);
-        $trip->load(['stops', 'places', 'packingItems', 'bookings']);
+        $trip->load(['stops', 'places', 'bookings']);
 
         return $this->ok($this->tripData($trip) + [
             'notes' => $trip->notes,
@@ -44,7 +44,7 @@ class TripController extends ApiController
                 'lat' => $place->lat,
                 'lng' => $place->lng,
             ])->all(),
-            'packing' => $trip->packingItems->map(fn (TripPackingItem $item) => $this->packingData($item))->all(),
+            'packing' => $trip->packingItems()->visibleTo($this->user())->get()->map(fn (TripPackingItem $item) => $this->packingData($item))->all(),
             'bookings' => $trip->bookings->map(fn (TripBooking $booking) => $this->bookingData($booking))->all(),
         ]);
     }
@@ -80,25 +80,60 @@ class TripController extends ApiController
     public function storePacking(Request $request, Trip $trip): JsonResponse
     {
         $this->authorizeTrip($trip);
-        $item = $trip->packingItems()->create($this->validatePacking($request) + ['owner_id' => $this->user()->id]);
+        $data = $this->validatePacking($request);
+        $item = $trip->packingItems()->create(array_diff_key($data, ['packed' => true, 'packed_count' => true, 'personal' => true]) + [
+            'owner_id' => ($data['personal'] ?? true) ? $this->user()->id : null,
+            'position' => (int) $trip->packingItems()->max('position') + 1,
+        ])->refresh();
+        $this->pack($item, $data);
 
         return $this->ok($this->packingData($item), 201);
     }
 
     public function updatePacking(Request $request, TripPackingItem $packingItem): JsonResponse
     {
-        $this->authorizeTripId((int) $packingItem->trip_id);
-        $packingItem->update($this->validatePacking($request, required: false));
+        $this->authorizePacking($packingItem);
+        $data = $this->validatePacking($request, required: false);
+        $packingItem->update(array_diff_key($data, ['packed' => true, 'packed_count' => true, 'personal' => true]));
+        $this->pack($packingItem, $data);
 
-        return $this->ok($this->packingData($packingItem->fresh()));
+        return $this->ok($this->packingData($packingItem));
     }
 
     public function destroyPacking(TripPackingItem $packingItem): JsonResponse
     {
-        $this->authorizeTripId((int) $packingItem->trip_id);
+        $this->authorizePacking($packingItem);
         $packingItem->delete();
 
         return $this->ok(['id' => $packingItem->id]);
+    }
+
+    /**
+     * Personal lists of other members stay private to them.
+     */
+    private function authorizePacking(TripPackingItem $item): void
+    {
+        $this->authorizeTripId((int) $item->trip_id);
+        abort_unless($item->owner_id === null || $item->owner_id === $this->user()->id, 404);
+    }
+
+    /**
+     * Keeps the packed flag and the number of packed pieces in step: a number wins over the flag,
+     * and a flag that did not change leaves a partly packed item alone.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function pack(TripPackingItem $item, array $data): void
+    {
+        $quantity = max(1, $item->quantity);
+
+        if (isset($data['packed_count'])) {
+            $item->setPackedCount((int) $data['packed_count']);
+        } elseif (isset($data['packed']) && (bool) $data['packed'] !== $item->packed) {
+            $item->setPackedCount($data['packed'] ? $quantity : 0);
+        } elseif (isset($data['quantity'])) {
+            $item->setPackedCount($item->packed_count);
+        }
     }
 
     // --- Bookings ------------------------------------------------------------
@@ -158,6 +193,9 @@ class TripController extends ApiController
             'category' => ['nullable', 'string', 'max:60'],
             'person' => ['nullable', 'string', 'max:60'],
             'packed' => ['sometimes', 'boolean'],
+            'quantity' => ['sometimes', 'integer', 'min:1', 'max:99'],
+            'packed_count' => ['sometimes', 'integer', 'min:0', 'max:99'],
+            'personal' => ['sometimes', 'boolean'],
         ]);
 
         return $this->withoutEmpty($data, 'category');
@@ -234,7 +272,7 @@ class TripController extends ApiController
     }
 
     /**
-     * @return array{id: int, label: string, category: ?string, person: ?string, packed: bool}
+     * @return array{id: int, label: string, category: ?string, person: ?string, packed: bool, quantity: int, packed_count: int, personal: bool}
      */
     private function packingData(TripPackingItem $item): array
     {
@@ -244,6 +282,9 @@ class TripController extends ApiController
             'category' => $item->category,
             'person' => $item->person,
             'packed' => (bool) $item->packed,
+            'quantity' => max(1, $item->quantity),
+            'packed_count' => $item->packed_count,
+            'personal' => $item->owner_id !== null,
         ];
     }
 

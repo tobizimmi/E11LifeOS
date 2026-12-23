@@ -4,6 +4,7 @@ namespace App\Support\Life;
 
 use App\Models\Contact;
 use App\Models\EmergencyEntry;
+use App\Models\Financing;
 use App\Models\HealthEntry;
 use App\Models\HomeTask;
 use App\Models\Meter;
@@ -48,6 +49,7 @@ class LifeDates
         array_push($events, ...self::homeEvents($user, $from, $until));
         array_push($events, ...self::peopleEvents($user, $from, $until));
         array_push($events, ...self::tripEvents($user, $from, $until));
+        array_push($events, ...self::financingEvents($user, $from, $until));
 
         HealthEntry::query()->whereHas('profile', fn ($query) => $query->where('user_id', $user->id))->with('profile')
             ->where('kind', '!=', HealthEntry::MEDICATION)->whereBetween('next_due_on', [$from->toDateString(), $until->toDateString()])->get()
@@ -75,6 +77,34 @@ class LifeDates
 
             return $event['remind'] && in_array($daysLeft, [...self::REMIND_BEFORE, $event['remind_days']], true);
         }));
+    }
+
+    /**
+     * Last instalment, return of a leased object and the deadline to act (cancel, refinance) of loans and leasing.
+     *
+     * @return list<array{date: string, title: string, url: string, kind: string, remind_days: int, remind: bool}>
+     */
+    private static function financingEvents(User $user, Carbon $from, Carbon $until): array
+    {
+        $events = [];
+
+        foreach (Financing::where('user_id', $user->id)->active()->get() as $financing) {
+            $event = fn (Carbon $date, string $title) => ['date' => $date->toDateString(), 'title' => $financing->icon().' '.$title, 'url' => route('financing.index', ['open' => $financing->id]), 'kind' => 'financing', 'remind_days' => $financing->remind_days, 'remind' => true];
+
+            if ($financing->cancel_by?->between($from, $until)) {
+                $events[] = $event($financing->cancel_by, __('Deadline: :name', ['name' => $financing->name]));
+            }
+
+            if (($end = $financing->endsOn()) && $end->between($from, $until)) {
+                $events[] = $event($end, match (true) {
+                    $financing->isLeasing() => __('Leasing ends: :name', ['name' => $financing->name]),
+                    $financing->final_payment > 0 => __('Final payment :amount due: :name', ['amount' => number_format($financing->final_payment, 2, ',', '.').' €', 'name' => $financing->name]),
+                    default => __('Last instalment: :name', ['name' => $financing->name]),
+                });
+            }
+        }
+
+        return $events;
     }
 
     /**

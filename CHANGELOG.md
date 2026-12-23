@@ -3,6 +3,30 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.216.0] – 2026-12-23
+
+### Neu (Finanz-Überblick)
+- Eine Seite für **alle Finanzen**: Nettovermögen mit Verlauf und Zusammensetzung, Einnahmen und Ausgaben, **Portfolio**, Kredite und Leasing, Fixkosten, Sparziele, Budgets und die nächsten Fristen.
+- **Finanz-Check mit Ampel**: Sparquote, Notgroschen, Belastung durch Raten, teuerster Kredit, wichtige Versicherungen und größte Position.
+
+### Neu (Kredite & Leasing)
+- Autokredit, Ratenkredit, 0-%-Finanzierung, Studienkredit, Dispo, Privatdarlehen und **Leasing** verwalten – mit Restschuld, Tilgungsplan, Schlussrate, Zinsen und Schuldenfrei-Datum. Immobilienkredite erscheinen mit in der Übersicht.
+- **„Was, wenn ich mehr zahle?"** rechnet aus, wie viel Zinsen und Zeit eine Sondertilgung spart.
+- Leasing mit **Kilometer-Hochrechnung** aus dem Fahrzeugbuch, inklusive erwarteter Mehrkosten.
+- Raten werden in den Bankbuchungen erkannt und lassen sich übernehmen; Vertragsende und Fristen erscheinen im Kalender und als Erinnerung. Restschulden zählen im Nettovermögen.
+
+### Neu (Versicherungen)
+- Eigene Seite für alle Policen: Beitrag und Zahlweise, Versicherungsnummer, Deckung, Selbstbeteiligung, Schadennummer und **Dokumente** direkt am Vertrag.
+- Der letzte **Kündigungstag** wird aus Hauptfälligkeit und Frist berechnet und rückt jedes Jahr automatisch weiter. Kündigung schreiben und vermerken geht direkt dort.
+
+### Neu (Berichts-Baukasten)
+- **Finanzberichte selbst zusammenstellen**: 30 Abschnitte, freie Reihenfolge, Zeitraum, Konten, Vergleich mit dem Zeitraum davor, Vorschau und PDF. Sechs Vorlagen, z. B. Monatsbericht, Jahresabschluss und Selbstauskunft für die Bank.
+- **Automatisch erstellen**: einmalig zu einem Termin oder wöchentlich, monatlich, vierteljährlich, halbjährlich, jährlich.
+- **Automatisch in Paperless ablegen** mit Tags, Korrespondent und Dokumenttyp; ist Paperless nicht erreichbar, folgt der Upload später von selbst.
+
+### Behoben (Nettovermögen)
+- Nettovermögen, Cashflow-Analyse und Depotwerte in den Finanzen rechneten mit dem **ältesten** statt dem neuesten gespeicherten Portfolio-Wert.
+
 ## [1.215.0] – 2026-12-23
 
 ### Neu (iPhone-App: Schnittstellen für alle neuen Bereiche)

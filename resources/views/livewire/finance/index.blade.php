@@ -862,7 +862,7 @@ new #[Layout('layouts.app')] class extends Component
             $data['accountsMissing'] = $accountRows->filter(fn (array $row) => $row['balance'] === null)->count();
 
             $portfolios = Portfolio::where('user_id', $this->currentUser()->id)
-                ->with(['snapshots' => fn ($query) => $query->latest('taken_at')->limit(1)])
+                ->with(['snapshots' => fn ($query) => $query->reorder('taken_at', 'desc')->limit(1)])
                 ->orderBy('name')->get();
             $data['depotRows'] = $portfolios->map(fn (Portfolio $portfolio) => [
                 'portfolio' => $portfolio,

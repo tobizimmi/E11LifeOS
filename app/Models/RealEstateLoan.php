@@ -5,9 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * A loan financing a property (annuity loan, KfW loan, building society, private loan).
+ *
+ * @property ?Carbon $start_on
  */
 #[Fillable(['real_estate_id', 'lender', 'kind', 'amount', 'interest_rate', 'repayment_rate', 'fixed_years', 'start_on'])]
 class RealEstateLoan extends Model

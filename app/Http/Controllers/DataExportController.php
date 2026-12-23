@@ -18,6 +18,8 @@ use App\Models\Customer;
 use App\Models\EmergencyEntry;
 use App\Models\ExternalLink;
 use App\Models\FinanceRule;
+use App\Models\FinancialReport;
+use App\Models\Financing;
 use App\Models\Habit;
 use App\Models\HabitLog;
 use App\Models\HealthProfile;
@@ -169,6 +171,8 @@ class DataExportController extends Controller
             'bank_links' => BankLink::where('user_id', $user->id)->orderBy('id')->get()
                 ->map->only(['institution_name', 'status', 'consent_expires_at', 'last_synced_at', 'created_at']),
             'calendar_subscriptions' => CalendarSubscription::where('user_id', $user->id)->orderBy('name')->get()->map->only(['name', 'fetched_at']),
+            'financings' => Financing::where('user_id', $user->id)->orderBy('id')->get()->map(fn (Financing $financing) => $financing->makeHidden(['id', 'user_id', 'household_id', 'vehicle_id'])->toArray()),
+            'finance_reports' => FinancialReport::where('user_id', $user->id)->orderBy('id')->get()->map->only(['name', 'intro', 'period', 'custom_from', 'custom_to', 'sections', 'options', 'frequency', 'first_run_on', 'run_time', 'to_paperless']),
             'net_worth' => [
                 'items' => NetWorthItem::where('user_id', $user->id)->orderBy('position')->get()->map->only(['name', 'kind', 'value']),
                 'history' => NetWorthSnapshot::where('user_id', $user->id)->orderBy('taken_on')->get()->map->only(['taken_on', 'assets', 'liabilities', 'breakdown']),

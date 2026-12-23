@@ -7785,5 +7785,21 @@
     "me-call": "mich-nenne",
     "Topic \"Holiday\" → A = arrange arrival, B = beach towel, C = charger …": "Thema „Urlaub“ → A = Anreise organisieren, B = Badetuch, C = Ladegerät …",
     "FOKUS → F = focus on one thing, O = omit distractions, K = keep blocks short …": "FOKUS → F = Fokus auf eine Sache, O = ohne Ablenkung, K = kurze Blöcke …",
-    "\"Je m'appelle Anna\" → word-for-word \"I me-call Anna\".": "„Je m'appelle Anna“ → Wort für Wort „ich mich-nenne Anna“."
+    "\"Je m'appelle Anna\" → word-for-word \"I me-call Anna\".": "„Je m'appelle Anna“ → Wort für Wort „ich mich-nenne Anna“.",
+    "Open mail": "Mail öffnen",
+    "Create from this mail": "Aus dieser Mail erstellen",
+    "Take over the text": "Text übernehmen",
+    "Take over attachments (into the files)": "Anhänge übernehmen (in die Dateien)",
+    "Link to the mail (keeps working after archiving)": "Mit der Mail verknüpfen (funktioniert auch nach dem Archivieren)",
+    "Creating …": "Wird erstellt …",
+    ":count attachment taken over.|:count attachments taken over.": ":count Anhang übernommen.|:count Anhänge übernommen.",
+    "Save to files": "In Dateien speichern",
+    "Saved to the files.": "In den Dateien gespeichert.",
+    "Open file": "Datei öffnen",
+    "This file type cannot be saved to the files.": "Dieser Dateityp kann nicht in den Dateien gespeichert werden.",
+    "The attachment could not be saved.": "Der Anhang konnte nicht gespeichert werden.",
+    "This message was sent from a mailing list.": "Diese Nachricht wurde von einer Verteilerliste gesendet.",
+    "Unsubscribe": "Abbestellen",
+    "Too many entries.": "Zu viele Einträge.",
+    "The last dashboard cannot be deleted.": "Das letzte Dashboard kann nicht gelöscht werden."
 }

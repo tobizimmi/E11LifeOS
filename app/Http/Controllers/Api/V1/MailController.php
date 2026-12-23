@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Models\Item;
 use App\Models\MailAccount;
 use App\Models\MailDraft;
 use App\Models\MailMessage;
 use App\Models\PaperlessInstance;
 use App\Models\ShoppingList;
+use App\Support\Mail\MailAttachmentImport;
 use App\Support\Mail\Mailbox;
 use App\Support\Mail\MailHtml;
 use App\Support\Mail\MailSender;
@@ -209,9 +211,12 @@ class MailController extends ApiController
                 'mime' => $attachment['mime'],
                 'size' => $attachment['size'],
                 'archivable' => in_array($attachment['mime'], self::PAPERLESS_TYPES, true),
+                'savable' => MailAttachmentImport::isAllowed($attachment['name'], $attachment['size']),
             ])->values()->all(),
             'thread' => $siblings->map(fn (MailMessage $sibling): array => ['id' => $sibling->id, 'from' => $sibling->fromLabel(), 'subject' => $sibling->subject ?: null, 'folder' => $sibling->folder, 'date' => $sibling->date?->toIso8601String()])->values()->all(),
             'processed_as' => $model->processed_as,
+            'unsubscribe_url' => $model->unsubscribeUrl(),
+            'linkable' => (string) $model->message_id !== '',
         ]);
     }
 
@@ -247,41 +252,51 @@ class MailController extends ApiController
     }
 
     // ── Taking a mail over ───────────────────────────────────────────
-    public function toTask(int $message): JsonResponse
+    public function toTask(Request $request, int $message): JsonResponse
     {
-        $model = $this->message($message);
-        $task = QuickCapture::task($this->user(), $this->householdId(), (string) ($model->subject ?: __('Mail without subject')));
-
-        if ($task && $model->body_text) {
-            $task->forceFill(['content' => ['body' => $model->body_text]])->saveQuietly();
-        }
-
-        return $this->processed($model, 'task');
+        return $this->takeOver($request, $message, 'task', fn (string $title): ?Item => QuickCapture::task($this->user(), $this->householdId(), $title));
     }
 
-    public function toInbox(int $message): JsonResponse
+    public function toInbox(Request $request, int $message): JsonResponse
     {
-        $model = $this->message($message);
-        $item = QuickCapture::inbox($this->user(), $this->householdId(), (string) ($model->subject ?: __('Mail without subject')));
-
-        if ($item && $model->body_text) {
-            $item->forceFill(['content' => ['body' => $model->body_text]])->saveQuietly();
-        }
-
-        return $this->processed($model, 'inbox');
+        return $this->takeOver($request, $message, 'inbox', fn (string $title): ?Item => QuickCapture::inbox($this->user(), $this->householdId(), $title));
     }
 
-    public function toNote(int $message): JsonResponse
+    public function toNote(Request $request, int $message): JsonResponse
     {
-        $model = $this->message($message);
-        $text = trim((string) ($model->subject ?: __('Mail without subject')));
-        $note = QuickCapture::note($this->user(), $this->householdId(), $text);
+        return $this->takeOver($request, $message, 'note', fn (string $title): ?Item => QuickCapture::note($this->user(), $this->householdId(), $title));
+    }
 
-        if ($note && $model->body_text) {
-            $note->forceFill(['content' => ['body' => $model->body_text]])->saveQuietly();
+    /**
+     * Creates the entry with the chosen parts of the mail: its text (default), a link that still
+     * finds the mail after archiving, and the attachments (saved in the household files).
+     *
+     * @param  Closure(string): ?Item  $create
+     */
+    private function takeOver(Request $request, int $id, string $as, Closure $create): JsonResponse
+    {
+        $data = $request->validate(['with_text' => ['sometimes', 'boolean'], 'with_link' => ['sometimes', 'boolean'], 'with_attachments' => ['sometimes', 'boolean']]);
+        $message = $this->message($id);
+        $item = $create(trim((string) $message->subject) ?: __('Mail without subject'));
+        $parts = [];
+
+        if (($data['with_text'] ?? true) && trim((string) $message->body_text) !== '') {
+            $parts[] = trim((string) $message->body_text);
         }
 
-        return $this->processed($model, 'note');
+        if (($data['with_link'] ?? false) && $message->message_id) {
+            $parts[] = '[📧 '.__('Open mail').']('.route('mail.index', ['ref' => $message->message_id]).')';
+        }
+
+        if ($item !== null && $parts !== []) {
+            $item->forceFill(['content' => [...((array) $item->content), 'body' => implode("\n\n", $parts)]])->saveQuietly();
+        }
+
+        $attachments = $item !== null && ($data['with_attachments'] ?? false)
+            ? count(MailAttachmentImport::import($message, $this->householdId(), $this->user()->id, $item->id))
+            : 0;
+
+        return $this->processed($message, $as, ['id' => $item?->id, 'attachments' => $attachments]);
     }
 
     public function toShopping(int $message): JsonResponse
@@ -337,6 +352,34 @@ class MailController extends ApiController
         $queued = app(PaperlessUploader::class)->store($instance, $this->user(), $this->householdId(), $attachment['content'], mb_substr($meta['name'], 0, 255), mb_substr($title, 0, 255));
 
         return $this->ok(['queued' => (bool) $queued]);
+    }
+
+    /**
+     * Saves one attachment in the household files, so it can be used everywhere.
+     */
+    public function toFiles(int $message, int $index): JsonResponse
+    {
+        $model = $this->message($message);
+        $meta = ($model->attachments_meta ?? [])[$index] ?? abort(404);
+
+        if (! MailAttachmentImport::isAllowed($meta['name'], $meta['size'])) {
+            throw ValidationException::withMessages(['attachment' => __('This file type cannot be saved to the files.')]);
+        }
+
+        $saved = MailAttachmentImport::import($model, $this->householdId(), $this->user()->id, only: [$index])[0] ?? abort(502, __('The attachment could not be saved.'));
+
+        return $this->ok(['id' => $saved->id, 'name' => $saved->original_name], 201);
+    }
+
+    /**
+     * Finds a mail by its Message-ID – for links in tasks and notes that must survive archiving.
+     */
+    public function lookup(Request $request): JsonResponse
+    {
+        $data = $request->validate(['ref' => ['required', 'string', 'max:998']]);
+        $message = MailMessage::query()->forUser($this->user(), $this->householdId())->where('message_id', $data['ref'])->orderByDesc('date')->first() ?? abort(404);
+
+        return $this->ok(['id' => $message->id]);
     }
 
     // ── Writing ──────────────────────────────────────────────────────

@@ -10,6 +10,10 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
   `memory_limit` via `@ini_set` auf ≥512M), `MAX_PART_BYTES = 30 MiB`, überspringt zu große Parts.
 - `MailIntake` triggert Automationen bei eingehender Mail; Anhänge können nach **Paperless** übernommen werden.
 
+## Lesefenster & Newsletter
+- HTML-Ansicht im **iframe ohne Skripte** (`sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"`, kein `allow-scripts` → XSS-sicher). Mail in `<div id="e11mail">`; die **Elternseite (Alpine `fit()`/`boot()`)** misst `contentDocument` und skaliert zu breite Mails per `transform:scale` auf die Breite, setzt die Höhe exakt (iOS-zuverlässig, weil kein In-Frame-Skript). `MailHtml::render()` strippt `<style>`/aktives HTML, blockt Remote-Bilder bis `loadImages`.
+- **Newsletter**: `List-Unsubscribe`-Header → `mail_messages.unsubscribe` (encrypted), `MailMessage::unsubscribeUrl()` (https bevorzugt, sonst mailto) → „Abbestellen"-Banner im Reader.
+
 ## Neue-Mail-Push
 - `SyncMailAccounts::notifyNewMail()` sendet pro Konto eine Push mit `category: NotificationCategory::Mail->value`
   (→ Spur „Mails", getrennt vom Rest). Nur wenn `account->notify_new_mail`.
@@ -20,5 +24,7 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
 - `index.blade.php`: `#[Computed] swipe()` (aufgelöste Aktionen + rightKey/leftKey), `saveSwipe($side,$action)`,
   Swipe-Reihen via Alpine-Helfer `e11Swipe` (`resources/js/app.js`: `onRight/onLeft`, `leaveOnRight/Left`, armt bei
   35 % Breite, Haptik, Rubberband; bewegter Teil braucht `x-ref="content"` + Pointer-Handler).
-- Interne Weiterverwendung: `toNote($id)` (QuickCapture::note), `downloadAttachment($id,$index): ?StreamedResponse`.
+- Interne Weiterverwendung: `toNote/toTask/toInbox($id)` delegieren an `createFromMail($message,$target,$withText,$withAttachments,$withLink)`. Chooser-UI via `startCreate($id,$target)`/`confirmCreate()` (+ Props `creatingFromId`, `createTarget`, `createWith{Text,Attachments,Link}`). `downloadAttachment($id,$index): ?StreamedResponse`.
+- **Stabile Verlinkung**: `createWithLink` hängt `[📧 Open mail](route('mail.index',['ref'=>message_id]))` an den Body. `mount()` liest `?ref=` → `openByRef()` findet die Mail per `message_id` (bleibt beim Verschieben/Archivieren gültig, Sync legt die Zeile im neuen Ordner mit gleicher Message-ID neu an).
+- **Anhänge intern**: `createWithAttachments` bzw. `importAttachmentsToItem()` holt Anhänge per `fetchAttachment()`, prüft `Attachment::EXTENSIONS`/`MAX_KILOBYTES` + VirusScanner, legt sie als `Attachment` (Disk `secure`, `item_id`) ab → überall weiterverwendbar. Paperless pro Anhang: `toPaperless($id,$index)`.
 - Dynamische Swipe-Hintergrundfarben brauchen ein verstecktes Safelist-`<span class="hidden bg-… ">` im Blade.

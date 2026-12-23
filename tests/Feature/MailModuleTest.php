@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Attachment;
 use App\Models\Item;
 use App\Models\MailAccount;
 use App\Models\MailDraft;
@@ -13,6 +14,7 @@ use App\Support\Mail\MailSender;
 use App\Support\Paperless\PaperlessUploader;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
@@ -145,6 +147,115 @@ class MailModuleTest extends TestCase
 
         $this->assertSame('task', $message->fresh()->processed_as);
         $this->assertTrue(Item::query()->where('type', Item::TYPE_TODO)->where('title', 'Müll rausbringen')->exists());
+    }
+
+    public function test_the_chooser_carries_text_and_a_stable_mail_link_into_a_task(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        $account = MailAccount::factory()->create(['user_id' => $user->id, 'household_id' => $household->id]);
+        $message = MailMessage::factory()->for($account, 'account')->create([
+            'subject' => 'Rechnung Dezember', 'body_text' => 'Bitte bis Freitag zahlen.', 'message_id' => 'inv-12@shop.example',
+        ]);
+
+        Volt::test('mail.index')->call('selectAccount', $account->id)->call('open', $message->id)
+            ->call('startCreate', $message->id, 'task')->assertSet('createTarget', 'task')
+            ->set('createWithText', true)->set('createWithLink', true)->set('createWithAttachments', false)
+            ->call('confirmCreate');
+
+        $task = Item::query()->where('type', Item::TYPE_TODO)->where('title', 'Rechnung Dezember')->sole();
+        $body = (string) ($task->content['body'] ?? '');
+        $this->assertStringContainsString('Bitte bis Freitag zahlen.', $body);
+        $this->assertStringContainsString(route('mail.index', ['ref' => 'inv-12@shop.example']), $body);
+        $this->assertSame('task', $message->fresh()->processed_as);
+    }
+
+    public function test_an_attachment_can_be_saved_to_the_files(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        Storage::fake(Attachment::DISK);
+
+        $account = MailAccount::factory()->create(['user_id' => $user->id, 'household_id' => $household->id]);
+        $message = MailMessage::factory()->for($account, 'account')->create([
+            'folder' => 'INBOX', 'uid' => 77, 'subject' => 'Vertrag', 'has_attachments' => true,
+            'attachments_meta' => [['name' => 'vertrag.pdf', 'mime' => 'application/pdf', 'size' => 12]],
+        ]);
+        $this->app->instance(Mailbox::class, $this->mailboxWithAttachment('vertrag.pdf', 'application/pdf', '%PDF-1.4 fake'));
+
+        Volt::test('mail.index')->call('selectAccount', $account->id)->call('open', $message->id)
+            ->call('saveAttachmentToFiles', $message->id, 0);
+
+        $attachment = Attachment::query()->where('household_id', $household->id)->where('original_name', 'vertrag.pdf')->sole();
+        $this->assertNull($attachment->item_id);
+        Storage::disk(Attachment::DISK)->assertExists($attachment->path);
+    }
+
+    public function test_a_mailing_list_mail_shows_an_unsubscribe_button(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        $account = MailAccount::factory()->create(['user_id' => $user->id, 'household_id' => $household->id]);
+        $message = MailMessage::factory()->for($account, 'account')->create([
+            'subject' => 'Newsletter', 'body_text' => 'Angebote',
+            'unsubscribe' => '<https://shop.example/unsub?token=abc>, <mailto:unsub@shop.example>',
+        ]);
+
+        $this->assertSame('https://shop.example/unsub?token=abc', $message->unsubscribeUrl());
+
+        Volt::test('mail.index')->call('selectAccount', $account->id)->call('open', $message->id)
+            ->assertSee(__('Unsubscribe'))
+            ->assertSee('https://shop.example/unsub?token=abc', false);
+    }
+
+    public function test_the_unsubscribe_target_falls_back_to_a_mailto_link(): void
+    {
+        $this->assertSame(
+            'mailto:leave@list.example?subject=unsubscribe',
+            MailMessage::factory()->make(['unsubscribe' => '<mailto:leave@list.example?subject=unsubscribe>'])->unsubscribeUrl(),
+        );
+        $this->assertNull(MailMessage::factory()->make(['unsubscribe' => null])->unsubscribeUrl());
+    }
+
+    public function test_a_ref_link_reopens_the_mail_after_it_was_archived(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        $account = MailAccount::factory()->create(['user_id' => $user->id, 'household_id' => $household->id]);
+        // The mail now lives in the Archive folder (moved), but keeps its Message-ID.
+        MailMessage::factory()->for($account, 'account')->create([
+            'folder' => 'Archive', 'uid' => 321, 'subject' => 'Vertrag 2026', 'message_id' => 'contract@partner.example',
+        ]);
+
+        $this->get(route('mail.index', ['ref' => 'contract@partner.example']))->assertOk()->assertSee('Vertrag 2026');
+    }
+
+    public function test_the_chooser_imports_attachments_into_the_files(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        Storage::fake(Attachment::DISK);
+
+        $account = MailAccount::factory()->create(['user_id' => $user->id, 'household_id' => $household->id]);
+        $message = MailMessage::factory()->for($account, 'account')->create([
+            'folder' => 'INBOX', 'uid' => 50, 'subject' => 'Rechnung', 'has_attachments' => true,
+            'attachments_meta' => [['name' => 'rechnung.pdf', 'mime' => 'application/pdf', 'size' => 12]],
+        ]);
+        $this->app->instance(Mailbox::class, $this->mailboxWithAttachment('rechnung.pdf', 'application/pdf', '%PDF-1.4 fake'));
+
+        Volt::test('mail.index')->call('selectAccount', $account->id)->call('open', $message->id)
+            ->call('startCreate', $message->id, 'task')
+            ->set('createWithText', false)->set('createWithLink', false)->set('createWithAttachments', true)
+            ->call('confirmCreate');
+
+        $task = Item::query()->where('type', Item::TYPE_TODO)->where('title', 'Rechnung')->sole();
+        $attachment = Attachment::query()->where('item_id', $task->id)->sole();
+        $this->assertSame('rechnung.pdf', $attachment->original_name);
+        $this->assertSame($household->id, $attachment->household_id);
+        Storage::disk(Attachment::DISK)->assertExists($attachment->path);
     }
 
     public function test_turning_a_mail_into_a_task_offers_to_open_it(): void

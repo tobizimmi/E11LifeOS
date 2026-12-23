@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\BusinessExtrasController;
 use App\Http\Controllers\Api\V1\BusinessSettingsController;
 use App\Http\Controllers\Api\V1\CalendarController;
 use App\Http\Controllers\Api\V1\CareerController;
+use App\Http\Controllers\Api\V1\ChecklistTemplateController;
 use App\Http\Controllers\Api\V1\CollectionController;
 use App\Http\Controllers\Api\V1\ContactController;
 use App\Http\Controllers\Api\V1\ContractController;
@@ -31,6 +32,7 @@ use App\Http\Controllers\Api\V1\FinanceInsightsController;
 use App\Http\Controllers\Api\V1\FocusController;
 use App\Http\Controllers\Api\V1\GroupJoinController;
 use App\Http\Controllers\Api\V1\GroupsController;
+use App\Http\Controllers\Api\V1\GrowthController;
 use App\Http\Controllers\Api\V1\HabitController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\HouseController;
@@ -75,6 +77,7 @@ use App\Http\Controllers\Api\V1\RecipeCategoryController;
 use App\Http\Controllers\Api\V1\RecipeController;
 use App\Http\Controllers\Api\V1\RecipeImportController;
 use App\Http\Controllers\Api\V1\RecommendationController;
+use App\Http\Controllers\Api\V1\ReflectionController;
 use App\Http\Controllers\Api\V1\ReviewController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\ShoppingNotesController;
@@ -140,6 +143,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         });
         Route::get('dashboard', [DashboardController::class, 'index'])->middleware('throttle:api-60')->name('dashboard.index');
         Route::put('dashboard', [DashboardController::class, 'update'])->name('dashboard.update');
+        Route::post('dashboards', [DashboardController::class, 'store'])->name('dashboard.store');
+        Route::put('dashboards/{dashboard}', [DashboardController::class, 'configure'])->whereNumber('dashboard')->name('dashboard.configure');
+        Route::delete('dashboards/{dashboard}', [DashboardController::class, 'destroy'])->whereNumber('dashboard')->name('dashboard.destroy');
 
         Route::get('tasks', [LifeController::class, 'tasks'])->name('tasks.index');
         Route::post('tasks', [LifeController::class, 'storeTask'])->name('tasks.store');
@@ -151,6 +157,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('task-templates', [TaskDetailsController::class, 'templates'])->name('tasks.templates');
         Route::post('task-templates/{template}/apply', [TaskDetailsController::class, 'applyTemplate'])->where('template', '[a-z0-9_-]+')->name('tasks.templates.apply');
         Route::delete('task-templates/{template}', [TaskDetailsController::class, 'destroyTemplate'])->whereNumber('template')->name('tasks.templates.destroy');
+        Route::get('checklist-templates', [ChecklistTemplateController::class, 'index'])->name('checklists.index');
+        Route::post('checklist-templates', [ChecklistTemplateController::class, 'store'])->name('checklists.store');
+        Route::put('checklist-templates/{template}', [ChecklistTemplateController::class, 'update'])->whereNumber('template')->name('checklists.update');
+        Route::delete('checklist-templates/{template}', [ChecklistTemplateController::class, 'destroy'])->whereNumber('template')->name('checklists.destroy');
         Route::post('tasks/{task}/template', [TaskDetailsController::class, 'saveAsTemplate'])->whereNumber('task')->name('tasks.template.store');
         Route::post('task-categories', [TaskDetailsController::class, 'storeCategory'])->name('tasks.categories.store');
         Route::put('task-categories/{category}', [TaskDetailsController::class, 'updateCategory'])->where('category', '[A-Za-z0-9_-]+')->name('tasks.categories.update');
@@ -179,6 +189,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('mail/messages/{message}/note', [MailController::class, 'toNote'])->whereNumber('message')->name('mail.messages.note');
         Route::get('mail/messages/{message}/attachments/{index}', [MailController::class, 'attachment'])->whereNumber(['message', 'index'])->middleware('throttle:api-30')->name('mail.messages.attachment');
         Route::post('mail/messages/{message}/attachments/{index}/paperless', [MailController::class, 'toPaperless'])->whereNumber(['message', 'index'])->middleware('throttle:api-20')->name('mail.messages.paperless');
+        Route::post('mail/messages/{message}/attachments/{index}/files', [MailController::class, 'toFiles'])->whereNumber(['message', 'index'])->middleware('throttle:api-20')->name('mail.messages.files');
+        Route::get('mail/lookup', [MailController::class, 'lookup'])->name('mail.lookup');
         Route::post('mail/accounts/{account}/send', [MailController::class, 'send'])->whereNumber('account')->middleware('throttle:api-20')->name('mail.accounts.send');
         Route::get('mail/accounts/{account}/drafts', [MailController::class, 'drafts'])->whereNumber('account')->name('mail.drafts.index');
         Route::post('mail/accounts/{account}/drafts', [MailController::class, 'saveDraft'])->whereNumber('account')->name('mail.drafts.store');
@@ -260,6 +272,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('today', [TodayController::class, 'today'])->name('today');
         Route::get('widgets', [TodayController::class, 'widgets'])->name('widgets');
         Route::post('capture', [TodayController::class, 'capture'])->name('capture');
+        Route::post('capture/preview', [TodayController::class, 'capturePreview'])->name('capture.preview');
         Route::post('presence', [SmartHomeController::class, 'presence'])->name('presence');
 
         // Generic collections/items (notes, pantry/supplies, custom databases) for offline editing.
@@ -285,6 +298,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('trips/{trip}', [TripExtrasController::class, 'update'])->whereNumber('trip')->name('trips.update');
         Route::delete('trips/{trip}', [TripExtrasController::class, 'destroy'])->whereNumber('trip')->name('trips.destroy');
         Route::post('trips/{trip}/template', [TripExtrasController::class, 'applyTemplate'])->whereNumber('trip')->name('trips.template');
+        Route::post('trips/{trip}/save-template', [TripExtrasController::class, 'saveTemplate'])->whereNumber('trip')->name('trips.save-template');
         Route::post('trips/{trip}/unpack', [TripExtrasController::class, 'unpackAll'])->whereNumber('trip')->name('trips.unpack');
         Route::post('trip-stops/{stop}/done', [TripExtrasController::class, 'stopDone'])->whereNumber('stop')->name('trips.stops.done');
         Route::get('trips/{trip}/map', [TripCollabController::class, 'map'])->whereNumber('trip')->name('trips.map.api');
@@ -406,6 +420,24 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('work/settings', [WorkController::class, 'saveSettings'])->name('work.settings');
         Route::put('work/days/{date}', [WorkController::class, 'saveDay'])->where('date', '\d{4}-\d{2}-\d{2}')->name('work.days.save');
         Route::delete('work/days/{date}', [WorkController::class, 'clearDay'])->where('date', '\d{4}-\d{2}-\d{2}')->name('work.days.clear');
+
+        // Focus & future: overview, guiding values, learning impulses, reflection and goal plans.
+        Route::get('growth', [GrowthController::class, 'hub'])->name('growth.hub');
+        Route::post('growth/values', [GrowthController::class, 'addValue'])->name('growth.values.store');
+        Route::post('growth/values/remove', [GrowthController::class, 'removeValue'])->name('growth.values.remove');
+        Route::get('growth/impulses', [GrowthController::class, 'impulses'])->name('growth.impulses');
+        Route::post('growth/impulses/seen', [GrowthController::class, 'toggleSeen'])->name('growth.impulses.seen');
+        Route::post('growth/impulses/{method}/{list}', [GrowthController::class, 'toggleMethod'])->where(['method' => '[a-z_]+', 'list' => 'read|kept'])->name('growth.impulses.toggle');
+        Route::put('growth/reminder', [GrowthController::class, 'setReminder'])->name('growth.reminder');
+        Route::post('growth/notes', [GrowthController::class, 'addNote'])->name('growth.notes.store');
+        Route::delete('growth/notes/{note}', [GrowthController::class, 'removeNote'])->where('note', '[A-Za-z0-9]+')->name('growth.notes.destroy');
+        Route::get('reflections', [ReflectionController::class, 'index'])->name('reflections.index');
+        Route::post('reflections', [ReflectionController::class, 'store'])->name('reflections.store');
+        Route::delete('reflections/{reflection}', [ReflectionController::class, 'destroy'])->whereNumber('reflection')->name('reflections.destroy');
+        Route::get('mandalas', [ReflectionController::class, 'mandalas'])->name('mandalas.index');
+        Route::post('mandalas', [ReflectionController::class, 'storeMandala'])->name('mandalas.store');
+        Route::put('mandalas/{mandala}', [ReflectionController::class, 'updateMandala'])->whereNumber('mandala')->name('mandalas.update');
+        Route::delete('mandalas/{mandala}', [ReflectionController::class, 'destroyMandala'])->whereNumber('mandala')->name('mandalas.destroy');
 
         Route::get('odyssey', [OdysseyController::class, 'index'])->name('odyssey.index');
         Route::put('odyssey/shares', [OdysseyController::class, 'share'])->name('odyssey.share');

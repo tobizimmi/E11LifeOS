@@ -3,6 +3,61 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.215.0] – 2026-12-23
+
+### Neu (iPhone-App: Schnittstellen für alle neuen Bereiche)
+- Die App kann jetzt auf **Fokus-Übersicht, Leitsätze, Lern-Impulse (mit Serie, Notizen und Erinnerung), Reflexion, Mandala-Zielpläne, Tagesfrage im Journal** und **eigene Checklisten-Vorlagen** zugreifen.
+- **Mehrere Dashboards** lassen sich auch in der App wählen, anlegen, umbenennen und löschen. Karten, die du in der App änderst, gelten wieder auch im Web.
+- **Aufgaben** liefern Dauer und genaue Uhrzeit, **Packlisten** Mengen und eigene Vorlagen, die **Heute-Ansicht** nächste Ziel-Schritte und knappe Budgets.
+- **Mail in der App:** Text, Link und Anhänge beim Übernehmen wählbar, Anhänge in die Dateien speichern, Newsletter abbestellen.
+
+### Behoben (Packliste in der App)
+- **Persönliche Packlisten** anderer Mitreisender waren in der App sichtbar. Sie bleiben jetzt privat, wie im Web.
+- „Alles auspacken" setzt auch Mengen und die eigene Liste zurück.
+
+### Sicherheit
+- Drei Fremdpakete (`league/commonmark`, `spomky-labs/pki-framework`, `es-toolkit`) auf Versionen mit geschlossenen Sicherheitslücken angehoben.
+
+## [1.214.0] – 2026-12-20
+
+### Behoben (Lesefenster: die ganze Seite scrollt, kein innerer Scroll)
+- Bei eingepassten (skalierten) Mails blieb bisher ein **innerer Scrollbereich**, weil das Skalieren nur die Optik verkleinert, nicht die Layout-Höhe. Jetzt wird die Höhe korrekt gesetzt – die **gesamte Seite scrollt** wie bei modernen Mail-Apps.
+
+## [1.213.0] – 2026-12-20
+
+### Behoben (Lesefenster: kein Aufblitzen beim Bilder-Laden)
+- Wenn externe Bilder über den Button geladen werden, passt sich die Mail jetzt **sofort** wieder ein (per ResizeObserver auf jede Größenänderung), statt kurz im un-eingepassten Zustand aufzublitzen.
+
+## [1.212.0] – 2026-12-20
+
+### Neu (Newsletter-Erkennung & Abbestellen)
+- Mails von einer **Verteilerliste/Newsletter** werden erkannt (`List-Unsubscribe`-Header) und zeigen im Lesefenster einen Hinweis mit **„Abbestellen"-Button** – ein Klick öffnet den Abmelde-Link (oder die vorbereitete Abmelde-Mail).
+
+## [1.211.0] – 2026-12-20
+
+### Behoben (Lesefenster jetzt auch zuverlässig auf iPhone/iOS)
+- Das Lesefenster passte HTML-Mails auf iOS bisher nicht ein (seitlich abgeschnitten), weil das Skalier-Skript **innerhalb** des Mail-Rahmens auf iOS nicht lief. Jetzt übernimmt die **Seite selbst** das Messen und Einpassen (Branchenstandard: isolierter Rahmen **ohne Skripte**, Größenanpassung von außen). Ergebnis: responsive Mails in voller Breite, feste Breiten sauber eingepasst – auf iPhone wie Desktop.
+
+## [1.210.0] – 2026-12-20
+
+### Behoben (Lesefenster wie moderne Mail-Apps)
+- HTML-Mails werden jetzt korrekt dargestellt: **responsive Newsletter füllen die volle Breite in voller Schriftgröße** (randlos), **fixe Breiten werden sauber auf den Bildschirm eingepasst** – ohne seitliches Abschneiden und **ohne separaten Scrollkasten**. (Die vorige Fassung skalierte bzw. begrenzte responsive Mails nicht richtig.)
+
+## [1.209.0] – 2026-12-20
+
+### Verbessert (Mail: moderneres Layout & Anhang-Weiterverwendung)
+- **Zweispaltige Ansicht am Desktop** (Proton-Stil): Mail-Liste links, Lesefenster rechts (mitscrollend); am Handy ersetzt das Lesefenster die Liste.
+- **Lesefenster wie moderne Mail-Apps**: HTML-Mails behalten ihr Layout, werden aber **passend auf die Bildschirmbreite skaliert** (Tabellen-Newsletter brechen nicht mehr, nichts wird seitlich abgeschnitten). Die Höhe sitzt exakt auf dem Inhalt – **kein separater Scrollkasten** mehr.
+- **Anhänge direkt „In Dateien speichern"**: pro Anhang ein 📁-Button, der die Datei in die Haushalts-Dateien übernimmt (überall weiterverwendbar) – zusätzlich zu Download und Paperless.
+
+## [1.208.0] – 2026-12-20
+
+### Neu (Mail: Übernahme-Auswahl & stabile Verlinkung)
+- Beim **Erstellen aus einer Mail** (Aufgabe/Notiz/Inbox) kannst du jetzt wählen, was übernommen wird: **Text**, **Anhänge** und/oder eine **Verknüpfung zur Mail** – frei kombinierbar.
+- Die **Mail-Verknüpfung bleibt gültig, auch wenn die Mail ins Archiv verschoben wird** (Auflösung über die stabile Message-ID statt der Datenbank-ID). Ein Klick auf „📧 Mail öffnen" springt direkt zur Mail zurück.
+- Übernommene **Anhänge landen in den Dateien** und sind damit überall im Tool weiterverwendbar (an Aufgaben/Seiten anhängen, einbetten).
+- **Moderneres Lesefenster**: HTML-Mails werden jetzt responsiv und nahtlos dargestellt (kein fester Rahmen, kein innerer Scrollkasten, kein horizontales Abschneiden) – die Höhe passt sich dem Inhalt an.
+
 ## [1.207.0] – 2026-12-17
 
 ### Verbessert (Übungen verständlicher mit Beispielen)

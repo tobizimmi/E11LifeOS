@@ -20,9 +20,10 @@ class Valuation
      * @param  Collection<int, PortfolioPosition>  $positions
      * @return list<array{position: PortfolioPosition, security: ?Security, price: ?float, value: float, cost: float, gain: float, gain_percent: ?float, day_change: float, day_change_percent: ?float, weight: float}>
      */
-    public function rows(Collection $positions, bool $refresh = false): array
+    public function rows(Collection $positions, bool $refresh = false, bool $storedOnly = false): array
     {
-        $quotes = $this->market->quotes($positions->pluck('symbol')->all(), $refresh);
+        $symbols = $positions->pluck('symbol')->all();
+        $quotes = $storedOnly ? $this->market->storedQuotes($symbols) : $this->market->quotes($symbols, $refresh);
         $rows = [];
 
         foreach ($positions as $position) {

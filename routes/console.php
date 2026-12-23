@@ -13,6 +13,8 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Needs "php artisan schedule:run" every minute on the server (cron) or "php artisan schedule:work".
+// Before the deadline tasks, so they already see the new cancellation deadline.
+Schedule::command('insurances:roll-dates')->dailyAt('06:40')->withoutOverlapping();
 Schedule::command('collections:deadline-tasks')->dailyAt('06:45');
 Schedule::command('life:deadline-tasks')->dailyAt('06:48');
 Schedule::command('calendar:sync-google')->hourlyAt(20)->withoutOverlapping();
@@ -42,6 +44,7 @@ Schedule::command('smart-home:energy')->everyFiveMinutes()->withoutOverlapping(5
 Schedule::command('smart-home:energy --close')->dailyAt('00:10')->withoutOverlapping();
 Schedule::command('digest:weekly')->hourlyAt(2)->withoutOverlapping();
 Schedule::command('briefing:morning')->hourlyAt(0)->withoutOverlapping();
+Schedule::command('finance:run-reports')->everyFiveMinutes()->withoutOverlapping(30);
 Schedule::command('finance:check-budgets')->dailyAt('19:05');
 Schedule::command('wishlist:check-prices')->dailyAt('08:20')->withoutOverlapping();
 Schedule::command('recipes:prune-temporary')->dailyAt('04:10')->withoutOverlapping();

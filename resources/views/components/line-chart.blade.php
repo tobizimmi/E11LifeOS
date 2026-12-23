@@ -7,6 +7,8 @@
     'currency' => true,
     // Unit when not a currency, e.g. ' %'.
     'suffix' => '',
+    // For debts and the like: falling is the good direction.
+    'fallingIsGood' => false,
 ])
 
 @php
@@ -14,7 +16,8 @@
     $min = $values->min() ?? 0;
     $max = $values->max() ?? 1;
     $padding = ($max - $min) * 0.08 ?: max(1, abs($max) * 0.05);
-    $low = $min - $padding;
+    // Amounts that never drop below zero keep an axis without negative values.
+    $low = $min >= 0 ? max(0, $min - $padding) : $min - $padding;
     $high = $max + $padding;
     $count = count($points);
     $x = fn (int $index) => $count > 1 ? round($index / ($count - 1) * 1000, 2) : 500;
@@ -22,6 +25,7 @@
     $line = fn (string $key) => collect($points)->map(fn ($point, $index) => isset($point[$key]) ? $x($index).','.$y((float) $point[$key]) : null)->filter()->implode(' ');
     $hasCompare = $compareLabel !== null && collect($points)->contains(fn ($point) => isset($point['compare']));
     $rising = $count > 1 && $points[$count - 1]['value'] >= ($hasCompare ? ($points[$count - 1]['compare'] ?? $points[0]['value']) : $points[0]['value']);
+    $rising = $fallingIsGood ? ! $rising : $rising;
     $format = fn (float $value) => number_format($value, $currency || $suffix !== '' ? 2 : (abs($value) < 100 ? 2 : 0), ',', '.').($currency ? ' €' : $suffix);
     $ticks = collect([0, 0.5, 1])->map(fn ($share) => $low + ($high - $low) * $share);
 @endphp

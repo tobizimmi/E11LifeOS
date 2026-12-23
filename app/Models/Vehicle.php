@@ -55,6 +55,16 @@ class Vehicle extends Model
     }
 
     /**
+     * Highest odometer reading in the log, otherwise the reading at the start.
+     */
+    public function currentOdometer(): ?int
+    {
+        $reading = $this->logs()->max('odometer') ?? $this->odometer_start;
+
+        return $reading !== null ? (int) $reading : null;
+    }
+
+    /**
      * Shared vehicles of the household and the member's private ones.
      */
     public function scopeVisibleTo(Builder $query, User $user, int $householdId): void

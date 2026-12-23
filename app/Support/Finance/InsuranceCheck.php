@@ -3,6 +3,7 @@
 namespace App\Support\Finance;
 
 use App\Models\Collection;
+use App\Models\Financing;
 use App\Models\Item;
 use App\Models\RealEstate;
 use App\Models\Transaction;
@@ -24,8 +25,14 @@ class InsuranceCheck
 
     public const NOT_NEEDED = 'not_needed';
 
+    /** Debt from which on the family should be protected by a term life insurance. */
+    private const LOAN_NEEDS_COVER = 20000;
+
     /** Kind of a contract set by hand when it is no insurance at all. */
     public const NONE = 'none';
+
+    /** Kind of a contract that is an insurance, but none the check asks for (e.g. travel or pet insurance). */
+    public const OTHER = 'other';
 
     /**
      * @return array<string, array{label: string, icon: string, words: list<string>, why: string}>
@@ -63,7 +70,7 @@ class InsuranceCheck
     }
 
     /**
-     * @return array{found: array<string, list<array{item_id: int, title: string, provider: ?string, monthly: float, url: string, assigned: bool, payments: list<string>}>>, rows: list<array{key: string, label: string, icon: string, why: string, level: string, status: string, contracts: list<array{item_id: int, title: string, provider: ?string, monthly: float, url: string, assigned: bool, payments: list<string>}>}>, unnecessary: list<array{title: string, label: string, monthly: float, url: string}>, candidates: list<array{item_id: int, title: string, provider: ?string, monthly: float, url: string}>, monthly: float, gaps: int}
+     * @return array{found: array<string, list<array{item_id: int, title: string, provider: ?string, monthly: float, url: string, assigned: bool, payments: list<string>}>>, rows: list<array{key: string, label: string, icon: string, why: string, level: string, status: string, contracts: list<array{item_id: int, title: string, provider: ?string, monthly: float, url: string, assigned: bool, payments: list<string>}>}>, unnecessary: list<array{item_id: int, title: string, label: string, monthly: float, url: string}>, other: list<array{item_id: int, title: string, provider: ?string, monthly: float, url: string, assigned: bool, payments: list<string>}>, candidates: list<array{item_id: int, title: string, provider: ?string, monthly: float, url: string}>, monthly: float, gaps: int}
      */
     public static function for(User $user): array
     {
@@ -76,6 +83,7 @@ class InsuranceCheck
         $monthly = 0.0;
 
         $candidates = [];
+        $other = [];
 
         foreach ($contracts as $contract) {
             $text = ' '.mb_strtolower($contract['item']->title.' '.$contract['provider'].' '.$contract['category'].' '.$contract['collection']->name).' ';
@@ -90,6 +98,13 @@ class InsuranceCheck
 
             if (is_string($assigned) && isset(self::types()[$assigned])) {
                 $found[$assigned][] = $row;
+                $monthly += $contract['monthly'];
+
+                continue;
+            }
+
+            if ($assigned === self::OTHER) {
+                $other[] = $row;
                 $monthly += $contract['monthly'];
 
                 continue;
@@ -110,7 +125,7 @@ class InsuranceCheck
 
             foreach (self::oftenUnnecessary() as $word => $label) {
                 if (str_contains($text, $word) && $isInsurance) {
-                    $unnecessary[] = ['title' => $contract['item']->title, 'label' => $label, 'monthly' => $contract['monthly'], 'url' => $contract['url']];
+                    $unnecessary[] = ['item_id' => $contract['item']->id, 'title' => $contract['item']->title, 'label' => $label, 'monthly' => $contract['monthly'], 'url' => $contract['url']];
                     $isUnnecessary = true;
                 }
             }
@@ -159,6 +174,7 @@ class InsuranceCheck
             'rows' => $rows,
             'unnecessary' => $unnecessary,
             'candidates' => $candidates,
+            'other' => $other,
             'monthly' => round($monthly, 2),
             'gaps' => count(array_filter($rows, fn (array $row) => $row['status'] === 'missing' && $row['level'] === 'essential')),
         ];
@@ -217,7 +233,8 @@ class InsuranceCheck
             'earns' => $householdId && $user->canUseAddon(Addons::FINANCE)
                 && Transaction::where('user_id', $user->id)->where('category', 'salary')->where('booked_on', '>=', today()->subMonths(6))->exists(),
             'owns_home' => $properties->isNotEmpty(),
-            'loans' => $properties->contains(fn (RealEstate $realEstate) => $realEstate->loans->isNotEmpty()),
+            'loans' => $properties->contains(fn (RealEstate $realEstate) => $realEstate->loans->isNotEmpty())
+                || Financing::where('user_id', $user->id)->active()->get()->sum(fn (Financing $financing) => $financing->remainingDebt()) >= self::LOAN_NEEDS_COVER,
             'vehicles' => $vehicles->isNotEmpty(),
             'vehicle_insured' => $vehicles->isNotEmpty() && $vehicles->every(fn (Vehicle $vehicle) => $vehicle->insurance_yearly > 0),
         ];

@@ -35,3 +35,20 @@ UI: `resources/views/livewire/finance/index.blade.php` (Tabs) + `resources/views
 ## Hinweise
 - Kontostände/Netto: Finance-Konten (BankAccount) speisen `net-worth`/`wealth-plan`. Bank-synchronisierte Konten
   aktualisieren `balance` automatisch (siehe `app/Support/Banking/BankSync::storeBalances`).
+
+## Kredite & Leasing (`financing.index`)
+- Model `Financing` (persönlich, `user_id`); Immobilienkredite bleiben `RealEstateLoan`. Rechnung nur in
+  `LoanSchedule` (Restschuld-Angabe der Bank `balance`/`balance_on` übersteuert, Sondertilgungen in `extra_payments`),
+  Summen in `FinancingOverview`. Leasing ist **keine** Schuld im Nettovermögen (`remainingDebt()` = 0).
+- Raten stecken meist schon in den Bankbuchungen → in `CashflowStatement` nur ohne Buchungen zu den Ausgaben addieren.
+
+## Versicherungen (`insurance.index`)
+- Policen sind Einträge der Vertragslisten; Zusatzfelder in `item.content['insurance']` (`Insurances`). Erkennung und
+  Lücken-Check bleiben in `InsuranceCheck` (`provision.index`). `insurances:roll-dates` schiebt Fristen täglich weiter.
+
+## Finanz-Überblick & Berichte
+- `FinanceOverview` (Seite `finance-overview.index`) nutzt nur gespeicherte Kurse (`rows(..., storedOnly: true)`).
+- Berichte: `app/Support/Finance/Reports/*`. Neuer Abschnitt = Eintrag in `ReportSections::all()` + Methode in
+  `ReportBuilder` (liefert Blöcke `kpis/table/bars/pairs/line/text/note/tip`, gezeichnet in `finance/reports/body`).
+  `ReportRunner` meldet den Nutzer für Scheduler-Läufe an (Kategorien hängen an `Auth`). `finance:run-reports` alle 5 min.
+- `Portfolio::snapshots()` ist aufsteigend sortiert → neuester Wert nur mit `reorder('taken_at', 'desc')`.

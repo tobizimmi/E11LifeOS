@@ -5,6 +5,7 @@ namespace App\Support\Finance;
 use App\Models\BankAccount;
 use App\Models\BusinessProfile;
 use App\Models\CashflowEntry;
+use App\Models\Financing;
 use App\Models\NetWorthItem;
 use App\Models\Portfolio;
 use App\Models\PortfolioTransaction;
@@ -111,6 +112,15 @@ class CashflowStatement
             if (in_array($entry->kind, [CashflowEntry::EXPENSE, CashflowEntry::LIABILITY], true)) {
                 $expenses += $entry->amount;
                 $payments += $entry->kind === CashflowEntry::LIABILITY ? $entry->amount : 0;
+            }
+        }
+
+        // With bank bookings the instalments are already among the expenses; without them they are added here.
+        if (! $manualOnly && $transactions->isEmpty()) {
+            foreach (Financing::where('user_id', $user->id)->active()->get()->filter(fn (Financing $financing) => $financing->isRunning() && $financing->monthly_rate > 0) as $financing) {
+                $expenseRows[] = ['label' => __('Instalment: :debt', ['debt' => $financing->name]), 'icon' => '🏦', 'value' => $financing->monthly_rate, 'id' => null, 'payment' => true];
+                $expenses += $financing->monthly_rate;
+                $payments += $financing->monthly_rate;
             }
         }
 
@@ -289,7 +299,7 @@ class CashflowStatement
         }
 
         if ($automatic && $user->canUseAddon(Addons::PORTFOLIO)) {
-            $value = (float) Portfolio::where('user_id', $user->id)->with(['snapshots' => fn ($query) => $query->latest('taken_at')->limit(1)])->get()
+            $value = (float) Portfolio::where('user_id', $user->id)->with(['snapshots' => fn ($query) => $query->reorder('taken_at', 'desc')->limit(1)])->get()
                 ->sum(fn (Portfolio $portfolio) => (float) $portfolio->snapshots->first()?->total_value);
             $assets[] = ['label' => __('Securities'), 'value' => round($value, 2), 'url' => route('portfolio.index'), 'id' => null];
         }
@@ -315,6 +325,10 @@ class CashflowStatement
         if ($automatic) {
             foreach (Vehicle::where('household_id', $householdId)->where('created_by', $user->id)->get() as $vehicle) {
                 $doodads[] = ['label' => $vehicle->name.' ('.__('vehicle').')', 'value' => (float) ($vehicle->current_value ?? $vehicle->purchase_price), 'url' => route('vehicles.show', $vehicle), 'id' => null];
+            }
+
+            foreach (Financing::where('user_id', $user->id)->active()->orderBy('name')->get() as $financing) {
+                $liabilities[] = ['label' => $financing->name, 'value' => $financing->remainingDebt(), 'url' => route('financing.index', ['open' => $financing->id]), 'id' => null, 'good' => false];
             }
 
             foreach (NetWorthItem::where('user_id', $user->id)->orderBy('position')->get() as $item) {

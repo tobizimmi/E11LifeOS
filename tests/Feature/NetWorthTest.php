@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\BankAccount;
 use App\Models\NetWorthItem;
 use App\Models\NetWorthSnapshot;
+use App\Models\Portfolio;
 use App\Models\RealEstate;
 use App\Models\Transaction;
+use App\Support\Finance\CashflowStatement;
 use App\Support\Finance\NetWorth;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -43,6 +45,19 @@ class NetWorthTest extends TestCase
         $this->assertEqualsWithDelta(366500.0, $netWorth['assets'], 0.001);
         $this->assertEqualsWithDelta(205000.0, $netWorth['liabilities'], 0.001);
         $this->assertEqualsWithDelta(161500.0, $netWorth['net'], 0.001);
+    }
+
+    public function test_the_latest_portfolio_value_counts(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $portfolio = Portfolio::factory()->create(['user_id' => $user->id]);
+
+        foreach (['2026-01-01' => 1000, '2026-09-27' => 5000, '2026-05-01' => 3000] as $day => $value) {
+            $portfolio->snapshots()->create(['taken_at' => $day, 'total_value' => $value, 'total_cost' => 900]);
+        }
+
+        $this->assertSame(5000.0, NetWorth::for($user)['assets']);
+        $this->assertSame(5000.0, CashflowStatement::for($user)['assets']['total']);
     }
 
     public function test_balances_and_items_are_maintained_on_the_page_and_the_history_is_stored(): void

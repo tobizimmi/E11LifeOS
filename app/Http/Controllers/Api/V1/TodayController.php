@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Models\Household;
 use App\Models\ShoppingListEntry;
 use App\Support\Addons;
+use App\Support\Finance\Budgets;
 use App\Support\Security\ApiTaskLens;
 use App\Support\SmartCapture;
 use App\Support\SmartHome\EnergyRecorder;
@@ -37,7 +38,19 @@ class TodayController extends ApiController
             'events' => array_map(fn (array $event) => $this->event($event) + ['past' => $event['past']], $today['events']),
             'tomorrow' => array_map(fn (array $event) => $this->event($event), $today['tomorrow']),
             'weather' => $this->weather(),
+            'next_steps' => GrowthController::nextSteps($user),
+            'budgets' => $this->tightBudgets(),
         ]);
+    }
+
+    /**
+     * What a text would become, without saving anything (for the hint while typing).
+     */
+    public function capturePreview(Request $request): JsonResponse
+    {
+        $data = $request->validate(['text' => ['required', 'string', 'max:500']]);
+
+        return $this->ok(SmartCapture::preview($this->user(), $this->household()->id, $data['text']));
     }
 
     /**
@@ -98,6 +111,22 @@ class TodayController extends ApiController
         $weather = Weather::today($user->weather_latitude, $user->weather_longitude);
 
         return $weather ? ['icon' => $weather['icon'], 'label' => $weather['label'], 'min' => $weather['min'], 'max' => $weather['max'], 'rain' => $weather['rain']] : null;
+    }
+
+    /**
+     * Budgets of this month that are nearly used up (80 % or more) or overspent.
+     *
+     * @return list<array{label: string, icon: string, percent: float, remaining: float}>
+     */
+    private function tightBudgets(): array
+    {
+        if (! $this->user()->canUseAddon(Addons::FINANCE)) {
+            return [];
+        }
+
+        $tight = array_filter(Budgets::status($this->user(), $this->household()->id), fn (array $row) => $row['percent'] >= 80 || $row['remaining'] < 0);
+
+        return array_map(fn (array $row) => ['label' => $row['label'], 'icon' => $row['icon'], 'percent' => $row['percent'], 'remaining' => $row['remaining']], array_slice(array_values($tight), 0, 3));
     }
 
     private function household(): Household

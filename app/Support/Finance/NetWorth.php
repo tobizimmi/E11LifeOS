@@ -37,7 +37,7 @@ class NetWorth
 
         if ($user->canUseAddon(Addons::PORTFOLIO)) {
             $rows = Portfolio::where('user_id', $user->id)->with(['snapshots' => fn ($query) => $query->reorder('taken_at', 'desc')->limit(1)])->orderBy('name')->get()
-                ->map(fn (Portfolio $portfolio) => ['label' => $portfolio->name, 'value' => $portfolio->snapshots->first()?->total_value, 'hint' => $portfolio->snapshots->first()?->taken_at?->translatedFormat('j. M Y'), 'url' => route('portfolio.index')])
+                ->map(fn (Portfolio $portfolio) => ['id' => $portfolio->id, 'label' => $portfolio->name, 'value' => $portfolio->snapshots->first()?->total_value, 'hint' => $portfolio->snapshots->first()?->taken_at?->translatedFormat('j. M Y'), 'url' => route('portfolio.index')])
                 ->all();
             $groups[] = self::group('portfolio', __('Portfolio'), '📈', $rows);
         }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDocumentLinks;
 use Database\Factories\HomeTaskFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,7 +17,7 @@ use Illuminate\Support\Carbon;
 class HomeTask extends Model
 {
     /** @use HasFactory<HomeTaskFactory> */
-    use HasFactory;
+    use HasDocumentLinks, HasFactory;
 
     public const CUSTOM = 'custom';
 

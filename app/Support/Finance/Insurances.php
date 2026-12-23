@@ -3,6 +3,7 @@
 namespace App\Support\Finance;
 
 use App\Models\Collection;
+use App\Models\ExternalLink;
 use App\Models\Item;
 use App\Models\User;
 use App\Support\ContractOverview;
@@ -50,10 +51,12 @@ class Insurances
         $contracts = $household ? collect(ContractOverview::for($user, $household->id)['contracts'])->filter(fn (array $contract) => in_array($contract['item']->id, $ids, true)) : collect();
         $contracts->each(fn (array $contract) => $contract['item']->loadMissing('attachments'));
 
-        $rows = $contracts->map(function (array $contract) use ($kinds, $types) {
+        $links = ExternalLink::where('linkable_type', 'item')->whereIn('linkable_id', $ids)->selectRaw('linkable_id, COUNT(*) as total')->groupBy('linkable_id')->pluck('total', 'linkable_id');
+
+        $rows = $contracts->map(function (array $contract) use ($kinds, $types, $links) {
             $type = $kinds[$contract['item']->id] ?? null;
 
-            return self::row($contract, $type, $type ? $types[$type] : null);
+            return self::row($contract, $type, $type ? $types[$type] : null, (int) ($links[$contract['item']->id] ?? 0));
         })->sortBy(fn (array $row) => [$row['cancelled_to'] !== null ? 1 : 0, -$row['monthly']])->values()->all();
         $running = array_filter($rows, fn (array $row) => $row['cancelled_to'] === null || $row['cancelled_to'] >= today()->toDateString());
         $deadlines = array_filter($rows, fn (array $row) => $row['cancelled_to'] === null && $row['days_left'] !== null && $row['days_left'] >= 0 && $row['days_left'] <= 90);
@@ -203,7 +206,7 @@ class Insurances
      * @param  ?array{label: string, icon: string}  $kind
      * @return array<string, mixed>
      */
-    private static function row(array $contract, ?string $type, ?array $kind): array
+    private static function row(array $contract, ?string $type, ?array $kind, int $links): array
     {
         /** @var Item $item */
         $item = $contract['item'];
@@ -239,6 +242,7 @@ class Insurances
             'notes' => $details['notes'] ?? null,
             'cancelled_to' => $details['cancelled_to'] ?? null,
             'attachments' => $item->attachments,
+            'documents' => $item->attachments->count() + $links,
             'payments' => SubscriptionMatcher::linkedKeys($item),
             'url' => $contract['url'],
         ];

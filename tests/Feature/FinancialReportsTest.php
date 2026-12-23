@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\BankAccount;
+use App\Models\FinanceDashboard;
 use App\Models\FinancialReport;
 use App\Models\FinancialReportRun;
 use App\Models\Financing;
@@ -12,6 +13,7 @@ use App\Models\PaperlessInstance;
 use App\Models\PaperlessPendingUpload;
 use App\Models\Portfolio;
 use App\Models\Transaction;
+use App\Support\Finance\FinanceScope;
 use App\Support\Finance\Insurances;
 use App\Support\Finance\Reports\ReportBuilder;
 use App\Support\Finance\Reports\ReportPeriod;
@@ -95,7 +97,7 @@ class FinancialReportsTest extends TestCase
         $this->assertSame('FTSE All-World', $sections['positions']['blocks'][0]['rows'][0]['cells'][0]);
         $this->assertContains(['Oldtimer', '9.000 €'], array_column($sections['net_worth']['blocks'][1]['rows'], 'cells'));
 
-        $one = app(ReportBuilder::class)->build($user, $household->id, ['summary'], ...ReportPeriod::range('last_month'), accountIds: [$other->id]);
+        $one = app(ReportBuilder::class)->build($user, $household->id, ['summary'], ...ReportPeriod::range('last_month'), scope: new FinanceScope(accountIds: [$other->id]));
         $this->assertSame('50 €', $one[0]['blocks'][0]['items'][1][1]);
     }
 
@@ -120,6 +122,27 @@ class FinancialReportsTest extends TestCase
         $page->call('delete', $report->id);
         Storage::disk(FinancialReportRun::DISK)->assertMissing($run->path);
         $this->assertDatabaseEmpty('financial_report_runs');
+    }
+
+    public function test_a_report_can_leave_out_wealth_and_categories(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $account = BankAccount::factory()->create(['user_id' => $user->id, 'household_id' => $household->id, 'name' => 'Giro', 'balance' => 1000, 'balance_on' => '2026-07-01']);
+        NetWorthItem::factory()->create(['user_id' => $user->id, 'name' => 'Oldtimer', 'value' => 9000]);
+
+        foreach (['groceries' => -80, 'travel' => -500] as $category => $amount) {
+            Transaction::factory()->create(['user_id' => $user->id, 'household_id' => $household->id, 'bank_account_id' => $account->id, 'booked_on' => '2026-06-10', 'amount' => $amount, 'category' => $category]);
+        }
+
+        $cash = FinanceDashboard::factory()->create(['user_id' => $user->id, 'scope' => ['groups' => ['accounts'], 'excluded_categories' => ['travel']]]);
+
+        Volt::actingAs($user)->test('finance-reports.index')->call('start', 'month')->call('toggleSection', 'net_worth')
+            ->call('takeScope', $cash->id)
+            ->call('preview')->assertHasNoErrors()->assertDontSee('Oldtimer')->assertDontSee('580 €')->assertSee('80 €')->assertSee('ohne Reisen')
+            ->call('save')->assertHasNoErrors();
+
+        $scope = FinancialReport::sole()->financeScope();
+        $this->assertSame([['accounts'], ['travel']], [$scope->groups, $scope->excludedCategories]);
     }
 
     public function test_an_empty_selection_and_a_past_date_are_refused(): void

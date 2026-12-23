@@ -7,9 +7,11 @@ use App\Models\Transaction;
 use App\Support\Finance\TransactionDocuments;
 use App\Support\ExternalLinks;
 use App\Support\Paperless\PaperlessClient;
+use App\Support\Paperless\PaperlessDocuments;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
 
@@ -82,6 +84,11 @@ new class extends Component
         return PaperlessClient::for($this->instance($instanceId), Auth::user());
     }
 
+    private function documents(): PaperlessDocuments
+    {
+        return app(PaperlessDocuments::class);
+    }
+
     private function assertVisible(): void
     {
         abort_unless(ExternalLinks::resolve(Auth::user(), (int) $this->householdId, $this->type, $this->targetId), 404);
@@ -101,6 +108,12 @@ new class extends Component
             'linkable_id' => $this->targetId,
         ]);
     }
+
+    /**
+     * Another part of the page has added a document to the same record.
+     */
+    #[On('documents-changed')]
+    public function refreshDocuments(): void {}
 
     public function open(string $mode): void
     {
@@ -222,17 +235,10 @@ new class extends Component
         $title = trim($this->uploadTitle) ?: pathinfo($this->upload->getClientOriginalName(), PATHINFO_FILENAME);
 
         if ($this->instanceId) {
-            try {
-                $taskId = $this->client()->upload($this->upload, $title);
-            } catch (Throwable $exception) {
-                report($exception);
-                $this->addError('upload', __('paperless is not reachable.'));
-
-                return;
-            }
-
-            $this->create(['kind' => ExternalLink::PAPERLESS, 'paperless_instance_id' => $this->instanceId, 'paperless_task_id' => mb_substr($taskId, 0, 64), 'title' => mb_substr($title, 0, 255)]);
-            $this->message = __('Sent to paperless – it appears here as soon as paperless has processed it.');
+            $link = $this->documents()->attach($this->instance(), Auth::user(), (int) $this->householdId, $this->type, $this->targetId, $this->upload, $title);
+            $this->message = $link->kind === ExternalLink::PAPERLESS
+                ? __('Sent to paperless – it appears here as soon as paperless has processed it.')
+                : __('paperless is not reachable right now. The file waits here and is sent automatically.');
         } else {
             $extension = strtolower($this->upload->getClientOriginalExtension() ?: $this->upload->guessExtension() ?: 'bin');
             $this->create([
@@ -314,15 +320,9 @@ new class extends Component
             }
 
             try {
-                $result = PaperlessClient::for($link->paperlessInstance, Auth::user())->taskResult($link->paperless_task_id);
+                $this->documents()->settle($link);
             } catch (Throwable) {
                 return;
-            }
-
-            if (is_int($result)) {
-                $link->update(['paperless_document_id' => $result, 'paperless_task_id' => null]);
-            } elseif ($result === false) {
-                $link->update(['paperless_task_id' => null, 'title' => mb_substr('⚠ '.$link->title.' – '.__('paperless could not process the file'), 0, 255)]);
             }
         }
     }
@@ -468,7 +468,7 @@ new class extends Component
                                 <span class="text-xs text-gray-500">{{ \App\Support\ExternalLinks::mailApp($document->url) }}</span>
                             @elseif ($document->kind === 'file')
                                 <a href="{{ route('external-links.file', $document) }}" class="block truncate text-indigo-700 hover:underline dark:text-indigo-300">{{ $document->title }}</a>
-                                <span class="text-xs text-gray-500">{{ __('Copy in this app') }}</span>
+                                <span class="text-xs text-gray-500">{{ $document->paperless_instance_id ? '⏳ '.__('waiting for paperless') : __('Copy in this app') }}</span>
                             @elseif ($document->isPending())
                                 <span class="block truncate text-gray-700 dark:text-gray-300">{{ $document->title }}</span>
                                 <span class="text-xs text-gray-500">{{ $document->paperless_task_id ? '⏳ '.__('paperless is processing …') : '' }}</span>

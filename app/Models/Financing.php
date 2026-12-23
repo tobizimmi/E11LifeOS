@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDocumentLinks;
 use App\Support\Finance\LoanSchedule;
 use Database\Factories\FinancingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -29,7 +30,7 @@ use Illuminate\Support\Carbon;
 class Financing extends Model
 {
     /** @use HasFactory<FinancingFactory> */
-    use HasFactory;
+    use HasDocumentLinks, HasFactory;
 
     public const LEASING = 'leasing';
 

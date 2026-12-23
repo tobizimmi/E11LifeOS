@@ -11,6 +11,7 @@ use Illuminate\Support\Carbon;
  * Net worth of a member on one day (history chart).
  *
  * @property Carbon $taken_on
+ * @property ?array<string, float> $breakdown
  */
 #[Fillable(['user_id', 'taken_on', 'assets', 'liabilities', 'breakdown'])]
 class NetWorthSnapshot extends Model

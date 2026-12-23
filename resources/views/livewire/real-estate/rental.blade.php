@@ -877,6 +877,7 @@ new class extends Component
                                 @endif
                             </div>
                         @endif
+                        <x-documents type="real_estate_tenant" :id="$row->id" class="mt-3" />
                     </li>
                 @empty
                     <li class="text-sm text-gray-500 dark:text-gray-400">{{ __('No tenants yet. Add them here or take over an applicant.') }}</li>

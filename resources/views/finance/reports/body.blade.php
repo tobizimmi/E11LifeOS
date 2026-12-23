@@ -5,7 +5,9 @@
 @endphp
 <div class="fr">
     <h1>{{ $plain($title) }}</h1>
-    <div class="fr-meta">{{ $subtitle }} · {{ $user->name }}@if ($accounts) · {{ $plain($accounts) }}@endif</div>
+    <div class="fr-meta">{{ $subtitle }} · {{ $user->name }}</div>
+    @if ($limits)<div class="fr-meta">{{ __('Contains: :what', ['what' => $plain($limits)]) }}</div>@endif
+    <div></div>
     @if ($report->intro)
         <div class="fr-intro">{{ $plain($report->intro) }}</div>
     @endif

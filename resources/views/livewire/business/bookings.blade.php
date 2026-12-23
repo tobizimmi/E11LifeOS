@@ -6,6 +6,7 @@ use App\Models\BookkeepingEntry;
 use App\Support\AiException;
 use App\Support\Business\BookkeepingCategories;
 use App\Support\Business\ReceiptAi;
+use App\Support\Paperless\PaperlessDocuments;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -172,7 +173,10 @@ new #[Layout('layouts.app')] class extends Component
             $data += ['receipt_path' => null, 'receipt_name' => null, 'receipt_mime' => null];
         }
 
-        if ($this->receipt) {
+        // With paperless the receipt is filed there and only linked here.
+        $paperless = $this->receipt ? PaperlessDocuments::connected($this->currentUser()) : null;
+
+        if ($this->receipt && ! $paperless) {
             $extension = strtolower($this->receipt->guessExtension() ?: $this->receipt->getClientOriginalExtension());
             $data['receipt_path'] = $this->receipt->storeAs('business-receipts/'.$this->currentUser()->id, Str::uuid().'.'.$extension, BookkeepingEntry::RECEIPT_DISK);
             $data['receipt_name'] = mb_substr($this->receipt->getClientOriginalName(), 0, 255);
@@ -180,6 +184,11 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         $entry->fill($data)->save();
+
+        if ($paperless) {
+            app(PaperlessDocuments::class)->attach($paperless, $this->currentUser(), (int) $this->householdId, 'bookkeeping_entry', $entry->id, $this->receipt, trim($entry->counterparty.' '.$entry->description.' '.$entry->booked_on->format('d.m.Y')));
+        }
+
         $this->showForm = false;
         $this->year = $entry->booked_on->year;
         $this->reset('receipt', 'removeReceipt');
@@ -203,9 +212,9 @@ new #[Layout('layouts.app')] class extends Component
         $entries = $this->bookkeepingEntries()
             ->whereYear('booked_on', $this->year)
             ->when(in_array($this->kind, [BookkeepingEntry::EXPENSE, BookkeepingEntry::INCOME], true), fn ($query) => $query->where('kind', $this->kind))
-            ->when($this->kind === 'missing', fn ($query) => $query->where('kind', BookkeepingEntry::EXPENSE)->whereNull('receipt_path'))
+            ->when($this->kind === 'missing', fn ($query) => $query->where('kind', BookkeepingEntry::EXPENSE)->withoutReceipt())
             ->when($term !== '', fn ($query) => $query->where(fn ($query) => $query->whereRaw('LOWER(description) LIKE ?', ['%'.$term.'%'])->orWhereRaw('LOWER(counterparty) LIKE ?', ['%'.$term.'%'])))
-            ->orderByDesc('booked_on')->orderByDesc('id')->get();
+            ->with('documents')->orderByDesc('booked_on')->orderByDesc('id')->get();
 
         $profile = $this->businessProfile();
 
@@ -282,9 +291,9 @@ new #[Layout('layouts.app')] class extends Component
                                         <span class="block truncate text-sm font-medium text-gray-900 dark:text-gray-100">{{ $entry->description }}</span>
                                         <span class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ collect([$entry->counterparty, \App\Support\Business\BookkeepingCategories::label($entry->category)])->filter()->implode(' · ') }}</span>
                                     </span>
-                                    @if ($entry->isExpense() && ! $entry->receipt_path)
+                                    @if ($entry->isExpense() && ! $entry->hasReceipt())
                                         <span class="hidden shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 sm:inline">{{ __('no receipt') }}</span>
-                                    @elseif ($entry->receipt_path)
+                                    @elseif ($entry->hasReceipt())
                                         <span class="shrink-0 text-sm" title="{{ __('Receipt attached') }}" aria-label="{{ __('Receipt attached') }}">📎</span>
                                     @endif
                                     <span @class(['w-24 shrink-0 text-end text-sm font-semibold tabular-nums', 'text-gray-900 dark:text-gray-100' => $entry->isExpense(), 'text-emerald-700 dark:text-emerald-400' => ! $entry->isExpense()])>{{ $entry->isExpense() ? '−' : '+' }}{{ $euro($entry->amount) }}</span>

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDocumentLinks;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['user_id', 'section', 'kind', 'title', 'details', 'location', 'expires_on', 'remind_days', 'position'])]
 class EmergencyEntry extends Model
 {
+    use HasDocumentLinks;
+
     public const CUSTOM = 'custom';
 
     protected function casts(): array

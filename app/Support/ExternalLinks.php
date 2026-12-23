@@ -2,18 +2,29 @@
 
 namespace App\Support;
 
+use App\Models\BankAccount;
 use App\Models\BookkeepingEntry;
 use App\Models\CareerEntry;
+use App\Models\Contact;
+use App\Models\EmergencyEntry;
 use App\Models\ExternalLink;
+use App\Models\Financing;
+use App\Models\HealthEntry;
+use App\Models\HomeTask;
 use App\Models\Item;
+use App\Models\Meter;
+use App\Models\NetWorthItem;
 use App\Models\Quote;
 use App\Models\QuoteComparison;
 use App\Models\RealEstate;
 use App\Models\RealEstateInvoice;
+use App\Models\RealEstateTenant;
 use App\Models\Transaction;
 use App\Models\Trip;
 use App\Models\User;
+use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * What external documents (paperless, mail links, mail copies) can be attached to, and who may
@@ -21,7 +32,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class ExternalLinks
 {
-    public const TYPES = ['item', 'real_estate', 'real_estate_invoice', 'transaction', 'bookkeeping_entry', 'quote', 'trip', 'career_entry'];
+    public const TYPES = ['item', 'real_estate', 'real_estate_invoice', 'transaction', 'bookkeeping_entry', 'quote', 'trip', 'career_entry', 'financing', 'vehicle', 'bank_account', 'contact', 'health_entry', 'home_task', 'meter', 'emergency_entry', 'real_estate_tenant', 'net_worth_item'];
 
     /**
      * Mail links from the common mail apps; web mail uses https.
@@ -42,8 +53,29 @@ class ExternalLinks
             'bookkeeping_entry' => BookkeepingEntry::where('user_id', $user->id)->where('household_id', $householdId)->find($id),
             'trip' => Trip::query()->visibleTo($user, $householdId)->find($id),
             'quote' => Quote::query()->whereIn('quote_comparison_id', QuoteComparison::query()->visibleTo($user, $householdId)->select('id'))->find($id),
+            'financing' => Financing::where('user_id', $user->id)->where('household_id', $householdId)->find($id),
+            'bank_account' => BankAccount::where('user_id', $user->id)->where('household_id', $householdId)->find($id),
+            'net_worth_item' => NetWorthItem::where('user_id', $user->id)->find($id),
+            'emergency_entry' => EmergencyEntry::where('user_id', $user->id)->find($id),
+            'health_entry' => HealthEntry::whereHas('profile', fn ($query) => $query->where('user_id', $user->id))->find($id),
+            'vehicle' => Vehicle::query()->visibleTo($user, $householdId)->find($id),
+            'contact' => Contact::query()->visibleTo($user, $householdId)->find($id),
+            'home_task' => HomeTask::where('household_id', $householdId)->find($id),
+            'meter' => Meter::where('household_id', $householdId)->find($id),
+            'real_estate_tenant' => RealEstateTenant::query()->whereIn('real_estate_id', RealEstate::query()->visibleTo($user, $householdId)->select('id'))->find($id),
             default => null,
         };
+    }
+
+    /**
+     * Number of documents of a record in the signed-in member's household; one query per kind and request.
+     */
+    public static function count(string $type, int $id): int
+    {
+        $householdId = (int) Auth::user()?->currentHousehold()?->id;
+        $counts = once(fn (): array => ExternalLink::where('household_id', $householdId)->where('linkable_type', $type)->selectRaw('linkable_id, COUNT(*) as total')->groupBy('linkable_id')->pluck('total', 'linkable_id')->all());
+
+        return (int) ($counts[$id] ?? 0);
     }
 
     public static function canSee(User $user, ExternalLink $link): bool

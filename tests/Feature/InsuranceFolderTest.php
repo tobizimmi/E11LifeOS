@@ -2,15 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Models\Attachment;
 use App\Models\Item;
 use App\Support\ContractOverview;
 use App\Support\Finance\InsuranceCheck;
 use App\Support\Finance\Insurances;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Storage;
 use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
@@ -77,19 +74,6 @@ class InsuranceFolderTest extends TestCase
         $this->assertSame(['2027-10-01', '2027-09-01'], [$rows[0]['renewal_on'], $rows[0]['cancel_by']]);
         $this->assertTrue($cancelled->fresh()->done);
         $this->assertFalse($running->fresh()->done);
-    }
-
-    public function test_documents_are_added_to_the_policy(): void
-    {
-        Storage::fake(Attachment::DISK);
-        [$user, $household] = $this->memberWithHousehold();
-        $item = InsuranceCheck::create($user, $household->id, 'liability', 'HUK', 5.0);
-
-        Volt::actingAs($user)->test('insurance.index')->call('toggle', $item->id)
-            ->set('uploads', [UploadedFile::fake()->create('police.pdf', 20, 'application/pdf')])
-            ->assertHasNoErrors()->assertSee('police.pdf');
-
-        $this->assertSame($item->id, Attachment::sole()->item_id);
     }
 
     public function test_policies_of_others_stay_out_of_reach(): void

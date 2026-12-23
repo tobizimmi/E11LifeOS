@@ -3,6 +3,29 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.217.0] – 2026-12-24
+
+### Neu (Eigene Finanz-Dashboards)
+- Im Finanz-Überblick lassen sich **beliebig viele Dashboards** anlegen und frei gestalten: Name, Icon, 21 Karten, Reihenfolge (Pfeile oder Ziehen) und Breite. Zum Start gibt es **Gesamtvermögen**, **Bar und Bank** sowie **Aktien und Fonds**, dazu Vorlagen für Ausgaben und Schulden.
+- Je Dashboard bestimmst du, **was mitzählt**: Vermögensarten, einzelne Konten, Portfolios und Einträge sowie **Einnahmen- und Ausgabenkategorien**. Dieselbe Auswahl gibt es für **Finanzberichte** – auf Wunsch von einem Dashboard übernommen.
+
+### Neu (Finanzmanager)
+- Meldet, was auffällt: schnelleres Ausgeben als sonst, Kategorien über dem Üblichen, ungewöhnlich hohe Zahlungen, Preiserhöhungen, drohendes Minus, volle Budgets, fehlende Kategorien. Hinweise lassen sich ausblenden; neue Warnungen landen abends in der Glocke.
+- **„Noch frei verfügbar"**: was nach allen noch ausstehenden festen Abbuchungen bis Monatsende bleibt, auch pro Tag. Dazu anstehende Abbuchungen und der Vergleich mit dem Üblichen.
+
+### Neu (Steuer)
+- Steuerrelevante Buchungen werden besser erkannt und **direkt an der Buchung** vorgeschlagen; die App lernt aus deinen Markierungen. Nicht Relevantes lässt sich ablehnen, bekannte Empfänger auf Wunsch automatisch markieren. Buchungen **ohne Beleg** werden angezeigt.
+
+### Neu (Dokumente in Paperless)
+- Dokumente lassen sich jetzt auch bei **Krediten, Leasing, Versicherungen, Fahrzeugen, Konten, Vermögenswerten, Kontakten, Gesundheit, Wartung, Zählern, Notfallordner und Mietern** hochladen oder aus Paperless verknüpfen.
+- Mit Paperless-Verbindung liegen Dokumente **nur noch dort**; die App behält den Link. Auch Dokumente an Listen-Einträgen und Belege des Kleingewerbes gehen nach Paperless. Ist es nicht erreichbar, wartet die Datei und wird später gesendet.
+- Unter „Dokumente" lassen sich **bereits in der App gespeicherte Dokumente nach Paperless verschieben** – sie bleiben an ihrer Stelle verknüpft.
+
+### Verbessert (Darstellung)
+- **Buchungsliste** neu aufgebaut: Auf Tablets und kleineren Laptops fehlte der Name des Empfängers, auf dem Handy waren Felder abgeschnitten.
+- Kredite, Überblick und Steuer: keine umbrechenden Beträge, keine Lücken im Raster, lange Namen bleiben lesbar.
+- Der Vermögensverlauf nutzt für das Portfolio die echten Tageswerte und zeigt so auch rückwirkend die richtige Kurve.
+
 ## [1.216.0] – 2026-12-23
 
 ### Neu (Finanz-Überblick)

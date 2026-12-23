@@ -1,14 +1,15 @@
 <?php
 
 use App\Livewire\Concerns\InteractsWithHousehold;
-use App\Models\BankAccount;
+use App\Models\FinanceDashboard;
 use App\Models\FinancialReport;
 use App\Models\FinancialReportRun;
 use App\Models\PaperlessInstance;
-use App\Support\Addons;
+use App\Support\Finance\FinanceScope;
 use App\Support\Finance\Reports\ReportPeriod;
 use App\Support\Finance\Reports\ReportRunner;
 use App\Support\Finance\Reports\ReportSections;
+use App\Support\Finance\ScopeChoices;
 use App\Support\Paperless\PaperlessClient;
 use App\Support\Paperless\PaperlessException;
 use Illuminate\Validation\Rule;
@@ -54,7 +55,7 @@ new #[Layout('layouts.app')] class extends Component
     private function blank(): array
     {
         return [
-            'name' => '', 'intro' => '', 'period' => 'last_month', 'custom_from' => '', 'custom_to' => '', 'sections' => [], 'account_ids' => [], 'compare' => true,
+            'name' => '', 'intro' => '', 'period' => 'last_month', 'custom_from' => '', 'custom_to' => '', 'sections' => [], 'scope' => ScopeChoices::ticked($this->currentUser(), new FinanceScope), 'compare' => true,
             'frequency' => FinancialReport::MANUAL, 'first_run_on' => today()->addMonthNoOverflow()->startOfMonth()->toDateString(), 'run_time' => '07:00', 'notify' => true,
             'to_paperless' => false, 'paperless_instance_id' => '', 'paperless_tag_ids' => [], 'paperless_correspondent_id' => '', 'paperless_document_type_id' => '',
         ];
@@ -86,7 +87,7 @@ new #[Layout('layouts.app')] class extends Component
             'custom_from' => (string) $report->custom_from?->toDateString(),
             'custom_to' => (string) $report->custom_to?->toDateString(),
             'sections' => ReportSections::clean($this->currentUser(), $report->sections),
-            'account_ids' => array_map('strval', $report->account_ids ?? []),
+            'scope' => ScopeChoices::ticked($this->currentUser(), $report->financeScope()->ownedBy($this->currentUser())),
             'compare' => (bool) ($report->options['compare'] ?? false),
             'frequency' => $report->frequency,
             'first_run_on' => (string) ($report->first_run_on?->toDateString() ?? $this->blank()['first_run_on']),
@@ -112,6 +113,15 @@ new #[Layout('layouts.app')] class extends Component
         $this->form['name'] = __(':name (copy)', ['name' => $this->form['name']]);
         // Two reports with the same schedule are hardly ever wanted.
         $this->form['frequency'] = FinancialReport::MANUAL;
+    }
+
+    /**
+     * Counts the same as one of the member's dashboards.
+     */
+    public function takeScope(int $dashboardId): void
+    {
+        $dashboard = FinanceDashboard::where('user_id', $this->currentUser()->id)->find($dashboardId) ?? abort(404);
+        $this->form['scope'] = ScopeChoices::ticked($this->currentUser(), $dashboard->financeScope()->ownedBy($this->currentUser()));
     }
 
     public function toggleSection(string $key): void
@@ -249,8 +259,7 @@ new #[Layout('layouts.app')] class extends Component
             'form.custom_to' => ['nullable', 'required_if:form.period,custom', 'date', 'after_or_equal:form.custom_from'],
             'form.sections' => ['required', 'array', 'min:1'],
             'form.sections.*' => ['string', Rule::in(array_keys(ReportSections::availableTo($user)))],
-            'form.account_ids' => ['array'],
-            'form.account_ids.*' => [Rule::exists('bank_accounts', 'id')->where('user_id', $user->id)],
+            'form.scope' => ['array'],
             'form.compare' => ['boolean'],
             'form.frequency' => ['required', Rule::in(FinancialReport::FREQUENCIES)],
             'form.first_run_on' => $scheduled ? ['required', 'date', ...($this->form['frequency'] === FinancialReport::ONCE ? ['after_or_equal:today'] : [])] : ['nullable'],
@@ -292,8 +301,8 @@ new #[Layout('layouts.app')] class extends Component
             'custom_from' => $custom ? $data['custom_from'] : null,
             'custom_to' => $custom ? $data['custom_to'] : null,
             'sections' => array_values($data['sections']),
-            'account_ids' => ($data['account_ids'] ?? []) !== [] ? array_map('intval', array_values($data['account_ids'])) : null,
-            'options' => ['compare' => (bool) $data['compare']],
+            'account_ids' => null,
+            'options' => ['compare' => (bool) $data['compare'], 'scope' => ScopeChoices::fromTicked($this->currentUser(), $data['scope'])->toArray()],
             'frequency' => $data['frequency'],
             'first_run_on' => $data['frequency'] === FinancialReport::MANUAL ? null : $data['first_run_on'],
             'run_time' => $data['run_time'],
@@ -329,7 +338,8 @@ new #[Layout('layouts.app')] class extends Component
             'groups' => ReportSections::groups(),
             'periods' => ReportPeriod::options(),
             'frequencies' => FinancialReport::frequencies(),
-            'accounts' => $this->mode === 'edit' && $user->canUseAddon(Addons::FINANCE) ? BankAccount::where('user_id', $user->id)->where('household_id', $this->householdId)->orderBy('name')->get(['id', 'name']) : collect(),
+            'choices' => $this->mode === 'edit' ? ScopeChoices::for($user, (int) $this->householdId) : null,
+            'dashboards' => $this->mode === 'edit' ? FinanceDashboard::where('user_id', $user->id)->orderBy('position')->get(['id', 'name', 'icon']) : collect(),
             'instances' => $this->mode === 'edit' ? PaperlessInstance::query()->availableTo($user)->orderBy('name')->get() : collect(),
             'preview' => $preview,
         ];
@@ -448,17 +458,17 @@ new #[Layout('layouts.app')] class extends Component
                             <label class="{{ $label }} sm:col-span-6">{{ __('Introduction (optional)') }}<textarea wire:model="form.intro" rows="2" class="{{ $input }}" placeholder="{{ __('Text at the start of the report') }}"></textarea></label>
                             <label class="flex items-center gap-2 {{ $label }} sm:col-span-6"><input type="checkbox" wire:model="form.compare" class="{{ $check }}">{{ __('Compare with the period before') }}</label>
                         </div>
-                        @if ($accounts->count() > 1)
-                            <fieldset class="mt-4">
-                                <legend class="{{ $label }}">{{ __('Bank accounts (none chosen: all)') }}</legend>
-                                <div class="mt-1 flex flex-wrap gap-x-4 gap-y-2">
-                                    @foreach ($accounts as $account)
-                                        <label class="flex items-center gap-2 {{ $label }}"><input type="checkbox" value="{{ $account->id }}" wire:model="form.account_ids" class="{{ $check }}">{{ $account->name }}</label>
-                                    @endforeach
-                                </div>
-                            </fieldset>
-                        @endif
                     </section>
+
+                    <details class="{{ $card }}" @if ($editingId) open @endif>
+                        <summary class="cursor-pointer font-semibold text-gray-900 dark:text-gray-100">{{ __('What counts in this report?') }}</summary>
+                        @if ($dashboards->isNotEmpty())
+                            <label class="mt-3 block {{ $label }}">{{ __('Same as a dashboard') }}
+                                <select x-on:change="$event.target.value && $wire.takeScope(parseInt($event.target.value)); $event.target.value = ''" class="{{ $input }} sm:max-w-sm"><option value="">{{ __('Choose …') }}</option>@foreach ($dashboards as $dashboard)<option value="{{ $dashboard->id }}">{{ trim($dashboard->icon.' '.$dashboard->name) }}</option>@endforeach</select>
+                            </label>
+                        @endif
+                        <div class="mt-4">@include('finance.scope-fields', ['model' => 'form.scope', 'selected' => $form['scope']])</div>
+                    </details>
 
                     <div class="grid items-start gap-5 lg:grid-cols-2">
                         <section class="{{ $card }}">

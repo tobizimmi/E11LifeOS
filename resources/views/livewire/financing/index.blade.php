@@ -254,7 +254,7 @@ new #[Layout('layouts.app')] class extends Component
     $input = 'mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200';
     $label = 'text-sm text-gray-700 dark:text-gray-300';
     $card = 'rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800';
-    $euro = fn (?float $value, int $decimals = 2) => $value === null ? '–' : number_format($value, $decimals, ',', '.').' €';
+    $euro = fn (?float $value, int $decimals = 2) => $value === null ? '–' : number_format($value, $decimals, ',', '.')."\u{00A0}€";
     $isLeasing = $form['kind'] === \App\Models\Financing::LEASING;
 @endphp
 
@@ -379,8 +379,8 @@ new #[Layout('layouts.app')] class extends Component
                     <h3 class="font-semibold text-gray-900 dark:text-gray-100">🔎 {{ __('Found in your bank bookings') }}</h3>
                     <ul class="mt-2 divide-y divide-gray-100 dark:divide-gray-700">
                         @foreach ($candidates as $candidate)
-                            <li wire:key="candidate-{{ $loop->index }}" class="flex flex-wrap items-center gap-2 py-2 text-sm">
-                                <span class="min-w-0 flex-1 text-gray-900 dark:text-gray-100">{{ $candidate['name'] }} <span class="text-gray-500 dark:text-gray-400">{{ $euro($candidate['amount']) }} / {{ __('month') }}</span></span>
+                            <li wire:key="candidate-{{ $loop->index }}" class="flex flex-wrap items-center gap-2 py-3 text-sm">
+                                <span class="w-full min-w-0 text-gray-900 sm:w-auto sm:flex-1 dark:text-gray-100">{{ $candidate['name'] }} <span class="text-gray-500 dark:text-gray-400">{{ $euro($candidate['amount']) }} / {{ __('month') }}</span></span>
                                 @if ($candidate['match'])
                                     <button type="button" wire:click="linkPayment(@js($candidate['key']), {{ $candidate['match']->id }})" class="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500">🔗 {{ __('Belongs to :name', ['name' => $candidate['match']->name]) }}</button>
                                 @endif
@@ -491,6 +491,8 @@ new #[Layout('layouts.app')] class extends Component
                                             @if ($open->notes)<div class="whitespace-pre-line">{{ $open->notes }}</div>@endif
                                         </dl>
                                     @endif
+
+                                    <livewire:documents-panel type="financing" :id="$open->id" :wire:key="'documents-financing-'.$open->id" />
 
                                     <div class="flex flex-wrap gap-2">
                                         <x-secondary-button type="button" wire:click="edit({{ $open->id }})">✏️ {{ __('Edit') }}</x-secondary-button>

@@ -2,19 +2,14 @@
 
 namespace App\Support\Finance;
 
-use App\Models\NetWorthSnapshot;
-use App\Models\Portfolio;
 use App\Models\PortfolioPosition;
-use App\Models\SavingsGoal;
 use App\Models\User;
-use App\Support\Addons;
-use App\Support\ContractOverview;
 use App\Support\Portfolio\Valuation;
 use Illuminate\Support\Carbon;
 
 /**
- * Everything about the member's money on one page: net worth and how it is made up, cash flow, portfolio,
- * debts, insurances, fixed costs, goals, the next deadlines and a few checks on how healthy it all is.
+ * Building blocks shared by the finance dashboards and the finance reports: development and make-up of the
+ * wealth, portfolio, the next deadlines and a few checks on how healthy it all is.
  */
 class FinanceOverview
 {
@@ -27,61 +22,38 @@ class FinanceOverview
     public function __construct(private Valuation $valuation) {}
 
     /**
-     * @return array<string, mixed>
-     */
-    public function for(User $user, string $range = '1y'): array
-    {
-        $household = $user->currentHousehold();
-        $statement = CashflowStatement::for($user);
-        $financing = FinancingOverview::for($user);
-        $insurance = Insurances::for($user);
-        $contracts = $household ? ContractOverview::for($user, $household->id) : null;
-        $netWorth = NetWorth::for($user);
-        $portfolio = $this->portfolio($user);
-
-        return [
-            'net_worth' => $netWorth + $this->development($user, $netWorth['net'], $range),
-            'slices' => $this->slices($netWorth),
-            'cashflow' => [
-                'income' => $statement['income']['total'],
-                'expenses' => $statement['expenses']['total'],
-                'left' => $statement['cashflow'],
-                'rate' => $statement['income']['total'] > 0 ? round($statement['cashflow'] / $statement['income']['total'] * 100, 1) : null,
-                'reserve_months' => $statement['reserve_months'],
-                'has_data' => $statement['income']['total'] > 0 || $statement['expenses']['total'] > 0,
-                'months' => array_slice(CashflowStatement::history($user, 6), -6),
-            ],
-            'portfolio' => $portfolio,
-            'financing' => $financing,
-            'insurance' => $insurance,
-            'contracts' => ['monthly' => $contracts['monthly'] ?? 0.0, 'count' => count($contracts['contracts'] ?? [])],
-            'fixed_costs' => round(($contracts['monthly'] ?? 0.0) + $financing['monthly'] + $financing['leasing_monthly'], 2),
-            'goals' => SavingsGoal::where('user_id', $user->id)->with('bankAccount')->orderBy('position')->get(),
-            'budgets' => $household && $user->canUseAddon(Addons::FINANCE) ? array_slice(Budgets::status($user, $household->id), 0, 5) : [],
-            'dates' => $this->dates($contracts, $insurance, $financing),
-            'checks' => $this->checks($statement, $financing, $insurance, $portfolio),
-        ];
-    }
-
-    /**
-     * Net worth over time and how it changed in 30 days and in a year.
+     * Net worth of the scope over time and how it changed in 30 days and in a year.
      *
      * @return array{points: list<array{label: string, value: float}>, change_month: ?float, change_year: ?float}
      */
-    public function development(User $user, float $net, string $range = '1y'): array
+    public function development(User $user, FinanceScope $scope, float $net, string $range = '1y'): array
     {
         $days = self::RANGES[$range] ?? self::RANGES['1y'];
-        $history = NetWorthSnapshot::where('user_id', $user->id)->orderBy('taken_on')->get();
-        $before = fn (Carbon $day): ?float => $history->last(fn (NetWorthSnapshot $snapshot) => $snapshot->taken_on->lte($day))?->netWorth();
+        $history = WealthHistory::for($user, $scope);
+        $before = function (Carbon $day) use ($history): ?float {
+            $found = null;
+
+            foreach ($history as $point) {
+                if ($point['date']->gt($day)) {
+                    break;
+                }
+
+                $found = $point['value'];
+            }
+
+            return $found;
+        };
         $month = $before(today()->subDays(30));
         $year = $before(today()->subYear());
-        $shown = $days > 0 ? $history->filter(fn (NetWorthSnapshot $snapshot) => $snapshot->taken_on->gte(today()->subDays($days)))->values() : $history;
-        // Enough points for a smooth line, always with the latest one.
-        $step = max(1, (int) ceil($shown->count() / 120));
+        $shown = $days > 0 ? array_values(array_filter($history, fn (array $point) => $point['date']->gte(today()->subDays($days)))) : $history;
+
+        // Today's value is live; the stored one may be from last night.
+        if ($shown !== []) {
+            $shown = [...array_filter($shown, fn (array $point) => $point['date']->lt(today())), ['date' => today(), 'value' => $net]];
+        }
 
         return [
-            'points' => $shown->filter(fn (NetWorthSnapshot $snapshot, int $index) => $index % $step === 0 || $index === $shown->count() - 1)
-                ->map(fn (NetWorthSnapshot $snapshot) => ['label' => $snapshot->taken_on->translatedFormat('j. M Y'), 'value' => $snapshot->netWorth()])->values()->all(),
+            'points' => WealthHistory::points($shown),
             'change_month' => $month !== null ? round($net - $month, 2) : null,
             'change_year' => $year !== null ? round($net - $year, 2) : null,
         ];
@@ -91,7 +63,7 @@ class FinanceOverview
      * @param  array{groups: list<array<string, mixed>>}  $netWorth
      * @return list<array{key: string, label: string, icon: string, value: float, percent: float}>
      */
-    private function slices(array $netWorth): array
+    public function slices(array $netWorth): array
     {
         $groups = collect($netWorth['groups'])->filter(fn (array $group) => in_array($group['key'], self::SLICES, true) && $group['total'] > 0);
         $total = (float) $groups->sum('total');
@@ -102,15 +74,11 @@ class FinanceOverview
     /**
      * Value and gain of all portfolios with the largest positions; null without the module or any position.
      *
-     * @return ?array{value: float, cost: float, gain: float, gain_percent: ?float, day_change: float, day_change_percent: ?float, count: int, top: list<array<string, mixed>>, points: list<array{label: string, value: float}>, largest: float}
+     * @return ?array{value: float, cost: float, gain: float, gain_percent: ?float, day_change: float, day_change_percent: ?float, count: int, top: list<array<string, mixed>>, positions: list<array<string, mixed>>, points: list<array{label: string, value: float}>, largest: float}
      */
-    public function portfolio(User $user): ?array
+    public function portfolio(User $user, ?FinanceScope $scope = null): ?array
     {
-        if (! $user->canUseAddon(Addons::PORTFOLIO)) {
-            return null;
-        }
-
-        $ids = Portfolio::where('user_id', $user->id)->pluck('id')->all();
+        $ids = ($scope ?? new FinanceScope)->portfolios($user);
         $positions = PortfolioPosition::whereIn('portfolio_id', $ids)->get();
 
         if ($positions->isEmpty()) {
@@ -127,6 +95,7 @@ class FinanceOverview
 
         return $this->valuation->summary($rows) + [
             'top' => $bySecurity->take(5)->all(),
+            'positions' => $bySecurity->all(),
             'largest' => (float) $bySecurity->max('weight'),
             'points' => array_map(fn (array $point) => ['label' => Carbon::parse($point['at'])->translatedFormat('j. M Y'), 'value' => $point['value']], $this->valuation->chart($ids, now()->subMonths(6))),
         ];

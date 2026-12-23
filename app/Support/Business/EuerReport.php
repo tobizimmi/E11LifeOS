@@ -91,7 +91,7 @@ class EuerReport
                 }
 
                 $monthly[$entry->booked_on->month]['expenses'] += $entry->amount;
-                $missingReceipts += $entry->receipt_path ? 0 : 1;
+                $missingReceipts += $entry->hasReceipt() ? 0 : 1;
             } else {
                 if ($line === 'vat_refunded') {
                     $lines['vat_refunded'] += $entry->amount;
@@ -116,7 +116,7 @@ class EuerReport
                 'category' => BookkeepingCategories::label($entry->category),
                 'line' => $entry->category === BookkeepingCategories::TAX_PAYMENT ? 'vat_payments' : $line,
                 'net' => $smallBusiness ? $entry->amount : $net, 'vat' => $smallBusiness ? 0.0 : $entry->vat_amount, 'gross' => $entry->amount,
-                'receipt' => (bool) $entry->receipt_path,
+                'receipt' => $entry->hasReceipt(),
             ];
         }
 

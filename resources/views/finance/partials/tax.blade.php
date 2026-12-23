@@ -37,6 +37,8 @@
         </div>
     </div>
 
+    <label class="flex cursor-pointer items-start gap-3 rounded-2xl bg-white p-4 text-sm shadow-xs dark:bg-gray-800"><input type="checkbox" wire:click="toggleTaxAutoMark" @checked($user->fresh()->tax_auto_mark) class="mt-0.5 rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900"><span><span class="font-medium text-gray-900 dark:text-gray-100">{{ __('Mark known payees automatically') }}</span><span class="block text-gray-500 dark:text-gray-400">{{ __('Whoever you marked as tax-relevant before gets the same category for new bookings.') }}</span></span></label>
+
     @if ($taxSuggestions !== [])
         <section class="rounded-2xl bg-amber-50 p-5 shadow-xs dark:bg-amber-900/20" aria-labelledby="tax-suggestions-heading">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -45,11 +47,14 @@
             </div>
             <ul class="mt-3 divide-y divide-amber-200/60 dark:divide-amber-800/40">
                 @foreach (array_slice($taxSuggestions, 0, 30) as $row)
-                    <li wire:key="tax-suggestion-{{ $row['transaction']->id }}" class="flex flex-wrap items-center gap-3 py-2 text-sm">
-                        <span class="w-16 text-xs text-amber-900/70 dark:text-amber-200/70">{{ $row['transaction']->booked_on->format('d.m.') }}</span>
-                        <span class="min-w-0 flex-1 truncate text-amber-950 dark:text-amber-50">{{ $row['transaction']->counterparty ?: $row['transaction']->purpose }}</span>
+                    <li wire:key="tax-suggestion-{{ $row['transaction']->id }}" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2 text-sm">
+                        <span class="w-12 text-xs text-amber-900/70 dark:text-amber-200/70">{{ $row['transaction']->booked_on->format('d.m.') }}</span>
+                        <span class="min-w-0 flex-1 basis-40 break-words text-amber-950 dark:text-amber-50">{{ $row['transaction']->counterparty ?: $row['transaction']->purpose }}</span>
                         <span class="tabular-nums text-amber-950 dark:text-amber-50">{{ $euro($row['transaction']->amount) }}</span>
-                        <button type="button" wire:click="setTaxCategory({{ $row['transaction']->id }}, '{{ $row['category'] }}')" class="rounded-full bg-white px-2.5 py-0.5 text-xs text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-100 dark:ring-amber-700">+ {{ $taxCategories[$row['category']]['icon'] }} {{ $taxCategories[$row['category']]['label'] }}</button>
+                        <span class="flex w-full flex-wrap gap-2 sm:w-auto">
+                            <button type="button" wire:click="setTaxCategory({{ $row['transaction']->id }}, '{{ $row['category'] }}')" class="rounded-full bg-white px-3 py-1.5 text-xs text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-100 dark:ring-amber-700">+ {{ $taxCategories[$row['category']]['icon'] }} {{ $taxCategories[$row['category']]['label'] }}@if ($row['learned']) · {{ __('as last time') }}@endif</button>
+                            <button type="button" wire:click="ignoreTax({{ $row['transaction']->id }})" class="rounded-full px-3 py-1.5 text-xs text-amber-900 hover:bg-amber-100 dark:text-amber-100 dark:hover:bg-amber-900/40">✕ {{ __('Not relevant') }}</button>
+                        </span>
                     </li>
                 @endforeach
             </ul>
@@ -147,11 +152,11 @@
         @else
             <ul class="divide-y divide-gray-100 dark:divide-gray-700">
                 @foreach ($taxData['bookings'] as $transaction)
-                    <li wire:key="tax-booking-{{ $transaction->id }}" class="flex flex-wrap items-center gap-3 px-5 py-2 text-sm">
-                        <span class="w-16 text-xs text-gray-500 dark:text-gray-400">{{ $transaction->booked_on->format('d.m.') }}</span>
-                        <span class="min-w-0 flex-1">
-                            <span class="block truncate text-gray-900 dark:text-gray-100">{{ $transaction->counterparty ?: '—' }}</span>
-                            <span class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ $transaction->purpose }}</span>
+                    <li wire:key="tax-booking-{{ $transaction->id }}" class="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 text-sm">
+                        <span class="w-12 text-xs text-gray-500 dark:text-gray-400">{{ $transaction->booked_on->format('d.m.') }}</span>
+                        <span class="min-w-0 flex-1 basis-40">
+                            <span class="block break-words text-gray-900 dark:text-gray-100">{{ $transaction->counterparty ?: '—' }}</span>
+                            <span class="line-clamp-2 break-words text-xs text-gray-500 dark:text-gray-400">{{ $transaction->purpose }}</span>
                         </span>
                         <select wire:change="setTaxCategory({{ $transaction->id }}, $event.target.value)" aria-label="{{ __('Tax category') }}" class="rounded-md border-gray-300 py-0.5 text-xs dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
                             <option value="">{{ __('– not relevant –') }}</option>
@@ -165,6 +170,10 @@
                         </label>
                         <span class="w-24 text-end tabular-nums font-medium text-gray-900 dark:text-gray-100">{{ $euro($transaction->amount) }}</span>
                         <x-input-error :messages="$errors->get('taxAmount.'.$transaction->id)" class="w-full" />
+                        <div class="flex w-full flex-wrap items-center gap-x-3">
+                            @if (in_array($transaction->id, $taxWithoutDocument, true))<span class="text-xs text-amber-800 dark:text-amber-200">⚠️ {{ __('No document yet') }}</span>@endif
+                            <x-documents type="transaction" :id="$transaction->id" class="flex-1" />
+                        </div>
                     </li>
                 @endforeach
             </ul>

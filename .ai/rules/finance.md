@@ -47,7 +47,11 @@ UI: `resources/views/livewire/finance/index.blade.php` (Tabs) + `resources/views
   Lücken-Check bleiben in `InsuranceCheck` (`provision.index`). `insurances:roll-dates` schiebt Fristen täglich weiter.
 
 ## Finanz-Überblick & Berichte
-- `FinanceOverview` (Seite `finance-overview.index`) nutzt nur gespeicherte Kurse (`rows(..., storedOnly: true)`).
+- Dashboards: Model `FinanceDashboard`, Karten in `DashboardCards::all()` + `DashboardData::card()` + Blade
+  `finance/cards/{key}`. Nur gespeicherte Kurse (`rows(..., storedOnly: true)`).
+- **`FinanceScope`** bestimmt für Dashboards **und** Berichte, was zählt (leere Liste = alles). Formular: `ScopeChoices` +
+  `finance/scope-fields`. Verlauf immer über `WealthHistory` (Portfolio aus `PortfolioSnapshot`, nicht aus dem Breakdown).
+- `FinanceCoach` = Hinweise + laufender Monat (`finance:coach` täglich), `TaxSuggestions` = Steuererkennung (lernt je Empfänger).
 - Berichte: `app/Support/Finance/Reports/*`. Neuer Abschnitt = Eintrag in `ReportSections::all()` + Methode in
   `ReportBuilder` (liefert Blöcke `kpis/table/bars/pairs/line/text/note/tip`, gezeichnet in `finance/reports/body`).
   `ReportRunner` meldet den Nutzer für Scheduler-Läufe an (Kategorien hängen an `Auth`). `finance:run-reports` alle 5 min.

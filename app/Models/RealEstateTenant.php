@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDocumentLinks;
 use App\Models\Concerns\HasShareTokens;
 use Carbon\CarbonInterface;
 use Database\Factories\RealEstateTenantFactory;
@@ -25,7 +26,7 @@ use Illuminate\Support\Carbon;
 class RealEstateTenant extends Model
 {
     /** @use HasFactory<RealEstateTenantFactory> */
-    use HasFactory, HasShareTokens;
+    use HasDocumentLinks, HasFactory, HasShareTokens;
 
     public const RENT_ADJUSTMENTS = ['none', 'index', 'graduated'];
 

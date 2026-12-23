@@ -1,47 +1,229 @@
 <?php
 
 use App\Livewire\Concerns\InteractsWithHousehold;
+use App\Models\FinanceDashboard;
+use App\Models\Transaction;
+use App\Support\Finance\DashboardCards;
+use App\Support\Finance\DashboardData;
+use App\Support\Finance\FinanceCoach;
 use App\Support\Finance\FinanceOverview;
+use App\Support\Finance\FinanceScope;
+use App\Support\Finance\ScopeChoices;
+use App\Support\Finance\TaxCategories;
 use App\Support\Modules\ModuleAccess;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 
 /**
- * All finances at a glance, portfolio included; every card leads to its area.
+ * Finance dashboards: every member builds their own ones from cards and decides which assets, accounts
+ * and spending categories count on each.
  */
 new #[Layout('layouts.app')] class extends Component
 {
     use InteractsWithHousehold;
 
-    #[Url]
-    public string $range = '1y';
+    #[Url(as: 'd')]
+    public ?int $dashboardId = null;
 
-    public function with(FinanceOverview $overview): array
+    public bool $editing = false;
+
+    public bool $choosing = false;
+
+    public string $name = '';
+
+    public string $icon = '';
+
+    /** @var array{groups: list<string>, account_ids: list<string>, portfolio_ids: list<string>, item_ids: list<string>, categories: list<string>} ticked = counts */
+    public array $scope = ['groups' => [], 'account_ids' => [], 'portfolio_ids' => [], 'item_ids' => [], 'categories' => []];
+
+    public function mount(): void
+    {
+        $this->resolveHousehold();
+        $dashboards = DashboardCards::dashboards($this->currentUser());
+        $this->dashboardId = ($dashboards->firstWhere('id', $this->dashboardId) ?? $dashboards->first())?->id;
+    }
+
+    public function show(int $id): void
+    {
+        $this->dashboardId = $this->find($id)->id;
+        $this->editing = false;
+        $this->choosing = false;
+    }
+
+    public function create(?string $template = null): void
+    {
+        abort_if($template !== null && ! isset(DashboardCards::templates()[$template]), 404);
+        abort_if(FinanceDashboard::where('user_id', $this->currentUser()->id)->count() >= 20, 422);
+        $this->dashboardId = DashboardCards::create($this->currentUser(), $template)->id;
+        $this->choosing = false;
+        $this->edit();
+    }
+
+    public function duplicate(): void
+    {
+        abort_if(FinanceDashboard::where('user_id', $this->currentUser()->id)->count() >= 20, 422);
+        $dashboard = $this->current();
+        $copy = $dashboard->replicate();
+        $copy->fill(['name' => mb_substr(__(':name (copy)', ['name' => $dashboard->name]), 0, 60), 'position' => (int) FinanceDashboard::where('user_id', $dashboard->user_id)->max('position') + 1])->save();
+        $this->dashboardId = $copy->id;
+        $this->edit();
+    }
+
+    public function delete(): void
+    {
+        $this->current()->delete();
+        $this->editing = false;
+        $this->dashboardId = DashboardCards::dashboards($this->currentUser())->first()?->id;
+    }
+
+    public function edit(): void
+    {
+        $dashboard = $this->current();
+        $this->name = $dashboard->name;
+        $this->icon = (string) $dashboard->icon;
+        $this->scope = ScopeChoices::ticked($this->currentUser(), $dashboard->financeScope());
+        $this->editing = true;
+    }
+
+    public function done(): void
+    {
+        $this->editing = false;
+    }
+
+    /**
+     * Everything is saved as soon as it is changed.
+     */
+    public function updated(string $property): void
+    {
+        if ($property === 'name' || $property === 'icon') {
+            $data = $this->validate(['name' => ['required', 'string', 'max:60'], 'icon' => ['nullable', 'string', 'max:8']]);
+            $this->current()->update(['name' => trim($data['name']), 'icon' => trim((string) $data['icon']) ?: null]);
+        }
+
+        if (str_starts_with($property, 'scope')) {
+            $this->current()->update(['scope' => ScopeChoices::fromTicked($this->currentUser(), $this->scope)->toArray()]);
+        }
+    }
+
+    public function setRange(string $range): void
+    {
+        abort_unless(array_key_exists($range, FinanceOverview::RANGES), 404);
+        $this->current()->update(['range' => $range]);
+    }
+
+    public function toggleCard(string $key): void
+    {
+        abort_unless(isset(DashboardCards::availableTo($this->currentUser())[$key]), 404);
+        $cards = $this->current()->cards($this->currentUser());
+        $without = array_values(array_filter($cards, fn (array $card) => $card['key'] !== $key));
+        $this->saveCards(count($without) < count($cards) ? $without : [...$cards, $key]);
+    }
+
+    public function resizeCard(string $key): void
+    {
+        $this->saveCards(array_map(fn (array $card) => $card['key'] === $key ? ['key' => $key, 'size' => $card['size'] === 'full' ? 'half' : 'full'] : $card, $this->current()->cards($this->currentUser())));
+    }
+
+    /**
+     * Moves a card to a place (0 = first).
+     */
+    public function moveCard(string $key, int $to): void
+    {
+        $cards = $this->current()->cards($this->currentUser());
+        $from = array_search($key, array_column($cards, 'key'), true);
+
+        if ($from === false) {
+            return;
+        }
+
+        $card = array_splice($cards, $from, 1);
+        array_splice($cards, max(0, min(count($cards), $to)), 0, $card);
+        $this->saveCards($cards);
+    }
+
+    /**
+     * Moves the whole dashboard one place to the left or right.
+     */
+    public function moveDashboard(int $by): void
+    {
+        $ids = FinanceDashboard::where('user_id', $this->currentUser()->id)->orderBy('position')->orderBy('id')->pluck('id')->all();
+        $from = (int) array_search($this->current()->id, $ids, true);
+        $to = $from + ($by < 0 ? -1 : 1);
+
+        if (! isset($ids[$to])) {
+            return;
+        }
+
+        [$ids[$from], $ids[$to]] = [$ids[$to], $ids[$from]];
+
+        foreach ($ids as $position => $id) {
+            FinanceDashboard::whereKey($id)->update(['position' => $position]);
+        }
+    }
+
+    // ── Actions on the cards ─────────────────────────────────────────────
+
+    public function hideHint(string $key): void
+    {
+        FinanceCoach::hide($this->currentUser(), $key);
+    }
+
+    public function markTax(int $transactionId, string $category): void
+    {
+        abort_unless($category === '' || isset(TaxCategories::all()[$category]), 422);
+        $transaction = Transaction::where('user_id', $this->currentUser()->id)->where('household_id', $this->householdId)->find($transactionId) ?? abort(404);
+        $transaction->update($category === '' ? ['tax_ignored' => true] : ['tax_category' => $category, 'tax_ignored' => false]);
+    }
+
+    /**
+     * @param  array<int, mixed>  $cards
+     */
+    private function saveCards(array $cards): void
+    {
+        $this->current()->update(['widgets' => DashboardCards::clean($this->currentUser(), $cards)]);
+    }
+
+    private function find(int $id): FinanceDashboard
+    {
+        return FinanceDashboard::where('user_id', $this->currentUser()->id)->find($id) ?? abort(404);
+    }
+
+    private function current(): FinanceDashboard
+    {
+        return $this->find((int) $this->dashboardId);
+    }
+
+    public function with(DashboardData $data): array
     {
         $user = $this->currentUser();
-        $this->range = array_key_exists($this->range, FinanceOverview::RANGES) ? $this->range : '1y';
+        $dashboards = DashboardCards::dashboards($user);
+        $dashboard = $dashboards->firstWhere('id', $this->dashboardId) ?? $dashboards->first();
 
         return [
-            'overview' => $overview->for($user, $this->range),
+            'dashboards' => $dashboards,
+            'dashboard' => $dashboard,
+            'cards' => $dashboard->cards($user),
+            'data' => $data->for($user, (int) $this->householdId, $dashboard),
+            'catalogue' => DashboardCards::availableTo($user),
+            'templates' => array_filter(DashboardCards::templates(), fn (array $template) => $template['addon'] === null || $user->canUseAddon($template['addon'])),
+            'choices' => $this->editing ? ScopeChoices::for($user, (int) $this->householdId) : null,
+            'taxCategories' => TaxCategories::all(),
             'may' => fn (string $module): bool => ModuleAccess::allows($user, $module),
         ];
     }
 }; ?>
 
 @php
-    $card = 'rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800';
-    $euro = fn (?float $value, int $decimals = 0) => $value === null ? '–' : number_format($value, $decimals, ',', '.').' €';
-    $signed = fn (float $value) => ($value >= 0 ? '+' : '−').number_format(abs($value), 0, ',', '.').' €';
-    $worth = $overview['net_worth'];
-    $flow = $overview['cashflow'];
-    $portfolio = $overview['portfolio'];
-    $financing = $overview['financing'];
-    $insurance = $overview['insurance'];
-    $peak = max(1, collect($flow['months'])->flatMap(fn (array $month) => [$month['income'], $month['expenses']])->max() ?? 1);
-    $light = ['good' => ['✓', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200', __('good')], 'fair' => ['!', 'bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-100', __('could be better')], 'bad' => ['✕', 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200', __('act')]];
+    $box = 'rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800';
+    $input = 'mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200';
+    $euro = fn (?float $value, int $decimals = 0) => $value === null ? '–' : ($value < 0 ? '−' : '').number_format(abs($value), $decimals, ',', '.')."\u{00A0}€";
+    $signed = fn (float $value) => ($value >= 0 ? '+' : '−').number_format(abs($value), 0, ',', '.')."\u{00A0}€";
     $heading = 'font-semibold text-gray-900 dark:text-gray-100';
-    $more = 'text-sm text-indigo-600 hover:underline dark:text-indigo-400';
+    $more = 'shrink-0 text-sm text-indigo-600 hover:underline dark:text-indigo-400';
+    $muted = 'text-gray-500 dark:text-gray-400';
+    $strong = 'whitespace-nowrap tabular-nums text-gray-900 dark:text-gray-100';
+    $line = 'divide-y divide-gray-100 text-sm dark:divide-gray-700';
 @endphp
 
 <div class="finance-overview">
@@ -54,173 +236,98 @@ new #[Layout('layouts.app')] class extends Component
     <x-slot name="header">
         <div class="flex items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('Total finances') }}</h2>
-            <a href="{{ route('finance-reports.index') }}" wire:navigate class="shrink-0 rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500">📊 {{ __('Reports') }}</a>
+            <a href="{{ route('finance-reports.index') }}" wire:navigate class="shrink-0 rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500">{{ __('Reports') }}</a>
         </div>
     </x-slot>
 
     <div class="py-6">
         <div class="mx-auto max-w-6xl space-y-5 px-4 sm:px-6 lg:px-8">
-            {{-- Net worth --}}
-            <section class="{{ $card }}">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('Net worth') }}</p>
-                        <p class="mt-1 text-4xl font-semibold tracking-tight tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($worth['net']) }}</p>
-                        <p class="mt-1 flex flex-wrap gap-x-4 text-sm text-gray-600 dark:text-gray-300">
-                            @if ($worth['change_month'] !== null)<span>{{ $signed($worth['change_month']) }} {{ __('in 30 days') }}</span>@endif
-                            @if ($worth['change_year'] !== null)<span>{{ $signed($worth['change_year']) }} {{ __('in a year') }}</span>@endif
-                        </p>
-                    </div>
-                    <div class="flex rounded-lg bg-gray-100 p-0.5 text-sm dark:bg-gray-700" role="group" aria-label="{{ __('Period') }}">
-                        @foreach (['3m' => __('3 months'), '1y' => __('1 year'), 'all' => __('All')] as $key => $text)
-                            <button type="button" wire:click="$set('range', '{{ $key }}')" aria-pressed="{{ $range === $key ? 'true' : 'false' }}" @class(['rounded-md px-3 py-1.5 pointer-coarse:min-h-11', 'bg-white font-medium text-gray-900 shadow-xs dark:bg-gray-900 dark:text-gray-100' => $range === $key, 'text-gray-600 dark:text-gray-300' => $range !== $key])>{{ $text }}</button>
-                        @endforeach
-                    </div>
+            {{-- Dashboards --}}
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="contents" role="tablist" aria-label="{{ __('Dashboards') }}">
+                    @foreach ($dashboards as $tab)
+                        <button type="button" role="tab" wire:key="tab-{{ $tab->id }}" wire:click="show({{ $tab->id }})" aria-selected="{{ $tab->id === $dashboard->id ? 'true' : 'false' }}" @class(['rounded-full px-3.5 py-2 text-sm transition pointer-coarse:min-h-11', 'bg-indigo-600 font-medium text-white' => $tab->id === $dashboard->id, 'bg-white text-gray-700 shadow-xs hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700' => $tab->id !== $dashboard->id])>{{ trim($tab->icon.' '.$tab->name) }}</button>
+                    @endforeach
                 </div>
-                <div class="mt-4"><x-line-chart :points="$worth['points']" :value-label="__('Net worth')" :height="190" /></div>
+                <button type="button" wire:click="$toggle('choosing')" aria-expanded="{{ $choosing ? 'true' : 'false' }}" class="rounded-full border border-dashed border-gray-300 px-3.5 py-2 text-sm text-gray-700 hover:bg-white dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800 pointer-coarse:min-h-11">+ {{ __('New dashboard') }}</button>
+                <button type="button" wire:click="{{ $editing ? 'done' : 'edit' }}" class="rounded-full px-3.5 py-2 text-sm font-medium text-indigo-700 ring-1 ring-indigo-300 hover:bg-white sm:ms-auto dark:text-indigo-300 dark:ring-indigo-700 dark:hover:bg-gray-800 pointer-coarse:min-h-11">{{ $editing ? __('Finish customising') : __('Customise') }}</button>
+            </div>
 
-                @if ($overview['slices'] !== [])
-                    <div class="mt-5 flex h-4 gap-0.5 overflow-hidden rounded-full" role="img" aria-label="{{ collect($overview['slices'])->map(fn (array $slice) => $slice['label'].' '.number_format($slice['percent'], 0, ',', '.').' %')->implode(', ') }}">
-                        @foreach ($overview['slices'] as $slice)
-                            <span class="h-full" style="width: {{ $slice['percent'] }}%; background: var(--slice-{{ $slice['key'] }})" title="{{ $slice['label'] }}: {{ $euro($slice['value']) }}"></span>
+            @if ($choosing)
+                <section class="{{ $box }}">
+                    <h3 class="{{ $heading }}">{{ __('What should the new dashboard show?') }}</h3>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach ($templates as $key => $template)
+                            <button type="button" wire:click="create('{{ $key }}')" class="rounded-xl p-4 text-left ring-1 ring-gray-200 hover:bg-gray-50 dark:ring-gray-700 dark:hover:bg-gray-700"><span class="font-medium text-gray-900 dark:text-gray-100">{{ $template['icon'] }} {{ $template['name'] }}</span><span class="mt-1 block text-sm {{ $muted }}">{{ $template['text'] }}</span></button>
                         @endforeach
+                        <button type="button" wire:click="create" class="rounded-xl p-4 text-left ring-1 ring-gray-200 hover:bg-gray-50 dark:ring-gray-700 dark:hover:bg-gray-700"><span class="font-medium text-gray-900 dark:text-gray-100">＋ {{ __('Empty dashboard') }}</span><span class="mt-1 block text-sm {{ $muted }}">{{ __('Choose the cards yourself') }}</span></button>
                     </div>
-                @endif
-                <dl class="mt-3 grid grid-cols-2 gap-3 text-sm lg:grid-cols-5">
-                    @foreach ($overview['slices'] as $slice)
-                        <div><dt class="flex items-center gap-1.5 text-gray-600 dark:text-gray-300"><span class="h-2.5 w-2.5 shrink-0 rounded-sm" style="background: var(--slice-{{ $slice['key'] }})"></span>{{ $slice['label'] }}</dt><dd class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($slice['value']) }} <span class="font-normal text-gray-500 dark:text-gray-400">{{ number_format($slice['percent'], 0, ',', '.') }} %</span></dd></div>
-                    @endforeach
-                    <div><dt class="text-gray-600 dark:text-gray-300">{{ __('Debts') }}</dt><dd class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $worth['liabilities'] > 0 ? '−' : '' }}{{ $euro($worth['liabilities']) }}</dd></div>
-                </dl>
-                @if ($may('net_worth'))<a href="{{ route('net-worth.index') }}" wire:navigate class="mt-3 inline-block {{ $more }}">{{ __('Details and entries') }}</a>@endif
-            </section>
-
-            {{-- Checks --}}
-            <section class="{{ $card }}">
-                <h3 class="{{ $heading }}">{{ __('How healthy are your finances?') }}</h3>
-                <ul class="mt-3 grid gap-x-6 gap-y-3 md:grid-cols-2">
-                    @foreach ($overview['checks'] as $check)
-                        <li class="flex gap-3">
-                            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-bold {{ $light[$check['status']][1] }}" role="img" aria-label="{{ $light[$check['status']][2] }}">{{ $light[$check['status']][0] }}</span>
-                            <span class="min-w-0 text-sm"><span class="font-medium text-gray-900 dark:text-gray-100">{{ $check['label'] }}: {{ $check['value'] }}</span><span class="block text-gray-500 dark:text-gray-400">{{ $check['text'] }}</span></span>
-                        </li>
-                    @endforeach
-                </ul>
-            </section>
-
-            <div class="grid items-start gap-5 lg:grid-cols-2">
-                {{-- Cash flow --}}
-                <section class="{{ $card }}">
-                    <div class="flex items-baseline justify-between gap-3"><h3 class="{{ $heading }}">{{ __('Income and expenses') }}</h3>@if ($may('cashflow'))<a href="{{ route('cashflow.index') }}" wire:navigate class="{{ $more }}">{{ __('Analysis') }}</a>@endif</div>
-                    @if ($flow['has_data'])
-                        <dl class="mt-3 grid grid-cols-3 gap-3 text-sm">
-                            <div><dt class="text-gray-500 dark:text-gray-400">{{ __('Total income') }}</dt><dd class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($flow['income']) }}</dd></div>
-                            <div><dt class="text-gray-500 dark:text-gray-400">{{ __('Expenses') }}</dt><dd class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($flow['expenses']) }}</dd></div>
-                            <div><dt class="text-gray-500 dark:text-gray-400">{{ __('Left over') }}</dt><dd class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $signed($flow['left']) }}</dd></div>
-                        </dl>
-                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Average per month') }}@if ($flow['rate'] !== null) · {{ __('Savings rate') }} {{ number_format($flow['rate'], 0, ',', '.') }} %@endif</p>
-                        @if (count($flow['months']) > 1)
-                            <div class="mt-4 flex items-end gap-3" style="height: 7rem">
-                                @foreach ($flow['months'] as $month)
-                                    <div class="flex h-full flex-1 flex-col justify-end" title="{{ $month['label'] }}: {{ __('Total income') }} {{ $euro($month['income']) }}, {{ __('Expenses') }} {{ $euro($month['expenses']) }}">
-                                        <div class="flex flex-1 items-end justify-center gap-0.5">
-                                            <span class="w-3 rounded-t" style="height: {{ max(1, $month['income'] / $peak * 100) }}%; background: var(--flow-in)"></span>
-                                            <span class="w-3 rounded-t" style="height: {{ max(1, $month['expenses'] / $peak * 100) }}%; background: var(--flow-out)"></span>
-                                        </div>
-                                        <span class="mt-1 text-center text-[11px] text-gray-500 dark:text-gray-400">{{ $month['label'] }}</span>
-                                    </div>
-                                @endforeach
-                            </div>
-                            <p class="mt-2 flex gap-4 text-xs text-gray-600 dark:text-gray-300"><span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm" style="background: var(--flow-in)"></span>{{ __('Total income') }}</span><span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm" style="background: var(--flow-out)"></span>{{ __('Expenses') }}</span></p>
-                        @endif
-                    @else
-                        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ __('Connect a bank account or import bookings, then your income and expenses show up here.') }}</p>
-                    @endif
                 </section>
+            @endif
 
-                {{-- Portfolio --}}
-                @if ($portfolio)
-                    <section class="{{ $card }}">
-                        <div class="flex items-baseline justify-between gap-3"><h3 class="{{ $heading }}">{{ __('Portfolio') }}</h3><a href="{{ route('portfolio.index') }}" wire:navigate class="{{ $more }}">{{ __('To the portfolio') }}</a></div>
-                        <p class="mt-2 text-2xl font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($portfolio['value']) }}</p>
-                        <p class="text-sm text-gray-600 dark:text-gray-300">{{ $signed($portfolio['gain']) }} {{ __('since purchase') }}@if ($portfolio['gain_percent'] !== null) ({{ number_format($portfolio['gain_percent'], 1, ',', '.') }} %)@endif · {{ $signed($portfolio['day_change']) }} {{ __('last trading day') }}</p>
-                        @if (count($portfolio['points']) > 1)<div class="mt-3"><x-line-chart :points="$portfolio['points']" :value-label="__('Portfolio')" :height="100" /></div>@endif
-                        <ul class="mt-3 divide-y divide-gray-100 text-sm dark:divide-gray-700">
-                            @foreach ($portfolio['top'] as $position)
-                                <li class="flex justify-between gap-3 py-1.5"><span class="min-w-0 text-gray-800 dark:text-gray-200">{{ $position['name'] }} <span class="text-gray-500 dark:text-gray-400">{{ number_format($position['weight'], 0, ',', '.') }} %</span></span><span class="shrink-0 text-right tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($position['value']) }} <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $signed($position['gain']) }}</span></span></li>
+            @if ($editing)
+                <section class="{{ $box }} space-y-6" aria-label="{{ __('Customise') }}">
+                    <div class="flex flex-wrap items-end gap-3">
+                        <label class="w-20 text-sm text-gray-700 dark:text-gray-300">{{ __('Icon') }}<input type="text" wire:model.blur="icon" class="{{ $input }} text-center"></label>
+                        <label class="min-w-48 flex-1 text-sm text-gray-700 dark:text-gray-300">{{ __('Name') }}<input type="text" wire:model.blur="name" maxlength="60" class="{{ $input }}"></label>
+                        <div class="flex gap-1">
+                            <button type="button" wire:click="moveDashboard(-1)" @disabled($dashboards->first()->id === $dashboard->id) class="flex h-10 w-10 items-center justify-center rounded-lg text-gray-700 ring-1 ring-gray-300 hover:bg-gray-50 disabled:opacity-30 dark:text-gray-200 dark:ring-gray-600 dark:hover:bg-gray-700" aria-label="{{ __('Move the dashboard to the left') }}">←</button>
+                            <button type="button" wire:click="moveDashboard(1)" @disabled($dashboards->last()->id === $dashboard->id) class="flex h-10 w-10 items-center justify-center rounded-lg text-gray-700 ring-1 ring-gray-300 hover:bg-gray-50 disabled:opacity-30 dark:text-gray-200 dark:ring-gray-600 dark:hover:bg-gray-700" aria-label="{{ __('Move the dashboard to the right') }}">→</button>
+                        </div>
+                        <x-input-error class="w-full" :messages="array_merge($errors->get('name'), $errors->get('icon'))" />
+                    </div>
+
+                    <div>
+                        <h3 class="{{ $heading }}">{{ __('Cards') }}</h3>
+                        <p class="text-sm {{ $muted }}">{{ __('Move them with the arrows or by dragging the cards below.') }}</p>
+                        <div class="mt-3 grid gap-2 md:grid-cols-2">
+                            @php($chosen = array_column($cards, 'size', 'key'))
+                            @foreach ([...array_intersect_key(array_replace($chosen, $catalogue), $chosen), ...array_diff_key($catalogue, $chosen)] as $key => $card)
+                                @php($place = array_search($key, array_keys($chosen), true))
+                                <div wire:key="card-option-{{ $key }}" class="flex items-center gap-2 rounded-xl p-2 ring-1 ring-gray-200 dark:ring-gray-700">
+                                    <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 p-1"><input type="checkbox" wire:click="toggleCard('{{ $key }}')" @checked(isset($chosen[$key])) class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900"><span class="min-w-0 text-sm"><span class="text-gray-900 dark:text-gray-100">{{ $card['icon'] }} {{ $card['label'] }}</span><span class="block text-xs {{ $muted }}">{{ $card['text'] }}</span></span></label>
+                                    @if ($place !== false)
+                                        <button type="button" wire:click="resizeCard('{{ $key }}')" class="shrink-0 rounded-md px-2 py-2 text-xs text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50 max-lg:hidden dark:text-gray-200 dark:ring-gray-600 dark:hover:bg-gray-700">{{ $chosen[$key] === 'full' ? __('wide') : __('half') }}</button>
+                                        <button type="button" wire:click="moveCard('{{ $key }}', {{ $place - 1 }})" @disabled($place === 0) class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 disabled:opacity-30 dark:text-gray-300 dark:hover:bg-gray-700" aria-label="{{ __('Move up') }}">↑</button>
+                                        <button type="button" wire:click="moveCard('{{ $key }}', {{ $place + 1 }})" @disabled($place === count($chosen) - 1) class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100 disabled:opacity-30 dark:text-gray-300 dark:hover:bg-gray-700" aria-label="{{ __('Move down') }}">↓</button>
+                                    @endif
+                                </div>
                             @endforeach
-                        </ul>
-                    </section>
-                @endif
+                        </div>
+                    </div>
 
-                {{-- Loans and leasing --}}
-                @if ($may('financing'))
-                    <section class="{{ $card }}">
-                        <div class="flex items-baseline justify-between gap-3"><h3 class="{{ $heading }}">{{ __('Loans & leasing') }}</h3><a href="{{ route('financing.index') }}" wire:navigate class="{{ $more }}">{{ __('Manage') }}</a></div>
-                        @if ($financing['debt'] > 0 || $financing['leasing']->isNotEmpty())
-                            <dl class="mt-3 grid grid-cols-3 gap-3 text-sm">
-                                <div><dt class="text-gray-500 dark:text-gray-400">{{ __('Debt today') }}</dt><dd class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($financing['debt']) }}</dd></div>
-                                <div><dt class="text-gray-500 dark:text-gray-400">{{ __('Per month') }}</dt><dd class="text-lg font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($financing['monthly'] + $financing['leasing_monthly']) }}</dd></div>
-                                <div><dt class="text-gray-500 dark:text-gray-400">{{ __('Debt-free') }}</dt><dd class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $financing['debt_free_on']?->translatedFormat('M Y') ?? '–' }}</dd></div>
-                            </dl>
-                            <ul class="mt-3 space-y-2 text-sm">
-                                @foreach ([...$financing['loans'], ...$financing['leasing']] as $contract)
-                                    <li><span class="flex justify-between gap-3"><span class="min-w-0 text-gray-800 dark:text-gray-200">{{ $contract->icon() }} {{ $contract->name }}</span><span class="shrink-0 tabular-nums text-gray-600 dark:text-gray-300">{{ $contract->isLeasing() ? $euro($contract->monthly_rate).' / '.__('month') : $euro($contract->remainingDebt()) }}</span></span><span class="mt-1 block h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700"><span class="block h-full rounded-full bg-emerald-500" style="width: {{ $contract->progress() }}%"></span></span></li>
-                                @endforeach
-                                @foreach ($financing['property'] as $loan)
-                                    <li class="flex justify-between gap-3"><span class="min-w-0 text-gray-800 dark:text-gray-200">🏠 {{ $loan['label'] }}</span><span class="shrink-0 tabular-nums text-gray-600 dark:text-gray-300">{{ $euro($loan['debt']) }}</span></li>
-                                @endforeach
-                            </ul>
-                        @else
-                            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ __('No loans or leasing contracts yet.') }}</p>
-                        @endif
-                    </section>
-                @endif
+                    <div>
+                        <h3 class="{{ $heading }}">{{ __('What counts on this dashboard?') }}</h3>
+                        <p class="text-sm {{ $muted }}">{{ __('Remove a tick to leave something out.') }}</p>
+                        <div class="mt-3">@include('finance.scope-fields', ['model' => 'scope', 'selected' => $scope, 'live' => true])</div>
+                    </div>
 
-                {{-- Insurances and fixed costs --}}
-                <section class="{{ $card }}">
-                    <div class="flex items-baseline justify-between gap-3"><h3 class="{{ $heading }}">{{ __('Fixed costs') }}</h3>@if ($may('contracts'))<a href="{{ route('contracts.index') }}" wire:navigate class="{{ $more }}">{{ __('Contracts') }}</a>@endif</div>
-                    <p class="mt-2 text-2xl font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($overview['fixed_costs']) }} <span class="text-sm font-normal text-gray-500 dark:text-gray-400">/ {{ __('month') }}</span></p>
-                    <dl class="mt-3 divide-y divide-gray-100 text-sm dark:divide-gray-700">
-                        <div class="flex justify-between gap-3 py-2"><dt class="text-gray-700 dark:text-gray-300">@if ($may('insurance'))<a href="{{ route('insurance.index') }}" wire:navigate class="hover:underline">🛡️ {{ __('Insurances') }} ({{ count($insurance['rows']) }})</a>@else🛡️ {{ __('Insurances') }}@endif</dt><dd class="tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($insurance['monthly']) }}</dd></div>
-                        <div class="flex justify-between gap-3 py-2"><dt class="text-gray-700 dark:text-gray-300">📄 {{ __('Other contracts') }}</dt><dd class="tabular-nums text-gray-900 dark:text-gray-100">{{ $euro(max(0, $overview['contracts']['monthly'] - $insurance['monthly'])) }}</dd></div>
-                        <div class="flex justify-between gap-3 py-2"><dt class="text-gray-700 dark:text-gray-300">💳 {{ __('Loans & leasing') }}</dt><dd class="tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($financing['monthly'] + $financing['leasing_monthly']) }}</dd></div>
-                    </dl>
+                    <div class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-gray-100 pt-4 text-sm dark:border-gray-700">
+                        <x-primary-button type="button" wire:click="done">{{ __('Finish customising') }}</x-primary-button>
+                        <button type="button" wire:click="duplicate" class="text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Duplicate') }}</button>
+                        <button type="button" wire:click="delete" wire:confirm="{{ __('Delete this dashboard? Your data stays.') }}" class="ms-auto text-red-600 hover:underline dark:text-red-400">{{ __('Delete') }}</button>
+                    </div>
                 </section>
+            @endif
 
-                {{-- Deadlines --}}
-                <section class="{{ $card }}">
-                    <h3 class="{{ $heading }}">{{ __('Next deadlines') }}</h3>
-                    <ul class="mt-2 divide-y divide-gray-100 text-sm dark:divide-gray-700">
-                        @forelse ($overview['dates'] as $date)
-                            <li><a href="{{ $date['url'] }}" wire:navigate class="flex justify-between gap-3 py-2 hover:underline"><span class="min-w-0 text-gray-800 dark:text-gray-200">{{ $date['icon'] }} {{ $date['title'] }}</span><span class="shrink-0 text-gray-500 dark:text-gray-400">{{ $date['date']->format('d.m.Y') }}</span></a></li>
-                        @empty
-                            <li class="py-2 text-gray-500 dark:text-gray-400">{{ __('Nothing due in the next six months.') }}</li>
-                        @endforelse
-                    </ul>
-                </section>
-
-                {{-- Goals and budgets --}}
-                @if ($overview['goals']->isNotEmpty())
-                    <section class="{{ $card }}">
-                        <h3 class="{{ $heading }}">{{ __('Savings goals') }}</h3>
-                        <ul class="mt-3 space-y-3 text-sm">
-                            @foreach ($overview['goals'] as $goal)
-                                <li><span class="flex justify-between gap-3"><span class="min-w-0 text-gray-800 dark:text-gray-200">{{ $goal->icon }} {{ $goal->name }}</span><span class="shrink-0 tabular-nums text-gray-600 dark:text-gray-300">{{ $euro($goal->savedSoFar()) }} / {{ $euro($goal->target_amount) }}</span></span><span class="mt-1 block h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700"><span class="block h-full rounded-full bg-indigo-500" style="width: {{ $goal->progress() }}%"></span></span></li>
-                            @endforeach
-                        </ul>
+            {{-- Cards --}}
+            <div class="grid gap-5 lg:grid-flow-dense lg:grid-cols-2" x-data="{ dragged: null }">
+                {{-- An odd number of half cards would leave a hole: the last one gets the full width. --}}
+                @php($halves = array_keys(array_filter($cards, fn (array $card) => $card['size'] === 'half')))
+                @php($stretched = count($halves) % 2 === 1 ? end($halves) : null)
+                @forelse ($cards as $index => $card)
+                    @php($full = $card['size'] === 'full' || $index === $stretched)
+                    <section wire:key="card-{{ $dashboard->id }}-{{ $card['key'] }}"
+                             @if ($editing) draggable="true" x-on:dragstart="dragged = '{{ $card['key'] }}'; $event.dataTransfer.effectAllowed = 'move'" x-on:dragover.prevent="$el.classList.add('ring-2', 'ring-indigo-500')" x-on:dragleave="$el.classList.remove('ring-2', 'ring-indigo-500')" x-on:drop.prevent="$el.classList.remove('ring-2', 'ring-indigo-500'); dragged && dragged !== '{{ $card['key'] }}' && $wire.moveCard(dragged, {{ $index }}); dragged = null" @endif
+                             @class([$box, 'min-w-0', 'lg:col-span-2' => $full, 'cursor-move' => $editing])>
+                        @include('finance.cards.'.$card['key'], $data[$card['key']] + ['wide' => $full])
                     </section>
-                @endif
-                @if ($overview['budgets'] !== [])
-                    <section class="{{ $card }}">
-                        <div class="flex items-baseline justify-between gap-3"><h3 class="{{ $heading }}">{{ __('Budgets this month') }}</h3><a href="{{ route('finance.index') }}" wire:navigate class="{{ $more }}">{{ __('Finances') }}</a></div>
-                        <ul class="mt-3 space-y-3 text-sm">
-                            @foreach ($overview['budgets'] as $budget)
-                                <li><span class="flex justify-between gap-3"><span class="min-w-0 text-gray-800 dark:text-gray-200">{{ $budget['icon'] }} {{ $budget['label'] }}</span><span class="shrink-0 tabular-nums text-gray-600 dark:text-gray-300">{{ $euro($budget['spent']) }} / {{ $euro($budget['available']) }}</span></span><span class="mt-1 block h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700"><span @class(['block h-full rounded-full', 'bg-rose-500' => $budget['percent'] >= 100, 'bg-amber-500' => $budget['percent'] >= 80 && $budget['percent'] < 100, 'bg-emerald-500' => $budget['percent'] < 80]) style="width: {{ min(100, $budget['percent']) }}%"></span></span></li>
-                            @endforeach
-                        </ul>
+                @empty
+                    <section class="{{ $box }} text-center lg:col-span-2">
+                        <p class="text-gray-800 dark:text-gray-200">{{ __('This dashboard has no cards yet.') }}</p>
+                        @unless ($editing)<x-primary-button type="button" wire:click="edit" class="mt-3">{{ __('Choose cards') }}</x-primary-button>@endunless
                     </section>
-                @endif
+                @endforelse
             </div>
         </div>
     </div>

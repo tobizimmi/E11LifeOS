@@ -38,6 +38,9 @@ class ExternalLink extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<PaperlessInstance, $this>
+     */
     public function paperlessInstance(): BelongsTo
     {
         return $this->belongsTo(PaperlessInstance::class);

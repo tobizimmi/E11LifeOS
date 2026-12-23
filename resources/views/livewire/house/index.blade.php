@@ -305,7 +305,7 @@ new #[Layout('layouts.app')] class extends Component
                 <section class="overflow-hidden rounded-2xl bg-white shadow-xs dark:bg-gray-800">
                     <ul class="divide-y divide-gray-100 dark:divide-gray-700">
                         @forelse ($tasks as $task)
-                            <li wire:key="home-task-{{ $task->id }}" class="flex items-center gap-3 px-5 py-3">
+                            <li wire:key="home-task-{{ $task->id }}" class="flex flex-wrap items-center gap-3 px-5 py-3">
                                 <button type="button" wire:click="done({{ $task->id }})" class="rounded-full p-1 text-gray-400 hover:text-emerald-600 pointer-coarse:min-h-11 pointer-coarse:min-w-11" title="{{ __('Mark as done') }}" aria-label="{{ __('Mark as done') }}"><x-icon name="check-circle" class="h-6 w-6" /></button>
                                 <div class="min-w-0 flex-1">
                                     <p class="font-medium text-gray-900 dark:text-gray-100">{{ $task->icon }} {{ $task->title }}</p>
@@ -313,6 +313,7 @@ new #[Layout('layouts.app')] class extends Component
                                 </div>
                                 <span @class(['shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums', 'bg-red-50 text-red-800 dark:bg-red-900/40 dark:text-red-200' => $task->isOverdue(), 'bg-amber-50 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' => $task->isDueSoon(), 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => ! $task->isOverdue() && ! $task->isDueSoon()])>{{ $task->next_due_on->format('d.m.Y') }}</span>
                                 <button type="button" wire:click="deleteTask({{ $task->id }})" wire:confirm="{{ __('Remove this job from the plan?') }}" class="text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                <x-documents type="home_task" :id="$task->id" />
                             </li>
                         @empty
                             <li class="px-5 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{{ __('No maintenance plan yet – pick the jobs that fit your home from the library.') }}</li>
@@ -432,6 +433,7 @@ new #[Layout('layouts.app')] class extends Component
                                 </ul>
                             </details>
                         @endif
+                        <x-documents type="meter" :id="$gauge->id" class="mt-3" />
                     </section>
                 @empty
                     <section class="rounded-2xl bg-white p-6 text-center text-sm text-gray-500 shadow-xs dark:bg-gray-800 dark:text-gray-400">{{ __('No meters yet – add electricity, gas or water with tariff and advance payment.') }}</section>

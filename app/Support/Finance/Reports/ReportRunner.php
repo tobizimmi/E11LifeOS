@@ -6,8 +6,10 @@ use App\Models\BankAccount;
 use App\Models\FinancialReport;
 use App\Models\FinancialReportRun;
 use App\Models\PaperlessInstance;
+use App\Models\Portfolio;
 use App\Models\User;
 use App\Support\Finance\FinanceCategories;
+use App\Support\Finance\FinanceScope;
 use App\Support\Paperless\PaperlessUploader;
 use App\Support\PdfTheme;
 use App\Support\WebPush;
@@ -36,17 +38,32 @@ class ReportRunner
     public function data(FinancialReport $report, User $user): array
     {
         [$from, $to] = $report->range();
-        $own = BankAccount::where('user_id', $user->id)->where('household_id', $report->household_id)->pluck('name', 'id');
-        $accountIds = array_values(array_intersect(array_map('intval', $report->account_ids ?? []), $own->keys()->all()));
+        $scope = $report->financeScope()->ownedBy($user);
 
         return [
             'title' => $report->name,
             'subtitle' => ReportPeriod::label($from, $to),
             'from' => $from,
             'to' => $to,
-            'accounts' => $accountIds !== [] ? $own->only($accountIds)->implode(', ') : null,
-            'sections' => $this->builder->build($user, $report->household_id, $report->sections, $from, $to, $accountIds, (bool) ($report->options['compare'] ?? false)),
+            'limits' => $this->limits($scope),
+            'sections' => $this->builder->build($user, $report->household_id, $report->sections, $from, $to, $scope, (bool) ($report->options['compare'] ?? false)),
         ];
+    }
+
+    /**
+     * What the report leaves out, in one line below the title (null: nothing).
+     */
+    private function limits(FinanceScope $scope): ?string
+    {
+        $labels = FinanceScope::groupLabels();
+        $parts = array_filter([
+            $scope->groups !== [] ? implode(', ', array_map(fn (string $group) => $labels[$group]['label'], $scope->groups)) : null,
+            $scope->accountIds !== [] ? BankAccount::whereIn('id', $scope->accountIds)->orderBy('name')->pluck('name')->implode(', ') : null,
+            $scope->portfolioIds !== [] ? Portfolio::whereIn('id', $scope->portfolioIds)->orderBy('name')->pluck('name')->implode(', ') : null,
+            $scope->excludedCategories !== [] ? __('without :categories', ['categories' => implode(', ', array_map(fn (string $key) => FinanceCategories::label($key), $scope->excludedCategories))]) : null,
+        ]);
+
+        return $parts !== [] ? implode(' · ', $parts) : null;
     }
 
     public function pdf(FinancialReport $report, User $user): string

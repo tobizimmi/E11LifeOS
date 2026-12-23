@@ -1,7 +1,6 @@
 <?php
 
 use App\Livewire\Concerns\InteractsWithHousehold;
-use App\Models\Attachment;
 use App\Models\Item;
 use App\Support\ContractOverview;
 use App\Support\Finance\AmountInput;
@@ -14,7 +13,6 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
-use Livewire\WithFileUploads;
 
 /**
  * Insurance folder: all policies with premium, cover, deadlines and documents, entered and changed here.
@@ -22,7 +20,7 @@ use Livewire\WithFileUploads;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold, WithFileUploads;
+    use InteractsWithHousehold;
 
     private const EMPTY = [
         'type' => 'liability', 'title' => '', 'provider' => '', 'policy_number' => '', 'premium' => '', 'interval' => '1', 'starts_on' => '', 'renewal_on' => '',
@@ -40,9 +38,6 @@ new #[Layout('layouts.app')] class extends Component
     public ?int $openId = null;
 
     public string $cancelTo = '';
-
-    /** @var array<int, mixed> */
-    public array $uploads = [];
 
     public function mount(): void
     {
@@ -141,7 +136,6 @@ new #[Layout('layouts.app')] class extends Component
         $row = $this->row($itemId);
         $this->openId = $this->openId === $itemId ? null : $itemId;
         $this->cancelTo = (string) ($row['renewal_on'] ?? '');
-        $this->uploads = [];
     }
 
     /**
@@ -157,18 +151,6 @@ new #[Layout('layouts.app')] class extends Component
     public function continueAgain(int $itemId): void
     {
         Insurances::cancelTo($this->findItem($itemId), null);
-    }
-
-    public function updatedUploads(): void
-    {
-        $this->validate(['uploads.*' => ['file', 'max:'.Attachment::MAX_KILOBYTES, 'mimes:'.implode(',', Attachment::EXTENSIONS)]], attributes: ['uploads.*' => __('File')]);
-        $item = $this->findItem((int) $this->openId);
-
-        foreach ($this->uploads as $upload) {
-            Attachment::storeUpload($upload, (int) $item->household_id, $item->id, $this->currentUser()->id);
-        }
-
-        $this->uploads = [];
     }
 
     public function link(string $key): void
@@ -208,7 +190,7 @@ new #[Layout('layouts.app')] class extends Component
     $input = 'mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200';
     $label = 'text-sm text-gray-700 dark:text-gray-300';
     $card = 'rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800';
-    $euro = fn (?float $value, int $decimals = 2) => $value === null ? '–' : number_format($value, $decimals, ',', '.').' €';
+    $euro = fn (?float $value, int $decimals = 2) => $value === null ? '–' : number_format($value, $decimals, ',', '.')."\u{00A0}€";
     $date = fn (?string $value) => $value ? \Illuminate\Support\Carbon::parse($value)->format('d.m.Y') : null;
 @endphp
 
@@ -324,7 +306,7 @@ new #[Layout('layouts.app')] class extends Component
                             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-xl dark:bg-gray-700" aria-hidden="true">{{ $row['icon'] }}</span>
                             <span class="min-w-0 flex-1">
                                 <span class="block font-medium text-gray-900 dark:text-gray-100">{{ $row['title'] }}</span>
-                                <span lang="de" class="block hyphens-auto text-sm text-gray-500 dark:text-gray-400">{{ collect([str_contains($row['title'], $row['type_label']) ? null : $row['type_label'], $row['provider'] && ! str_contains($row['title'], $row['provider']) ? $row['provider'] : null, $row['sum_insured'] !== null ? __('Cover :amount', ['amount' => $euro($row['sum_insured'], 0)]) : null, count($row['attachments']) ? '📎 '.count($row['attachments']) : null])->filter()->implode(' · ') }}</span>
+                                <span lang="de" class="block hyphens-auto text-sm text-gray-500 dark:text-gray-400">{{ collect([str_contains($row['title'], $row['type_label']) ? null : $row['type_label'], $row['provider'] && ! str_contains($row['title'], $row['provider']) ? $row['provider'] : null, $row['sum_insured'] !== null ? __('Cover :amount', ['amount' => $euro($row['sum_insured'], 0)]) : null, $row['documents'] > 0 ? '📎 '.$row['documents'] : null])->filter()->implode(' · ') }}</span>
                                 @if ($row['cancelled_to'])
                                     <span class="mt-1 inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-300">{{ __('cancelled to :date', ['date' => $date($row['cancelled_to'])]) }}</span>
                                 @elseif ($row['cancel_by'] && $row['days_left'] >= 0)
@@ -359,16 +341,14 @@ new #[Layout('layouts.app')] class extends Component
                                 </dl>
                                 @if ($row['notes'])<p class="whitespace-pre-line text-sm text-gray-700 dark:text-gray-300">{{ $row['notes'] }}</p>@endif
 
-                                <div>
-                                    <p class="text-sm font-medium text-gray-900 dark:text-gray-100">📎 {{ __('Documents') }}</p>
-                                    <ul class="mt-1 space-y-1 text-sm">
+                                <livewire:documents-panel type="item" :id="$row['item_id']" :wire:key="'documents-insurance-'.$row['item_id']" />
+                                @if (count($row['attachments']) > 0)
+                                    <ul class="space-y-1 text-sm">
                                         @foreach ($row['attachments'] as $attachment)
-                                            <li wire:key="insurance-file-{{ $attachment->id }}"><a href="{{ $attachment->url() }}" target="_blank" rel="noopener" class="break-words text-indigo-600 hover:underline dark:text-indigo-400">{{ $attachment->original_name }}</a></li>
+                                            <li wire:key="insurance-file-{{ $attachment->id }}"><a href="{{ $attachment->url() }}" target="_blank" rel="noopener" class="break-words text-indigo-600 hover:underline dark:text-indigo-400">📎 {{ $attachment->original_name }}</a> <span class="text-xs text-gray-500 dark:text-gray-400">{{ __('Copy in this app') }}</span></li>
                                         @endforeach
                                     </ul>
-                                    <label class="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 pointer-coarse:min-h-11"><input type="file" multiple wire:model="uploads" class="sr-only"><span wire:loading.remove wire:target="uploads">+ {{ __('Add policy or letter') }}</span><span wire:loading wire:target="uploads">{{ __('Uploading …') }}</span></label>
-                                    <x-input-error :messages="$errors->get('uploads.*')" />
-                                </div>
+                                @endif
 
                                 <div class="flex flex-wrap items-center gap-2">
                                     <x-secondary-button type="button" wire:click="edit({{ $row['item_id'] }})">✏️ {{ __('Edit') }}</x-secondary-button>

@@ -52,6 +52,7 @@
                     <button type="button" wire:click="deleteAccount({{ $account->id }})"
                         wire:confirm="{{ __('Delete this account and all its bookings? This cannot be undone.') }}"
                         class="rounded-lg px-2 py-1 text-xs text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-gray-700" aria-label="{{ __('Delete') }}">🗑</button>
+                    <x-documents type="bank_account" :id="$account->id" />
                 </li>
             @empty
                 <li class="py-3 text-sm text-gray-500 dark:text-gray-400">{{ __('No accounts yet – import a statement or connect a bank.') }}</li>

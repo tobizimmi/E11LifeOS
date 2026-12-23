@@ -38,7 +38,7 @@ class BusinessBooksController extends ApiController
         $entries = $this->entries()
             ->whereYear('booked_on', $year)
             ->when(in_array($kind, [BookkeepingEntry::EXPENSE, BookkeepingEntry::INCOME], true), fn ($query) => $query->where('kind', $kind))
-            ->when($kind === 'missing', fn ($query) => $query->where('kind', BookkeepingEntry::EXPENSE)->whereNull('receipt_path'))
+            ->when($kind === 'missing', fn ($query) => $query->where('kind', BookkeepingEntry::EXPENSE)->withoutReceipt())
             ->when($term !== '', fn ($query) => $query->where(fn ($query) => $query->whereRaw('LOWER(description) LIKE ?', ['%'.$term.'%'])->orWhereRaw('LOWER(counterparty) LIKE ?', ['%'.$term.'%'])))
             ->orderByDesc('booked_on')->orderByDesc('id')->limit(500)->get();
 

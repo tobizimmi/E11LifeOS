@@ -4,14 +4,11 @@ namespace App\Support\Finance\Reports;
 
 use App\Models\BankAccount;
 use App\Models\Financing;
-use App\Models\NetWorthSnapshot;
-use App\Models\Portfolio;
 use App\Models\PortfolioPosition;
 use App\Models\PortfolioTransaction;
 use App\Models\SavingsGoal;
 use App\Models\Transaction;
 use App\Models\User;
-use App\Support\Addons;
 use App\Support\ContractOverview;
 use App\Support\Finance\Budgets;
 use App\Support\Finance\CashflowStatement;
@@ -19,12 +16,14 @@ use App\Support\Finance\FinanceCategories;
 use App\Support\Finance\FinanceOverview;
 use App\Support\Finance\FinancePeriod;
 use App\Support\Finance\FinanceReport;
+use App\Support\Finance\FinanceScope;
 use App\Support\Finance\FinancingOverview;
 use App\Support\Finance\Insurances;
 use App\Support\Finance\NetWorth;
 use App\Support\Finance\RetirementPlan;
 use App\Support\Finance\TaxCategories;
 use App\Support\Finance\TaxYear;
+use App\Support\Finance\WealthHistory;
 use App\Support\Portfolio\Analytics;
 use App\Support\Portfolio\Valuation;
 use App\Support\RealEstate\RealEstateLink;
@@ -53,8 +52,7 @@ class ReportBuilder
 
     private Carbon $to;
 
-    /** @var list<int> */
-    private array $accountIds = [];
+    private FinanceScope $scope;
 
     private bool $compare = false;
 
@@ -65,16 +63,16 @@ class ReportBuilder
 
     /**
      * @param  list<string>  $sections
-     * @param  list<int>  $accountIds  bank accounts to look at (none: all)
+     * @param  ?FinanceScope  $scope  accounts, portfolios, kinds of wealth and categories to look at (null: all)
      * @return list<array{key: string, title: string, blocks: list<array<string, mixed>>}>
      */
-    public function build(User $user, int $householdId, array $sections, Carbon $from, Carbon $to, array $accountIds = [], bool $compare = false): array
+    public function build(User $user, int $householdId, array $sections, Carbon $from, Carbon $to, ?FinanceScope $scope = null, bool $compare = false): array
     {
         $this->user = $user;
         $this->householdId = $householdId;
         $this->from = $from;
         $this->to = $to;
-        $this->accountIds = $accountIds;
+        $this->scope = $scope ?? new FinanceScope;
         $this->compare = $compare;
         $this->memo = [];
         $catalogue = ReportSections::all();
@@ -278,7 +276,7 @@ class ReportBuilder
 
     private function netWorth(): array
     {
-        $netWorth = $this->memo('net_worth', fn () => NetWorth::for($this->user));
+        $netWorth = $this->memo('net_worth', fn () => $this->scope->netWorth(NetWorth::for($this->user)));
         $rows = [];
 
         foreach ($netWorth['groups'] as $group) {
@@ -303,32 +301,34 @@ class ReportBuilder
 
     private function netWorthHistory(): array
     {
-        $all = NetWorthSnapshot::where('user_id', $this->user->id)->where('taken_on', '<=', $this->to->toDateString().' 23:59:59')->orderBy('taken_on')->get();
-        $start = $all->last(fn (NetWorthSnapshot $snapshot) => $snapshot->taken_on->lte($this->from)) ?? $all->first();
-        $end = $all->last();
+        $all = WealthHistory::for($this->user, $this->scope, until: $this->to);
+        $before = array_filter($all, fn (array $point) => $point['date']->lte($this->from));
+        $start = $before !== [] ? end($before) : ($all[0] ?? null);
+        $last = $all !== [] ? $all[count($all) - 1] : null;
 
-        if (! $start || ! $end || $start->is($end)) {
+        if (! $start || ! $last || $start['date']->isSameDay($last['date'])) {
             return [self::note(__('There are not enough stored values in this period yet. A value is stored every evening.'))];
         }
 
-        $shown = $all->filter(fn (NetWorthSnapshot $snapshot) => $snapshot->taken_on->gte($start->taken_on))->values();
+        $since = fn (Carbon $day): array => array_values(array_filter($all, fn (array $point) => $point['date']->gte($day)));
+        $shown = $since($start['date']);
         // A single month is too short for a curve that says something: show the months before as well.
-        $shown = $shown->count() < 20 ? $all->filter(fn (NetWorthSnapshot $snapshot) => $snapshot->taken_on->gte($this->to->copy()->subMonths(6)))->values() : $shown;
-        $change = $end->netWorth() - $start->netWorth();
+        $shown = count($shown) < 20 ? $since($this->to->copy()->subMonths(6)) : $shown;
+        $change = $last['value'] - $start['value'];
 
         return [
             self::kpis([
-                [__('At the start'), self::euro($start->netWorth()), $start->taken_on->format('d.m.Y')],
-                [__('At the end'), self::euro($end->netWorth()), $end->taken_on->format('d.m.Y')],
-                [__('Change in value'), self::signed($change), $start->netWorth() != 0 ? self::percent($change / abs($start->netWorth()) * 100) : null],
+                [__('At the start'), self::euro($start['value']), $start['date']->format('d.m.Y')],
+                [__('At the end'), self::euro($last['value']), $last['date']->format('d.m.Y')],
+                [__('Change in value'), self::signed($change), $start['value'] != 0 ? self::percent($change / abs($start['value']) * 100) : null],
             ]),
-            self::line($shown->map(fn (NetWorthSnapshot $snapshot) => ['label' => $snapshot->taken_on->format('d.m.Y'), 'value' => $snapshot->netWorth()])->all()),
+            self::line(array_map(fn (array $point) => ['label' => $point['date']->format('d.m.Y'), 'value' => $point['value']], $shown)),
         ];
     }
 
     private function accounts(): array
     {
-        $accounts = BankAccount::where('user_id', $this->user->id)->where('household_id', $this->householdId)->when($this->accountIds !== [], fn ($query) => $query->whereIn('id', $this->accountIds))->orderBy('name')->get();
+        $accounts = BankAccount::where('user_id', $this->user->id)->where('household_id', $this->householdId)->when($this->scope->accountIds !== [], fn ($query) => $query->whereIn('id', $this->scope->accountIds))->orderBy('name')->get();
 
         if ($accounts->isEmpty()) {
             return [self::note(__('No bank accounts yet.'))];
@@ -388,7 +388,7 @@ class ReportBuilder
 
     private function checks(): array
     {
-        $checks = $this->overview->checks(CashflowStatement::for($this->user), FinancingOverview::for($this->user), Insurances::for($this->user), $this->overview->portfolio($this->user));
+        $checks = $this->overview->checks(CashflowStatement::for($this->user), FinancingOverview::for($this->user), Insurances::for($this->user), $this->overview->portfolio($this->user, $this->scope));
         $words = ['good' => __('good'), 'fair' => __('could be better'), 'bad' => __('act')];
 
         return [self::table([__('Check'), __('Value'), __('Rating'), __('What it means')], array_map(fn (array $check) => [$check['label'], $check['value'], $words[$check['status']], $check['text']], $checks))];
@@ -600,8 +600,7 @@ class ReportBuilder
      */
     private function transactionsBetween(Carbon $from, Carbon $to): Collection
     {
-        return FinancePeriod::queryFor($this->user, $this->householdId, $from, $to)
-            ->when($this->accountIds !== [], fn ($query) => $query->whereIn('bank_account_id', $this->accountIds))
+        return $this->scope->bookings(FinancePeriod::queryFor($this->user, $this->householdId, $from, $to))
             ->with('account')->get()->toBase();
     }
 
@@ -630,7 +629,7 @@ class ReportBuilder
      */
     private function portfolioIds(): array
     {
-        return $this->user->canUseAddon(Addons::PORTFOLIO) ? Portfolio::where('user_id', $this->user->id)->pluck('id')->all() : [];
+        return $this->scope->portfolios($this->user);
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Finance\FinanceScope;
 use App\Support\Finance\Reports\ReportPeriod;
 use Database\Factories\FinancialReportFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,7 +20,7 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $custom_to
  * @property list<string> $sections
  * @property ?list<int> $account_ids
- * @property ?array{compare?: bool} $options
+ * @property ?array{compare?: bool, scope?: array<string, mixed>} $options
  * @property ?Carbon $first_run_on
  * @property ?Carbon $next_run_at
  * @property ?Carbon $last_run_at
@@ -108,6 +109,14 @@ class FinancialReport extends Model
     public function runs(): HasMany
     {
         return $this->hasMany(FinancialReportRun::class)->orderByDesc('id');
+    }
+
+    /**
+     * What the report counts; reports made before there was a scope only know their accounts.
+     */
+    public function financeScope(): FinanceScope
+    {
+        return FinanceScope::fromArray(($this->options['scope'] ?? []) + ['account_ids' => $this->account_ids ?? []]);
     }
 
     /**

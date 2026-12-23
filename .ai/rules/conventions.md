@@ -53,6 +53,12 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
 - Kleine Erfolge feiern: `$this->dispatch('celebrate')` → `app.js` (`window.Livewire.on('celebrate')`) löst `window.E11Celebrate()` aus (Konfetti + `E11Haptic`), respektiert `prefers-reduced-motion`. Nur für echte Mini-Erfolge (Aufgabe erledigt, erfasst), nicht inflationär.
 - Globale Erfassung: Events `open-create` / `open-search` öffnen die `search-palette` (⌘K/Strg+K; Handy: untere Leiste „+"; Desktop: schwebender „+"-Button im Layout).
 
+## Dokumente (Paperless zuerst)
+- Neue Dokument-Uploads **nie direkt ablegen**, sondern `PaperlessDocuments::attach()` (Datei wartet lokal, bis Paperless sie
+  verarbeitet hat; `paperless:flush-uploads` sendet nach). Ohne Verbindung bleibt die Datei in der App. Bilder in Texten bleiben `Attachment`.
+- Neuer Bereich: Typ in `ExternalLinks::TYPES` + `resolve()`, Trait `HasDocumentLinks` am Model, im Blade
+  `<x-documents type="…" :id="…" />` (eingeklappt, lazy) oder `<livewire:documents-panel …>`.
+
 ## Übersetzungen `lang/de.json`
 - **Insertion-Order, NICHT sortiert.** Neue Keys **anhängen** (nie das File neu sortieren/serialisieren – riesiger
   Diff). Sicher per kleinem Python-Skript mit `OrderedDict` und `json.dump(..., ensure_ascii=False, indent=4)` +

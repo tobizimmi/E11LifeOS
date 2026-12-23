@@ -15,6 +15,9 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 - **Persönliche Packlisten** anderer Mitreisender waren in der App sichtbar. Sie bleiben jetzt privat, wie im Web.
 - „Alles auspacken" setzt auch Mengen und die eigene Liste zurück.
 
+### Sicherheit
+- Drei Fremdpakete (`league/commonmark`, `spomky-labs/pki-framework`, `es-toolkit`) auf Versionen mit geschlossenen Sicherheitslücken angehoben.
+
 ## [1.214.0] – 2026-12-20
 
 ### Behoben (Lesefenster: die ganze Seite scrollt, kein innerer Scroll)

@@ -150,7 +150,7 @@ class TaskDetailsController extends ApiController
         $own = [];
 
         foreach (ChecklistTemplate::query()->visibleTo($this->user(), $householdId)->orderBy('name')->get() as $template) {
-            $own['own-'.$template->id] = ['name' => $template->name, 'icon' => $template->icon ?: '📋', 'anchor' => __('Due'), 'default_offset' => 0, 'tasks' => $template->tasks, 'own' => true];
+            $own['own-'.$template->id] = ['name' => $template->name, 'icon' => $template->icon ?: '📋', 'anchor' => __('Due'), 'default_offset' => 0, 'tasks' => $template->taskPlan(), 'own' => true];
         }
 
         return array_map(fn (array $template) => $template + ['own' => false], ChecklistTemplates::builtIn()) + $own;
@@ -170,6 +170,9 @@ class TaskDetailsController extends ApiController
         $data = $request->validate([
             'notes' => ['sometimes', 'nullable', 'string', 'max:100000'],
             'time' => ['sometimes', 'nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'estimate' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:10080'],
+            'start_time' => ['sometimes', 'nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'end_time' => ['sometimes', 'nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'repeat' => ['sometimes', 'nullable', 'string', 'max:20'],
             'assignee' => ['sometimes', 'nullable', 'integer'],
             'category' => ['sometimes', 'nullable', 'string', 'max:40'],
@@ -191,6 +194,8 @@ class TaskDetailsController extends ApiController
                 $item->setPropertyValue($due, now()->format('H:i') < $data['time'] ? today()->toDateString() : today()->addDay()->toDateString());
             }
         }
+
+        $this->plan($item, $data, $collection->systemProperty('due'));
 
         foreach (['repeat' => 'repeat', 'category' => 'category'] as $field => $key) {
             $property = $collection->systemProperty($key);
@@ -215,6 +220,41 @@ class TaskDetailsController extends ApiController
         }
 
         return $this->ok($this->detail($item->refresh()));
+    }
+
+    /**
+     * A task is either roughly estimated or exactly planned: one clears the other. An exact time
+     * needs a date, which is today unless one is set.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function plan(Item $item, array $data, ?CollectionProperty $due): void
+    {
+        if (array_key_exists('estimate', $data)) {
+            $item->estimate_minutes = $data['estimate'] ?: null;
+
+            if ($item->estimate_minutes !== null) {
+                $item->start_time = null;
+                $item->end_time = null;
+            }
+        }
+
+        if (! array_key_exists('start_time', $data)) {
+            return;
+        }
+
+        $start = $data['start_time'];
+        $end = $data['end_time'] ?? null;
+        $item->start_time = $start;
+        $item->end_time = $start !== null && $end !== null && $end > $start ? $end : null;
+
+        if ($start !== null) {
+            $item->estimate_minutes = null;
+
+            if ($due !== null && ! $item->dueDate()) {
+                $item->setPropertyValue($due, today()->toDateString());
+            }
+        }
     }
 
     public function addSubtask(Request $request, int $task): JsonResponse
@@ -335,6 +375,10 @@ class TaskDetailsController extends ApiController
             'done' => (bool) $task->done,
             'due' => $task->dueDate(),
             'time' => $task->due_time,
+            'estimate' => $task->estimate_minutes,
+            'start_time' => $task->start_time,
+            'end_time' => $task->end_time,
+            'needs_info' => $task->needsSchedulingInfo(),
             'priority' => $value('priority') !== null ? (string) $value('priority') : null,
             'repeat' => $value('repeat') !== null ? (string) $value('repeat') : null,
             'category' => $value('category') !== null ? (string) $value('category') : null,

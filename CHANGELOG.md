@@ -27,6 +27,21 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 ### Behoben (Nettovermögen)
 - Nettovermögen, Cashflow-Analyse und Depotwerte in den Finanzen rechneten mit dem **ältesten** statt dem neuesten gespeicherten Portfolio-Wert.
 
+## [1.215.0] – 2026-12-23
+
+### Neu (iPhone-App: Schnittstellen für alle neuen Bereiche)
+- Die App kann jetzt auf **Fokus-Übersicht, Leitsätze, Lern-Impulse (mit Serie, Notizen und Erinnerung), Reflexion, Mandala-Zielpläne, Tagesfrage im Journal** und **eigene Checklisten-Vorlagen** zugreifen.
+- **Mehrere Dashboards** lassen sich auch in der App wählen, anlegen, umbenennen und löschen. Karten, die du in der App änderst, gelten wieder auch im Web.
+- **Aufgaben** liefern Dauer und genaue Uhrzeit, **Packlisten** Mengen und eigene Vorlagen, die **Heute-Ansicht** nächste Ziel-Schritte und knappe Budgets.
+- **Mail in der App:** Text, Link und Anhänge beim Übernehmen wählbar, Anhänge in die Dateien speichern, Newsletter abbestellen.
+
+### Behoben (Packliste in der App)
+- **Persönliche Packlisten** anderer Mitreisender waren in der App sichtbar. Sie bleiben jetzt privat, wie im Web.
+- „Alles auspacken" setzt auch Mengen und die eigene Liste zurück.
+
+### Sicherheit
+- Drei Fremdpakete (`league/commonmark`, `spomky-labs/pki-framework`, `es-toolkit`) auf Versionen mit geschlossenen Sicherheitslücken angehoben.
+
 ## [1.214.0] – 2026-12-20
 
 ### Behoben (Lesefenster: die ganze Seite scrollt, kein innerer Scroll)

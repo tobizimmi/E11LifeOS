@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class JournalController extends ApiController
 {
-    private const TEXT_FIELDS = ['grateful', 'great_day', 'highlights', 'better', 'notes'];
+    private const TEXT_FIELDS = ['grateful', 'great_day', 'highlights', 'better', 'notes', 'reflection'];
 
     private const MAX_RANGE_DAYS = 370;
 
@@ -36,6 +36,8 @@ class JournalController extends ApiController
             'moods' => collect(Journal::moods())->map(fn (array $mood, int $value) => ['value' => $value] + $mood)->values()->all(),
             'activities' => Journal::activities($user),
             'questions' => collect(Journal::questions())->map(fn (array $question, string $key) => ['key' => $key] + $question)->values()->all(),
+            // One question per day: day of the year (starting at 1) modulo the number of questions.
+            'reflection_questions' => Journal::reflectionQuestions(),
             'entries' => JournalEntry::where('user_id', $user->id)
                 ->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<=', $to->toDateString())
                 ->orderByDesc('date')->get()
@@ -66,6 +68,7 @@ class JournalController extends ApiController
             'highlights' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'better' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'reflection' => ['sometimes', 'nullable', 'string', 'max:5000'],
         ]);
 
         $entry = $this->entryFor($date);
@@ -164,6 +167,7 @@ class JournalController extends ApiController
             'highlights' => $entry->highlights,
             'better' => $entry->better,
             'notes' => $entry->notes,
+            'reflection' => $entry->reflection,
             'photo_count' => count($entry->photos ?? []),
         ];
     }

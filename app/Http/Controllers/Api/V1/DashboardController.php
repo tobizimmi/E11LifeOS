@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Models\Dashboard;
 use App\Models\Habit;
 use App\Models\Item;
 use App\Models\MealPlan;
 use App\Models\ShoppingListEntry;
 use App\Models\SmartHomeEntity;
 use App\Models\User;
+use App\Support\Birkenbihl;
+use App\Support\Dashboards;
 use App\Support\DashboardWidgets;
 use App\Support\Finance\CashflowStatement;
 use App\Support\Finance\TaxYear;
@@ -21,6 +24,7 @@ use App\Support\Weather;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 
 /**
  * The web dashboard's cards for the app. Every card has the same shape (a headline value and
@@ -28,11 +32,18 @@ use Illuminate\Support\Carbon;
  */
 class DashboardController extends ApiController
 {
-    public function index(): JsonResponse
+    private const MAX_DASHBOARDS = 20;
+
+    /**
+     * The cards of one dashboard (?dashboard=ID; by default the one for the phone, else the first)
+     * and the list of all dashboards of the member.
+     */
+    public function index(Request $request): JsonResponse
     {
         $user = $this->user();
         $householdId = ($user->currentHousehold() ?? abort(404, __('You are not a member of a household yet.')))->id;
-        $chosen = DashboardWidgets::forUser($user);
+        $dashboard = $this->selected($request);
+        $chosen = $dashboard->widgetKeys();
         $all = DashboardWidgets::all();
         $available = array_values(array_filter(array_keys($all), fn (string $key) => $key !== 'smart_home_board' && DashboardWidgets::allowedFor($user, $key)));
 
@@ -54,11 +65,81 @@ class DashboardController extends ApiController
             }
         }
 
-        return $this->ok(['widgets' => $widgets, 'cards' => $cards]);
+        return $this->ok([
+            'dashboard' => $dashboard->id,
+            'dashboards' => Dashboards::forUser($user)->map(fn (Dashboard $entry) => $this->dashboardData($entry))->values()->all(),
+            'widgets' => $widgets,
+            'cards' => $cards,
+        ]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $data = $request->validate(['name' => ['nullable', 'string', 'max:60'], 'device' => ['sometimes', Rule::in(Dashboard::DEVICES)]]);
+        $dashboards = Dashboards::forUser($this->user());
+        abort_if($dashboards->count() >= self::MAX_DASHBOARDS, 422, __('Too many entries.'));
+
+        $dashboard = Dashboard::create([
+            'user_id' => $this->user()->id,
+            'name' => trim((string) ($data['name'] ?? '')) ?: __('New dashboard'),
+            'icon' => '✨',
+            'device' => $data['device'] ?? 'any',
+            'widgets' => DashboardWidgets::DEFAULT,
+            'position' => (int) $dashboards->max('position') + 1,
+        ]);
+
+        return $this->ok($this->dashboardData($dashboard), 201);
     }
 
     /**
-     * Which cards are shown, in this order.
+     * Changes the name or the device of a dashboard; "reset" brings back the standard cards.
+     */
+    public function configure(Request $request, int $dashboard): JsonResponse
+    {
+        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:60'], 'device' => ['sometimes', Rule::in(Dashboard::DEVICES)], 'reset' => ['sometimes', 'boolean']]);
+        $model = $this->find($dashboard);
+        $model->update(array_intersect_key($data, ['name' => true, 'device' => true]) + (($data['reset'] ?? false) ? ['widgets' => DashboardWidgets::DEFAULT] : []));
+
+        return $this->ok($this->dashboardData($model));
+    }
+
+    public function destroy(int $dashboard): JsonResponse
+    {
+        $model = $this->find($dashboard);
+        abort_if(Dashboards::forUser($this->user())->count() <= 1, 422, __('The last dashboard cannot be deleted.'));
+        $model->delete();
+
+        return $this->ok(['id' => $dashboard]);
+    }
+
+    private function find(int $id): Dashboard
+    {
+        return Dashboards::forUser($this->user())->firstWhere('id', $id) ?? abort(404);
+    }
+
+    private function selected(Request $request): Dashboard
+    {
+        $id = $request->validate(['dashboard' => ['sometimes', 'nullable', 'integer']])['dashboard'] ?? null;
+
+        if ($id !== null) {
+            return $this->find((int) $id);
+        }
+
+        $dashboards = Dashboards::forUser($this->user());
+
+        return $dashboards->firstWhere('device', 'mobile') ?? $dashboards->firstOrFail();
+    }
+
+    /**
+     * @return array{id: int, name: string, icon: ?string, device: string}
+     */
+    private function dashboardData(Dashboard $dashboard): array
+    {
+        return ['id' => $dashboard->id, 'name' => $dashboard->name, 'icon' => $dashboard->icon, 'device' => $dashboard->device];
+    }
+
+    /**
+     * Which cards the dashboard (see index) shows, in this order.
      */
     public function update(Request $request): JsonResponse
     {
@@ -66,10 +147,11 @@ class DashboardController extends ApiController
             'widgets' => ['present', 'array', 'max:40'],
             'widgets.*' => ['string', 'in:'.implode(',', array_keys(DashboardWidgets::all()))],
         ]);
+        $dashboard = $this->selected($request);
         $user = $this->user();
-        // Cards the app does not offer keep their setting.
-        $kept = array_values(array_intersect(DashboardWidgets::forUser($user), ['smart_home_board']));
-        $user->forceFill(['dashboard_widgets' => array_values(array_unique(array_merge($data['widgets'], $kept)))])->save();
+        // Cards the app does not show (the smart home board, locked areas) keep their setting.
+        $kept = array_values(array_filter($dashboard->widgetKeys(), fn (string $key) => $key === 'smart_home_board' || ! DashboardWidgets::allowedFor($user, $key)));
+        $dashboard->update(['widgets' => array_values(array_unique(array_merge($data['widgets'], $kept)))]);
 
         return $this->ok();
     }
@@ -91,6 +173,7 @@ class DashboardController extends ApiController
             )),
             'tasks' => null,
             'habits' => $this->habits($user),
+            'impulse' => $this->impulse(),
             'shopping' => $this->shopping($householdId),
             'meals' => $this->build(link: '/meal-plan', empty: __('Nothing planned for today.'), rows: array_values(
                 MealPlan::withVisibleRecipes(MealPlan::query()->visibleTo($user, $householdId)->whereDate('date', today())->with('recipe')->get(), $user, $householdId)
@@ -113,6 +196,16 @@ class DashboardController extends ApiController
             )),
             default => null,
         };
+    }
+
+    /**
+     * @return array{value: ?string, subtitle: ?string, tone: ?string, rows: list<array{title: string, detail: ?string, tone: ?string}>, link: ?string, empty: ?string}
+     */
+    private function impulse(): array
+    {
+        $impulse = Birkenbihl::impulseFor(now());
+
+        return $this->build(subtitle: $impulse['tip'], rows: [$this->row($impulse['icon'].' '.$impulse['title'])], link: '/impulses');
     }
 
     /**

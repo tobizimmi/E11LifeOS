@@ -8890,5 +8890,6 @@
     "Too large to forward: :files": "Zu groß zum Weiterleiten: :files",
     "Forward to": "Weiterleiten an",
     "Please enter an address that is not one of your own mailboxes.": "Bitte gib eine Adresse an, die keines deiner eigenen Postfächer ist.",
-    "Every matching new mail then goes to this address by itself, with attachments. Mails that look like codes, passwords or security warnings stay here, and at most :count mails a day are sent.": "Jede passende neue Mail geht dann von selbst mit Anhängen an diese Adresse. Mails, die nach Codes, Passwörtern oder Sicherheitswarnungen aussehen, bleiben hier, und höchstens :count Mails am Tag."
+    "Every matching new mail then goes to this address by itself, with attachments. Mails that look like codes, passwords or security warnings stay here, and at most :count mails a day are sent.": "Jede passende neue Mail geht dann von selbst mit Anhängen an diese Adresse. Mails, die nach Codes, Passwörtern oder Sicherheitswarnungen aussehen, bleiben hier, und höchstens :count Mails am Tag.",
+    "Ingredients to the shopping list": "Zutaten auf die Einkaufsliste"
 }

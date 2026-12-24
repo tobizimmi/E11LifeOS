@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.229.1] – 2026-12-25
+
+### Verbessert
+- **Wochenplan am Handy**: Die Pfeile zum Blättern sitzen links und rechts außen, die Woche steht genau in der Mitte. Die Knöpfe darunter sind gleich breit und brauchen eine Zeile weniger.
+
 ## [1.229.0] – 2026-12-24
 
 ### Neu (Mail)

@@ -14,6 +14,7 @@ use App\Support\Mail\MailHtml;
 use App\Support\Mail\MailSender;
 use App\Support\Mail\MailSwipeActions;
 use App\Support\Mail\MailSync;
+use App\Support\Mail\MailThreads;
 use App\Support\Mail\MimeMessage;
 use App\Support\Paperless\PaperlessUploader;
 use App\Support\QuickCapture;
@@ -41,9 +42,6 @@ class MailController extends ApiController
 
     private const TRASH_FOLDER = 'Trash';
 
-    /** What a list row needs; the (large, encrypted) mail bodies stay in the database. */
-    private const LIST_COLUMNS = ['id', 'mail_account_id', 'folder', 'uid', 'thread_key', 'from_address', 'from_name', 'subject', 'date', 'is_read', 'is_flagged', 'has_attachments', 'processed_as'];
-
     /** Conversations that get a text preview when the app does not ask for a certain number. */
     private const PREVIEWS = 60;
 
@@ -51,11 +49,14 @@ class MailController extends ApiController
     public function accounts(): JsonResponse
     {
         $accounts = $this->accountQuery()->orderBy('label')->get();
-        $unread = MailMessage::query()->whereIn('mail_account_id', $accounts->pluck('id'))->where('folder', 'INBOX')->where('is_read', false)
-            ->selectRaw('mail_account_id, count(*) as total')->groupBy('mail_account_id')->pluck('total', 'mail_account_id');
+        $folders = MailThreads::folders(array_values($accounts->modelKeys()));
 
         return $this->ok([
-            'accounts' => $accounts->map(fn (MailAccount $account): array => $this->accountData($account) + ['unread' => (int) ($unread[$account->id] ?? 0)])->values()->all(),
+            'accounts' => $accounts->map(fn (MailAccount $account): array => $this->accountData($account) + [
+                'unread' => collect($folders[$account->id])->firstWhere('name', 'INBOX')['unread'] ?? 0,
+                'folders' => $folders[$account->id],
+            ])->values()->all(),
+            'colors' => MailAccount::COLORS,
             'swipe' => $this->swipeData(),
             'paperless' => PaperlessInstance::defaultFor($this->user()) !== null,
         ]);
@@ -136,43 +137,36 @@ class MailController extends ApiController
     public function messages(Request $request, int $account): JsonResponse
     {
         $model = $this->account($account);
+        $folders = array_column(MailThreads::folders([$model->id])[$model->id], 'name');
+
+        return $this->threadList($request, [$model->id], (string) $request->query('folder', 'INBOX'), $folders);
+    }
+
+    /**
+     * The shared inbox: the inboxes of all accounts in one list; a search spans every folder of all accounts.
+     */
+    public function allMessages(Request $request): JsonResponse
+    {
+        return $this->threadList($request, array_values($this->accountQuery()->pluck('id')->all()), 'INBOX', ['INBOX']);
+    }
+
+    /**
+     * @param  list<int>  $accountIds
+     * @param  list<string>  $folders
+     */
+    private function threadList(Request $request, array $accountIds, string $folder, array $folders): JsonResponse
+    {
         $request->validate(['limit' => ['sometimes', 'integer', 'between:1,500']]);
         $limit = $request->has('limit') ? $request->integer('limit') : null;
-        $folder = (string) $request->query('folder', 'INBOX');
-        $search = trim(mb_strtolower((string) $request->query('q', '')));
-
-        $present = MailMessage::query()->where('mail_account_id', $model->id)->distinct()->pluck('folder')->all();
-        $order = MailSync::FOLDERS;
-        usort($present, fn (string $a, string $b): int => (array_search($a, $order, true) === false ? 99 : array_search($a, $order, true)) <=> (array_search($b, $order, true) === false ? 99 : array_search($b, $order, true)));
-
-        $query = MailMessage::query()->where('mail_account_id', $model->id);
-
-        if ($search === '') {
-            $query->where('folder', $folder);
-        }
-
-        $messages = $query->select(self::LIST_COLUMNS)->orderByDesc('date')->orderByDesc('uid')->limit(500)->get();
-
-        if ($search !== '') {
-            // Subject and sender are encrypted at rest, so filtering happens after decryption.
-            $messages = $messages->filter(fn (MailMessage $message): bool => str_contains(mb_strtolower((string) $message->subject.' '.$message->from_address.' '.$message->from_name), $search));
-        }
-
-        $threads = $messages
-            ->groupBy(fn (MailMessage $message): string => $message->thread_key ?: 'id:'.$message->id)
-            ->map(fn ($group): array => ['message' => $group->firstOrFail(), 'count' => $group->count(), 'unread' => $group->where('is_read', false)->count()])
-            ->sortByDesc(fn (array $row): int => $row['message']->date?->getTimestamp() ?? 0)
-            ->values();
-        $more = $limit !== null && $threads->count() > $limit;
-        $threads = $limit !== null ? $threads->take($limit) : $threads;
-        $previews = MailMessage::query()->whereKey($threads->take($limit ?? self::PREVIEWS)->map(fn (array $row): int => $row['message']->id)->all())
-            ->get(['id', 'body_text'])->mapWithKeys(fn (MailMessage $message): array => [$message->id => mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) $message->body_text)), 0, 120)]);
+        ['rows' => $threads, 'more' => $more] = MailThreads::list($accountIds, $folder, (string) $request->query('q', ''), $limit);
+        $previews = MailThreads::previews($threads->take($limit ?? self::PREVIEWS)->map(fn (array $row): int => $row['message']->id)->values()->all());
 
         return $this->ok([
             'more' => $more,
-            'folders' => $present !== [] ? $present : ['INBOX'],
+            'folders' => $folders,
             'threads' => $threads->map(fn (array $row): array => [
                 'id' => $row['message']->id,
+                'account_id' => $row['message']->mail_account_id,
                 'folder' => $row['message']->folder,
                 'from' => $row['message']->fromLabel(),
                 'subject' => $row['message']->subject ?: null,
@@ -183,7 +177,7 @@ class MailController extends ApiController
                 'has_attachments' => (bool) $row['message']->has_attachments,
                 'processed_as' => $row['message']->processed_as,
                 'count' => $row['count'],
-            ])->all(),
+            ])->values()->all(),
         ]);
     }
 
@@ -201,12 +195,13 @@ class MailController extends ApiController
 
         $html = $model->body_html ? MailHtml::render((string) $model->body_html, $request->boolean('images')) : null;
         $siblings = $model->thread_key
-            ? MailMessage::query()->where('mail_account_id', $model->mail_account_id)->where('thread_key', $model->thread_key)->where('id', '!=', $model->id)->orderBy('date')->get(self::LIST_COLUMNS)
+            ? MailMessage::query()->where('mail_account_id', $model->mail_account_id)->where('thread_key', $model->thread_key)->where('id', '!=', $model->id)->orderBy('date')->get(MailThreads::COLUMNS)
             : collect();
 
         return $this->ok([
             'id' => $model->id,
             'account_id' => $model->mail_account_id,
+            'account' => ['label' => $model->account->label, 'color' => $model->account->displayColor()],
             'folder' => $model->folder,
             'from' => $model->fromLabel(),
             'from_address' => $model->from_address,
@@ -422,7 +417,7 @@ class MailController extends ApiController
         }
 
         if (! empty($data['reply_to_id'])) {
-            $original = MailMessage::query()->where('mail_account_id', $model->id)->find($data['reply_to_id']);
+            $original = MailMessage::query()->forUser($this->user(), $this->householdId())->find($data['reply_to_id']);
 
             if ($original?->message_id) {
                 $options['in_reply_to'] = '<'.trim($original->message_id, '<>').'>';
@@ -450,6 +445,14 @@ class MailController extends ApiController
         return $this->ok(MailDraft::query()->where('mail_account_id', $model->id)->latest('updated_at')->limit(50)->get()->map(fn (MailDraft $draft): array => $this->draftData($draft))->all());
     }
 
+    /**
+     * The drafts of all accounts (shared inbox).
+     */
+    public function allDrafts(): JsonResponse
+    {
+        return $this->ok($this->draftQuery()->latest('updated_at')->limit(50)->get()->map(fn (MailDraft $draft): array => $this->draftData($draft))->all());
+    }
+
     public function saveDraft(Request $request, int $account): JsonResponse
     {
         $model = $this->account($account);
@@ -471,10 +474,11 @@ class MailController extends ApiController
             'reply_to_id' => $input['reply_to_id'] ?? null,
         ];
 
-        $draft = ! empty($input['id']) ? $this->draftQuery()->where('mail_account_id', $model->id)->find($input['id']) : null;
+        $draft = ! empty($input['id']) ? $this->draftQuery()->find($input['id']) : null;
 
         if ($draft) {
-            $draft->update($data);
+            // The sender may have been switched to another account.
+            $draft->update($data + ['mail_account_id' => $model->id]);
         } else {
             $draft = MailDraft::create($data + ['mail_account_id' => $model->id, 'user_id' => $this->user()->id]);
         }
@@ -602,6 +606,7 @@ class MailController extends ApiController
     {
         $data = $request->validate([
             'label' => ['required', 'string', 'max:80'],
+            'color' => ['nullable', 'string', 'regex:'.MailAccount::COLOR_PATTERN],
             'provider' => ['required', 'in:'.implode(',', MailAccount::PROVIDERS)],
             'imap_host' => ['required', 'string', 'max:255'],
             'imap_port' => ['required', 'integer', 'min:1', 'max:65535'],
@@ -621,6 +626,12 @@ class MailController extends ApiController
         }
 
         unset($data['password']);
+
+        // Older app versions do not send a colour: the account keeps the one it has.
+        if (blank($data['color'] ?? null)) {
+            unset($data['color']);
+        }
+
         $smtp = trim((string) ($data['smtp_host'] ?? ''));
         $data['smtp_host'] = $smtp !== '' ? $smtp : null;
         $data['smtp_encryption'] = $smtp !== '' ? ($data['smtp_encryption'] ?? 'ssl') : null;
@@ -637,6 +648,7 @@ class MailController extends ApiController
         return [
             'id' => $account->id,
             'label' => $account->label,
+            'color' => $account->displayColor(),
             'provider' => $account->provider,
             'imap_host' => $account->imap_host,
             'imap_port' => $account->imap_port,
@@ -658,7 +670,7 @@ class MailController extends ApiController
      */
     private function draftData(MailDraft $draft): array
     {
-        return ['id' => $draft->id, 'to' => $draft->to_addresses, 'cc' => $draft->cc, 'bcc' => $draft->bcc, 'subject' => $draft->subject, 'body' => $draft->body, 'reply_to_id' => $draft->reply_to_id, 'label' => $draft->previewLabel(), 'updated_at' => $draft->updated_at?->toIso8601String()];
+        return ['id' => $draft->id, 'account_id' => $draft->mail_account_id, 'to' => $draft->to_addresses, 'cc' => $draft->cc, 'bcc' => $draft->bcc, 'subject' => $draft->subject, 'body' => $draft->body, 'reply_to_id' => $draft->reply_to_id, 'label' => $draft->previewLabel(), 'updated_at' => $draft->updated_at?->toIso8601String()];
     }
 
     /**

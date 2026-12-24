@@ -3,6 +3,8 @@
 use App\Livewire\Concerns\InteractsWithBusiness;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\BusinessProfile;
+use App\Support\Tax\BusinessTax;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
@@ -37,6 +39,10 @@ new #[Layout('layouts.app')] class extends Component
             'tax_number' => $profile->tax_number ?? '',
             'vat_id' => $profile->vat_id ?? '',
             'small_business' => $profile->small_business ?? true,
+            'legal_form' => $profile->legal_form ?? 'trade',
+            'tax_mode' => $profile->tax_mode ?? 'income',
+            'partner_share' => (string) ($profile->partner_share ?? 100),
+            'trade_tax_multiplier' => (string) ($profile->trade_tax_multiplier ?? 400),
             'default_vat_rate' => (string) ($profile->default_vat_rate ?? 19),
             'bank_name' => $profile->bank_name ?? '',
             'iban' => $profile->iban ?? '',
@@ -72,6 +78,10 @@ new #[Layout('layouts.app')] class extends Component
             'form.tax_number' => ['nullable', 'string', 'max:32'],
             'form.vat_id' => ['nullable', 'string', 'max:32'],
             'form.small_business' => ['boolean'],
+            'form.legal_form' => ['required', Rule::in(BusinessTax::FORMS)],
+            'form.tax_mode' => ['required', Rule::in([BusinessTax::INCOME, BusinessTax::SEPARATE])],
+            'form.partner_share' => ['required', 'numeric', 'min:0', 'max:100'],
+            'form.trade_tax_multiplier' => ['required', 'integer', 'min:200', 'max:1000'],
             'form.default_vat_rate' => ['required', 'numeric', 'min:0', 'max:99'],
             'form.bank_name' => ['nullable', 'string', 'max:255'],
             'form.iban' => ['nullable', 'string', 'regex:/^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$/'],
@@ -199,6 +209,40 @@ new #[Layout('layouts.app')] class extends Component
                             <x-input-label for="profile-vat_id" :value="__('VAT ID (optional)')" />
                             <x-text-input id="profile-vat_id" wire:model="form.vat_id" class="mt-1 block w-full" placeholder="DE123456789" />
                         </div>
+                        <div>
+                            <x-input-label for="profile-legal_form" :value="__('Legal form')" />
+                            <select id="profile-legal_form" wire:model.live="form.legal_form" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
+                                @foreach (BusinessTax::forms() as $key => $legalForm)
+                                    <option value="{{ $key }}">{{ $legalForm['label'] }}</option>
+                                @endforeach
+                            </select>
+                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ BusinessTax::forms()[$form['legal_form']]['hint'] ?? '' }}</p>
+                        </div>
+                        @if (in_array($form['legal_form'], ['trade', 'freelance'], true))
+                            <div>
+                                <x-input-label for="profile-tax_mode" :value="__('In the tax return')" />
+                                <select id="profile-tax_mode" wire:model.live="form.tax_mode" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
+                                    <option value="income">{{ __('EÜR as part of my income tax return') }}</option>
+                                    <option value="separate">{{ __('Additional own business declaration') }}</option>
+                                </select>
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('By law the profit of a sole trader or freelancer always counts in the personal return. The own declaration adds EÜR, VAT and trade tax as a separate document.') }}</p>
+                            </div>
+                        @elseif ($form['legal_form'] === 'partnership')
+                            <div>
+                                <x-input-label for="profile-partner_share" :value="__('Your share of the profit (%)')" />
+                                <x-text-input id="profile-partner_share" type="number" step="0.01" min="0" max="100" wire:model="form.partner_share" class="mt-1 block w-full" />
+                                <x-input-error :messages="$errors->get('form.partner_share')" class="mt-1" />
+                            </div>
+                        @else
+                            <p class="self-center text-sm text-gray-600 dark:text-gray-300">{{ __('The company gets its own declaration; nothing goes into your personal return automatically.') }}</p>
+                        @endif
+                        @if ($form['legal_form'] !== 'freelance')
+                            <div>
+                                <x-input-label for="profile-multiplier" :value="__('Trade tax multiplier of your municipality (%)')" />
+                                <x-text-input id="profile-multiplier" type="number" min="200" max="1000" wire:model="form.trade_tax_multiplier" class="mt-1 block w-full" />
+                                <x-input-error :messages="$errors->get('form.trade_tax_multiplier')" class="mt-1" />
+                            </div>
+                        @endif
                         <label class="flex items-start gap-3 rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40 sm:col-span-2">
                             <input type="checkbox" wire:model.live="form.small_business" class="mt-0.5 rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900">
                             <span class="text-sm">

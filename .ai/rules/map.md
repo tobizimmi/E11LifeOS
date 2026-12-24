@@ -35,6 +35,7 @@ So findet man ein Modul schnell: `resources/views/livewire/<modul>/` + `grep -ri
 | Verträge/Briefe/Karten | `ContractAssistant`, `ContractOverview`, `LetterTemplates`, `CardCode`, `CardImages` | `contracts`, `letters`, `loyalty-cards` |
 | Business/Karriere/Rechnungen | `Business/*`, `Career/*` | `business`, `career`, `work` |
 | Odyssey-Plan (Lebensdesign, *Designing Your Life*) | Models `OdysseyPlan` / `OdysseySnapshot` / `OdysseyShare`; `Support/Life/OdysseyAssistant` (KI, Feature BRAIN); `OdysseyPlanPdfController` + View `odyssey.plan`; API `Api/V1/OdysseyController`; Command `odyssey:snapshot`; Kalender via `CalendarEvents` (Quelle LIFE); nächster Schritt → `QuickCapture::task` | `odyssey` |
+| Steuererklärung & Rente | `Support/Tax`, `Support/Retirement` (→ `finance.md`) | `tax-return`, `retirement` |
 | Vermögen/Netto/Cashflow | `wealth-plan`, `net-worth`, `cashflow`, `splits` (Modelle + Finance/Portfolio) | `wealth-plan`, `net-worth` |
 | Smart Home / Wetter / VPN | `SmartHome/*`, `ConnectionWatch`, `Weather`, `Vpn` | `smart-home`, `house` |
 | Lesezeichen/Links | `Bookmark*`, `PageBookmarks`, `Links`, `LinkPreview`, `ExternalLinks` | `bookmarks`, `links-panel` |

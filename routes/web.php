@@ -45,6 +45,7 @@ use App\Http\Controllers\RecipePdfController;
 use App\Http\Controllers\RentalDocumentController;
 use App\Http\Controllers\SmartHomeCameraController;
 use App\Http\Controllers\SupportFileController;
+use App\Http\Controllers\TaxReturnPdfController;
 use App\Http\Controllers\TripCoverController;
 use App\Http\Controllers\TripExportController;
 use App\Http\Controllers\TripPlaceImageController;
@@ -106,6 +107,9 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('contracts', 'contracts.index')->name('contracts.index');
     Volt::route('cashflow', 'cashflow.index')->name('cashflow.index');
     Volt::route('wealth-plan', 'wealth-plan.index')->name('wealth-plan.index');
+    Volt::route('retirement', 'retirement.index')->name('retirement.index');
+    Volt::route('tax-return', 'tax-return.index')->name('tax-return.index');
+    Route::get('tax-return/{year}/{kind}', TaxReturnPdfController::class)->whereNumber('year')->whereIn('kind', ['forms', 'overview', 'business'])->middleware('throttle:20,1')->name('tax-return.pdf');
     Volt::route('wishlist', 'wishlist.index')->name('wishlist.index');
     Volt::route('cards', 'loyalty-cards.index')->name('loyalty-cards.index');
     Volt::route('focus', 'focus.index')->name('focus.index');

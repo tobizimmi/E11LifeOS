@@ -250,6 +250,16 @@ return [
                 'Ein Dauerauftrag am Tag nach dem Gehalt auf das Depot- oder Sparkonto macht Sparen automatisch. Was übrig bleibt, darfst du ausgeben.',
             ],
         ],
+        'pension-depot' => [
+            'category' => 'wealth',
+            'title' => 'Altersvorsorgedepot: Förderung ab 2027 mitnehmen',
+            'summary' => 'Wer 150 € im Monat spart, bekommt 540 € im Jahr dazu, je Kind bis zu 300 € mehr.',
+            'body' => [
+                'Die ersten 360 € im Jahr fördert der Staat mit 50 %, den Rest bis 1.800 € mit 25 %. Schon 30 € im Monat bringen also 180 € Zulage.',
+                'Der Haken: Das Geld ist bis 65 gebunden. Den Notgroschen und Geld für größere Wünsche hältst du deshalb getrennt.',
+                'Unter „Rente & Vermögensaufbau“ siehst du deine Förderung und den Vergleich mit einem freien Fondsdepot.',
+            ],
+        ],
         'passive-income' => [
             'category' => 'wealth',
             'title' => 'Passives Einkommen aufbauen',

@@ -3,7 +3,7 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
-## [1.221.0] – 2026-12-24
+## [1.222.0] – 2026-12-24
 
 ### Neu
 - **Mail: gemeinsamer Posteingang** für alle verbundenen Postfächer, im Web und in der App. Jede Mail trägt links einen Streifen in der Farbe ihres Postfachs und darunter dessen Namen. Die Suche geht dort über alle Postfächer, „Jetzt abholen" holt alle auf einmal.
@@ -13,6 +13,24 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
 ### Geändert
 - Die Mail-Liste im Web lädt keine kompletten Mailtexte mehr und zeigt ältere Mails per Knopf.
+
+## [1.221.0] – 2026-12-24
+
+### Neu (Steuererklärung)
+- **Steuererklärung vorbereiten** (Geld → Steuererklärung): Die App sammelt alle vorhandenen Zahlen – markierte Buchungen, Versicherungen, Arbeitstage, vermietete und eigene Immobilien, Handwerkerrechnungen, Kapitalerträge und dein Business. Jede Zahl zeigt ihre Herkunft und lässt sich überschreiben und zurückholen.
+- **Geschätzte Erstattung oder Nachzahlung** mit Rechenweg, Abgabefrist und Hinweis, ob du abgeben musst.
+- **PDF-Export**: die amtlichen Formulare 2025 mit deinen Zahlen (Hauptvordruck, Anlagen N, V, Vorsorgeaufwand, Sonderausgaben, Haushaltsnahe Aufwendungen, Außergewöhnliche Belastungen, Kind, KAP, Energetische Maßnahmen) sowie eine Übersicht nach Zeile und Kennzahl für ELSTER.
+- **Persönliche Steuertipps** mit möglicher Ersparnis, dazu die Neuerungen 2025 bis 2027.
+- Persönliche Daten und eigene Eingaben sind verschlüsselt gespeichert und nur für dich sichtbar.
+
+### Neu (Business)
+- **Rechtsform und Steuer** in den Business-Einstellungen: EÜR als Teil deiner Einkommensteuererklärung oder zusätzlich eine eigene Betriebserklärung als PDF. Personen- und Kapitalgesellschaften bekommen immer eine eigene, mit Umsatz-, Gewerbe- und Körperschaftsteuer.
+
+### Neu (Rente & Vermögensaufbau)
+- **Sparwege vergleichen** (Planen & sparen → Rente & Vermögensaufbau): Altersvorsorgedepot, freies Fondsdepot, Basisrente und Tagesgeld – was nach Steuern und in heutiger Kaufkraft im Monat bleibt.
+- **Altersvorsorgedepot ab 2027 erklärt**: deine Förderung, was du tun musst, was es kostet, wann und wie du an das Geld kommst und was eine vorzeitige Kündigung kostet.
+- **Wohnung oder Fonds**: Vermietung und Fonds mit demselben Geld im Vergleich.
+- **Tipps** zu ETF, Aktien, Immobilien und Rente.
 
 ## [1.220.0] – 2026-12-24
 

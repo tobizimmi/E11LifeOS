@@ -8733,5 +8733,14 @@
     "For which meal?": "Für welche Mahlzeit?",
     "Open recipe": "Rezept öffnen",
     "Servings as in the recipe": "Portionen wie im Rezept",
-    "Tap: edit · Swipe right: leftovers for tomorrow · Swipe left: delete": "Tippen: bearbeiten · Nach rechts wischen: Reste für morgen · Nach links wischen: löschen"
+    "Tap: edit · Swipe right: leftovers for tomorrow · Swipe left: delete": "Tippen: bearbeiten · Nach rechts wischen: Reste für morgen · Nach links wischen: löschen",
+    "All inboxes": "Alle Posteingänge",
+    "Mailboxes": "Postfächer",
+    "Folders of :name": "Ordner von :name",
+    "Settings & colour": "Einstellungen & Farbe",
+    "Search all mailboxes …": "In allen Postfächern suchen …",
+    "Load older mails": "Ältere Mails laden",
+    "marks its mails in the shared inbox": "markiert die Mails im gemeinsamen Posteingang",
+    "Trash": "Papierkorb",
+    "Junk": "Spam"
 }

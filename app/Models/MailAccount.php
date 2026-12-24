@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property int $user_id
  * @property int $household_id
  * @property string $label
+ * @property ?string $color
  * @property string $provider
  * @property string $imap_host
  * @property int $imap_port
@@ -38,7 +39,7 @@ use Illuminate\Support\Carbon;
  * @property ?string $last_error
  * @property ?string $signature
  */
-#[Fillable(['user_id', 'household_id', 'label', 'provider', 'imap_host', 'imap_port', 'imap_encryption', 'smtp_host', 'smtp_port', 'smtp_encryption', 'validate_cert', 'username', 'password', 'active', 'notify_new_mail', 'uid_validity', 'folder_uidvalidity', 'last_synced_at', 'last_error', 'signature'])]
+#[Fillable(['user_id', 'household_id', 'label', 'color', 'provider', 'imap_host', 'imap_port', 'imap_encryption', 'smtp_host', 'smtp_port', 'smtp_encryption', 'validate_cert', 'username', 'password', 'active', 'notify_new_mail', 'uid_validity', 'folder_uidvalidity', 'last_synced_at', 'last_error', 'signature'])]
 class MailAccount extends Model
 {
     /** @use HasFactory<MailAccountFactory> */
@@ -52,6 +53,32 @@ class MailAccount extends Model
 
     /** IMAP/SMTP transport security the raw socket client understands. */
     public const ENCRYPTIONS = ['ssl', 'tls', 'none'];
+
+    /** Colours offered for an account; it marks the account's mails in the shared inbox. */
+    public const COLORS = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#a855f7', '#ec4899', '#64748b'];
+
+    /** Any colour may be picked, always as #rrggbb (it ends up in a style attribute). */
+    public const COLOR_PATTERN = '/^#[0-9a-fA-F]{6}$/D';
+
+    protected static function booted(): void
+    {
+        // A new account gets a colour the member's other accounts do not use yet.
+        static::creating(function (MailAccount $account): void {
+            $account->color ??= self::nextColor((int) $account->user_id);
+        });
+    }
+
+    public static function nextColor(int $userId): string
+    {
+        $used = self::query()->where('user_id', $userId)->pluck('color')->all();
+
+        return array_values(array_diff(self::COLORS, $used))[0] ?? self::COLORS[count($used) % count(self::COLORS)];
+    }
+
+    public function displayColor(): string
+    {
+        return $this->color !== null && preg_match(self::COLOR_PATTERN, $this->color) ? $this->color : self::COLORS[0];
+    }
 
     protected function casts(): array
     {

@@ -10,6 +10,13 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
   `memory_limit` via `@ini_set` auf ≥512M), `MAX_PART_BYTES = 30 MiB`, überspringt zu große Parts.
 - `MailIntake` triggert Automationen bei eingehender Mail; Anhänge können nach **Paperless** übernommen werden.
 
+## Gemeinsamer Posteingang, Farben, Ordner
+- `MailThreads` (Web **und** API): `list($accountIds, …)` = eine Zeile pro Konversation (nur Listenspalten, keine Mailtexte), `previews()`, `folders()` mit Ungelesen-Zahl. Es bekommt nur eigene Konto-IDs.
+- Web: `selectedAccountId = null` bei ≥ 2 Konten = „Alle Posteingänge" (`isUnified`). Aktionen, Antworten und Anhänge laufen immer über das Konto **der Mail** (`accountOf($message)`, `ownedMessage()`), nie über `selectedAccount`. Schreiben: `composeAccountId`, Wechsel per `sendFrom()` (tauscht die Signatur).
+- API: `GET mail/messages`, `GET mail/drafts` (alle Konten); `mail/accounts` liefert `color`, `folders`, `colors`. Ältere App-Versionen senden keine `color` → bleibt unverändert.
+- `mail_accounts.color` immer `#rrggbb` (`MailAccount::COLOR_PATTERN`, landet in `style`); Ausgabe über `displayColor()`. Neue Konten bekommen `nextColor()`.
+- Ordnerleiste: `resources/views/mail/folder-tree.blade.php` (ab `lg` Seitenleiste, darunter Popup).
+
 ## Lesefenster & Newsletter
 - HTML-Ansicht im **iframe ohne Skripte** (`sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"`, kein `allow-scripts` → XSS-sicher). Mail in `<div id="e11mail">`; die **Elternseite (Alpine `fit()`/`boot()`)** misst `contentDocument` und skaliert zu breite Mails per `transform:scale` auf die Breite, setzt die Höhe exakt (iOS-zuverlässig, weil kein In-Frame-Skript). `MailHtml::render()` strippt `<style>`/aktives HTML, blockt Remote-Bilder bis `loadImages`.
 - **Newsletter**: `List-Unsubscribe`-Header → `mail_messages.unsubscribe` (encrypted), `MailMessage::unsubscribeUrl()` (https bevorzugt, sonst mailto) → „Abbestellen"-Banner im Reader.

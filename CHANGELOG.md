@@ -3,6 +3,17 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.223.0] – 2026-12-24
+
+### Neu
+- **Mail: gemeinsamer Posteingang** für alle verbundenen Postfächer, im Web und in der App. Jede Mail trägt links einen Streifen in der Farbe ihres Postfachs und darunter dessen Namen. Die Suche geht dort über alle Postfächer, „Jetzt abholen" holt alle auf einmal.
+- **Farbe pro Mailkonto**: in den Einstellungen des Kontos aus acht Farben oder frei wählbar. Vorhandene Konten bekommen automatisch verschiedene Farben.
+- **Ordner unter dem Postfach**: am Computer als Leiste an der Seite, am Handy als Popup. Ein Postfach aufklappen zeigt seine Ordner mit der Zahl der ungelesenen Mails.
+- **Absender wählen** beim Schreiben, wenn mehrere Konten senden können. Antworten gehen immer vom Postfach der Mail aus; die Signatur wechselt mit.
+
+### Geändert
+- Die Mail-Liste im Web lädt keine kompletten Mailtexte mehr und zeigt ältere Mails per Knopf.
+
 ## [1.222.0] – 2026-12-24
 
 ### Verbessert (Wochenplan)

@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Support\Mail;
+
+use App\Models\MailMessage;
+use Illuminate\Support\Collection;
+
+/**
+ * The mail list of one account or of several at once (shared inbox), used by the web app and the
+ * mobile app. The caller passes only account ids that belong to the member.
+ */
+class MailThreads
+{
+    /** Newest mails looked at per list. */
+    private const MAX = 500;
+
+    /** What a list row needs; the (large, encrypted) mail bodies stay in the database. */
+    public const COLUMNS = ['id', 'mail_account_id', 'folder', 'uid', 'thread_key', 'from_address', 'from_name', 'subject', 'date', 'is_read', 'is_flagged', 'has_attachments', 'processed_as'];
+
+    /**
+     * One row per conversation, newest first. A search spans every folder of the accounts.
+     *
+     * @param  list<int>  $accountIds
+     * @return array{rows: Collection<int, array{message: MailMessage, count: int, unread: int}>, more: bool}
+     */
+    public static function list(array $accountIds, string $folder, string $search = '', ?int $limit = null): array
+    {
+        $search = trim(mb_strtolower($search));
+        $query = MailMessage::query()->whereIn('mail_account_id', $accountIds);
+
+        if ($search === '') {
+            $query->where('folder', $folder);
+        }
+
+        $messages = $query->select(self::COLUMNS)->orderByDesc('date')->orderByDesc('uid')->limit(self::MAX)->get();
+
+        if ($search !== '') {
+            // Subject and sender are encrypted at rest, so filtering happens after decryption.
+            $messages = $messages->filter(fn (MailMessage $message): bool => str_contains(mb_strtolower((string) $message->subject.' '.$message->from_address.' '.$message->from_name), $search));
+        }
+
+        // The same mail in two accounts stays two rows: each belongs to its own mailbox.
+        $rows = $messages->toBase()
+            ->groupBy(fn (MailMessage $message): string => $message->mail_account_id.':'.($message->thread_key ?: 'id:'.$message->id))
+            ->map(fn (Collection $group): array => ['message' => $group->firstOrFail(), 'count' => $group->count(), 'unread' => $group->where('is_read', false)->count()])
+            ->sortByDesc(fn (array $row): int => $row['message']->date?->getTimestamp() ?? 0)
+            ->values();
+
+        return ['rows' => $limit !== null ? $rows->take($limit) : $rows, 'more' => $limit !== null && $rows->count() > $limit];
+    }
+
+    /**
+     * Short text previews of the given mails, by mail id.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, string>
+     */
+    public static function previews(array $ids): array
+    {
+        return MailMessage::query()->whereKey($ids)->get(['id', 'body_text'])
+            ->mapWithKeys(fn (MailMessage $message): array => [$message->id => $message->preview()])->all();
+    }
+
+    /**
+     * The folders with synced mail per account (inbox, sent and archive first) and their unread mails.
+     *
+     * @param  list<int>  $accountIds
+     * @return array<int, list<array{name: string, unread: int}>>
+     */
+    public static function folders(array $accountIds): array
+    {
+        $counts = MailMessage::query()->whereIn('mail_account_id', $accountIds)->toBase()
+            ->selectRaw('mail_account_id, folder, sum(case when is_read then 0 else 1 end) as unread')
+            ->groupBy('mail_account_id', 'folder')->get()->groupBy('mail_account_id');
+        $folders = [];
+
+        foreach ($accountIds as $id) {
+            $list = ($counts[$id] ?? collect())->map(fn (object $row): array => ['name' => (string) $row->folder, 'unread' => (int) $row->unread])->values();
+
+            if (! $list->contains('name', 'INBOX')) {
+                $list->push(['name' => 'INBOX', 'unread' => 0]);
+            }
+
+            $folders[$id] = array_values($list->sortBy([
+                fn (array $a, array $b): int => self::rank($a['name']) <=> self::rank($b['name']),
+                fn (array $a, array $b): int => strnatcasecmp($a['name'], $b['name']),
+            ])->all());
+        }
+
+        return $folders;
+    }
+
+    private static function rank(string $folder): int
+    {
+        $position = array_search($folder, MailSync::FOLDERS, true);
+
+        return $position === false ? 99 : (int) $position;
+    }
+}

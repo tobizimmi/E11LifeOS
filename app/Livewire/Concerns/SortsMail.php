@@ -44,7 +44,7 @@ trait SortsMail
     /**
      * The mark set last, for "Undo".
      *
-     * @var array{id: int, mark: ?string, task: ?int, due: bool}|null
+     * @var array{id: int, due: bool, items: list<array{id: int, mark: ?string, task: ?int}>}|null
      */
     #[Locked]
     public ?array $markUndo = null;
@@ -194,7 +194,7 @@ trait SortsMail
         }
 
         $this->lastMoveId = null;
-        $this->markUndo = $target ? ['id' => $id, 'mark' => $before?->value, 'task' => $task, 'due' => $task !== null] : null;
+        $this->markUndo = $target ? ['id' => $id, 'due' => $task !== null, 'items' => [['id' => $id, 'mark' => $before?->value, 'task' => $task]]] : null;
         $this->askAlways = $target && ($times || $target === MailMark::Unimportant) && filled($message->from_address) ? ['id' => $id, 'sender' => $message->fromLabel(), 'category' => $target->value, 'times' => $times] : null;
         $this->flash = match (true) {
             $target === null => __('Mark removed.'),
@@ -226,17 +226,25 @@ trait SortsMail
 
     public function undoMark(): void
     {
-        $undo = $this->markUndo;
-        $message = $undo ? $this->ownedMessage($undo['id']) : null;
+        $items = $this->markUndo['items'] ?? [];
         $this->markUndo = null;
         $this->askAlways = null;
 
-        if ($message) {
-            if ($message->mark && $message->mark->value !== $undo['mark']) {
+        foreach ($items as $item) {
+            $message = $this->ownedMessage($item['id']);
+
+            if (! $message) {
+                continue;
+            }
+
+            if (count($items) === 1 && $message->mark && $message->mark->value !== $item['mark']) {
                 MailHabits::forget($this->currentUser(), $message, $message->mark);
             }
 
-            MailMarks::undo($message, MailMark::tryFrom((string) $undo['mark']), $undo['task'], $this->currentUser(), (int) $this->householdId);
+            MailMarks::undo($message, MailMark::tryFrom((string) $item['mark']), $item['task'], $this->currentUser(), (int) $this->householdId);
+        }
+
+        if ($items !== []) {
             $this->flash = __('Taken back.');
             $this->forgetLists();
         }

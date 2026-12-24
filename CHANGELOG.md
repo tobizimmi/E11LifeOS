@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.228.0] – 2026-12-24
+
+### Neu (Mail)
+- **Mehrere Mails auf einmal**: Tippe auf das runde Bild einer Mail oder auf „Auswählen“, kreuze weitere an und ordne sie gemeinsam ein, archiviere, lösche oder markiere sie als gelesen. „Rückgängig“ gilt für alle zusammen.
+- **Warte auf Antwort**: Beim Schreiben oder in einer gesendeten Mail „Erinnern, wenn niemand antwortet“ wählen (3, 7 oder 14 Tage). Kommt eine Antwort, verschwindet der Eintrag von selbst, sonst meldet sich die App. Abwesenheitsnotizen zählen nicht.
+- **Nachfassen**: Öffnet mit einem Tipp eine fertig formulierte Nachfrage an dieselben Empfänger.
+
 ## [1.227.0] – 2026-12-24
 
 ### Verbessert (Mail)

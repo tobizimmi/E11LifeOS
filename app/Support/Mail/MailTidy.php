@@ -75,6 +75,16 @@ class MailTidy
      */
     public function archive(MailAccount $account, Collection $messages, bool $automatic = false): int
     {
+        return $this->move($account, $messages, null, $automatic);
+    }
+
+    /**
+     * Moves mails to a folder of the mailbox (null: its archive).
+     *
+     * @param  Collection<int, MailMessage>  $messages
+     */
+    public function move(MailAccount $account, Collection $messages, ?string $folder, bool $automatic = false): int
+    {
         $moved = 0;
         $messages = $messages->where('mail_account_id', $account->id);
 
@@ -86,7 +96,7 @@ class MailTidy
 
         try {
             $mailbox->open($account->imapConfig(), false);
-            $folder = $this->archiveFolder($account, $mailbox);
+            $folder ??= $this->archiveFolder($account, $mailbox);
 
             foreach ($messages->groupBy('folder') as $from => $group) {
                 if ($from === $folder) {
@@ -178,6 +188,32 @@ class MailTidy
             ->update(['category' => MailCategory::Personal->value, 'category_reason' => 'manual']);
 
         return $back;
+    }
+
+    /**
+     * @param  Collection<int, MailMessage>  $messages
+     */
+    public function markRead(MailAccount $account, Collection $messages): int
+    {
+        $messages = $messages->where('mail_account_id', $account->id);
+        $mailbox = app(Mailbox::class);
+
+        try {
+            $mailbox->open($account->imapConfig(), false);
+
+            foreach ($messages->groupBy('folder') as $folder => $group) {
+                $mailbox->selectFolder((string) $folder);
+
+                foreach ($group as $message) {
+                    $mailbox->uidStore($message->uid, '\\Seen', true);
+                    $message->forceFill(['is_read' => true, 'woken_at' => null])->save();
+                }
+            }
+        } finally {
+            rescue(fn () => $mailbox->logout(), report: false);
+        }
+
+        return $messages->count();
     }
 
     /**

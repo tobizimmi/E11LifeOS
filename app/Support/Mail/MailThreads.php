@@ -67,6 +67,29 @@ class MailThreads
     }
 
     /**
+     * The mails together with the others of their conversations in the same folder, as one row of the
+     * list stands for all of them.
+     *
+     * @param  Collection<int, MailMessage>  $messages
+     * @return Collection<int, MailMessage>
+     */
+    public static function conversations(Collection $messages): Collection
+    {
+        $threads = $messages->filter(fn (MailMessage $message): bool => filled($message->thread_key));
+
+        if ($threads->isEmpty()) {
+            return $messages;
+        }
+
+        $key = fn (MailMessage $message): string => $message->mail_account_id.':'.$message->folder.':'.$message->thread_key;
+        $wanted = $threads->map($key)->flip();
+        $others = MailMessage::query()->whereIn('mail_account_id', $threads->pluck('mail_account_id')->unique())->whereIn('thread_key', $threads->pluck('thread_key')->unique())
+            ->whereKeyNot($messages->pluck('id'))->limit(500)->get()->toBase()->filter(fn (MailMessage $message): bool => $wanted->has($key($message)));
+
+        return $messages->concat($others)->values();
+    }
+
+    /**
      * How many conversations wait in each group of the inbox.
      *
      * @param  list<int>  $accountIds

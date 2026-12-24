@@ -19,6 +19,7 @@ use App\Support\Mail\MailSwipeActions;
 use App\Support\Mail\MailSync;
 use App\Support\Mail\MailThreads;
 use App\Support\Mail\MailTidy;
+use App\Support\Mail\MailWaits;
 use App\Support\Mail\MimeMessage;
 use App\Support\Paperless\PaperlessUploader;
 use App\Support\QuickCapture;
@@ -427,6 +428,7 @@ class MailController extends ApiController
             'body' => ['nullable', 'string', 'max:100000'],
             'reply_to_id' => ['nullable', 'integer'],
             'draft_id' => ['nullable', 'integer'],
+            'wait_days' => ['nullable', Rule::in(MailWaits::DAYS)],
             'attachments' => ['nullable', 'array', 'max:5'],
             'attachments.*' => ['file', 'max:10240'],
         ]);
@@ -447,9 +449,13 @@ class MailController extends ApiController
         }
 
         try {
-            $sender->send($model, $data['to'], (string) ($data['subject'] ?? ''), (string) ($data['body'] ?? ''), $options);
+            $messageId = $sender->send($model, $data['to'], (string) ($data['subject'] ?? ''), (string) ($data['body'] ?? ''), $options);
         } catch (Throwable $exception) {
             throw ValidationException::withMessages(['to' => __('Sending failed: :error', ['error' => $exception->getMessage()])]);
+        }
+
+        if ($messageId && ! empty($data['wait_days'])) {
+            MailWaits::expect($model, $messageId, $data['to'], $data['subject'] ?? null, (int) $data['wait_days']);
         }
 
         if (! empty($data['draft_id'])) {

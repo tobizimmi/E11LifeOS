@@ -3,7 +3,8 @@
 @use('App\Support\Mail\MailMarks')
 @use('Illuminate\Support\Str')
 @php
-    $floats = $lastMoveId || $markUndo;
+    $undoMany = ! $lastMoveId && ! $markUndo && $lastMoves && $lastMoves['flash'] === $flash;
+    $floats = $lastMoveId || $markUndo || $undoMany;
     $asksDue = $markUndo && $markUndo['due'];
     $asksAlways = $markUndo && $askAlways;
     $link = 'min-h-9 shrink-0 px-2 underline';
@@ -13,7 +14,8 @@
     <div class="flex flex-wrap items-center gap-x-3">
         <span class="min-w-0 flex-1">{{ $flash }}</span>
         @if ($lastMoveId)<button type="button" wire:click="undoMove({{ $lastMoveId }})" wire:loading.attr="disabled" class="{{ $link }} font-semibold">{{ __('Undo') }}</button>
-        @elseif ($markUndo)<button type="button" wire:click="undoMark" class="{{ $link }} font-semibold">{{ __('Undo') }}</button>@endif
+        @elseif ($markUndo)<button type="button" wire:click="undoMark" class="{{ $link }} font-semibold">{{ __('Undo') }}</button>
+        @elseif ($undoMany)<button type="button" wire:click="undoMany" wire:loading.attr="disabled" class="{{ $link }} font-semibold">{{ __('Undo') }}</button>@endif
         @if ($asksAlways && ! $askAlways['times'])<button type="button" wire:click="alwaysLikeThis" class="{{ $link }}">{{ __('Always for :sender', ['sender' => Str::limit($askAlways['sender'], 24)]) }}</button>@endif
     </div>
     @if ($asksDue)

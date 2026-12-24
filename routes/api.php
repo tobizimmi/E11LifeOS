@@ -206,6 +206,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('mail/messages/{message}/group', [MailSortingController::class, 'group'])->whereNumber('message')->name('mail.messages.group');
         Route::post('mail/messages/{message}/mark', [MailSortingController::class, 'mark'])->whereNumber('message')->name('mail.messages.mark');
         Route::post('mail/messages/{message}/snooze', [MailSortingController::class, 'snooze'])->whereNumber('message')->name('mail.messages.snooze');
+        Route::get('mail/waits', [MailSortingController::class, 'waits'])->name('mail.waits.index');
+        Route::post('mail/messages/{message}/wait', [MailSortingController::class, 'storeWait'])->whereNumber('message')->name('mail.waits.store');
+        Route::delete('mail/waits/{wait}', [MailSortingController::class, 'destroyWait'])->whereNumber('wait')->name('mail.waits.destroy');
         Route::get('mail/sorting', [MailSortingController::class, 'index'])->name('mail.sorting.index');
         Route::put('mail/sorting/accounts/{account}', [MailSortingController::class, 'update'])->whereNumber('account')->name('mail.sorting.update');
         Route::post('mail/sorting/accounts/{account}/tidy', [MailSortingController::class, 'tidy'])->whereNumber('account')->middleware('throttle:api-20')->name('mail.sorting.tidy');

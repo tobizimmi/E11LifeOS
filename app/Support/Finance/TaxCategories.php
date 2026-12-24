@@ -42,13 +42,13 @@ class TaxCategories
     {
         return [
             'church_tax' => ['kirchensteuer'],
-            'childcare' => ['kita', 'kindergarten', 'kindertagesstätte', 'tagesmutter', 'tagespflege', 'hort', 'krippe'],
-            'work' => ['gewerkschaft', 'ver.di', 'verdi', 'ig metall', 'fortbildung', 'weiterbildung', 'seminar', 'fachbuch', 'berufsverband'],
-            'pension' => ['rürup', 'ruerup', 'basisrente', 'riester'],
-            'donations' => ['spende', 'unicef', 'caritas', 'diakonie', 'misereor', 'ärzte ohne grenzen', 'greenpeace', 'wwf', 'rotes kreuz', 'drk'],
-            'household_services' => ['reinigung', 'putzhilfe', 'gebäudereinigung', 'gärtner', 'gartenpflege', 'hausmeister', 'winterdienst', 'schornsteinfeger', 'pflegedienst'],
-            'craftsman' => ['handwerk', 'sanitär', 'heizungsbau', 'elektro', 'malerbetrieb', 'malermeister', 'dachdecker', 'fliesen', 'schreinerei', 'tischlerei', 'installateur'],
-            'medical' => ['zahnarzt', 'arztpraxis', 'praxis dr', 'dr. med', 'kieferorthop', 'physiotherap', 'optiker', 'fielmann', 'apollo optik', 'klinik', 'krankenhaus'],
+            'childcare' => ['kita', 'kindergarten', 'kindertagesstätte', 'tagesmutter', 'tagespflege', 'hort', 'krippe', 'ganztagsbetreuung', 'ogs ', 'ferienbetreuung'],
+            'work' => ['gewerkschaft', 'ver.di', 'verdi', 'ig metall', 'fortbildung', 'weiterbildung', 'seminar', 'fachbuch', 'berufsverband', 'ingenieurkammer', 'handwerkskammer', 'ärztekammer', 'arbeitskleidung', 'vhs ', 'volkshochschule', 'udemy', 'linkedin learning', 'ihk'],
+            'pension' => ['rürup', 'ruerup', 'basisrente', 'riester', 'deutsche rentenversicherung', 'freiwillige rente'],
+            'donations' => ['spende', 'unicef', 'caritas', 'diakonie', 'misereor', 'ärzte ohne grenzen', 'greenpeace', 'wwf', 'rotes kreuz', 'drk', 'sos-kinderdorf', 'welthungerhilfe', 'plan international', 'tierschutz', 'aktion deutschland hilft', 'brot für die welt', 'betterplace', 'johanniter', 'malteser', 'wikimedia', 'förderverein'],
+            'household_services' => ['reinigung', 'putzhilfe', 'gebäudereinigung', 'gärtner', 'gartenpflege', 'hausmeister', 'winterdienst', 'schornsteinfeger', 'pflegedienst', 'haushaltshilfe', 'fensterputz', 'helpling', 'minijob-zentrale', 'umzug', 'spedition', 'hausreinigung', 'kaminkehrer'],
+            'craftsman' => ['handwerk', 'sanitär', 'heizungsbau', 'elektro', 'malerbetrieb', 'malermeister', 'dachdecker', 'fliesen', 'schreinerei', 'tischlerei', 'installateur', 'klempner', 'zimmerei', 'bodenleger', 'raumausstatt', 'rohrreinigung', 'schlüsseldienst', 'küchenmontage'],
+            'medical' => ['zahnarzt', 'arztpraxis', 'praxis dr', 'dr. med', 'kieferorthop', 'physiotherap', 'optiker', 'fielmann', 'apollo optik', 'klinik', 'krankenhaus', 'apotheke', 'hörgerät', 'zahntechnik', 'ergotherap', 'logopäd', 'osteopath', 'heilpraktiker', 'psychotherap', 'orthopäd', 'pvs '],
         ];
     }
 

@@ -160,7 +160,7 @@ class FinanceBooksController extends ApiController
         $user = $this->user();
         $accounts = BankAccount::where('user_id', $user->id)->where('household_id', $this->household()->id)->withCount('transactions')->orderBy('name')->get();
         $rows = $accounts->map(fn (BankAccount $account): array => ['id' => $account->id, 'name' => $account->name, 'balance' => $account->currentBalance(), 'bookings' => (int) $account->transactions_count]);
-        $portfolios = Portfolio::where('user_id', $user->id)->with(['snapshots' => fn ($query) => $query->latest('taken_at')->limit(1)])->orderBy('name')->get();
+        $portfolios = Portfolio::where('user_id', $user->id)->with(['snapshots' => fn ($query) => $query->reorder('taken_at', 'desc')->limit(1)])->orderBy('name')->get();
         $depots = $portfolios->map(fn (Portfolio $portfolio): array => [
             'id' => $portfolio->id,
             'name' => $portfolio->name,

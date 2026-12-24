@@ -3,6 +3,7 @@
 namespace App\Support\Finance;
 
 use App\Models\BankAccount;
+use App\Models\Financing;
 use App\Models\NetWorthItem;
 use App\Models\NetWorthSnapshot;
 use App\Models\Portfolio;
@@ -14,8 +15,8 @@ use App\Support\RealEstate\RealEstateLink;
 
 /**
  * Net worth of a member across the modules: bank accounts with an entered balance, portfolios
- * (last valuation), properties (last valuation or purchase price) minus their loans, and assets
- * or debts entered by hand.
+ * (last valuation), properties (last valuation or purchase price) minus their loans, other loans, and
+ * assets or debts entered by hand.
  */
 class NetWorth
 {
@@ -35,8 +36,8 @@ class NetWorth
         }
 
         if ($user->canUseAddon(Addons::PORTFOLIO)) {
-            $rows = Portfolio::where('user_id', $user->id)->with(['snapshots' => fn ($query) => $query->latest('taken_at')->limit(1)])->orderBy('name')->get()
-                ->map(fn (Portfolio $portfolio) => ['label' => $portfolio->name, 'value' => $portfolio->snapshots->first()?->total_value, 'hint' => $portfolio->snapshots->first()?->taken_at?->translatedFormat('j. M Y'), 'url' => route('portfolio.index')])
+            $rows = Portfolio::where('user_id', $user->id)->with(['snapshots' => fn ($query) => $query->reorder('taken_at', 'desc')->limit(1)])->orderBy('name')->get()
+                ->map(fn (Portfolio $portfolio) => ['id' => $portfolio->id, 'label' => $portfolio->name, 'value' => $portfolio->snapshots->first()?->total_value, 'hint' => $portfolio->snapshots->first()?->taken_at?->translatedFormat('j. M Y'), 'url' => route('portfolio.index')])
                 ->all();
             $groups[] = self::group('portfolio', __('Portfolio'), '📈', $rows);
         }
@@ -56,6 +57,11 @@ class NetWorth
                 'url' => route('real-estate.show', ['realEstate' => $realEstate->id, 'tab' => 'purchase']),
             ]))->all(), liability: true);
         }
+
+        $groups[] = self::group('financings', __('Loans'), '💳', Financing::where('user_id', $user->id)->active()->orderBy('name')->get()
+            ->reject(fn (Financing $financing) => $financing->isLeasing())
+            ->map(fn (Financing $financing) => ['label' => $financing->name, 'value' => $financing->remainingDebt(), 'hint' => $financing->lender, 'url' => route('financing.index', ['open' => $financing->id])])
+            ->values()->all(), liability: true);
 
         $items = NetWorthItem::where('user_id', $user->id)->orderBy('position')->orderBy('id')->get();
         $groups[] = self::group('other_assets', __('Other assets'), '💎', $items->reject->isLiability()->map(fn (NetWorthItem $item) => ['label' => $item->name, 'value' => $item->value, 'hint' => null, 'url' => null, 'id' => $item->id])->values()->all());

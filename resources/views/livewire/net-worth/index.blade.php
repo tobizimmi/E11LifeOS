@@ -2,8 +2,9 @@
 
 use App\Models\BankAccount;
 use App\Models\NetWorthItem;
-use App\Models\NetWorthSnapshot;
 use App\Models\SavingsGoal;
+use App\Support\Finance\FinanceOverview;
+use App\Support\Finance\FinanceScope;
 use App\Support\Finance\NetWorth;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -176,15 +177,14 @@ new #[Layout('layouts.app')] class extends Component
     public function with(): array
     {
         $netWorth = NetWorth::for(Auth::user());
-        $history = NetWorthSnapshot::where('user_id', Auth::id())->where('taken_on', '>=', today()->subYear()->toDateString())->orderBy('taken_on')->get();
-        $monthAgo = $history->last(fn (NetWorthSnapshot $snapshot) => $snapshot->taken_on->lte(today()->subDays(30)));
+        $development = app(FinanceOverview::class)->development(Auth::user(), new FinanceScope, $netWorth['net']);
 
         return [
             'goals' => SavingsGoal::where('user_id', Auth::id())->with('bankAccount')->orderBy('position')->get(),
             'accounts' => \App\Models\BankAccount::where('user_id', Auth::id())->orderBy('name')->get(['id', 'name']),
             'netWorth' => $netWorth,
-            'points' => $history->map(fn (NetWorthSnapshot $snapshot) => ['label' => $snapshot->taken_on->translatedFormat('j. M Y'), 'value' => $snapshot->netWorth()])->values()->all(),
-            'change' => $monthAgo ? round($netWorth['net'] - $monthAgo->netWorth(), 2) : null,
+            'points' => $development['points'],
+            'change' => $development['change_month'],
         ];
     }
 }; ?>
@@ -335,6 +335,7 @@ new #[Layout('layouts.app')] class extends Component
                                             <button type="button" wire:click="deleteItem({{ $row['id'] }})" wire:confirm="{{ __('Delete this entry?') }}" class="ms-auto text-xs text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
                                             <x-input-error class="w-full" :messages="$errors->get('itemValue')" />
                                         </form>
+                                        <x-documents type="net_worth_item" :id="$row['id']" class="mt-2" />
                                     @endif
                                 </li>
                             @empty

@@ -19,6 +19,7 @@ use App\Support\Finance\FinanceReceiptAi;
 use App\Support\Finance\FinanceReport;
 use App\Support\Finance\TransactionReview;
 use App\Support\Finance\TaxCategories;
+use App\Support\Finance\TaxSuggestions;
 use App\Support\Finance\TaxYear;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -528,7 +529,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         abort_unless($category === '' || array_key_exists($category, TaxCategories::all()), 422);
         $transaction = $this->findTransaction($transactionId);
-        $transaction->update(['tax_category' => $category ?: null, 'tax_amount' => $category === '' ? null : $transaction->tax_amount]);
+        $transaction->update(['tax_category' => $category ?: null, 'tax_amount' => $category === '' ? null : $transaction->tax_amount, 'tax_ignored' => $category === '' && $transaction->tax_category !== null]);
     }
 
     /**
@@ -547,6 +548,21 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         $transaction->update(['tax_amount' => $amount === '' ? null : round((float) $amount, 2)]);
+    }
+
+    /**
+     * The booking is not tax-relevant: it is not suggested again and its payee is not learned.
+     */
+    public function ignoreTax(int $transactionId): void
+    {
+        $this->findTransaction($transactionId)->update(['tax_category' => null, 'tax_amount' => null, 'tax_ignored' => true]);
+    }
+
+    public function toggleTaxAutoMark(): void
+    {
+        $user = $this->currentUser();
+        $user->update(['tax_auto_mark' => ! $user->tax_auto_mark]);
+        TaxSuggestions::markKnown($user);
     }
 
     public function acceptTaxSuggestions(): void
@@ -574,17 +590,11 @@ new #[Layout('layouts.app')] class extends Component
     /**
      * Untagged expenses of the tax year that look tax-relevant.
      *
-     * @return list<array{transaction: Transaction, category: string}>
+     * @return list<array{transaction: Transaction, category: string, learned: bool}>
      */
     private function taxSuggestions(): array
     {
-        return Transaction::where('user_id', $this->currentUser()->id)->where('household_id', $this->householdId)
-            ->whereNull('tax_category')->where('amount', '<', 0)
-            ->whereBetween('booked_on', [$this->taxYear.'-01-01', $this->taxYear.'-12-31'])
-            ->orderBy('booked_on')->get()
-            ->map(fn (Transaction $transaction) => ['transaction' => $transaction, 'category' => TaxCategories::suggest($transaction)])
-            ->filter(fn (array $row) => $row['category'] !== null)
-            ->values()->all();
+        return TaxSuggestions::between($this->currentUser(), (int) $this->householdId, Carbon::create($this->taxYear), Carbon::create($this->taxYear, 12, 31));
     }
 
     // ── Manual bookings / receipts ───────────────────────────────────────
@@ -816,6 +826,8 @@ new #[Layout('layouts.app')] class extends Component
             $data['transactionCount'] = (clone $query)->count();
             $data['matchingTransaction'] = $this->matchingTransactionId ? $this->findTransaction($this->matchingTransactionId) : null;
             $data['transactions'] = $query->with('account')->orderByDesc('booked_on')->orderByDesc('id')->limit($this->limit)->get();
+            $suggested = collect(TaxSuggestions::between($this->currentUser(), (int) $this->householdId, $data['transactions']->min('booked_on') ?? today(), $data['transactions']->max('booked_on') ?? today()));
+            $data['taxHints'] = $suggested->mapWithKeys(fn (array $row) => [$row['transaction']->id => $row['category']])->all();
             $data['documentCounts'] = ExternalLink::where('linkable_type', 'transaction')->where('household_id', $this->householdId)
                 ->whereIn('linkable_id', $data['transactions']->pluck('id'))->selectRaw('linkable_id, COUNT(*) as total')->groupBy('linkable_id')->pluck('total', 'linkable_id');
             $data['rules'] = FinanceRule::where('user_id', $this->currentUser()->id)->orderBy('pattern')->get();
@@ -836,6 +848,7 @@ new #[Layout('layouts.app')] class extends Component
             $data['taxYearData'] = TaxYear::build($this->currentUser(), (int) $this->householdId, $this->taxYear);
             $data['taxSuggestions'] = $this->taxSuggestions();
             $data['taxCategories'] = TaxCategories::all();
+            $data['taxWithoutDocument'] = TaxSuggestions::withoutDocument($this->currentUser(), (int) $this->householdId, $this->taxYear)->pluck('id')->all();
             $data['taxSearchResults'] = trim($this->taxSearch) === '' ? collect() : Transaction::where('user_id', $this->currentUser()->id)->where('household_id', $this->householdId)
                 ->whereNull('tax_category')->where('amount', '<', 0)
                 ->whereBetween('booked_on', [$this->taxYear.'-01-01', $this->taxYear.'-12-31'])
@@ -862,7 +875,7 @@ new #[Layout('layouts.app')] class extends Component
             $data['accountsMissing'] = $accountRows->filter(fn (array $row) => $row['balance'] === null)->count();
 
             $portfolios = Portfolio::where('user_id', $this->currentUser()->id)
-                ->with(['snapshots' => fn ($query) => $query->latest('taken_at')->limit(1)])
+                ->with(['snapshots' => fn ($query) => $query->reorder('taken_at', 'desc')->limit(1)])
                 ->orderBy('name')->get();
             $data['depotRows'] = $portfolios->map(fn (Portfolio $portfolio) => [
                 'portfolio' => $portfolio,

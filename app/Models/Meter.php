@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasDocumentLinks;
 use Database\Factories\MeterFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Meter extends Model
 {
     /** @use HasFactory<MeterFactory> */
-    use HasFactory;
+    use HasDocumentLinks, HasFactory;
 
     public const KINDS = ['electricity', 'gas', 'water', 'heat', 'pv', 'other'];
 

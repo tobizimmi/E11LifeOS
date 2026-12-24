@@ -406,6 +406,7 @@ new #[Layout('layouts.app')] class extends Component
                     <p class="rounded-lg bg-amber-50 p-3 text-xs text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">⚠ {{ __('Please do not enter passwords – only where they can be found.') }}</p>
                 @endif
             </form>
+            @if ($editingId)<div class="px-5 pb-5"><livewire:documents-panel type="emergency_entry" :id="$editingId" :wire:key="'documents-emergency_entry-'.$editingId" /></div>@endif
             <x-slot name="footer">
                 <div class="flex items-center gap-2">
                     <x-primary-button form="emergency-form">{{ __('Save') }}</x-primary-button>

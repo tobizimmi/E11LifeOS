@@ -21,7 +21,9 @@ use App\Support\ConvertsToTask;
 use App\Support\EntryAi;
 use App\Support\EntryFilters;
 use App\Support\Links;
+use App\Support\Paperless\PaperlessDocuments;
 use App\Support\Recurrence;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -712,11 +714,29 @@ new #[Layout('layouts.app')] class extends Component
         $entry = $this->findEntry((int) $this->openEntryId);
 
         foreach ($this->documentUploads as $upload) {
-            Attachment::storeUpload($upload, (int) $this->householdId, $entry->id, (int) Auth::id());
+            $this->storeDocument($upload, $entry);
         }
+
+        $this->dispatch('documents-changed');
 
         $this->dispatch('toast', message: trans_choice(':count document added|:count documents added', count($this->documentUploads)));
         $this->reset('documentUploads');
+    }
+
+    /**
+     * Documents go to paperless when it is connected and are only linked here; pictures stay with the entry.
+     */
+    private function storeDocument(UploadedFile $upload, Item $entry): void
+    {
+        $instance = PaperlessDocuments::isDocument($upload->getClientOriginalName()) ? PaperlessDocuments::connected(Auth::user()) : null;
+
+        if ($instance) {
+            app(PaperlessDocuments::class)->attach($instance, Auth::user(), (int) $this->householdId, 'item', $entry->id, $upload);
+
+            return;
+        }
+
+        Attachment::storeUpload($upload, (int) $this->householdId, $entry->id, (int) Auth::id());
     }
 
     public function deleteDocument(int $attachmentId): void
@@ -870,7 +890,7 @@ new #[Layout('layouts.app')] class extends Component
         Attachment::attachReferencedTo($entry, Auth::user());
 
         foreach ($this->formDocuments as $document) {
-            Attachment::storeUpload($document, (int) $this->householdId, $entry->id, (int) Auth::id());
+            $this->storeDocument($document, $entry);
         }
 
         $this->reset('formDocuments', 'aiFillMessage');

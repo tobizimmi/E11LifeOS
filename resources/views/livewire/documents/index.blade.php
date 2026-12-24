@@ -3,6 +3,7 @@
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\PaperlessInstance;
 use App\Support\Paperless\PaperlessClient;
+use App\Support\Paperless\PaperlessDocuments;
 use App\Support\Paperless\PaperlessException;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -204,7 +205,16 @@ new #[Layout('layouts.app')] class extends Component
         }
     }
 
-    public function with(): array
+    /**
+     * Sends documents still stored in the app to paperless; they stay linked where they are.
+     */
+    public function moveLocalDocuments(PaperlessDocuments $documents): void
+    {
+        $moved = $documents->moveAll($this->currentUser());
+        $this->dispatch('toast', message: trans_choice(':count document is on its way to paperless.|:count documents are on their way to paperless.', $moved));
+    }
+
+    public function with(PaperlessDocuments $local): array
     {
         $user = $this->currentUser();
         $instances = PaperlessInstance::query()->availableTo($user)->orderBy('name')->get();
@@ -237,6 +247,7 @@ new #[Layout('layouts.app')] class extends Component
 
         return [
             'instances' => $instances,
+            'localDocuments' => $instances->isNotEmpty() ? $local->localCount($user) : 0,
             'tags' => $tags,
             'correspondents' => $correspondents,
             'documentTypes' => $documentTypes,
@@ -262,6 +273,13 @@ new #[Layout('layouts.app')] class extends Component
                     <a href="{{ route('profile') }}" wire:navigate class="text-indigo-600 underline dark:text-indigo-400">{{ __('To the settings') }}</a>
                 </div>
             @else
+                @if ($localDocuments > 0)
+                    <section class="mb-4 flex flex-wrap items-center gap-3 rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
+                        <p class="min-w-0 flex-1 basis-64 text-sm text-gray-700 dark:text-gray-300"><span class="block font-medium text-gray-900 dark:text-gray-100">{{ trans_choice(':count document is still stored in the app|:count documents are still stored in the app', $localDocuments) }}</span>{{ __('Move them to paperless: they stay linked where they are, the copy in the app is deleted as soon as paperless has taken them in.') }}</p>
+                        <x-primary-button type="button" wire:click="moveLocalDocuments" wire:loading.attr="disabled" wire:confirm="{{ __('Move all documents to paperless?') }}">{{ __('Move to paperless') }}</x-primary-button>
+                    </section>
+                @endif
+
                 {{-- Filters --}}
                 <div class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
                     <div class="flex flex-wrap items-end gap-3">

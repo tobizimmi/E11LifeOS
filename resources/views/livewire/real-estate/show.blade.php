@@ -452,17 +452,8 @@ new #[Layout('layouts.app')] class extends Component
         $paperless = $this->receipt && $this->receiptToPaperless ? \App\Models\PaperlessInstance::defaultFor(Auth::user()) : null;
 
         if ($paperless) {
-            try {
-                $taskId = \App\Support\Paperless\PaperlessClient::for($paperless, Auth::user())->upload($this->receipt, trim($invoice->vendor.' '.$invoice->number));
-                \App\Models\ExternalLink::create([
-                    'household_id' => $this->householdId, 'created_by' => Auth::id(), 'linkable_type' => 'real_estate_invoice', 'linkable_id' => $invoice->id,
-                    'kind' => \App\Models\ExternalLink::PAPERLESS, 'paperless_instance_id' => $paperless->id, 'paperless_task_id' => mb_substr($taskId, 0, 64), 'title' => mb_substr(trim($invoice->vendor.' '.$invoice->number), 0, 255),
-                ]);
-                $this->receipt = null;
-            } catch (Throwable $exception) {
-                report($exception);
-                $this->dispatch('toast', message: __('paperless is not reachable – the receipt was saved in the app.'));
-            }
+            app(\App\Support\Paperless\PaperlessDocuments::class)->attach($paperless, Auth::user(), (int) $this->householdId, 'real_estate_invoice', $invoice->id, $this->receipt, trim($invoice->vendor.' '.$invoice->number));
+            $this->receipt = null;
         }
 
         if ($this->receipt) {

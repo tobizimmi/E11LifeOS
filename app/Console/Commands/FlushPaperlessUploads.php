@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\Paperless\PaperlessDocuments;
 use App\Support\Paperless\PaperlessUploader;
 use Illuminate\Console\Command;
 
@@ -14,9 +15,9 @@ class FlushPaperlessUploads extends Command
 
     protected $description = 'Retry queued paperless uploads (scans stored while the instance was unreachable)';
 
-    public function handle(PaperlessUploader $uploader): int
+    public function handle(PaperlessUploader $uploader, PaperlessDocuments $documents): int
     {
-        $sent = $uploader->flush();
+        $sent = $uploader->flush() + $documents->flush();
         $this->info($sent === 0 ? 'Nothing to send.' : $sent.' document(s) sent to paperless.');
 
         return self::SUCCESS;

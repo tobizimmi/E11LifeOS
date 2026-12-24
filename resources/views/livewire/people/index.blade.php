@@ -361,6 +361,7 @@ new #[Layout('layouts.app')] class extends Component
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Remind days before') }}<input type="number" min="0" max="60" wire:model="contact.remind_days" class="{{ $input }}"></label>
                 <label class="flex items-end gap-2 pb-2 text-sm text-gray-700 dark:text-gray-300"><input type="checkbox" wire:model="contact.private" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Only visible to me') }}</label>
             </form>
+            @if ($editingId)<div class="px-5 pb-5"><livewire:documents-panel type="contact" :id="$editingId" :wire:key="'documents-contact-'.$editingId" /></div>@endif
             <x-slot name="footer">
                 <div class="flex items-center gap-2">
                     <x-primary-button form="person-form">{{ __('Save') }}</x-primary-button>

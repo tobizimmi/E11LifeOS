@@ -3,6 +3,53 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.217.0] – 2026-12-24
+
+### Neu (Eigene Finanz-Dashboards)
+- Im Finanz-Überblick lassen sich **beliebig viele Dashboards** anlegen und frei gestalten: Name, Icon, 21 Karten, Reihenfolge (Pfeile oder Ziehen) und Breite. Zum Start gibt es **Gesamtvermögen**, **Bar und Bank** sowie **Aktien und Fonds**, dazu Vorlagen für Ausgaben und Schulden.
+- Je Dashboard bestimmst du, **was mitzählt**: Vermögensarten, einzelne Konten, Portfolios und Einträge sowie **Einnahmen- und Ausgabenkategorien**. Dieselbe Auswahl gibt es für **Finanzberichte** – auf Wunsch von einem Dashboard übernommen.
+
+### Neu (Finanzmanager)
+- Meldet, was auffällt: schnelleres Ausgeben als sonst, Kategorien über dem Üblichen, ungewöhnlich hohe Zahlungen, Preiserhöhungen, drohendes Minus, volle Budgets, fehlende Kategorien. Hinweise lassen sich ausblenden; neue Warnungen landen abends in der Glocke.
+- **„Noch frei verfügbar"**: was nach allen noch ausstehenden festen Abbuchungen bis Monatsende bleibt, auch pro Tag. Dazu anstehende Abbuchungen und der Vergleich mit dem Üblichen.
+
+### Neu (Steuer)
+- Steuerrelevante Buchungen werden besser erkannt und **direkt an der Buchung** vorgeschlagen; die App lernt aus deinen Markierungen. Nicht Relevantes lässt sich ablehnen, bekannte Empfänger auf Wunsch automatisch markieren. Buchungen **ohne Beleg** werden angezeigt.
+
+### Neu (Dokumente in Paperless)
+- Dokumente lassen sich jetzt auch bei **Krediten, Leasing, Versicherungen, Fahrzeugen, Konten, Vermögenswerten, Kontakten, Gesundheit, Wartung, Zählern, Notfallordner und Mietern** hochladen oder aus Paperless verknüpfen.
+- Mit Paperless-Verbindung liegen Dokumente **nur noch dort**; die App behält den Link. Auch Dokumente an Listen-Einträgen und Belege des Kleingewerbes gehen nach Paperless. Ist es nicht erreichbar, wartet die Datei und wird später gesendet.
+- Unter „Dokumente" lassen sich **bereits in der App gespeicherte Dokumente nach Paperless verschieben** – sie bleiben an ihrer Stelle verknüpft.
+
+### Verbessert (Darstellung)
+- **Buchungsliste** neu aufgebaut: Auf Tablets und kleineren Laptops fehlte der Name des Empfängers, auf dem Handy waren Felder abgeschnitten.
+- Kredite, Überblick und Steuer: keine umbrechenden Beträge, keine Lücken im Raster, lange Namen bleiben lesbar.
+- Der Vermögensverlauf nutzt für das Portfolio die echten Tageswerte und zeigt so auch rückwirkend die richtige Kurve.
+
+## [1.216.0] – 2026-12-23
+
+### Neu (Finanz-Überblick)
+- Eine Seite für **alle Finanzen**: Nettovermögen mit Verlauf und Zusammensetzung, Einnahmen und Ausgaben, **Portfolio**, Kredite und Leasing, Fixkosten, Sparziele, Budgets und die nächsten Fristen.
+- **Finanz-Check mit Ampel**: Sparquote, Notgroschen, Belastung durch Raten, teuerster Kredit, wichtige Versicherungen und größte Position.
+
+### Neu (Kredite & Leasing)
+- Autokredit, Ratenkredit, 0-%-Finanzierung, Studienkredit, Dispo, Privatdarlehen und **Leasing** verwalten – mit Restschuld, Tilgungsplan, Schlussrate, Zinsen und Schuldenfrei-Datum. Immobilienkredite erscheinen mit in der Übersicht.
+- **„Was, wenn ich mehr zahle?"** rechnet aus, wie viel Zinsen und Zeit eine Sondertilgung spart.
+- Leasing mit **Kilometer-Hochrechnung** aus dem Fahrzeugbuch, inklusive erwarteter Mehrkosten.
+- Raten werden in den Bankbuchungen erkannt und lassen sich übernehmen; Vertragsende und Fristen erscheinen im Kalender und als Erinnerung. Restschulden zählen im Nettovermögen.
+
+### Neu (Versicherungen)
+- Eigene Seite für alle Policen: Beitrag und Zahlweise, Versicherungsnummer, Deckung, Selbstbeteiligung, Schadennummer und **Dokumente** direkt am Vertrag.
+- Der letzte **Kündigungstag** wird aus Hauptfälligkeit und Frist berechnet und rückt jedes Jahr automatisch weiter. Kündigung schreiben und vermerken geht direkt dort.
+
+### Neu (Berichts-Baukasten)
+- **Finanzberichte selbst zusammenstellen**: 30 Abschnitte, freie Reihenfolge, Zeitraum, Konten, Vergleich mit dem Zeitraum davor, Vorschau und PDF. Sechs Vorlagen, z. B. Monatsbericht, Jahresabschluss und Selbstauskunft für die Bank.
+- **Automatisch erstellen**: einmalig zu einem Termin oder wöchentlich, monatlich, vierteljährlich, halbjährlich, jährlich.
+- **Automatisch in Paperless ablegen** mit Tags, Korrespondent und Dokumenttyp; ist Paperless nicht erreichbar, folgt der Upload später von selbst.
+
+### Behoben (Nettovermögen)
+- Nettovermögen, Cashflow-Analyse und Depotwerte in den Finanzen rechneten mit dem **ältesten** statt dem neuesten gespeicherten Portfolio-Wert.
+
 ## [1.215.0] – 2026-12-23
 
 ### Neu (iPhone-App: Schnittstellen für alle neuen Bereiche)

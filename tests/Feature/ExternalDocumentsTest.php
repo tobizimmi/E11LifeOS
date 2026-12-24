@@ -118,7 +118,8 @@ class ExternalDocumentsTest extends TestCase
 
         $panel->call('open', 'upload')->set('upload', UploadedFile::fake()->create('angebot.pdf', 50, 'application/pdf'))->set('uploadTitle', 'Angebot Dach')->call('uploadDocument')->assertHasNoErrors();
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/post_document/') && $request->isMultipart());
-        Storage::disk('secure')->assertMissing('external/'.$household->id);
+        // The file only waited in the app until paperless had taken it in.
+        $this->assertSame([], Storage::disk('secure')->allFiles('external'));
 
         // As soon as paperless has processed the upload (task SUCCESS), the document id is filled in.
         $uploaded = ExternalLink::where('title', 'Angebot Dach')->sole();

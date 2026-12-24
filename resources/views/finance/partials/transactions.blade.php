@@ -7,8 +7,8 @@
 <div class="space-y-5">
     <div class="flex flex-wrap items-center gap-3">
         <input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('Search payee or purpose …') }}" aria-label="{{ __('Search') }}"
-               class="min-w-0 flex-1 rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
-        <select wire:model.live="categoryFilter" aria-label="{{ __('Category') }}" class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
+               class="w-full min-w-0 rounded-lg border-gray-300 text-sm sm:w-auto sm:grow sm:basis-64 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
+        <select wire:model.live="categoryFilter" aria-label="{{ __('Category') }}" class="min-w-0 max-w-full rounded-lg sm:max-w-60 border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
             <option value="">{{ __('All categories') }}</option>
             @foreach ($groupedCategories as $group => $items)
                 <optgroup label="{{ $groupLabels[$group] ?? $group }}">
@@ -18,7 +18,7 @@
                 </optgroup>
             @endforeach
         </select>
-        <select wire:model.live="documentFilter" aria-label="{{ __('Documents') }}" class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
+        <select wire:model.live="documentFilter" aria-label="{{ __('Documents') }}" class="min-w-0 max-w-full rounded-lg sm:max-w-60 border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
             <option value="">🗂 {{ __('With and without documents') }}</option>
             <option value="with">📎 {{ __('With document') }}</option>
             <option value="without">∅ {{ __('Without document') }}</option>
@@ -151,16 +151,18 @@
             </div>
             <ul class="divide-y divide-gray-100 dark:divide-gray-700">
                 @foreach ($transactions as $transaction)
-                    <li wire:key="tx-{{ $transaction->id }}" draggable="true" x-on:dragstart="if ($event.target.closest('select, input, button, a, textarea')) { return } $event.dataTransfer.setData('application/x-transaction', '{{ $transaction->id }}')" @class(["flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3", "sm:flex-nowrap" => $documentsFor !== $transaction->id]) x-data="{ remember: false }">
-                        <div class="w-16 shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-400">{{ $transaction->booked_on->format('d.m.y') }}</div>
-                        <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{{ $transaction->counterparty ?: '—' }}</p>
-                            <p class="truncate text-xs text-gray-500 dark:text-gray-400" title="{{ $transaction->purpose }}">{{ $transaction->purpose }}@if ($accounts->count() > 1) · {{ $transaction->account?->name }}@endif</p>
+                    <li wire:key="tx-{{ $transaction->id }}" draggable="true" x-on:dragstart="if ($event.target.closest('select, input, button, a, textarea')) { return } $event.dataTransfer.setData('application/x-transaction', '{{ $transaction->id }}')" class="px-4 py-3" x-data="{ remember: false }">
+                        <div class="flex items-start gap-3">
+                            <div class="min-w-0 flex-1">
+                                <p class="break-words text-sm font-medium text-gray-900 dark:text-gray-100">{{ $transaction->counterparty ?: ($transaction->purpose ?: '—') }}</p>
+                                <p class="line-clamp-2 break-words text-xs text-gray-500 dark:text-gray-400" title="{{ $transaction->purpose }}"><span class="tabular-nums">{{ $transaction->booked_on->format('d.m.y') }}</span>@if ($transaction->counterparty && $transaction->purpose) · {{ $transaction->purpose }}@endif @if ($accounts->count() > 1) · {{ $transaction->account?->name }}@endif</p>
+                            </div>
+                            <p @class(['shrink-0 whitespace-nowrap text-end text-sm font-semibold tabular-nums', 'text-gray-900 dark:text-gray-100' => $transaction->amount < 0, 'text-emerald-700 dark:text-emerald-400' => $transaction->amount >= 0])>{{ $transaction->amount >= 0 ? '+' : '' }}{{ $euro($transaction->amount) }}</p>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
                             <select aria-label="{{ __('Category') }}"
                                     x-on:change="$wire.setCategory({{ $transaction->id }}, $event.target.value, remember)"
-                                    class="w-52 max-w-full rounded-lg border-gray-200 py-1 text-xs dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
+                                    class="min-w-0 grow basis-full rounded-lg border-gray-200 sm:basis-40 py-1.5 text-xs sm:max-w-60 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
                                 @foreach ($groupedCategories as $group => $items)
                                     <optgroup label="{{ $groupLabels[$group] ?? $group }}">
                                         @foreach ($items as $key => $category)
@@ -171,30 +173,32 @@
                             </select>
                             @if ($transaction->amount < 0)
                                 <select aria-label="{{ __('Tax category') }}" wire:change="setTaxCategory({{ $transaction->id }}, $event.target.value)"
-                                        @class(['w-32 rounded-lg py-1 text-xs dark:bg-gray-900 dark:text-gray-200', 'border-amber-300 bg-amber-50 dark:border-amber-700' => $transaction->tax_category, 'border-gray-200 text-gray-500 dark:border-gray-600' => ! $transaction->tax_category])>
+                                        @class(['min-w-0 flex-1 basis-32 rounded-lg py-1.5 text-xs sm:max-w-52 dark:bg-gray-900 dark:text-gray-200', 'border-amber-300 bg-amber-50 dark:border-amber-700' => $transaction->tax_category, 'border-gray-200 text-gray-500 dark:border-gray-600' => ! $transaction->tax_category])>
                                     <option value="">🏛 {{ __('Tax …') }}</option>
                                     @foreach (\App\Support\Finance\TaxCategories::all() as $taxKey => $taxCategory)
                                         <option value="{{ $taxKey }}" @selected($transaction->tax_category === $taxKey)>{{ $taxCategory['icon'] }} {{ $taxCategory['label'] }}</option>
                                     @endforeach
                                 </select>
                             @endif
-                            <label class="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400" title="{{ __('Remember for this payee') }}">
+                            <label class="flex min-h-9 items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300" title="{{ __('Remember for this payee') }}">
                                 <input type="checkbox" x-model="remember" class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900">
                                 {{ __('always') }}
                             </label>
+                            <span class="ms-auto flex gap-1">
+                                <button type="button" wire:click="$set('documentsFor', {{ $documentsFor === $transaction->id ? 'null' : $transaction->id }})" @class(['flex h-9 min-w-9 items-center justify-center rounded-md px-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-700', 'bg-gray-100 dark:bg-gray-700' => $documentsFor === $transaction->id]) title="{{ __('Documents & e-mails') }}" aria-label="{{ __('Documents & e-mails') }}" aria-expanded="{{ $documentsFor === $transaction->id ? 'true' : 'false' }}">📎@if ($documentCounts[$transaction->id] ?? 0)<span class="ms-0.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400">{{ $documentCounts[$transaction->id] }}</span>@endif</button>
+                                <button type="button" wire:click="editTransaction({{ $transaction->id }})" @class(['flex h-9 w-9 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700', 'bg-gray-100 dark:bg-gray-700' => $editingTxId === $transaction->id]) title="{{ __('Edit booking') }}" aria-label="{{ __('Edit booking') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
+                            </span>
                         </div>
-                        <div @class(['w-24 shrink-0 text-end text-sm font-semibold tabular-nums', 'text-gray-900 dark:text-gray-100' => $transaction->amount < 0, 'text-emerald-700 dark:text-emerald-400' => $transaction->amount >= 0])>
-                            {{ $transaction->amount >= 0 ? '+' : '' }}{{ $euro($transaction->amount) }}
-                        </div>
-                        <button type="button" wire:click="$set('documentsFor', {{ $documentsFor === $transaction->id ? 'null' : $transaction->id }})" @class(['shrink-0 text-sm', 'text-indigo-600' => $documentsFor === $transaction->id, 'text-gray-400 hover:text-indigo-600' => $documentsFor !== $transaction->id]) title="{{ __('Documents & e-mails') }}" aria-label="{{ __('Documents & e-mails') }}" aria-expanded="{{ $documentsFor === $transaction->id ? 'true' : 'false' }}">🗂@if ($documentCounts[$transaction->id] ?? 0)<span class="ms-0.5 align-top text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">{{ $documentCounts[$transaction->id] }}</span>@endif</button>
-                        <button type="button" wire:click="editTransaction({{ $transaction->id }})" @class(['shrink-0 text-sm', 'text-indigo-600' => $editingTxId === $transaction->id, 'text-gray-400 hover:text-indigo-600' => $editingTxId !== $transaction->id]) title="{{ __('Edit booking') }}" aria-label="{{ __('Edit booking') }}">✏️</button>
+                        @if ($hint = $taxHints[$transaction->id] ?? null)
+                            <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:bg-amber-900/25 dark:text-amber-100"><span class="min-w-0 flex-1 basis-40">🏛 {{ __('Looks tax-relevant: :category', ['category' => \App\Support\Finance\TaxCategories::label($hint)]) }}</span><button type="button" wire:click="setTaxCategory({{ $transaction->id }}, '{{ $hint }}')" class="min-h-8 font-semibold underline">{{ __('Mark') }}</button><button type="button" wire:click="ignoreTax({{ $transaction->id }})" class="min-h-8 underline">{{ __('Not relevant') }}</button></p>
+                        @endif
                         @if ($documentsFor === $transaction->id)
-                            <div class="w-full rounded-lg bg-gray-50 p-3 dark:bg-gray-900/40">
+                            <div class="mt-2 w-full rounded-lg bg-gray-50 p-3 dark:bg-gray-900/40">
                                 <livewire:documents-panel type="transaction" :id="$transaction->id" :wire:key="'documents-transaction-'.$transaction->id" />
                             </div>
                         @endif
                         @if ($editingTxId === $transaction->id)
-                            <form wire:submit="updateTransaction" class="w-full rounded-lg bg-indigo-50/60 p-3 dark:bg-indigo-900/20">
+                            <form wire:submit="updateTransaction" class="mt-2 w-full rounded-lg bg-indigo-50/60 p-3 dark:bg-indigo-900/20">
                                 <div class="grid grid-cols-1 gap-2 sm:grid-cols-4">
                                     <label class="text-xs text-gray-500 dark:text-gray-400">{{ __('Date') }}
                                         <input type="date" wire:model="txEdit.booked_on" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">

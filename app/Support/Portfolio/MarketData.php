@@ -101,6 +101,19 @@ class MarketData
         return collect($symbols)->filter(fn (string $symbol) => $known->has($symbol))->mapWithKeys(fn (string $symbol) => [$symbol => $known[$symbol]])->all();
     }
 
+    /**
+     * Quotes as stored last, without asking anyone (for summaries that must open at once).
+     *
+     * @param  list<string>  $symbols
+     * @return array<string, Security>
+     */
+    public function storedQuotes(array $symbols): array
+    {
+        $symbols = array_map(fn ($symbol) => strtoupper(trim((string) $symbol)), $symbols);
+
+        return Security::whereIn('symbol', $symbols)->get()->keyBy('symbol')->all();
+    }
+
     public function quote(string $symbol, bool $refresh = false): ?Security
     {
         return $this->quotes([$symbol], $refresh)[strtoupper(trim($symbol))] ?? null;

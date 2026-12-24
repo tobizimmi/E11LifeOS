@@ -21,6 +21,7 @@ class MailSwipeActions
         return [
             'archive' => ['method' => 'archive', 'label' => __('Archive'), 'icon' => '🗄', 'bg' => 'bg-amber-500', 'leave' => true],
             'trash' => ['method' => 'trash', 'label' => __('Delete'), 'icon' => '🗑', 'bg' => 'bg-red-600', 'leave' => true],
+            'snooze' => ['method' => 'snoozeTomorrow', 'label' => __('Until tomorrow'), 'icon' => '⏰', 'bg' => 'bg-teal-600', 'leave' => true],
             'read' => ['method' => 'toggleRead', 'label' => __('Read / unread'), 'icon' => '✉️', 'bg' => 'bg-indigo-500', 'leave' => false],
             'flag' => ['method' => 'toggleFlag', 'label' => __('Flag'), 'icon' => '⭐', 'bg' => 'bg-yellow-500', 'leave' => false],
             'none' => ['method' => '', 'label' => __('None'), 'icon' => '', 'bg' => 'bg-gray-400', 'leave' => false],

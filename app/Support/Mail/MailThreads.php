@@ -2,7 +2,9 @@
 
 namespace App\Support\Mail;
 
+use App\Enums\MailCategory;
 use App\Models\MailMessage;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -14,22 +16,32 @@ class MailThreads
     /** Newest mails looked at per list. */
     private const MAX = 500;
 
+    /** Pseudo folder: mails of any account that are put aside for later. */
+    public const SNOOZED = 'snoozed';
+
     /** What a list row needs; the (large, encrypted) mail bodies stay in the database. */
-    public const COLUMNS = ['id', 'mail_account_id', 'folder', 'uid', 'thread_key', 'from_address', 'from_name', 'subject', 'date', 'is_read', 'is_flagged', 'has_attachments', 'processed_as'];
+    public const COLUMNS = ['id', 'mail_account_id', 'folder', 'uid', 'thread_key', 'from_address', 'from_name', 'subject', 'date', 'is_read', 'is_flagged', 'has_attachments', 'processed_as', 'category', 'category_reason', 'snoozed_until', 'woken_at'];
 
     /**
-     * One row per conversation, newest first. A search spans every folder of the accounts.
+     * One row per conversation, newest first. A search spans every folder of the accounts. The inbox
+     * can be limited to one group; mails put aside for later only show up under "snoozed".
      *
      * @param  list<int>  $accountIds
      * @return array{rows: Collection<int, array{message: MailMessage, count: int, unread: int}>, more: bool}
      */
-    public static function list(array $accountIds, string $folder, string $search = '', ?int $limit = null): array
+    public static function list(array $accountIds, string $folder, string $search = '', ?int $limit = null, ?MailCategory $category = null): array
     {
         $search = trim(mb_strtolower($search));
         $query = MailMessage::query()->whereIn('mail_account_id', $accountIds);
 
         if ($search === '') {
-            $query->where('folder', $folder);
+            if ($folder === self::SNOOZED) {
+                $query->where('snoozed_until', '>', now())->reorder('snoozed_until');
+            } else {
+                $query->where('folder', $folder)->when($folder === 'INBOX', fn (Builder $inbox) => $inbox->awake())
+                    ->when($category !== null && $folder === 'INBOX', fn (Builder $inbox) => $inbox->inCategory($category))
+                    ->orderByRaw('case when woken_at is null then 1 else 0 end');
+            }
         }
 
         $messages = $query->select(self::COLUMNS)->orderByDesc('date')->orderByDesc('uid')->limit(self::MAX)->get();
@@ -43,10 +55,38 @@ class MailThreads
         $rows = $messages->toBase()
             ->groupBy(fn (MailMessage $message): string => $message->mail_account_id.':'.($message->thread_key ?: 'id:'.$message->id))
             ->map(fn (Collection $group): array => ['message' => $group->firstOrFail(), 'count' => $group->count(), 'unread' => $group->where('is_read', false)->count()])
-            ->sortByDesc(fn (array $row): int => $row['message']->date?->getTimestamp() ?? 0)
+            ->sortByDesc(fn (array $row): int => ($row['message']->woken_at ?? $row['message']->date)?->getTimestamp() ?? 0)
             ->values();
 
         return ['rows' => $limit !== null ? $rows->take($limit) : $rows, 'more' => $limit !== null && $rows->count() > $limit];
+    }
+
+    /**
+     * How many conversations wait in each group of the inbox.
+     *
+     * @param  list<int>  $accountIds
+     * @return array<string, array{total: int, unread: int}>
+     */
+    public static function groups(array $accountIds): array
+    {
+        $groups = array_fill_keys(array_map(fn (MailCategory $category): string => $category->value, MailCategory::cases()), ['total' => 0, 'unread' => 0]);
+
+        MailMessage::query()->whereIn('mail_account_id', $accountIds)->where('folder', 'INBOX')->awake()->toBase()
+            ->selectRaw("coalesce(category, 'personal') as mail_group, count(*) as total, sum(case when is_read then 0 else 1 end) as unread")
+            ->groupBy('mail_group')->get()
+            ->each(function (object $row) use (&$groups): void {
+                $groups[(string) $row->mail_group] = ['total' => (int) $row->total, 'unread' => (int) $row->unread];
+            });
+
+        return $groups;
+    }
+
+    /**
+     * @param  list<int>  $accountIds
+     */
+    public static function snoozedCount(array $accountIds): int
+    {
+        return MailMessage::query()->whereIn('mail_account_id', $accountIds)->where('snoozed_until', '>', now())->count();
     }
 
     /**

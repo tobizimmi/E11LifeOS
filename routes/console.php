@@ -74,6 +74,9 @@ Schedule::command('queue:work --queue=admin --stop-when-empty --max-time=3000 --
 Schedule::command('maps:warm')->everySixHours();
 Schedule::command('push:release-quiet')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('mail:fetch')->everyTwoMinutes()->withoutOverlapping(10);
+Schedule::command('mail:sort')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('mail:tidy')->hourlyAt(13)->withoutOverlapping(50);
+Schedule::command('mail:tidy --report')->weeklyOn(7, '18:10');
 Schedule::command('mail:sync')->everyTwoMinutes()->withoutOverlapping(10);
 Schedule::command('paperless:flush-uploads')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('drives:index')->everyTenMinutes()->withoutOverlapping(30)->runInBackground();

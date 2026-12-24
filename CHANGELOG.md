@@ -3,6 +3,23 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.225.0] – 2026-12-24
+
+### Neu (Mail sortiert sich selbst)
+- **Vier Gruppen im Posteingang**: Persönlich, Newsletter, Belege und Hinweise. Jede Mail nennt den Grund, warum sie dort liegt. Mahnungen, Sicherheitswarnungen, Antworten und Mails deiner Personen gelten immer als persönlich.
+- **Mit einem Tipp lernen**: Mail in eine andere Gruppe sortieren und „Ja, immer“ wählen, dann gilt das für den Absender.
+- **Archiv nach Frist**: Newsletter nach 14, Belege nach 30 und Hinweise nach 3 Tagen, je Postfach einstellbar. Zuerst schlägt die App nur vor, automatisch wird es erst nach deinem Ja. Gelöscht wird nie etwas; Mails mit Stern und ungelesene Belege bleiben liegen.
+- **Alles rückgängig**: „Verschoben“ zeigt die letzten 90 Tage, einzeln oder eine ganze Woche zurückholbar. Sonntags kommt eine kurze Zusammenfassung.
+- **Später**: Mail bis heute Abend, morgen, zum Wochenende oder zu einem Wunschtermin zurückstellen, auch als Wischgeste.
+- **Eigene Regeln** nach Absender, Domain, Betreff oder Anhang: einsortieren, sofort archivieren, Aufgabe anlegen, Anhänge nach Paperless.
+- **Abos aufräumen**: alle Newsletter nach Menge sortiert, abbestellen und alte Mails in einem Schritt archivieren.
+- **Alte Postfächer aufräumen**: ältere Mails nachladen, Vorschau ansehen, archivieren.
+
+### Verbessert (Mail)
+- Änderungen an anderen Geräten kommen an: verschobene und gelöschte Mails verschwinden aus dem Posteingang, Sterne und Gelesen-Markierungen werden übernommen.
+- Archivieren nutzt den vorhandenen Archivordner deines Anbieters, auch wenn er anders heißt.
+- Benachrichtigungen kommen nur noch für persönliche Mails; weitere Gruppen lassen sich je Postfach dazuschalten.
+
 ## [1.224.0] – 2026-12-24
 
 ### Verbessert (Bedienung am Handy)

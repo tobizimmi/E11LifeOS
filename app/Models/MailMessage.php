@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\MailCategory;
 use Database\Factories\MailMessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,6 +20,11 @@ use Illuminate\Support\Str;
  * @property int $id
  * @property int $mail_account_id
  * @property string $folder
+ * @property ?MailCategory $category
+ * @property ?string $category_reason
+ * @property ?string $sender_hash
+ * @property ?Carbon $snoozed_until
+ * @property ?Carbon $woken_at
  * @property int $uid
  * @property ?string $message_id
  * @property ?string $in_reply_to
@@ -39,7 +45,7 @@ use Illuminate\Support\Str;
  * @property ?string $unsubscribe
  * @property ?string $processed_as
  */
-#[Fillable(['mail_account_id', 'folder', 'uid', 'message_id', 'in_reply_to', 'references_ids', 'thread_key', 'from_address', 'from_name', 'to_addresses', 'subject', 'body_text', 'body_html', 'date', 'size', 'is_read', 'is_flagged', 'has_attachments', 'attachments_meta', 'unsubscribe', 'processed_as'])]
+#[Fillable(['mail_account_id', 'folder', 'category', 'category_reason', 'sender_hash', 'snoozed_until', 'woken_at', 'uid', 'message_id', 'in_reply_to', 'references_ids', 'thread_key', 'from_address', 'from_name', 'to_addresses', 'subject', 'body_text', 'body_html', 'date', 'size', 'is_read', 'is_flagged', 'has_attachments', 'attachments_meta', 'unsubscribe', 'processed_as'])]
 class MailMessage extends Model
 {
     /** @use HasFactory<MailMessageFactory> */
@@ -49,6 +55,9 @@ class MailMessage extends Model
     {
         return [
             'uid' => 'integer',
+            'category' => MailCategory::class,
+            'snoozed_until' => 'datetime',
+            'woken_at' => 'datetime',
             'from_address' => 'encrypted',
             'from_name' => 'encrypted',
             'to_addresses' => 'encrypted',
@@ -86,6 +95,27 @@ class MailMessage extends Model
         }
 
         return null;
+    }
+
+    /**
+     * Mails of a group; mails that are not sorted yet count as personal.
+     *
+     * @param  Builder<MailMessage>  $query
+     */
+    public function scopeInCategory(Builder $query, MailCategory $category): void
+    {
+        $query->where(fn (Builder $group) => $group->where('category', $category->value)
+            ->when($category === MailCategory::Personal, fn (Builder $personal) => $personal->orWhereNull('category')));
+    }
+
+    /**
+     * Without mails that are put aside for later.
+     *
+     * @param  Builder<MailMessage>  $query
+     */
+    public function scopeAwake(Builder $query): void
+    {
+        $query->where(fn (Builder $awake) => $awake->whereNull('snoozed_until')->orWhere('snoozed_until', '<=', now()));
     }
 
     /**

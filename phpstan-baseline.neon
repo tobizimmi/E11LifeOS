@@ -427,6 +427,24 @@ parameters:
 			path: app/Livewire/Concerns/StoresAttachments.php
 
 		-
+			message: '#^Trait App\\Livewire\\Concerns\\PicksMails is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: app/Livewire/Concerns/PicksMails.php
+
+		-
+			message: '#^Trait App\\Livewire\\Concerns\\SortsMail is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: app/Livewire/Concerns/SortsMail.php
+
+		-
+			message: '#^Trait App\\Livewire\\Concerns\\WaitsForAnswers is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: app/Livewire/Concerns/WaitsForAnswers.php
+
+		-
 			message: '#^Trait App\\Livewire\\Concerns\\SuggestsTags is used zero times and is not analysed\.$#'
 			identifier: trait.unused
 			count: 1

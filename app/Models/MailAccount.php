@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\MailCategory;
+use App\Enums\MailMark;
+use App\Support\Mail\MailSync;
 use Database\Factories\MailAccountFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -38,8 +41,12 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $last_synced_at
  * @property ?string $last_error
  * @property ?string $signature
+ * @property ?string $archive_folder
+ * @property string $tidy_mode
+ * @property ?array<string, ?int> $tidy_days
+ * @property ?list<string> $notify_groups
  */
-#[Fillable(['user_id', 'household_id', 'label', 'color', 'provider', 'imap_host', 'imap_port', 'imap_encryption', 'smtp_host', 'smtp_port', 'smtp_encryption', 'validate_cert', 'username', 'password', 'active', 'notify_new_mail', 'uid_validity', 'folder_uidvalidity', 'last_synced_at', 'last_error', 'signature'])]
+#[Fillable(['user_id', 'household_id', 'label', 'color', 'provider', 'imap_host', 'imap_port', 'imap_encryption', 'smtp_host', 'smtp_port', 'smtp_encryption', 'validate_cert', 'username', 'password', 'active', 'notify_new_mail', 'uid_validity', 'folder_uidvalidity', 'last_synced_at', 'last_error', 'signature', 'archive_folder', 'tidy_mode', 'tidy_days', 'notify_groups'])]
 class MailAccount extends Model
 {
     /** @use HasFactory<MailAccountFactory> */
@@ -59,6 +66,11 @@ class MailAccount extends Model
 
     /** Any colour may be picked, always as #rrggbb (it ends up in a style attribute). */
     public const COLOR_PATTERN = '/^#[0-9a-fA-F]{6}$/D';
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['tidy_mode' => 'suggest'];
 
     protected static function booted(): void
     {
@@ -92,6 +104,8 @@ class MailAccount extends Model
             'notify_new_mail' => 'boolean',
             'uid_validity' => 'integer',
             'folder_uidvalidity' => 'array',
+            'tidy_days' => 'array',
+            'notify_groups' => 'array',
             'last_synced_at' => 'datetime',
             'last_error' => 'encrypted',
             'signature' => 'encrypted',
@@ -114,6 +128,44 @@ class MailAccount extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(MailMessage::class);
+    }
+
+    /**
+     * Days mails of a group stay in the inbox; null = they are not archived.
+     */
+    public function tidyDays(MailCategory $category): ?int
+    {
+        $days = $this->tidy_days ?? [];
+
+        return array_key_exists($category->value, $days) ? $days[$category->value] : $category->defaultDays();
+    }
+
+    /**
+     * Days until mails marked as unimportant are archived; null = they are not.
+     */
+    public function unimportantDays(): ?int
+    {
+        $days = $this->tidy_days ?? [];
+
+        return array_key_exists(MailMark::Unimportant->value, $days) ? $days[MailMark::Unimportant->value] : MailMark::UNIMPORTANT_DAYS;
+    }
+
+    /**
+     * Groups that send a notification; only personal mail unless chosen otherwise.
+     *
+     * @return list<string>
+     */
+    public function notifyGroups(): array
+    {
+        return $this->notify_groups ?? [MailCategory::Personal->value];
+    }
+
+    /**
+     * The archive folder on this account's server.
+     */
+    public function archiveFolder(): string
+    {
+        return $this->archive_folder ?: MailSync::ARCHIVE;
     }
 
     public function isProton(): bool

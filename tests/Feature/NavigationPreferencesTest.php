@@ -94,6 +94,16 @@ class NavigationPreferencesTest extends TestCase
         Volt::test('navigation.settings')->call('setTab', 0, 'unknown')->assertNotFound();
     }
 
+    public function test_the_phone_has_the_side_menu_and_the_tab_bar(): void
+    {
+        [$user] = $this->memberWithHousehold();
+
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()
+            ->assertSee('aria-controls="e11-sidebar"', false)
+            ->assertSee('id="e11-sidebar"', false)
+            ->assertSee(__('Quick navigation'));
+    }
+
     public function test_a_tab_whose_module_is_no_longer_available_falls_back_to_a_default(): void
     {
         [$user, $household] = $this->memberWithHousehold();

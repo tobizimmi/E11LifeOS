@@ -85,10 +85,7 @@ new #[Layout('layouts.app')] class extends Component
 <div x-on:page-primary.window="$wire.set('showForm', true)">
     <x-slot name="header">
         {{-- The header lives outside the component: the button sends page-primary, the page listens. --}}
-        <div class="flex items-center justify-between gap-3">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('Trips') }}</h2>
-            <x-primary-button type="button" x-on:click="$dispatch('page-primary')" class="shrink-0">+ {{ __('Plan trip') }}</x-primary-button>
-        </div>
+        <x-page-header :title="__('Trips')" :action="__('Plan trip')" />
     </x-slot>
 
     <div class="py-6">

@@ -189,6 +189,11 @@ class ShoppingListsTest extends TestCase
             $this->assertGreaterThan(strpos($html, '<main'), strpos($html, $control), $route);
         }
 
-        Volt::test('shopping-list.index')->set('shoppingMode', true)->assertSet('shoppingMode', true)->assertSee('Einkaufsmodus beenden');
+        // The button in the head sends page-primary; the component listens and offers the way out itself.
+        Volt::test('shopping-list.index')
+            ->assertSeeHtml('x-on:page-primary.window="$wire.$set(\'shoppingMode\', true)"')
+            ->assertDontSeeHtml('wire:click="$set(\'shoppingMode\', false)"')
+            ->set('shoppingMode', true)
+            ->assertSeeHtml('wire:click="$set(\'shoppingMode\', false)"');
     }
 }

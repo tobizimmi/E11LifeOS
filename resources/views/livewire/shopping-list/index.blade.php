@@ -484,6 +484,7 @@ new #[Layout('layouts.app')] class extends Component
 
 <div
     wire:poll.visible.30s
+    x-on:page-primary.window="$wire.$set('shoppingMode', true)"
     x-data="{ wakeLock: null }"
     x-effect="
         if ($wire.shoppingMode && 'wakeLock' in navigator && ! wakeLock) { navigator.wakeLock.request('screen').then(lock => wakeLock = lock).catch(() => {}) }
@@ -491,22 +492,21 @@ new #[Layout('layouts.app')] class extends Component
     "
 >
     <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('Shopping List') }}</h2>
-        </div>
+        <x-page-header :title="__('Shopping List')" :action="__('Go shopping')" icon="shopping-cart">
+            <x-header-link :href="route('shopping-list.offers', ['list' => $list->id])" icon="tag" :label="__('Offers')" />
+        </x-page-header>
     </x-slot>
 
     <div class="py-6">
         <div class="mx-auto max-w-3xl space-y-4 px-4 sm:px-6 lg:px-8">
 
-            {{-- Kept inside the component: the header slot is rendered outside of it, where wire:click does not reach --}}
-            <div class="flex flex-wrap items-center justify-end gap-2 text-sm">
-                @if ($shoppingMode)
-                    <span class="me-auto text-xs text-gray-500 dark:text-gray-400">🔆 {{ __('Shopping mode is on – big buttons, the screen stays on.') }}</span>
-                @endif
-                <a href="{{ route('shopping-list.offers', ['list' => $list->id]) }}" wire:navigate class="rounded-lg bg-amber-50 px-3 py-1.5 font-medium text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-200 dark:ring-amber-800">🏷️ {{ __('Offers') }}</a>
-                <button type="button" wire:click="$toggle('shoppingMode')" aria-pressed="{{ $shoppingMode ? 'true' : 'false' }}" @class(['rounded-lg px-3 py-1.5 font-medium ring-1', 'bg-indigo-600 text-white ring-indigo-600' => $shoppingMode, 'bg-white text-gray-700 ring-gray-200 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-700' => ! $shoppingMode])>🛍️ {{ $shoppingMode ? __('End shopping mode') : __('Shopping mode') }}</button>
-            </div>
+            {{-- Shopping mode is started in the page head: big buttons, the screen stays on --}}
+            @if ($shoppingMode)
+                <div class="flex items-center justify-between gap-3 rounded-2xl bg-indigo-600 p-3 ps-4 text-sm text-white">
+                    <span>{{ __('Shopping mode – the screen stays on.') }}</span>
+                    <button type="button" wire:click="$set('shoppingMode', false)" class="shrink-0 rounded-lg bg-white px-3 py-2 font-semibold text-indigo-700">{{ __('Finish') }}</button>
+                </div>
+            @endif
 
             {{-- Lists: tap to switch, drag to reorder (hidden while shopping) --}}
             @unless ($shoppingMode)
@@ -543,18 +543,18 @@ new #[Layout('layouts.app')] class extends Component
                             </p>
                         </div>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2 text-sm">
+                    <div class="flex w-full items-center gap-1 text-sm sm:w-auto sm:gap-2">
                         <label class="sr-only" for="list-store">{{ __('Store') }}</label>
-                        <select id="list-store" wire:change="setListStore($event.target.value)" class="min-w-0 max-w-[60%] rounded-lg border-gray-300 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                        <select id="list-store" wire:change="setListStore($event.target.value)" class="min-w-0 flex-1 rounded-lg border-gray-300 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
                             <option value="">🏪 {{ __('Any store') }}</option>
                             @foreach ($stores as $store)
                                 <option value="{{ $store->id }}" @selected($list->store_id === $store->id)>🏪 {{ $store->name }}</option>
                             @endforeach
                         </select>
                         @unless ($shoppingMode)
-                        <button type="button" wire:click="$set('storesOpen', true)" class="rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="{{ __('Stores & walking route') }}" aria-label="{{ __('Stores & walking route') }}">⚙︎</button>
+                        <button type="button" wire:click="$set('storesOpen', true)" class="rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="{{ __('Stores & walking route') }}" aria-label="{{ __('Stores & walking route') }}"><x-icon name="map-pin" class="h-5 w-5" /></button>
                         <button type="button" wire:click="editList" class="rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="{{ __('Edit list') }}" aria-label="{{ __('Edit list') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
-                        <button type="button" wire:click="{{ $shareUrl ? '$toggle(\'sharing\')' : 'createShareLink' }}" class="rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="{{ __('Share') }}" aria-label="{{ __('Share') }}">🔗</button>
+                        <button type="button" wire:click="{{ $shareUrl ? '$toggle(\'sharing\')' : 'createShareLink' }}" class="rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="{{ __('Share') }}" aria-label="{{ __('Share') }}"><x-icon name="share" class="h-5 w-5" /></button>
                         @endunless
                     </div>
                 </div>
@@ -583,7 +583,7 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
                     <x-text-input wire:model="quantity" class="block w-24 flex-1 sm:flex-none" type="text" placeholder="{{ __('Qty') }}" aria-label="{{ __('Quantity') }}" />
                     <x-voice-button for="shopping-label" />
-                    <button type="button" x-data x-on:click="$dispatch('open-barcode-scanner')" class="shrink-0 rounded-md border border-gray-300 dark:border-gray-600 px-3 text-lg" aria-label="{{ __('Scan barcode') }}" title="{{ __('Scan barcode') }}">📷</button>
+                    <button type="button" x-data x-on:click="$dispatch('open-barcode-scanner')" class="shrink-0 rounded-md border border-gray-300 dark:border-gray-600 px-3 text-lg" aria-label="{{ __('Scan barcode') }}" title="{{ __('Scan barcode') }}"><x-icon name="camera" class="h-5 w-5" /></button>
                     <x-primary-button type="submit">{{ __('Add') }}</x-primary-button>
                 </form>
                 <x-input-error :messages="$errors->get('label')" class="mt-2" />
@@ -630,7 +630,9 @@ new #[Layout('layouts.app')] class extends Component
             </section>
 
             {{-- Pinned reminders: free-text notes that stay visible while scrolling the list --}}
-            <section class="sticky top-[4.5rem] z-20 rounded-2xl bg-amber-100 p-3 shadow-md ring-1 ring-amber-300 lg:top-4 dark:bg-amber-900 dark:ring-amber-700">
+            <div x-data="{ pin: @js($reminders->isNotEmpty()) }" wire:key="reminders-{{ $reminders->isEmpty() ? 'none' : 'some' }}" @class(['sticky top-[4.5rem] z-20 lg:top-4' => $reminders->isNotEmpty()])>
+            <button type="button" x-show="! pin" x-on:click="pin = true; $nextTick(() => $refs.reminder.focus())" class="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">📌 {{ __('Pin a note to the list') }}</button>
+            <section x-show="pin" x-cloak class="rounded-2xl bg-amber-100 p-3 shadow-md ring-1 ring-amber-300 dark:bg-amber-900 dark:ring-amber-700">
                 @if ($reminders->isNotEmpty())
                     <ul class="space-y-1.5">
                         @foreach ($reminders as $reminder)
@@ -643,10 +645,11 @@ new #[Layout('layouts.app')] class extends Component
                     </ul>
                 @endif
                 <form wire:submit="addReminder" class="flex items-center gap-2 {{ $reminders->isNotEmpty() ? 'mt-2' : '' }}">
-                    <input type="text" wire:model="newReminder" maxlength="255" class="block w-full rounded-lg border-amber-300 bg-white text-sm placeholder:text-amber-500/80 focus:border-amber-400 focus:ring-amber-400 dark:border-amber-700 dark:bg-gray-900 dark:text-amber-50" placeholder="{{ __('Pin a note (e.g. take the deposit bottles) …') }}" aria-label="{{ __('Pinned note') }}">
+                    <input type="text" x-ref="reminder" wire:model="newReminder" maxlength="255" class="block w-full rounded-lg border-amber-300 bg-white text-sm placeholder:text-amber-500/80 focus:border-amber-400 focus:ring-amber-400 dark:border-amber-700 dark:bg-gray-900 dark:text-amber-50" placeholder="{{ __('Pin a note (e.g. take the deposit bottles) …') }}" aria-label="{{ __('Pinned note') }}">
                     <button type="submit" class="shrink-0 rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-600">📌 {{ __('Pin') }}</button>
                 </form>
             </section>
+            </div>
 
             {{-- Items --}}
             <section class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800 sm:p-5">

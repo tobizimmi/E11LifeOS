@@ -89,7 +89,7 @@ new #[Layout('layouts.app')] class extends Component
 
 <div>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('Shared with E11LifeOS') }}</h2>
+        <x-page-header :title="__('Shared with E11LifeOS')" />
     </x-slot>
 
     <div class="py-6 sm:py-8">

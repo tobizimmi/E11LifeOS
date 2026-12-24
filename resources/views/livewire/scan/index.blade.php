@@ -156,7 +156,7 @@ new #[Layout('layouts.app')] class extends Component
             @if ($instances->isEmpty())
                 <div class="rounded-2xl bg-white p-6 text-sm text-gray-600 shadow-xs dark:bg-gray-800 dark:text-gray-300">
                     {{ __('No paperless connection set up yet. Add one under Profile → paperless to store scans.') }}
-                    <a href="{{ route('profile') }}" wire:navigate class="text-indigo-600 underline dark:text-indigo-400">{{ __('To the settings') }}</a>
+                    <a href="{{ route('profile') }}#tab-connections" wire:navigate class="text-indigo-600 underline dark:text-indigo-400">{{ __('To the settings') }}</a>
                 </div>
             @else
                 <div

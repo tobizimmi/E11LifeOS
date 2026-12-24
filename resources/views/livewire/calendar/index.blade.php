@@ -247,10 +247,10 @@ new #[Layout('layouts.app')] class extends Component
 
 <div>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('Calendar') }}</h2>
+        <x-page-header :title="__('Calendar')" />
     </x-slot>
 
-    <div class="py-6">
+    <div class="py-4 sm:py-6">
         <div class="mx-auto max-w-7xl space-y-4 px-4 sm:px-6 lg:px-8">
             {{-- Navigation and view --}}
             <div class="flex flex-wrap items-center gap-2">
@@ -268,6 +268,7 @@ new #[Layout('layouts.app')] class extends Component
             </div>
 
             {{-- Sources: tap to show or hide --}}
+            <x-filter-panel :count="count($hidden)">
             <div class="flex flex-wrap gap-2" aria-label="{{ __('Show in the calendar') }}">
                 @foreach ($sources as $key => $source)
                     <button type="button" wire:click="toggleSource('{{ $key }}')" aria-pressed="{{ in_array($key, $hidden, true) ? 'false' : 'true' }}"
@@ -276,6 +277,7 @@ new #[Layout('layouts.app')] class extends Component
                     </button>
                 @endforeach
             </div>
+            </x-filter-panel>
 
             <div class="grid gap-4 lg:grid-cols-[1fr_20rem]">
                 <div class="min-w-0">

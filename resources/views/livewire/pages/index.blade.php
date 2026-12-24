@@ -633,14 +633,12 @@ new #[Layout('layouts.app')] class extends Component
     }
 }; ?>
 
-<div>
+<div x-on:page-primary.window="if (! $wire.showForm) $wire.create()">
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ __('Pages') }}
-        </h2>
+        <x-page-header :title="__('Pages')" :action="__('New page')" />
     </x-slot>
 
-    <div class="py-6 sm:py-10">
+    <div class="py-4 sm:py-6">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             @if ($showForm)
@@ -971,8 +969,7 @@ new #[Layout('layouts.app')] class extends Component
                 <div class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-4 space-y-3">
                     <div class="flex flex-wrap gap-3">
                         <x-text-input wire:model.live.debounce.300ms="search" class="block min-w-40 flex-1" type="search" placeholder="{{ __('Search pages...') }}" />
-                        <x-secondary-button type="button" wire:click="$toggle('showTemplates')" class="shrink-0" aria-expanded="{{ $showTemplates ? 'true' : 'false' }}">📑 {{ __('Templates') }}</x-secondary-button>
-                        <x-primary-button type="button" wire:click="create" class="shrink-0">{{ __('New page') }}</x-primary-button>
+                        <x-secondary-button type="button" wire:click="$toggle('showTemplates')" class="shrink-0" aria-expanded="{{ $showTemplates ? 'true' : 'false' }}"><x-icon name="document-duplicate" class="h-5 w-5" /> {{ __('Templates') }}</x-secondary-button>
                     </div>
 
                     @if ($showTemplates)
@@ -1098,8 +1095,15 @@ new #[Layout('layouts.app')] class extends Component
                             </a>
                         </li>
                     @empty
-                        <li class="p-4 text-gray-500 dark:text-gray-400 text-sm">
-                            {{ $search !== '' || $tag !== '' || $space !== '' ? __('No pages match your filter.') : __('No pages yet.') }}
+                        <li>
+                            @if ($search !== '' || $tag !== '' || $space !== '')
+                                <x-empty-state icon="magnifying-glass" :title="__('No pages match your filter.')" class="shadow-none!" />
+                            @else
+                                <x-empty-state icon="document-duplicate" :title="__('No pages yet.')" :text="__('Pages hold everything that belongs together: notes, lists, tables, pictures. Start blank or with a template.')" class="shadow-none!">
+                                    <x-primary-button type="button" wire:click="create">{{ __('New page') }}</x-primary-button>
+                                    <x-secondary-button type="button" wire:click="$set('showTemplates', true)">{{ __('Templates') }}</x-secondary-button>
+                                </x-empty-state>
+                            @endif
                         </li>
                     @endforelse
                 </ul>

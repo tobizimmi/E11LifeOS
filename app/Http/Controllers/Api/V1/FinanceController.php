@@ -33,7 +33,7 @@ class FinanceController extends ApiController
 
     public function recategorize(Request $request, int $transaction): JsonResponse
     {
-        $tx = Transaction::where('household_id', $this->household()->id)->findOrFail($transaction);
+        $tx = Transaction::where('user_id', $this->user()->id)->where('household_id', $this->household()->id)->findOrFail($transaction);
 
         $data = $request->validate([
             'category' => ['required', Rule::in(array_keys(FinanceCategories::all()))],

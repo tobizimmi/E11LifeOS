@@ -8249,5 +8249,7 @@
     "What counts in this report?": "Was zählt in diesem Bericht?",
     "Same as a dashboard": "Wie auf einem Dashboard",
     "Choose …": "Auswählen …",
-    "Finish customising": "Fertig"
+    "Finish customising": "Fertig",
+    "At most :count dashboards are possible.": "Es sind höchstens :count Dashboards möglich.",
+    "paperless is not connected.": "Paperless ist nicht verbunden."
 }

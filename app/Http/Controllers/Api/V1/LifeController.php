@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\ApiToken;
+use App\Models\BankAccount;
 use App\Models\Collection;
 use App\Models\FinanceBudget;
 use App\Models\Household;
 use App\Models\Item;
+use App\Models\SavingsGoal;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Models\Space;
@@ -14,7 +16,10 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Support\CalendarEvents;
 use App\Support\Finance\Budgets;
+use App\Support\Finance\DashboardPresenter;
 use App\Support\Finance\FinanceCategories;
+use App\Support\Finance\FinanceOverview;
+use App\Support\Finance\FinanceScope;
 use App\Support\Finance\NetWorth;
 use App\Support\InAppNotifications;
 use App\Support\QuickCapture;
@@ -352,9 +357,16 @@ class LifeController extends ApiController
 
     public function netWorth(): JsonResponse
     {
-        $netWorth = NetWorth::for($this->user());
+        $user = $this->user();
+        $netWorth = NetWorth::for($user);
+        $development = app(FinanceOverview::class)->development($user, new FinanceScope, $netWorth['net']);
 
         return $this->ok([
+            'points' => $development['points'],
+            'change_month' => $development['change_month'],
+            'change_year' => $development['change_year'],
+            'goals' => SavingsGoal::where('user_id', $user->id)->with('bankAccount')->orderBy('position')->get()->map(fn (SavingsGoal $goal): array => DashboardPresenter::goal($goal))->all(),
+            'accounts' => BankAccount::where('user_id', $user->id)->orderBy('name')->get()->map(fn (BankAccount $account): array => ['id' => $account->id, 'name' => $account->name])->all(),
             'assets' => $netWorth['assets'],
             'liabilities' => $netWorth['liabilities'],
             'net' => $netWorth['net'],
@@ -363,7 +375,7 @@ class LifeController extends ApiController
                 'label' => $group['label'],
                 'liability' => $group['liability'],
                 'total' => $group['total'],
-                'rows' => array_map(fn (array $row) => ['label' => $row['label'], 'value' => $row['value'], 'hint' => $row['hint']], $group['rows']),
+                'rows' => array_map(fn (array $row) => ['id' => $row['id'] ?? null, 'label' => $row['label'], 'value' => $row['value'], 'hint' => $row['hint']], $group['rows']),
             ], $netWorth['groups']),
         ]);
     }
@@ -378,6 +390,7 @@ class LifeController extends ApiController
         $month = Carbon::now()->startOfMonth();
 
         $monthTx = Transaction::query()
+            ->where('user_id', $user->id)
             ->where('household_id', $household->id)
             ->whereBetween('booked_on', [$month->toDateString(), $month->copy()->endOfMonth()->endOfDay()])
             ->get();
@@ -404,6 +417,7 @@ class LifeController extends ApiController
         }
 
         $transactions = Transaction::query()
+            ->where('user_id', $user->id)
             ->where('household_id', $household->id)
             ->with('account')
             ->orderByDesc('booked_on')

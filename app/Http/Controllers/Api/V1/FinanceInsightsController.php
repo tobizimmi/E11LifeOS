@@ -12,6 +12,7 @@ use App\Support\Finance\FinanceCategories;
 use App\Support\Finance\FinancePeriod;
 use App\Support\Finance\FinanceReport;
 use App\Support\Finance\TaxCategories;
+use App\Support\Finance\TaxSuggestions;
 use App\Support\Finance\TaxYear;
 use App\Support\Finance\TransactionReview;
 use Illuminate\Database\Eloquent\Builder;
@@ -109,6 +110,8 @@ class FinanceInsightsController extends ApiController
             'effect' => (float) $data['effect'],
             'tagged' => $this->yearBookings($year)->whereNotNull('tax_category')->get()->map(fn (Transaction $transaction): array => $this->bookingData($transaction))->values()->all(),
             'suggestions' => $this->suggestions($year),
+            'auto_mark' => (bool) $user->tax_auto_mark,
+            'without_document' => TaxSuggestions::withoutDocument($user, $household->id, $year)->pluck('id')->all(),
         ]);
     }
 
@@ -120,6 +123,7 @@ class FinanceInsightsController extends ApiController
         $data = $request->validate([
             'category' => ['nullable', 'string', 'in:'.implode(',', array_keys(TaxCategories::all()))],
             'amount' => ['nullable', 'numeric', 'min:0'],
+            'ignore' => ['sometimes', 'boolean'],
         ]);
         $model = Transaction::where('user_id', $this->user()->id)->where('household_id', $this->household()->id)->findOrFail($transaction);
 
@@ -128,7 +132,8 @@ class FinanceInsightsController extends ApiController
         if ($amount !== null && $amount > abs((float) $model->amount)) {
             throw ValidationException::withMessages(['amount' => __('At most the amount of the booking.')]);
         }
-        $model->update(['tax_category' => $category, 'tax_amount' => $amount]);
+        // "Not relevant": the booking is not suggested again.
+        $model->update(['tax_category' => $category, 'tax_amount' => $amount, 'tax_ignored' => $category === null && $request->boolean('ignore')]);
 
         return $this->ok($this->bookingData($model->refresh()));
     }
@@ -148,12 +153,9 @@ class FinanceInsightsController extends ApiController
     public function acceptSuggestions(Request $request): JsonResponse
     {
         $accepted = 0;
-        foreach ($this->yearBookings($this->year($request))->whereNull('tax_category')->orderBy('booked_on')->get() as $transaction) {
-            $category = TaxCategories::suggest($transaction);
-            if ($category !== null) {
-                $transaction->update(['tax_category' => $category]);
-                $accepted++;
-            }
+        foreach ($this->taxSuggestions($this->year($request)) as $row) {
+            $row['transaction']->update(['tax_category' => $row['category']]);
+            $accepted++;
         }
 
         return $this->ok(['accepted' => $accepted]);
@@ -161,8 +163,13 @@ class FinanceInsightsController extends ApiController
 
     public function taxSettings(Request $request): JsonResponse
     {
-        $data = $request->validate(['rate' => ['required', 'numeric', 'min:0', 'max:45'], 'children' => ['required', 'integer', 'min:0', 'max:20']]);
-        $this->user()->update(['tax_rate' => (float) $data['rate'], 'tax_children' => (int) $data['children']]);
+        $data = $request->validate(['rate' => ['required', 'numeric', 'min:0', 'max:45'], 'children' => ['required', 'integer', 'min:0', 'max:20'], 'auto_mark' => ['sometimes', 'boolean']]);
+        $user = $this->user();
+        $user->update(['tax_rate' => (float) $data['rate'], 'tax_children' => (int) $data['children']] + (array_key_exists('auto_mark', $data) ? ['tax_auto_mark' => (bool) $data['auto_mark']] : []));
+
+        if ($data['auto_mark'] ?? false) {
+            TaxSuggestions::markKnown($user);
+        }
 
         return $this->ok(['rate' => (float) $data['rate'], 'children' => (int) $data['children']]);
     }
@@ -253,11 +260,15 @@ class FinanceInsightsController extends ApiController
      */
     private function suggestions(int $year): array
     {
-        return $this->yearBookings($year)->whereNull('tax_category')->orderBy('booked_on')->get()
-            ->map(fn (Transaction $transaction): array => ['transaction' => $transaction, 'category' => TaxCategories::suggest($transaction)])
-            ->filter(fn (array $row): bool => $row['category'] !== null)
-            ->map(fn (array $row): array => $this->bookingData($row['transaction']) + ['suggested' => $row['category']])
-            ->values()->all();
+        return array_map(fn (array $row): array => $this->bookingData($row['transaction']) + ['suggested' => $row['category'], 'learned' => $row['learned']], $this->taxSuggestions($year));
+    }
+
+    /**
+     * @return list<array{transaction: Transaction, category: string, learned: bool}>
+     */
+    private function taxSuggestions(int $year): array
+    {
+        return TaxSuggestions::between($this->user(), $this->household()->id, Carbon::create($year, 1, 1), Carbon::create($year, 12, 31));
     }
 
     /**

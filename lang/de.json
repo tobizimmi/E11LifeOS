@@ -8295,5 +8295,7 @@
     ":count still to read": "noch :count zu lesen",
     "Update search": "Suche aktualisieren",
     "PDFs are found by name only: the server lacks the program pdftotext (package poppler-utils).": "PDFs werden nur über den Namen gefunden: Auf dem Server fehlt das Programm pdftotext (Paket poppler-utils).",
-    "Bookmarks": "Lesezeichen"
+    "Bookmarks": "Lesezeichen",
+    "At most :count dashboards are possible.": "Es sind höchstens :count Dashboards möglich.",
+    "paperless is not connected.": "Paperless ist nicht verbunden."
 }

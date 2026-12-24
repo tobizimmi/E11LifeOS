@@ -3,6 +3,20 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.220.0] – 2026-12-24
+
+### Neu (App)
+- **Finanz-Überblick** in der App: eigene Dashboards mit allen Karten, Vorlagen, Zeitraum und Auswahl, was mitzählt – samt **Finanzmanager** mit seinen Hinweisen.
+- **Kredite & Leasing** und **Versicherungen** in der App: anlegen, bearbeiten, Tilgungsplan, Sondertilgung, „Was wäre, wenn", Kilometer, Fristen, Kündigung und Zahlungen aus den Buchungen.
+- **Finanzberichte** in der App: zusammenstellen, ansehen, als PDF erstellen, zeitgesteuert laufen lassen und in Paperless ablegen.
+- **Vermögen**: Werte, Schulden und Sparziele lassen sich in der App anlegen und ändern, mit Verlauf. **Verträge**: Abbuchungen ohne Vertrag übernehmen, verknüpfen oder ausblenden.
+- **Dokumente**: Fotos und Dateien an Einträgen, Buchungen, Krediten, Versicherungen und Co. direkt aus der App hochladen (nach Paperless, wenn verbunden).
+- **Steuer**: einzelne Vorschläge annehmen oder ablehnen, bekannte Empfänger automatisch markieren, Buchungen ohne Beleg sehen.
+
+### Behoben
+- **Mail in der App** lädt deutlich schneller: Die Liste holt keine kompletten Mail-Inhalte mehr und kommt in Portionen.
+- Die Buchungen, Konten und Finanz-Kacheln der App zeigten auch Bankdaten anderer Haushaltsmitglieder. Jetzt sieht dort – wie im Web – jeder nur die eigenen.
+
 ## [1.219.0] – 2026-12-24
 
 ### Neu (Suche)

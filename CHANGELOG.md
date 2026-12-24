@@ -3,6 +3,17 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.222.0] – 2026-12-24
+
+### Verbessert (Wochenplan)
+- **Erst Mahlzeit und Portionen, dann das Rezept**: Beim Hinzufügen fragt die App nach Frühstück, Mittag, Abendessen oder Snack und nach den Portionen. Auch beim Ziehen eines Rezepts auf einen Tag. Die zuletzt gewählte Portionszahl ist beim nächsten Mal schon eingestellt.
+- **Wischen statt kleiner Knöpfe**: Tippen öffnet den Eintrag zum Bearbeiten, nach rechts wischen plant Reste für morgen, nach links wischen löscht. Löschen lässt sich rückgängig machen.
+- **Bearbeiten mit großen Flächen**: Portionen, Mahlzeit und Tag ändern, Rezept öffnen, Reste planen oder löschen.
+
+### Behoben (Rezepte)
+- **Nährwerte werden beim Import übernommen**: aus Links, Text, Fotos, PDF und Paprika-Dateien, sofern sie dort pro Portion angegeben sind.
+- Bei schon gespeicherten Rezepten mit Link holt „Von der Originalseite holen“ die Nährwerte nach.
+
 ## [1.221.0] – 2026-12-24
 
 ### Neu (Steuererklärung)

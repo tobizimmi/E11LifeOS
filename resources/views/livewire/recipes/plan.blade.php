@@ -10,9 +10,12 @@ use App\Support\MealSuggestions;
 use App\Support\ShoppingIngredients;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 
@@ -41,7 +44,19 @@ new #[Layout('layouts.app')] class extends Component
      */
     public bool $editingHasRecipe = false;
 
-    public string $addingMealType = 'dinner';
+    /** Meal of the entry; empty while the dialog still asks for it. */
+    public string $addingMealType = '';
+
+    /** Recipe dropped on a day that waits for its meal and servings. */
+    public ?int $pendingRecipeId = null;
+
+    /**
+     * The entry removed last, for "Undo".
+     *
+     * @var array<string, mixed>|null
+     */
+    #[Locked]
+    public ?array $removedEntry = null;
 
     /** Which course the week-suggestion fills (breakfast, lunch, dinner, snack). */
     public string $suggestMealType = 'dinner';
@@ -90,12 +105,36 @@ new #[Layout('layouts.app')] class extends Component
         $this->choosingShopping = false;
     }
 
-    public function startAdding(string $date, string $mealType = 'dinner'): void
+    /**
+     * Opens the dialog; without a meal it asks for meal and servings first.
+     */
+    public function startAdding(string $date, string $mealType = ''): void
     {
         $this->resetValidation();
-        $this->reset('recipeSearch', 'customTitle', 'addingServings', 'addingPrivate', 'editingId', 'editingHasRecipe');
+        $this->reset('recipeSearch', 'customTitle', 'addingPrivate', 'editingId', 'editingHasRecipe', 'pendingRecipeId');
         $this->addingDate = Carbon::parse($date)->toDateString();
-        $this->addingMealType = in_array($mealType, MealPlan::MEAL_TYPES, true) ? $mealType : 'dinner';
+        $this->addingMealType = in_array($mealType, MealPlan::MEAL_TYPES, true) ? $mealType : '';
+        // The servings chosen last are usually right again; before the first time the recipe decides.
+        $this->addingServings = MealPlan::where('household_id', $this->householdId)->where('created_by', Auth::id())
+            ->whereNotNull('recipe_id')->latest('id')->value('servings');
+    }
+
+    /**
+     * Answers "which meal?": a dropped recipe is planned at once, otherwise the recipes follow.
+     */
+    public function chooseMeal(string $mealType): void
+    {
+        $this->addingMealType = $mealType;
+        $this->validateSlot();
+
+        if ($this->pendingRecipeId) {
+            $this->addRecipe($this->pendingRecipeId);
+        }
+    }
+
+    public function changeServings(int $step): void
+    {
+        $this->addingServings = max(1, min(99, ($this->addingServings ?: 1) + $step));
     }
 
     /**
@@ -106,7 +145,7 @@ new #[Layout('layouts.app')] class extends Component
         $entry = MealPlan::query()->visibleTo(Auth::user(), (int) $this->householdId)->findOrFail($id);
 
         $this->resetValidation();
-        $this->reset('recipeSearch');
+        $this->reset('recipeSearch', 'pendingRecipeId');
         $this->editingId = $entry->id;
         $this->editingHasRecipe = $entry->recipe_id !== null;
         $this->addingDate = $entry->date->toDateString();
@@ -121,6 +160,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->addingDate = null;
         $this->editingId = null;
         $this->editingHasRecipe = false;
+        $this->pendingRecipeId = null;
     }
 
     private function validateSlot(): void
@@ -149,7 +189,7 @@ new #[Layout('layouts.app')] class extends Component
             'servings' => $this->addingServings ?: $recipe->servings,
         ]);
 
-        $this->addingDate = null;
+        $this->cancelAdding();
     }
 
     /**
@@ -175,7 +215,21 @@ new #[Layout('layouts.app')] class extends Component
 
     public function removeEntry(int $id): void
     {
-        MealPlan::query()->visibleTo(Auth::user(), (int) $this->householdId)->findOrFail($id)->delete();
+        $entry = MealPlan::query()->visibleTo(Auth::user(), (int) $this->householdId)->findOrFail($id);
+        $this->removedEntry = ['date' => $entry->date->toDateString()] + $entry->only(['created_by', 'visibility', 'meal_type', 'recipe_id', 'title', 'servings', 'note']);
+        $entry->delete();
+        $this->cancelAdding();
+
+        $this->dispatch('toast', message: __('Removed: :title', ['title' => Str::limit($entry->title, 40)]), action: ['label' => __('Undo'), 'event' => 'meal-undo']);
+    }
+
+    #[On('meal-undo')]
+    public function undoRemove(): void
+    {
+        if ($this->removedEntry) {
+            MealPlan::create(['household_id' => $this->householdId] + $this->removedEntry);
+            $this->removedEntry = null;
+        }
     }
 
     /**
@@ -223,7 +277,7 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
-     * A recipe dragged from the strip onto a day: planned for dinner with its usual servings.
+     * A recipe dragged from the strip onto a day: the dialog asks for the meal, its usual servings are set.
      */
     public function dropRecipe(int $recipeId, string $date): void
     {
@@ -235,16 +289,9 @@ new #[Layout('layouts.app')] class extends Component
             return;
         }
 
-        MealPlan::create([
-            'household_id' => $this->householdId,
-            'created_by' => Auth::id(),
-            'visibility' => $recipe->isPrivate() ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED,
-            'date' => $day,
-            'meal_type' => 'dinner',
-            'recipe_id' => $recipe->id,
-            'title' => $recipe->title,
-            'servings' => $recipe->servings,
-        ]);
+        $this->startAdding($day->toDateString());
+        $this->pendingRecipeId = $recipe->id;
+        $this->addingServings = $recipe->servings;
     }
 
     /**
@@ -263,6 +310,7 @@ new #[Layout('layouts.app')] class extends Component
             'title' => __('Leftovers: :title', ['title' => $entry->recipe?->title ?? $entry->title]),
             'note' => 'leftovers',
         ]);
+        $this->cancelAdding();
 
         $this->dispatch('toast', message: __('Leftovers planned for tomorrow.'));
     }
@@ -440,7 +488,7 @@ new #[Layout('layouts.app')] class extends Component
             ])
             ->map(fn (array $day) => [...$day, 'nutrition' => MealPlan::nutritionPerPerson($day['entries'])]);
 
-        $recipeResults = $this->addingDate !== null && $this->editingId === null
+        $recipeResults = $this->addingDate !== null && $this->editingId === null && $this->addingMealType !== ''
             ? Recipe::query()->visibleTo(Auth::user(), (int) $this->householdId)
                 ->cookbook()
                 ->whereNull('archived_at')
@@ -457,6 +505,8 @@ new #[Layout('layouts.app')] class extends Component
             'isCurrentWeek' => $start->isSameDay(today()->startOfWeek(Carbon::MONDAY)),
             'hasRecipes' => $entries->contains(fn (MealPlan $entry) => $entry->recipe !== null),
             'recipeResults' => $recipeResults,
+            'editingEntry' => $this->editingId ? $entries->firstWhere('id', $this->editingId) : null,
+            'pendingRecipe' => $this->pendingRecipeId ? Recipe::query()->visibleTo(Auth::user(), (int) $this->householdId)->find($this->pendingRecipeId) : null,
             'dragRecipes' => Recipe::query()->visibleTo(Auth::user(), (int) $this->householdId)->cookbook()->whereNull('archived_at')
                 ->withExists(['favoritedBy as is_favorite' => fn ($query) => $query->whereKey(Auth::id())])
                 ->orderByDesc('is_favorite')->orderByDesc('cooked_count')->orderBy('title')->limit(12)->get(['id', 'title', 'image_path', 'servings']),
@@ -591,6 +641,8 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
             @endif
 
+            <p class="text-xs text-gray-500 lg:hidden dark:text-gray-400">{{ __('Tap: edit · Swipe right: leftovers for tomorrow · Swipe left: delete') }}</p>
+
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
                 @foreach ($days as $day)
                     <section
@@ -607,36 +659,52 @@ new #[Layout('layouts.app')] class extends Component
                             <span class="text-xs text-gray-500 dark:text-gray-400">{{ $day['date']->format('d.m.') }}</span>
                         </h2>
                         <ul
-                            class="mt-2 flex min-h-[3rem] flex-1 flex-col gap-2"
+                            class="mt-2 flex flex-1 flex-col gap-2 sm:min-h-[3rem]"
                             x-data
                             x-sort="$wire.moveEntry($item, @js($day['date']->toDateString()))"
                             x-sort:group="meal-plan"
+                            x-sort:config="{ animation: 150, handle: window.matchMedia('(hover: hover)').matches ? null : '.no-drag-on-touch' }"
                         >
                             @foreach ($day['entries'] as $entry)
-                                <li wire:key="entry-{{ $entry->id }}" x-sort:item="{{ $entry->id }}" class="group cursor-grab rounded-md bg-gray-50 dark:bg-gray-900/60 p-2 text-sm ring-1 ring-gray-200 dark:ring-gray-700">
-                                    <p class="flex items-center justify-between gap-1 text-xs text-gray-500 dark:text-gray-400">
-                                        <span>{{ \App\Models\MealPlan::mealTypeLabel($entry->meal_type) }}@if ($entry->servings) · {{ trans_choice(':count serving|:count servings', $entry->servings) }}@endif</span>
-                                        <span class="flex items-center gap-1">
-                                            @if ($entry->recipe)
-                                                <button type="button" wire:click="planLeftovers({{ $entry->id }})" class="opacity-60 hover:opacity-100" title="{{ __('Leftovers tomorrow') }}" aria-label="{{ __('Leftovers tomorrow') }}">🥡</button>
+                                <li
+                                    wire:key="entry-{{ $entry->id }}"
+                                    x-sort:item="{{ $entry->id }}"
+                                    x-data="e11Swipe({
+                                        onRight: {{ $entry->note === 'leftovers' ? 'null' : '() => $wire.planLeftovers('.$entry->id.')' }},
+                                        onLeft: () => $wire.removeEntry({{ $entry->id }}),
+                                        leaveOnLeft: true,
+                                    })"
+                                    class="relative overflow-hidden rounded-xl"
+                                >
+                                    <div class="absolute inset-0 flex items-center justify-between px-4 text-sm font-medium text-white" aria-hidden="true" :class="dx > 0 ? 'bg-amber-600' : (dx < 0 ? 'bg-red-600' : '')">
+                                        <span x-show="dx > 0" x-cloak>🥡 {{ __('Leftovers tomorrow') }}</span>
+                                        <span x-show="dx < 0" x-cloak class="ms-auto">{{ __('Delete') }}</span>
+                                    </div>
+                                    <div
+                                        x-ref="content"
+                                        style="touch-action: pan-y"
+                                        role="button"
+                                        tabindex="0"
+                                        x-on:pointerdown="start($event)"
+                                        x-on:pointermove="move($event)"
+                                        x-on:pointerup="end()"
+                                        x-on:pointercancel="end()"
+                                        x-on:click="$wire.startEditing({{ $entry->id }})"
+                                        x-on:keydown.enter="$wire.startEditing({{ $entry->id }})"
+                                        aria-label="{{ __('Edit :title', ['title' => $entry->recipe?->title ?? $entry->title]) }}"
+                                        class="relative flex min-h-16 cursor-pointer select-none items-center gap-3 rounded-xl bg-gray-50 p-2.5 text-sm ring-1 ring-inset ring-gray-200 hover:bg-gray-100 dark:bg-gray-900 dark:ring-gray-700 dark:hover:bg-gray-950"
+                                    >
+                                        @if ($entry->recipe?->imageUrl())
+                                            <img src="{{ $entry->recipe->imageUrl() }}" alt="" loading="lazy" draggable="false" class="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                                        @endif
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block text-xs text-gray-500 dark:text-gray-400">{{ \App\Models\MealPlan::mealTypeLabel($entry->meal_type) }}@if ($entry->servings) · {{ trans_choice(':count serving|:count servings', $entry->servings) }}@endif</span>
+                                            <span class="mt-0.5 line-clamp-2 break-words font-medium text-gray-900 dark:text-gray-100">{{ $entry->recipe?->title ?? $entry->title }}</span>
+                                            @if ($entry->isPrivate())
+                                                <x-private-badge class="mt-1" />
                                             @endif
-                                            <button type="button" wire:click="startEditing({{ $entry->id }})" class="opacity-60 hover:text-indigo-600 hover:opacity-100" title="{{ __('Edit entry') }}" aria-label="{{ __('Edit entry') }}"><x-icon name="pencil" class="h-4 w-4" stroke-width="2" /></button>
-                                            <button type="button" wire:click="removeEntry({{ $entry->id }})" class="opacity-60 hover:text-red-600 hover:opacity-100" aria-label="{{ __('Remove from meal plan') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                                         </span>
-                                    </p>
-                                    @if ($entry->recipe)
-                                        <a href="{{ route('recipes.show', $entry->recipe) }}" wire:navigate class="mt-0.5 flex items-center gap-2 font-medium text-gray-900 dark:text-gray-100 hover:underline">
-                                            @if ($entry->recipe->imageUrl())
-                                                <img src="{{ $entry->recipe->imageUrl() }}" alt="" loading="lazy" class="h-8 w-8 shrink-0 rounded-sm object-cover" />
-                                            @endif
-                                            <span class="min-w-0 line-clamp-2 break-words">{{ $entry->recipe->title }}</span>
-                                        </a>
-                                    @else
-                                        <p class="mt-0.5 break-words font-medium text-gray-900 dark:text-gray-100">{{ $entry->title }}</p>
-                                    @endif
-                                    @if ($entry->isPrivate())
-                                        <x-private-badge class="mt-1" />
-                                    @endif
+                                    </div>
                                 </li>
                             @endforeach
                         </ul>
@@ -647,89 +715,107 @@ new #[Layout('layouts.app')] class extends Component
                                 <span class="block">{{ __('per person') }}@if ($day['nutrition']['partial']) ({{ __('incomplete') }})@endif</span>
                             </p>
                         @endif
-                        <button type="button" wire:click="startAdding('{{ $day['date']->toDateString() }}')" class="mt-2 rounded-md border border-dashed border-gray-300 dark:border-gray-600 px-2 py-1 text-sm text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-600">+ {{ __('Add') }}</button>
+                        <button type="button" wire:click="startAdding('{{ $day['date']->toDateString() }}')" class="mt-2 min-h-11 rounded-xl border border-dashed border-gray-300 dark:border-gray-600 px-2 text-sm font-medium text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-600">+ {{ __('Add') }}</button>
                     </section>
                 @endforeach
             </div>
         </div>
     </div>
 
-    {{-- Add dialog --}}
+    {{-- Dialog: first meal and servings, then the recipe; or the entry being edited --}}
     @if ($addingDate)
-        <div class="fixed inset-0 z-[60] flex items-end justify-center bg-gray-900/50 p-4 sm:items-center" x-data x-on:keydown.escape.window="$wire.cancelAdding()" wire:click.self="cancelAdding">
-            <div class="w-full max-w-lg space-y-4 rounded-lg bg-white dark:bg-gray-800 p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="add-meal-title">
-                <div class="flex items-center justify-between gap-2">
-                    <h3 id="add-meal-title" class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ \Illuminate\Support\Carbon::parse($addingDate)->translatedFormat('l, d.m.') }}</h3>
-                    <button type="button" wire:click="cancelAdding" class="text-gray-400 hover:text-gray-700" aria-label="{{ __('Close') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
-                </div>
+        @php
+            $askSlot = $addingMealType === '' || $pendingRecipeId !== null;
+            $dialogTitle = $editingId ? ($editingEntry?->recipe?->title ?? $editingEntry?->title ?? __('Edit entry')) : \Illuminate\Support\Carbon::parse($addingDate)->translatedFormat('l, d.m.');
+            $mealIcons = ['breakfast' => '🥐', 'lunch' => '🍲', 'dinner' => '🍽️', 'snack' => '🍎'];
+        @endphp
+        <x-sheet close="cancelAdding" :label="$dialogTitle" size="md" wire:key="meal-sheet-{{ $editingId ?? 'new' }}">
+            <x-slot:header><strong class="truncate text-base text-gray-900 dark:text-gray-100">{{ $dialogTitle }}</strong></x-slot:header>
+            <div class="space-y-5">
+                @if ($pendingRecipe)
+                    <p class="font-medium text-gray-900 dark:text-gray-100">{{ $pendingRecipe->title }}</p>
+                @endif
 
-                <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="{{ __('Meal') }}">
-                    @foreach (\App\Models\MealPlan::MEAL_TYPES as $mealType)
-                        <button type="button" wire:click="$set('addingMealType', '{{ $mealType }}')" role="radio" aria-checked="{{ $addingMealType === $mealType ? 'true' : 'false' }}" @class(['rounded-full px-3 py-1 text-sm', 'bg-indigo-600 text-white' => $addingMealType === $mealType, 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300' => $addingMealType !== $mealType])>{{ \App\Models\MealPlan::mealTypeLabel($mealType) }}</button>
-                    @endforeach
-                </div>
-
-                <div class="flex items-end gap-3">
-                    @unless ($editingId)
-                        <div class="flex-1">
-                            <x-input-label for="recipeSearch" :value="__('Recipe')" />
-                            <x-text-input wire:model.live.debounce.250ms="recipeSearch" id="recipeSearch" type="search" class="mt-1 block w-full" placeholder="{{ __('Search recipes or ingredients...') }}" autofocus />
+                @if ($editingId || $askSlot)
+                    <div>
+                        <p id="meal-servings" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('How many servings?') }}</p>
+                        <div class="mt-2 flex items-center gap-3" role="group" aria-labelledby="meal-servings">
+                            <button type="button" wire:click="changeServings(-1)" class="flex h-12 w-12 items-center justify-center rounded-xl bg-gray-100 text-2xl text-gray-800 active:scale-95 dark:bg-gray-700 dark:text-gray-100" aria-label="{{ __('Fewer servings') }}">−</button>
+                            <input type="number" inputmode="numeric" min="1" max="99" wire:model.blur="addingServings" aria-labelledby="meal-servings" placeholder="–" class="h-12 w-20 rounded-xl border-gray-300 text-center text-xl font-semibold dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                            <button type="button" wire:click="changeServings(1)" class="flex h-12 w-12 items-center justify-center rounded-xl bg-gray-100 text-2xl text-gray-800 active:scale-95 dark:bg-gray-700 dark:text-gray-100" aria-label="{{ __('More servings') }}">+</button>
+                            @if (! $addingServings && ! $editingId)<span class="text-sm text-gray-500 dark:text-gray-400">{{ __('as in the recipe') }}</span>@endif
                         </div>
-                    @endunless
-                    <div class="w-24">
-                        <x-input-label for="addingServings" :value="__('Servings')" />
-                        <x-text-input wire:model="addingServings" id="addingServings" type="number" min="1" max="99" class="mt-1 block w-full" placeholder="{{ __('auto') }}" />
+                        <x-input-error :messages="$errors->get('addingServings')" class="mt-1" />
                     </div>
-                </div>
-                <x-input-error :messages="$errors->get('addingServings')" />
+                    <div>
+                        <p id="meal-type" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ $editingId ? __('Meal') : __('For which meal?') }}</p>
+                        <div class="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="meal-type">
+                            @foreach (\App\Models\MealPlan::MEAL_TYPES as $mealType)
+                                <button type="button" wire:click="{{ $editingId ? '$set(\'addingMealType\', \''.$mealType.'\')' : 'chooseMeal(\''.$mealType.'\')' }}" role="radio" aria-checked="{{ $addingMealType === $mealType ? 'true' : 'false' }}" @class(['flex min-h-14 items-center gap-2.5 rounded-xl px-4 text-start font-medium active:scale-[0.98]', 'bg-indigo-600 text-white' => $addingMealType === $mealType, 'bg-gray-100 text-gray-800 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600' => $addingMealType !== $mealType])><span class="text-xl" aria-hidden="true">{{ $mealIcons[$mealType] }}</span>{{ \App\Models\MealPlan::mealTypeLabel($mealType) }}</button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
 
                 @if ($editingId)
-                    @if ($editingHasRecipe)
-                        {{-- The linked recipe itself cannot be swapped here; only its slot (meal, date, servings) can change. --}}
-                        <div class="flex items-center gap-3 pt-2">
-                            <x-primary-button type="button" wire:click="saveEdit">{{ __('Save') }}</x-primary-button>
-                            <button type="button" wire:click="cancelAdding" class="text-sm text-gray-500 underline">{{ __('Cancel') }}</button>
+                    <div>
+                        <p id="meal-day" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Day') }}</p>
+                        <div class="mt-2 grid grid-cols-7 gap-1" role="radiogroup" aria-labelledby="meal-day">
+                            @foreach ($days as $day)
+                                @php($dayKey = $day['date']->toDateString())
+                                <button type="button" wire:click="$set('addingDate', '{{ $dayKey }}')" role="radio" aria-checked="{{ $addingDate === $dayKey ? 'true' : 'false' }}" @class(['flex min-h-12 flex-col items-center justify-center rounded-lg text-sm', 'bg-indigo-600 text-white' => $addingDate === $dayKey, 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100' => $addingDate !== $dayKey])><span class="text-xs">{{ $day['date']->translatedFormat('D') }}</span>{{ $day['date']->format('j') }}</button>
+                            @endforeach
                         </div>
-                    @else
-                        <form wire:submit="saveEdit" class="space-y-2 border-t border-gray-200 dark:border-gray-700 pt-4">
-                            <x-input-label for="customTitle" :value="__('Or free text')" />
-                            <div class="flex gap-2">
-                                <x-text-input wire:model="customTitle" id="customTitle" class="block flex-1" autofocus />
-                                <x-primary-button type="submit">{{ __('Save') }}</x-primary-button>
-                            </div>
-                            <x-input-error :messages="$errors->get('customTitle')" />
-                            <x-private-checkbox id="addingPrivate" wire:model="addingPrivate" />
-                            <button type="button" wire:click="cancelAdding" class="text-sm text-gray-500 underline">{{ __('Cancel') }}</button>
-                        </form>
-                    @endif
-                @else
-                    <ul class="max-h-64 divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700">
-                        @forelse ($recipeResults as $result)
-                            <li wire:key="result-{{ $result->id }}">
-                                <button type="button" wire:click="addRecipe({{ $result->id }})" class="flex w-full items-center gap-3 px-1 py-2 text-start hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                                    @if ($result->imageUrl())
-                                        <img src="{{ $result->imageUrl() }}" alt="" class="h-10 w-10 rounded-sm object-cover" />
-                                    @else
-                                        <span class="flex h-10 w-10 items-center justify-center rounded-sm bg-gray-100 dark:bg-gray-700" aria-hidden="true">🍽️</span>
-                                    @endif
-                                    <span class="min-w-0 flex-1">
-                                        <span class="block truncate font-medium text-gray-900 dark:text-gray-100">{{ $result->title }}</span>
-                                        <span class="text-xs text-gray-500 dark:text-gray-400">
-                                            @if ($result->totalTime()) ⏱ {{ $result->totalTime() }} {{ __('min') }} @endif
-                                            @if ($result->servings) · {{ trans_choice(':count serving|:count servings', $result->servings) }} @endif
+                    </div>
+                    @unless ($editingHasRecipe)
+                        <div>
+                            <x-input-label for="customTitle" :value="__('Title')" />
+                            <x-text-input wire:model="customTitle" id="customTitle" class="mt-1 block w-full" />
+                            <x-input-error :messages="$errors->get('customTitle')" class="mt-1" />
+                            <x-private-checkbox id="addingPrivate" wire:model="addingPrivate" class="mt-2" />
+                        </div>
+                    @endunless
+                    <div class="grid gap-2 border-t border-gray-100 pt-4 sm:grid-cols-2 dark:border-gray-700">
+                        @if ($editingEntry?->recipe)
+                            <a href="{{ route('recipes.show', $editingEntry->recipe) }}" wire:navigate class="flex min-h-12 items-center gap-3 rounded-xl px-4 font-medium text-gray-800 ring-1 ring-gray-200 hover:bg-gray-50 dark:text-gray-100 dark:ring-gray-700 dark:hover:bg-gray-700"><x-icon name="book-open" class="h-5 w-5" /> {{ __('Open recipe') }}</a>
+                        @endif
+                        @if ($editingEntry && $editingEntry->note !== 'leftovers')
+                            <button type="button" wire:click="planLeftovers({{ $editingId }})" class="flex min-h-12 items-center gap-3 rounded-xl px-4 font-medium text-gray-800 ring-1 ring-gray-200 hover:bg-gray-50 dark:text-gray-100 dark:ring-gray-700 dark:hover:bg-gray-700"><span aria-hidden="true">🥡</span> {{ __('Leftovers tomorrow') }}</button>
+                        @endif
+                        <button type="button" wire:click="removeEntry({{ $editingId }})" class="flex min-h-12 items-center gap-3 rounded-xl px-4 font-medium text-red-700 ring-1 ring-red-200 hover:bg-red-50 dark:text-red-300 dark:ring-red-900 dark:hover:bg-red-900/30"><x-icon name="trash" class="h-5 w-5" /> {{ __('Delete') }}</button>
+                    </div>
+                @elseif (! $askSlot)
+                    <button type="button" wire:click="$set('addingMealType', '')" class="flex min-h-12 w-full items-center gap-3 rounded-xl bg-indigo-50 px-4 text-start text-indigo-950 dark:bg-indigo-900/40 dark:text-indigo-100">
+                        <span class="text-xl" aria-hidden="true">{{ $mealIcons[$addingMealType] ?? '🍽️' }}</span>
+                        <span class="flex-1 font-medium">{{ \App\Models\MealPlan::mealTypeLabel($addingMealType) }} · {{ $addingServings ? trans_choice(':count serving|:count servings', $addingServings) : __('Servings as in the recipe') }}</span>
+                        <span class="text-sm underline">{{ __('Change') }}</span>
+                    </button>
+                    <div>
+                        <x-text-input wire:model.live.debounce.250ms="recipeSearch" id="recipeSearch" type="search" class="block w-full" placeholder="{{ __('Search recipes or ingredients...') }}" aria-label="{{ __('Recipe') }}" />
+                        <ul class="mt-2 divide-y divide-gray-100 dark:divide-gray-700">
+                            @forelse ($recipeResults as $result)
+                                <li wire:key="result-{{ $result->id }}">
+                                    <button type="button" wire:click="addRecipe({{ $result->id }})" class="flex min-h-14 w-full items-center gap-3 px-1 py-2 text-start hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                                        @if ($result->imageUrl())
+                                            <img src="{{ $result->imageUrl() }}" alt="" class="h-11 w-11 rounded-lg object-cover" />
+                                        @else
+                                            <span class="flex h-11 w-11 items-center justify-center rounded-lg bg-gray-100 dark:bg-gray-700" aria-hidden="true">🍽️</span>
+                                        @endif
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block truncate font-medium text-gray-900 dark:text-gray-100">{{ $result->title }}</span>
+                                            <span class="text-xs text-gray-500 dark:text-gray-400">{{ collect([$result->totalTime() ? '⏱ '.$result->totalTime().' '.__('min') : null, $result->servings ? trans_choice(':count serving|:count servings', $result->servings) : null])->filter()->implode(' · ') }}</span>
                                         </span>
-                                    </span>
-                                </button>
-                            </li>
-                        @empty
-                            <li class="py-2 text-sm text-gray-500 dark:text-gray-400">{{ __('No recipes match your filter.') }}</li>
-                        @endforelse
-                    </ul>
-
-                    <form wire:submit="addCustom" class="space-y-2 border-t border-gray-200 dark:border-gray-700 pt-4">
+                                    </button>
+                                </li>
+                            @empty
+                                <li class="py-2 text-sm text-gray-500 dark:text-gray-400">{{ __('No recipes match your filter.') }}</li>
+                            @endforelse
+                        </ul>
+                    </div>
+                    <form wire:submit="addCustom" class="space-y-2 border-t border-gray-200 pt-4 dark:border-gray-700">
                         <x-input-label for="customTitle" :value="__('Or free text')" />
                         <div class="flex gap-2">
-                            <x-text-input wire:model="customTitle" id="customTitle" class="block flex-1" placeholder="{{ __('e.g. Leftovers, eating out') }}" />
+                            <x-text-input wire:model="customTitle" id="customTitle" class="block min-w-0 flex-1" placeholder="{{ __('e.g. Leftovers, eating out') }}" />
                             <x-secondary-button type="submit">{{ __('Add') }}</x-secondary-button>
                         </div>
                         <x-input-error :messages="$errors->get('customTitle')" />
@@ -737,6 +823,11 @@ new #[Layout('layouts.app')] class extends Component
                     </form>
                 @endif
             </div>
-        </div>
+            @if ($editingId)
+                <x-slot:footer>
+                    <button type="button" wire:click="saveEdit" class="min-h-12 w-full rounded-xl bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-500">{{ __('Save') }}</button>
+                </x-slot:footer>
+            @endif
+        </x-sheet>
     @endif
 </div>

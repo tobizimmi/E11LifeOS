@@ -42,8 +42,21 @@ class RecipeAi extends StructuredAi
                 ],
             ],
             'steps' => ['type' => 'array', 'items' => ['type' => 'string']],
+            'nutrition' => [
+                'type' => 'object',
+                'description' => 'per serving, only if the source states the values (never estimate); 0 for each unknown value',
+                'properties' => [
+                    'calories' => ['type' => 'number', 'description' => 'kcal'],
+                    'protein' => ['type' => 'number', 'description' => 'g'],
+                    'carbs' => ['type' => 'number', 'description' => 'g'],
+                    'fat' => ['type' => 'number', 'description' => 'g'],
+                    'fiber' => ['type' => 'number', 'description' => 'g'],
+                ],
+                'required' => ['calories', 'protein', 'carbs', 'fat', 'fiber'],
+                'additionalProperties' => false,
+            ],
         ],
-        'required' => ['found', 'title', 'description', 'servings', 'prepTime', 'cookTime', 'ingredients', 'steps'],
+        'required' => ['found', 'title', 'description', 'servings', 'prepTime', 'cookTime', 'ingredients', 'steps', 'nutrition'],
         'additionalProperties' => false,
     ];
 
@@ -65,7 +78,7 @@ class RecipeAi extends StructuredAi
 
     private const RECIPE_INSTRUCTIONS = 'Extract the recipe. Keep the original language (usually German) and wording; '
         .'split amount, unit and ingredient name; keep ingredient group headings as sections; '
-        .'one preparation step per entry without numbering. Do not invent missing information.';
+        .'one preparation step per entry without numbering; take over stated nutrition values per serving. Do not invent missing information.';
 
     /**
      * @return array<string, mixed>

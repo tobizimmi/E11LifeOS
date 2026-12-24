@@ -80,7 +80,7 @@
                     x-transition.opacity
                     role="status"
                     aria-live="polite"
-                    class="fixed bottom-20 lg:bottom-4 left-1/2 z-50 -translate-x-1/2 flex items-center gap-3 rounded-lg bg-gray-900 px-4 py-2 text-sm text-white shadow-lg dark:bg-gray-100 dark:text-gray-900"
+                    class="fixed bottom-20 w-max max-w-[calc(100vw-2rem)] lg:bottom-4 left-1/2 z-50 -translate-x-1/2 flex items-center gap-3 rounded-lg bg-gray-900 px-4 py-2 text-sm text-white shadow-lg dark:bg-gray-100 dark:text-gray-900"
                 >
                     <span x-text="message"></span>
                     {{-- Optional action, e.g. "Undo": dispatches a Livewire event ($this->dispatch('toast', message: ..., action: ['label' => ..., 'event' => ..., 'params' => [...]])) --}}

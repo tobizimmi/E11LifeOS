@@ -37,7 +37,7 @@ class MealPlanTest extends TestCase
             ->assertSee('Lasagne')
             ->call('addRecipe', $recipe->id)
             ->assertSet('addingDate', null)
-            ->call('startAdding', '2026-09-24')
+            ->call('startAdding', '2026-09-24', 'dinner')
             ->set('customTitle', 'Essen gehen')
             ->call('addCustom');
 
@@ -47,6 +47,43 @@ class MealPlanTest extends TestCase
 
         // Sunday is the last day of the week and must still be shown.
         Volt::test('recipes.plan')->assertSee('Lasagne')->assertSee('Essen gehen');
+    }
+
+    public function test_adding_asks_for_meal_and_servings_first_and_remembers_the_servings(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $recipe = Recipe::factory()->for($household)->create(['title' => 'Lasagne', 'servings' => 4]);
+        $this->actingAs($user);
+
+        $page = Volt::test('recipes.plan')
+            ->call('startAdding', '2026-09-24')
+            ->assertSee('Für welche Mahlzeit?')
+            ->assertViewHas('recipeResults', fn ($results) => $results->isEmpty())
+            // Without an answer nothing is planned.
+            ->call('addRecipe', $recipe->id)->assertHasErrors('addingMealType')
+            ->set('addingServings', 2)->call('changeServings', 1)
+            ->call('chooseMeal', 'brunch')->assertHasErrors('addingMealType')
+            ->call('startAdding', '2026-09-24')->set('addingServings', 3)
+            ->call('chooseMeal', 'breakfast')->assertHasNoErrors()
+            ->assertViewHas('recipeResults', fn ($results) => $results->count() === 1)
+            ->call('addRecipe', $recipe->id)->assertHasNoErrors();
+
+        $entry = MealPlan::sole();
+        $this->assertSame(['breakfast', 3], [$entry->meal_type, $entry->servings]);
+        $page->call('startAdding', '2026-09-25')->assertSet('addingMealType', '')->assertSet('addingServings', 3);
+    }
+
+    public function test_a_removed_entry_can_be_brought_back(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $entry = MealPlan::factory()->for($household)->create(['date' => '2026-09-24', 'meal_type' => 'lunch', 'title' => 'Pizza', 'servings' => 2]);
+        $this->actingAs($user);
+
+        Volt::test('recipes.plan')->call('removeEntry', $entry->id)->assertDispatched('toast')
+            ->dispatch('meal-undo')->dispatch('meal-undo');
+
+        $restored = MealPlan::sole();
+        $this->assertSame(['2026-09-24', 'lunch', 'Pizza', 2], [$restored->date->toDateString(), $restored->meal_type, $restored->title, $restored->servings]);
     }
 
     public function test_weeks_can_be_navigated_and_entries_moved_or_removed(): void
@@ -113,7 +150,7 @@ class MealPlanTest extends TestCase
         $this->assertThrows(fn () => Volt::test('recipes.plan')->call('startEditing', $entry->id), ModelNotFoundException::class);
 
         // Forging the state (editingId set without going through startEditing) must not bypass the check either.
-        $this->assertThrows(fn () => Volt::test('recipes.plan')->set('editingId', $entry->id)->set('addingDate', '2026-09-23')->call('saveEdit'), ModelNotFoundException::class);
+        $this->assertThrows(fn () => Volt::test('recipes.plan')->set('editingId', $entry->id)->set('addingDate', '2026-09-23')->set('addingMealType', 'dinner')->call('saveEdit'), ModelNotFoundException::class);
         $this->assertSame('Pizza', $entry->fresh()->title);
     }
 
@@ -193,7 +230,7 @@ class MealPlanTest extends TestCase
             ->assertDontSee('Geheimrezept')
             ->assertSee('Chili')
             ->assertDontSeeHtml(e(route('recipes.show', $shared)));
-        $this->assertThrows(fn () => Volt::test('recipes.plan')->call('startAdding', '2026-09-23')->call('addRecipe', $private->id));
+        $this->assertThrows(fn () => Volt::test('recipes.plan')->call('startAdding', '2026-09-23', 'dinner')->call('addRecipe', $private->id));
     }
 
     public function test_the_dashboard_shows_todays_meals(): void

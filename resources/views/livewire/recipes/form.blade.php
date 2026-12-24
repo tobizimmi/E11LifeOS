@@ -146,6 +146,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->importNotice = $draft['notice'] ?? null;
         $this->ingredients = collect($draft['ingredients'] ?? [])->map(fn (array $ingredient) => $ingredient + $this->emptyIngredient())->all() ?: [$this->emptyIngredient()];
         $this->steps = $draft['steps'] ?: [''];
+        $this->nutrition = array_merge($this->nutrition, array_map(fn ($value) => (int) round((float) $value), array_intersect_key($draft['nutrition'] ?? [], $this->nutrition)));
 
         // Only photos the import stored for this household.
         $imagePath = (string) ($draft['imagePath'] ?? '');

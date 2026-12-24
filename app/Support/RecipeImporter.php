@@ -16,7 +16,8 @@ use Throwable;
  * Web pages are read from their schema.org data first; Claude is only asked when there is none.
  *
  * Draft shape: title, description, servings, prepTime, cookTime (int|null),
- * ingredients [{amount, unit, name, isSection}], steps [string], imageUrl, sourceUrl, sourceType.
+ * ingredients [{amount, unit, name, isSection}], steps [string], nutrition (per serving, only what the
+ * source states: calories, protein, carbs, fat, fiber), imageUrl, sourceUrl, sourceType.
  */
 class RecipeImporter
 {
@@ -46,10 +47,25 @@ class RecipeImporter
         $schema = $this->jsonLdRecipe($html) ?? $this->microdataRecipe($html);
         $draft = $schema ? $this->draftFromSchema($schema) : $this->normalize($this->ai->extractFromText($this->pageText($html)));
 
+        // Some sites show the values on the page but leave them out of their structured data.
+        $draft['nutrition'] = $draft['nutrition'] ?: RecipeNutrition::fromText($this->pageText($html));
         $draft['imageUrl'] ??= $this->metaContent($html, 'og:image');
         $draft['imageUrl'] = $draft['imageUrl'] ? $this->absoluteUrl($draft['imageUrl'], $url) : null;
 
         return ['sourceUrl' => $url, 'sourceType' => 'WEB'] + $draft;
+    }
+
+    /**
+     * Only the nutrition values a recipe page states, for recipes saved earlier without them.
+     *
+     * @return array<string, float>
+     */
+    public function nutritionFromUrl(string $url): array
+    {
+        $html = $this->fetch($url)->body();
+        $schema = $this->jsonLdRecipe($html) ?? $this->microdataRecipe($html);
+
+        return ($schema ? $this->draftFromSchema($schema)['nutrition'] : []) ?: RecipeNutrition::fromText($this->pageText($html));
     }
 
     /**
@@ -162,6 +178,7 @@ class RecipeImporter
                 ->take(100)
                 ->values()
                 ->all(),
+            'nutrition' => RecipeNutrition::clean($raw['nutrition'] ?? []),
             'imageUrl' => is_string($raw['imageUrl'] ?? null) ? $raw['imageUrl'] : null,
         ];
     }
@@ -338,6 +355,8 @@ class RecipeImporter
             'cookTime' => $this->minutes($schema['cookTime'] ?? null) ?? $this->minutes($schema['totalTime'] ?? null),
             'ingredients' => array_values(array_filter((array) ($schema['recipeIngredient'] ?? $schema['ingredients'] ?? []), 'is_string')),
             'steps' => $steps,
+            // Microdata puts the values next to the others instead of below "nutrition".
+            'nutrition' => RecipeNutrition::fromSchema(is_array($schema['nutrition'] ?? null) ? $schema['nutrition'] : $schema),
             'imageUrl' => is_string($image) ? $image : null,
         ]);
     }

@@ -268,6 +268,8 @@ new class extends Component
             ['⚙️ '.__('Profile'), route('profile'), 'profil einstellungen settings'],
             ['🎁 '.__('Wishlist'), route('wishlist.index'), 'wunschliste wünsche kaufen leisten leistbar sparen anschaffung'],
             ['🧭 '.__('Cashflow analysis'), route('cashflow.index'), 'cashflow rich dad poor dad kiyosaki einnahmen ausgaben bilanz passives einkommen finanzielle freiheit'],
+            ['🌅 '.__('Retirement & wealth'), route('retirement.index'), 'rente altersvorsorge altersvorsorgedepot rentendepot riester rürup vermögensaufbau etf vergleich rechner'],
+            ['🧾 '.__('Tax return'), route('tax-return.index'), 'steuer steuererklärung elster finanzamt erstattung anlage lohnsteuer eür'],
             ['💡 '.__('Money knowledge'), route('knowledge.index'), 'wissen tipps steuern börse finanzierung neuerungen news favoriten'],
             ['🗂️ '.__('Emergency folder'), route('emergency.index'), 'notfall notfallordner vorsorge vollmacht patientenverfügung testament ausweis reisepass vertrauensperson'],
             ['🚗 '.__('Vehicles'), route('vehicles.index'), 'auto fahrzeug tüv hu inspektion tanken fahrtenbuch reifen kfz'],

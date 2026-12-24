@@ -46,6 +46,18 @@ UI: `resources/views/livewire/finance/index.blade.php` (Tabs) + `resources/views
 - Policen sind Einträge der Vertragslisten; Zusatzfelder in `item.content['insurance']` (`Insurances`). Erkennung und
   Lücken-Check bleiben in `InsuranceCheck` (`provision.index`). `insurances:roll-dates` schiebt Fristen täglich weiter.
 
+## Steuererklärung (`tax-return.index`) & Rente (`retirement.index`)
+- `App\Support\Tax\*`: `TaxReturnFields` = alle Felder mit Zeile/Kennzahl (Schlüssel `n.gross`, `v.{id}.rent`, `kind.1.care`),
+  `TaxReturnData` sammelt automatisch, `tax_returns.entries` enthält **nur** eigene Eingaben (überschreiben die gesammelten),
+  `TaxReturnResult` schätzt, `TaxTips` = Tipps + Neuerungen, `TaxReturnPdf` = amtliche Formulare/ELSTER-Übersicht/Betrieb.
+- **Jedes Jahr pflegen:** `TaxParameters::YEARS` (Tarif, Pauschalen), `deadlines()`, `TaxTips::news()`. Formulare liegen je Jahr in
+  `resources/tax-forms/{Jahr}` (Seitenbilder + `fields.json` mit Kästen in pt); `FORM_YEAR` nennt das enthaltene Jahr.
+- Person und Zahlen sind verschlüsselt und persönlich: nie in Haushalts-Exporte (`HouseholdAdmin::PERSONAL_TABLES`).
+- `BusinessTax`: Rechtsform + `tax_mode` am `BusinessProfile`. Gewinn von Einzelunternehmen/Freiberuflern zählt immer in der
+  eigenen Erklärung; Personengesellschaft nur mit Anteil; Kapitalgesellschaft gar nicht.
+- `App\Support\Retirement\*`: Regeln des Altersvorsorgedepots in `PensionDepot`, Texte in `lang/de/pension-depot.php`,
+  Eingaben in `users.pension_plan`.
+
 ## Finanz-Überblick & Berichte
 - Dashboards: Model `FinanceDashboard`, Karten in `DashboardCards::all()` + `DashboardData::card()` + Blade
   `finance/cards/{key}`. Nur gespeicherte Kurse (`rows(..., storedOnly: true)`).

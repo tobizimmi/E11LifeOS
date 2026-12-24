@@ -77,6 +77,7 @@ new #[Layout('layouts.app')] class extends Component
                     @endforeach
                 </select>
                 <div class="ms-auto flex flex-wrap gap-2">
+                    <a href="{{ route('tax-return.index', ['year' => $year]) }}" wire:navigate class="rounded-lg px-3 py-2 text-sm text-indigo-600 ring-1 ring-indigo-200 hover:bg-indigo-50 dark:text-indigo-300 dark:ring-indigo-800 dark:hover:bg-gray-700">🧾 {{ __('Tax return') }}</a>
                     <a href="{{ route('business.report.download', ['year' => $year, 'format' => 'pdf']) }}" class="rounded-lg px-3 py-2 text-sm text-indigo-600 ring-1 ring-indigo-200 hover:bg-indigo-50 dark:text-indigo-300 dark:ring-indigo-800 dark:hover:bg-gray-700">📄 {{ __('PDF for the tax return') }}</a>
                     <a href="{{ route('business.report.download', ['year' => $year, 'format' => 'csv']) }}" class="rounded-lg px-3 py-2 text-sm text-indigo-600 ring-1 ring-indigo-200 hover:bg-indigo-50 dark:text-indigo-300 dark:ring-indigo-800 dark:hover:bg-gray-700">⬇ {{ __('All bookings (CSV)') }}</a>
                 </div>

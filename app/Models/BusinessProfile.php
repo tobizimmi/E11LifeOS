@@ -12,11 +12,16 @@ use Illuminate\Support\Facades\Storage;
 /**
  * Master data of a person's small business (Kleingewerbe), printed on every invoice.
  */
-#[Fillable(['user_id', 'household_id', 'company_name', 'owner_name', 'street', 'postal_code', 'city', 'email', 'phone', 'website', 'tax_number', 'vat_id', 'small_business', 'default_vat_rate', 'hourly_rate', 'reminder_days', 'reminder_fee_1', 'reminder_fee_2', 'reminder_fee_3', 'bank_name', 'iban', 'bic', 'invoice_prefix', 'quote_prefix', 'credit_note_prefix', 'payment_days', 'invoice_footer', 'logo_path', 'accent_color'])]
+#[Fillable(['user_id', 'household_id', 'company_name', 'owner_name', 'street', 'postal_code', 'city', 'email', 'phone', 'website', 'tax_number', 'vat_id', 'small_business', 'default_vat_rate', 'hourly_rate', 'reminder_days', 'reminder_fee_1', 'reminder_fee_2', 'reminder_fee_3', 'bank_name', 'iban', 'bic', 'invoice_prefix', 'quote_prefix', 'credit_note_prefix', 'payment_days', 'invoice_footer', 'logo_path', 'accent_color', 'legal_form', 'tax_mode', 'partner_share', 'trade_tax_multiplier'])]
 class BusinessProfile extends Model
 {
     /** @use HasFactory<BusinessProfileFactory> */
     use HasFactory;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['legal_form' => 'trade', 'tax_mode' => 'income', 'partner_share' => 100, 'trade_tax_multiplier' => 400];
 
     protected function casts(): array
     {
@@ -24,6 +29,8 @@ class BusinessProfile extends Model
             'small_business' => 'boolean',
             'default_vat_rate' => 'float',
             'payment_days' => 'integer',
+            'partner_share' => 'float',
+            'trade_tax_multiplier' => 'integer',
             'hourly_rate' => 'float',
             'reminder_days' => 'integer',
             'reminder_fee_1' => 'float',

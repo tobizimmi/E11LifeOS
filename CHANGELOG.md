@@ -3,6 +3,35 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.222.0] – 2026-12-24
+
+### Verbessert (Wochenplan)
+- **Erst Mahlzeit und Portionen, dann das Rezept**: Beim Hinzufügen fragt die App nach Frühstück, Mittag, Abendessen oder Snack und nach den Portionen. Auch beim Ziehen eines Rezepts auf einen Tag. Die zuletzt gewählte Portionszahl ist beim nächsten Mal schon eingestellt.
+- **Wischen statt kleiner Knöpfe**: Tippen öffnet den Eintrag zum Bearbeiten, nach rechts wischen plant Reste für morgen, nach links wischen löscht. Löschen lässt sich rückgängig machen.
+- **Bearbeiten mit großen Flächen**: Portionen, Mahlzeit und Tag ändern, Rezept öffnen, Reste planen oder löschen.
+
+### Behoben (Rezepte)
+- **Nährwerte werden beim Import übernommen**: aus Links, Text, Fotos, PDF und Paprika-Dateien, sofern sie dort pro Portion angegeben sind.
+- Bei schon gespeicherten Rezepten mit Link holt „Von der Originalseite holen“ die Nährwerte nach.
+
+## [1.221.0] – 2026-12-24
+
+### Neu (Steuererklärung)
+- **Steuererklärung vorbereiten** (Geld → Steuererklärung): Die App sammelt alle vorhandenen Zahlen – markierte Buchungen, Versicherungen, Arbeitstage, vermietete und eigene Immobilien, Handwerkerrechnungen, Kapitalerträge und dein Business. Jede Zahl zeigt ihre Herkunft und lässt sich überschreiben und zurückholen.
+- **Geschätzte Erstattung oder Nachzahlung** mit Rechenweg, Abgabefrist und Hinweis, ob du abgeben musst.
+- **PDF-Export**: die amtlichen Formulare 2025 mit deinen Zahlen (Hauptvordruck, Anlagen N, V, Vorsorgeaufwand, Sonderausgaben, Haushaltsnahe Aufwendungen, Außergewöhnliche Belastungen, Kind, KAP, Energetische Maßnahmen) sowie eine Übersicht nach Zeile und Kennzahl für ELSTER.
+- **Persönliche Steuertipps** mit möglicher Ersparnis, dazu die Neuerungen 2025 bis 2027.
+- Persönliche Daten und eigene Eingaben sind verschlüsselt gespeichert und nur für dich sichtbar.
+
+### Neu (Business)
+- **Rechtsform und Steuer** in den Business-Einstellungen: EÜR als Teil deiner Einkommensteuererklärung oder zusätzlich eine eigene Betriebserklärung als PDF. Personen- und Kapitalgesellschaften bekommen immer eine eigene, mit Umsatz-, Gewerbe- und Körperschaftsteuer.
+
+### Neu (Rente & Vermögensaufbau)
+- **Sparwege vergleichen** (Planen & sparen → Rente & Vermögensaufbau): Altersvorsorgedepot, freies Fondsdepot, Basisrente und Tagesgeld – was nach Steuern und in heutiger Kaufkraft im Monat bleibt.
+- **Altersvorsorgedepot ab 2027 erklärt**: deine Förderung, was du tun musst, was es kostet, wann und wie du an das Geld kommst und was eine vorzeitige Kündigung kostet.
+- **Wohnung oder Fonds**: Vermietung und Fonds mit demselben Geld im Vergleich.
+- **Tipps** zu ETF, Aktien, Immobilien und Rente.
+
 ## [1.220.0] – 2026-12-24
 
 ### Neu (App)

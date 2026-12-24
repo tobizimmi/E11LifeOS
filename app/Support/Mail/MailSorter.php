@@ -58,10 +58,12 @@ class MailSorter
         $rule = $this->ruleFor($message, $account);
         [$category, $reason] = $rule?->category !== null ? [$rule->category, 'rule'] : $this->detect($message, $account);
 
+        // Only a new mail is marked by a rule: what the member unmarked later stays unmarked.
+        $mark = $message->category === null && $message->mark === null && $message->folder === 'INBOX' ? collect([MailMark::Unimportant, MailMark::Later])->first(fn (MailMark $mark): bool => in_array($mark->value, $rule->actions ?? [], true)) : null;
         $message->forceFill(['category' => $category, 'category_reason' => $reason, 'sender_hash' => self::senderHash($message->from_address)]);
 
-        if ($message->mark === null && $message->folder === 'INBOX' && in_array(MailMark::Unimportant->value, $rule->actions ?? [], true)) {
-            $message->forceFill(['mark' => MailMark::Unimportant, 'marked_at' => now()]);
+        if ($mark) {
+            $message->forceFill(['mark' => $mark, 'marked_at' => now()]);
         }
 
         $message->saveQuietly();
@@ -93,8 +95,8 @@ class MailSorter
     }
 
     /**
-     * From now on all mails of this sender belong to the group (or count as unimportant): a rule for new ones, applied to those
-     * already in the member's inboxes. An earlier rule for the same sender is replaced.
+     * From now on all mails of this sender belong to the group or get the mark: a rule for new ones, applied to those already
+     * in the member's inboxes (except to-dos, as each would become a task). An earlier rule for the same sender is replaced.
      */
     public static function always(User $user, MailMessage $message, MailCategory|MailMark $target): MailRule
     {
@@ -102,7 +104,7 @@ class MailSorter
         MailRule::query()->where('user_id', $user->id)->where('field', 'sender')->get()
             ->filter(fn (MailRule $rule): bool => mb_strtolower(trim($rule->value)) === $address)->each(fn (MailRule $rule) => $rule->delete());
 
-        MailMessage::query()->whereIn('mail_account_id', MailAccount::query()->where('user_id', $user->id)->select('id'))->where('folder', 'INBOX')
+        $target !== MailMark::Todo && MailMessage::query()->whereIn('mail_account_id', MailAccount::query()->where('user_id', $user->id)->select('id'))->where('folder', 'INBOX')
             ->where('sender_hash', self::senderHash($address))->when($target instanceof MailMark, fn ($query) => $query->whereNull('mark'))
             ->update($target instanceof MailMark ? ['mark' => $target->value, 'marked_at' => now()] : ['category' => $target->value, 'category_reason' => 'rule']);
 

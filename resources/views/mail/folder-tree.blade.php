@@ -51,4 +51,7 @@
             </ul>
         </li>
     @endforeach
+    <li>
+        <button type="button" wire:click="newAccount" x-on:click="boxes = false" class="mt-1 flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"><x-icon name="plus" class="h-4 w-4 shrink-0" /> {{ __('Add mail account') }}</button>
+    </li>
 </ul>

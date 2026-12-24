@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.227.0] – 2026-12-24
+
+### Verbessert (Mail)
+- **Aufgeräumter Posteingang am Handy**: Suchen, Abrufen und Schreiben sind jetzt kleine Knöpfe neben der Kontoauswahl, der Archiv-Hinweis ist eine Zeile. Die erste Mail steht dadurch viel weiter oben.
+- „Mail-Konto hinzufügen“ steht jetzt in der Liste der Postfächer, die Wischgesten unter „Sortieren & Archiv“.
+- **To-do mit Termin**: Nach dem Tipp auf „To-do“ genügt ein weiterer für „Heute“, „Morgen“ oder „Nächste Woche“.
+- **Die App lernt mit**: Wer die Mails eines Absenders dreimal gleich einordnet, wird gefragt, ob das künftig automatisch passieren soll. Das geht nun auch für „To-do“ und „Für später“, auch in eigenen Regeln.
+- **Alle durchgehen** zeigt den Fortschritt und bietet auch Archivieren und Löschen an (mit „Rückgängig“). Am Computer geht es mit den Tasten 1 bis 5, Pfeil rechts überspringt, Esc beendet.
+
 ## [1.226.0] – 2026-12-24
 
 ### Neu (Mails mit einem Tipp einordnen)

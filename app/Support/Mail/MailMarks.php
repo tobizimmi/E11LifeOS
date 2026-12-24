@@ -3,10 +3,12 @@
 namespace App\Support\Mail;
 
 use App\Enums\MailMark;
+use App\Models\Collection;
 use App\Models\Item;
 use App\Models\MailMessage;
 use App\Models\User;
 use App\Support\QuickCapture;
+use Illuminate\Support\Carbon;
 
 /**
  * Sets and removes the marks of a mail. "To do" also creates a task that links back to the mail; the
@@ -44,6 +46,37 @@ class MailMarks
         }
 
         $message->forceFill(['mark' => $before, 'marked_at' => $before ? now() : null])->save();
+    }
+
+    /**
+     * @return array<string, array{label: string, date: string}>
+     */
+    public static function dueOptions(): array
+    {
+        return [
+            'today' => ['label' => __('Today'), 'date' => today()->toDateString()],
+            'tomorrow' => ['label' => __('Tomorrow'), 'date' => today()->addDay()->toDateString()],
+            'week' => ['label' => __('Next week'), 'date' => today()->next(Carbon::MONDAY)->toDateString()],
+        ];
+    }
+
+    /**
+     * Gives the task of a to-do mail its day; returns the day when it was set.
+     */
+    public static function due(MailMessage $message, string $option, User $user, int $householdId): ?string
+    {
+        $date = self::dueOptions()[$option]['date'] ?? null;
+        $task = $date && $message->task_id ? Item::query()->forHousehold($householdId)->visibleTo($user)->find($message->task_id) : null;
+        $property = Collection::tasksFor($householdId)->load('properties')->systemProperty('due');
+
+        if (! $task || ! $property) {
+            return null;
+        }
+
+        $task->setPropertyValue($property, $date);
+        $task->save();
+
+        return $date;
     }
 
     private static function createTask(MailMessage $message, User $user, int $householdId): ?int

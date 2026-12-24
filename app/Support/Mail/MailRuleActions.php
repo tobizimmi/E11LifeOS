@@ -2,6 +2,7 @@
 
 namespace App\Support\Mail;
 
+use App\Enums\MailMark;
 use App\Models\MailAccount;
 use App\Models\MailMessage;
 use App\Models\MailRule;
@@ -50,6 +51,7 @@ class MailRuleActions
             foreach ($rule->actions ?? [] as $action) {
                 try {
                     match ($action) {
+                        'todo' => $message->mark === null ? MailMarks::set($message, MailMark::Todo, $user, $account->household_id) : null,
                         'task' => $this->task($message, $user, $account->household_id),
                         'paperless' => $this->paperless($message, $account, $user),
                         'archive' => $archive->push($message),

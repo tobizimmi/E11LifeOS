@@ -36,7 +36,7 @@ enum MailMark: string
     public function done(): string
     {
         return match ($this) {
-            self::Todo => __('Saved as a to-do, with a task for you.'),
+            self::Todo => __('Saved as a to-do.'),
             self::Later => __('Saved for later.'),
             self::Unimportant => __('Sorted as unimportant.'),
         };

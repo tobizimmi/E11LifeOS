@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\MailCategory;
+use App\Enums\MailMark;
 use App\Models\Contact;
 use App\Models\Household;
 use App\Models\Item;
@@ -12,6 +13,7 @@ use App\Models\MailMove;
 use App\Models\MailRule;
 use App\Models\User;
 use App\Support\Mail\Mailbox;
+use App\Support\Mail\MailRuleActions;
 use App\Support\Mail\MailSnooze;
 use App\Support\Mail\MailSorter;
 use App\Support\Mail\MailSync;
@@ -447,5 +449,70 @@ class MailSortingTest extends TestCase
         $this->getJson('/api/v1/mail/messages?group=personal', $headers)->assertJsonCount(0, 'data.threads');
         $this->postJson("/api/v1/mail/messages/{$mail->id}/mark", ['mark' => null], $headers)->assertOk()->assertJsonPath('data.mark', null);
         $this->postJson("/api/v1/mail/messages/{$mail->id}/mark", ['mark' => 'egal'], $headers)->assertUnprocessable();
+    }
+
+    public function test_a_todo_gets_its_day_with_one_more_tap(): void
+    {
+        $this->travelTo('2026-12-23 10:00');
+        $mail = $this->mail('Formular ausfüllen');
+        $this->actingAs($this->user);
+
+        $page = Volt::test('mail.index')->call('mark', $mail->id, 'todo')->assertSee('Bis wann?')
+            ->call('setTodoDue', $mail->id, 'week')->assertDontSee('Bis wann?')->assertSee('Rückgängig');
+        $this->assertSame('2026-12-28', $mail->refresh()->task->dueDate());
+
+        $page->call('setTodoDue', $mail->id, 'irgendwann');
+        $this->assertSame('2026-12-28', $mail->refresh()->task->dueDate());
+    }
+
+    public function test_the_app_offers_to_do_it_by_itself_after_the_third_time(): void
+    {
+        $this->actingAs($this->user);
+        $page = Volt::test('mail.index');
+        $mails = array_map(fn (int $number): MailMessage => $this->mail('Protokoll '.$number, ['from_address' => 'a@verein.example', 'date' => now()]), [1, 2, 3, 4]);
+
+        $page->call('mark', $mails[0]->id, 'later')->assertSet('askAlways', null)
+            ->call('mark', $mails[1]->id, 'later')->call('undoMark')
+            ->call('mark', $mails[1]->id, 'later')->assertSet('askAlways', null)
+            ->call('mark', $mails[2]->id, 'later')->assertSee('schon 3-mal')
+            ->call('alwaysLikeThis');
+
+        $this->assertSame('later', $mails[3]->refresh()->mark->value);
+        $rule = MailRule::firstOrFail();
+        $this->assertSame(['later'], $rule->actions);
+        $new = $this->mail('Protokoll 5', ['from_address' => 'a@verein.example']);
+        $this->assertSame('later', $new->refresh()->mark->value);
+
+        // What was unmarked by hand is not marked again when the rules are applied anew.
+        $page->call('mark', $new->id, 'later')->call('removeRule', 0);
+        $this->assertNull($new->refresh()->mark);
+    }
+
+    public function test_a_rule_for_todos_turns_only_new_mails_into_tasks(): void
+    {
+        $old = $this->mail('Alt', ['from_address' => 'schule@x.example']);
+        $rule = MailSorter::always($this->user, $old, MailMark::Todo);
+        $this->assertNull($old->refresh()->mark);
+
+        $new = $this->mail('Elternbrief', ['from_address' => 'schule@x.example', 'date' => now()]);
+        $actions = app(MailRuleActions::class);
+        $actions->remember($rule, $new);
+        $actions->run($this->account);
+
+        $this->assertSame('todo', $new->refresh()->mark->value);
+        $this->assertTrue($new->task->isPrivate());
+    }
+
+    public function test_going_through_the_mails_shows_the_progress_and_can_archive(): void
+    {
+        [$first, $second] = [$this->mail('Erste', ['date' => now()->subHours(1), 'uid' => 7]), $this->mail('Zweite', ['date' => now()->subHours(2)])];
+        $this->actingAs($this->user);
+        $this->mock(Mailbox::class, function (MockInterface $mailbox) {
+            $mailbox->shouldReceive('open', 'selectFolder', 'logout')->once();
+            $mailbox->shouldReceive('uidMove')->once()->with(7, 'Archiv');
+        });
+
+        Volt::test('mail.index')->call('startWalking')->assertSee('1 von 2')->call('archive', $first->id)->assertSet('openId', $second->id)->assertSee('2 von 2')
+            ->call('mark', $second->id, 'later')->assertSet('walking', false);
     }
 }

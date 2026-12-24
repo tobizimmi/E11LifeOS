@@ -62,6 +62,13 @@
                 </section>
             @endforeach
             <label class="flex min-h-10 items-center gap-2"><input type="checkbox" wire:click="toggleGroups" @checked(auth()->user()->mail_groups !== false) class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900"> {{ __('Show the inbox in groups') }}</label>
+            <section class="space-y-2">
+                <h3 class="{{ $heading }}">{{ __('Swipe actions') }}</h3>
+                @foreach (['right' => __('Swipe right').' →', 'left' => '← '.__('Swipe left')] as $side => $text)
+                    <label class="flex flex-wrap items-center gap-x-3 gap-y-1"><span class="min-w-0 flex-1 basis-32">{{ $text }}</span>
+                        <select wire:change="saveSwipe('{{ $side }}', $event.target.value)" class="{{ $select }}">@foreach (\App\Support\Mail\MailSwipeActions::all() as $key => $action)<option value="{{ $key }}" @selected($this->swipe[$side.'Key'] === $key)>{{ trim($action['icon'].' '.$action['label']) }}</option>@endforeach</select></label>
+                @endforeach
+            </section>
 
         @elseif ($sortingTab === 'rules')
             <p>{{ __('Your rules win over the automatic sorting. The group also applies to mails that are already in the inbox, the actions only to new ones.') }}</p>

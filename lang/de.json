@@ -8836,7 +8836,6 @@
     "To do": "To-do",
     "For later": "Für später",
     "Unimportant": "Unwichtig",
-    "Saved as a to-do, with a task for you.": "Als To-do gespeichert, die Aufgabe ist angelegt.",
     "Saved for later.": "Für später gespeichert.",
     "Sorted as unimportant.": "Als unwichtig einsortiert.",
     "Mail from :sender": "Mail von :sender",
@@ -8855,5 +8854,15 @@
     "Your lists": "Deine Listen",
     "Archive all": "Alle archivieren",
     "Go through one by one": "Alle durchgehen",
-    "Remind me of it": "Wiedervorlage"
+    "Remind me of it": "Wiedervorlage",
+    "Until when?": "Bis wann?",
+    "You did this :count times with :sender. Always do it by itself?": "Das hast du bei :sender schon :count-mal so gemacht. Künftig automatisch?",
+    "Save as a to-do": "Als To-do speichern",
+    "Save for later": "Für später speichern",
+    "The task is due on :date.": "Die Aufgabe ist fällig am :date.",
+    ":number of :total": ":number von :total",
+    "Archive them": "Archivieren",
+    "Saved as a to-do. Until when?": "Als To-do gespeichert. Bis wann?",
+    "Saved as a to-do.": "Als To-do gespeichert.",
+    ":count mail for the archive|:count mails for the archive": ":count Mail fürs Archiv|:count Mails fürs Archiv"
 }

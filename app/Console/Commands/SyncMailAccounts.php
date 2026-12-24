@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\MailMark;
 use App\Enums\NotificationCategory;
 use App\Models\MailAccount;
 use App\Models\User;
@@ -10,6 +11,7 @@ use App\Support\WebPush;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 use Throwable;
 
 #[Signature('mail:sync {--limit=50 : Newest mails per account}')]
@@ -39,7 +41,8 @@ class SyncMailAccounts extends Command
     }
 
     /**
-     * Sends one push notification per account that just received new, unread inbox mail.
+     * Sends one push notification per account that just received new, unread inbox mail
+     * in one of the groups the member wants to hear about.
      */
     private function notifyNewMail(MailAccount $account, int $sinceId, WebPush $push): void
     {
@@ -47,7 +50,9 @@ class SyncMailAccounts extends Command
             return;
         }
 
-        $new = $account->messages()->where('folder', 'INBOX')->where('id', '>', $sinceId)->where('is_read', false)->orderByDesc('id')->get();
+        $new = $account->messages()->where('folder', 'INBOX')->where('id', '>', $sinceId)->where('is_read', false)
+            ->where(fn (Builder $query) => $query->whereNull('mark')->orWhere('mark', MailMark::Todo->value))
+            ->where(fn (Builder $query) => $query->whereNull('category')->orWhereIn('category', $account->notifyGroups()))->orderByDesc('id')->get();
         $user = $account->user;
 
         if ($new->isEmpty() || ! $user instanceof User) {

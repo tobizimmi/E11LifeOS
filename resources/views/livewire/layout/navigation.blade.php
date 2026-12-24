@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\MailCategory;
 use App\Livewire\Actions\Logout;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Collection;
@@ -99,7 +100,9 @@ new class extends Component
         $preferences = Navigation::preferences($user);
 
         $mailUnread = isset($modules['mail'])
-            ? \App\Models\MailMessage::query()->forUser($user, (int) $this->householdId)->where('folder', 'INBOX')->where('is_read', false)->count()
+            ? \App\Models\MailMessage::query()->forUser($user, (int) $this->householdId)->where('folder', 'INBOX')->where('is_read', false)->awake()
+                // With groups only what waits for the member counts, not every newsletter.
+                ->when($user->mail_groups !== false, fn ($query) => $query->inCategory(MailCategory::Personal))->count()
             : 0;
 
         return [

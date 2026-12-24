@@ -17,6 +17,24 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
 - `mail_accounts.color` immer `#rrggbb` (`MailAccount::COLOR_PATTERN`, landet in `style`); Ausgabe über `displayColor()`. Neue Konten bekommen `nextColor()`.
 - Ordnerleiste: `resources/views/mail/folder-tree.blade.php` (ab `lg` Seitenleiste, darunter Popup).
 
+## Sortieren, Archiv, Später
+- `MailSorter` ordnet jede Mail beim Speichern ein (`category` = `App\Enums\MailCategory`, `category_reason` = Kurzcode, Text über `reason()`):
+  eigene Regeln (`mail_rules`) → Kontakte/Unterhaltungen → Muster im Betreff. Ohne KI. Im Zweifel `personal`; `null` = noch nicht sortiert, zählt als persönlich.
+- `sender_hash` = HMAC der Adresse (die Adresse selbst ist verschlüsselt) → alle Mails eines Absenders per SQL.
+- `MailTidy` verschiebt ins **echte** Archiv (`MailAccount::archiveFolder()`, vom Server erkannt), nie in den Papierkorb. `tidy_mode`: off/suggest/auto; nur `auto`
+  läuft stündlich (`mail:tidy`). Vor jedem Verschieben wird der Server nach den Flags gefragt. Jede Verschiebung → `mail_moves` (90 Tage, `undo()` über die Message-ID).
+- `MailMark` (To-do, Für später, Unwichtig) = Entscheidung des Nutzers, `mail_messages.mark`; markierte Mails fallen aus den Gruppen (`inCategory`). Setzen nur über
+  `MailMarks::set()` (To-do legt eine **private** Aufgabe an, `task_id`). Archiviert wird automatisch nur „Unwichtig“ (ab `marked_at`).
+  Regeln können Markierungen setzen (`todo` erst nach dem Abgleich in `MailRuleActions`, sonst in `MailSorter::sort()`, nur bei neuen Mails). `MailHabits` zählt gleiche
+  Entscheidungen pro Absender (`mail_habits`) und bietet beim 3. Mal eine Regel an.
+- Mehrere Mails auf einmal: Auswahl nur im Browser (Alpine `picked`), Trait `PicksMails` (`markMany`, `archiveMany`, `trashMany`, `readMany`); `MailThreads::conversations()`
+  nimmt die ganze Unterhaltung mit. „Rückgängig“: `markUndo['items']` bzw. `lastMoves`.
+- „Warte auf Antwort“: `mail_waits`, `MailWaits` (`expect()`, `check()` in `mail:sort`), Trait `WaitsForAnswers`. Antwort = `In-Reply-To`/`References` oder gleicher Betreff
+  vom Empfänger; Abwesenheitsnotizen zählen nicht. `MailSender::send()` gibt dafür die Message-ID zurück.
+- `MailSnooze`: `snoozed_until` blendet nur in der App aus; `mail:sort` (alle 5 min) weckt → `woken_at` (oben in der Liste, bis geöffnet).
+- `MailSync::followOtherDevices()` entfernt nur, wenn der Server genau so viele UIDs nennt wie `EXISTS`.
+- Weitere Aktionen von Regeln (`MailRuleActions`) laufen erst **nach** dem Abgleich, da sie das Postfach selbst öffnen. UI: Trait `SortsMail` + `resources/views/mail/partials/*`. API: `MailSortingController`.
+
 ## Lesefenster & Newsletter
 - HTML-Ansicht im **iframe ohne Skripte** (`sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"`, kein `allow-scripts` → XSS-sicher). Mail in `<div id="e11mail">`; die **Elternseite (Alpine `fit()`/`boot()`)** misst `contentDocument` und skaliert zu breite Mails per `transform:scale` auf die Breite, setzt die Höhe exakt (iOS-zuverlässig, weil kein In-Frame-Skript). `MailHtml::render()` strippt `<style>`/aktives HTML, blockt Remote-Bilder bis `loadImages`.
 - **Newsletter**: `List-Unsubscribe`-Header → `mail_messages.unsubscribe` (encrypted), `MailMessage::unsubscribeUrl()` (https bevorzugt, sonst mailto) → „Abbestellen"-Banner im Reader.

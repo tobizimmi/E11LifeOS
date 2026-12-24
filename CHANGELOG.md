@@ -3,7 +3,7 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
-## [1.225.0] – 2026-12-24
+## [1.229.0] – 2026-12-24
 
 ### Verbessert (Finanz-Überblick)
 - **Vermögensverlauf**: neuer Zeitraum „30 Tage“. In der App wechselt der Zeitraum sofort, statt auf das ganze Dashboard zu warten, und die Veränderung passt zum gewählten Zeitraum.
@@ -11,6 +11,48 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
 ### Behoben (App)
 - **Mail** stürzte beim Öffnen ab, wenn auf dem Gerät noch Daten einer App-Version vom November lagen. Nach einem Fehler räumt die App alte Zwischenstände jetzt selbst weg.
+
+## [1.228.0] – 2026-12-24
+
+### Neu (Mail)
+- **Mehrere Mails auf einmal**: Tippe auf das runde Bild einer Mail oder auf „Auswählen“, kreuze weitere an und ordne sie gemeinsam ein, archiviere, lösche oder markiere sie als gelesen. „Rückgängig“ gilt für alle zusammen.
+- **Warte auf Antwort**: Beim Schreiben oder in einer gesendeten Mail „Erinnern, wenn niemand antwortet“ wählen (3, 7 oder 14 Tage). Kommt eine Antwort, verschwindet der Eintrag von selbst, sonst meldet sich die App. Abwesenheitsnotizen zählen nicht.
+- **Nachfassen**: Öffnet mit einem Tipp eine fertig formulierte Nachfrage an dieselben Empfänger.
+
+## [1.227.0] – 2026-12-24
+
+### Verbessert (Mail)
+- **Aufgeräumter Posteingang am Handy**: Suchen, Abrufen und Schreiben sind jetzt kleine Knöpfe neben der Kontoauswahl, der Archiv-Hinweis ist eine Zeile. Die erste Mail steht dadurch viel weiter oben.
+- „Mail-Konto hinzufügen“ steht jetzt in der Liste der Postfächer, die Wischgesten unter „Sortieren & Archiv“.
+- **To-do mit Termin**: Nach dem Tipp auf „To-do“ genügt ein weiterer für „Heute“, „Morgen“ oder „Nächste Woche“.
+- **Die App lernt mit**: Wer die Mails eines Absenders dreimal gleich einordnet, wird gefragt, ob das künftig automatisch passieren soll. Das geht nun auch für „To-do“ und „Für später“, auch in eigenen Regeln.
+- **Alle durchgehen** zeigt den Fortschritt und bietet auch Archivieren und Löschen an (mit „Rückgängig“). Am Computer geht es mit den Tasten 1 bis 5, Pfeil rechts überspringt, Esc beendet.
+
+## [1.226.0] – 2026-12-24
+
+### Neu (Mails mit einem Tipp einordnen)
+- **Unwichtig, To-do, Für später**: Drei große Knöpfe in jeder geöffneten Mail. In der Liste geht es über den Pfeil an der Mail, mit der Maus direkt beim Darüberfahren. Jede Auswahl hat ihre eigene Liste über dem Posteingang.
+- **To-do** legt zugleich eine private Aufgabe mit Link zur Mail an. „Erledigt, Mail archivieren“ hakt sie ab und räumt die Mail weg.
+- **Unwichtig** wandert nach 3 Tagen ins Archiv (einstellbar) oder sofort mit „Alle archivieren“. Mit „Immer bei …“ merkt sich die App den Absender.
+- **Alle durchgehen**: Nach jeder Entscheidung öffnet sich von selbst die nächste Mail.
+- Alle drei lassen sich auch als Wischgeste belegen und mit einem Tipp rückgängig machen.
+
+## [1.225.0] – 2026-12-24
+
+### Neu (Mail sortiert sich selbst)
+- **Vier Gruppen im Posteingang**: Persönlich, Newsletter, Belege und Hinweise. Jede Mail nennt den Grund, warum sie dort liegt. Mahnungen, Sicherheitswarnungen, Antworten und Mails deiner Personen gelten immer als persönlich.
+- **Mit einem Tipp lernen**: Mail in eine andere Gruppe sortieren und „Ja, immer“ wählen, dann gilt das für den Absender.
+- **Archiv nach Frist**: Newsletter nach 14, Belege nach 30 und Hinweise nach 3 Tagen, je Postfach einstellbar. Zuerst schlägt die App nur vor, automatisch wird es erst nach deinem Ja. Gelöscht wird nie etwas; Mails mit Stern und ungelesene Belege bleiben liegen.
+- **Alles rückgängig**: „Verschoben“ zeigt die letzten 90 Tage, einzeln oder eine ganze Woche zurückholbar. Sonntags kommt eine kurze Zusammenfassung.
+- **Später**: Mail bis heute Abend, morgen, zum Wochenende oder zu einem Wunschtermin zurückstellen, auch als Wischgeste.
+- **Eigene Regeln** nach Absender, Domain, Betreff oder Anhang: einsortieren, sofort archivieren, Aufgabe anlegen, Anhänge nach Paperless.
+- **Abos aufräumen**: alle Newsletter nach Menge sortiert, abbestellen und alte Mails in einem Schritt archivieren.
+- **Alte Postfächer aufräumen**: ältere Mails nachladen, Vorschau ansehen, archivieren.
+
+### Verbessert (Mail)
+- Änderungen an anderen Geräten kommen an: verschobene und gelöschte Mails verschwinden aus dem Posteingang, Sterne und Gelesen-Markierungen werden übernommen.
+- Archivieren nutzt den vorhandenen Archivordner deines Anbieters, auch wenn er anders heißt.
+- Benachrichtigungen kommen nur noch für persönliche Mails; weitere Gruppen lassen sich je Postfach dazuschalten.
 
 ## [1.224.0] – 2026-12-24
 

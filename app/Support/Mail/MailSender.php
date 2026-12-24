@@ -16,9 +16,11 @@ use Symfony\Component\Mime\Email;
 class MailSender
 {
     /**
+     * Sends the mail and returns its Message-ID, to recognise answers.
+     *
      * @param  array{cc?: string, bcc?: string, in_reply_to?: ?string, references?: ?string, attachments?: list<array{name: string, mime: string, content: string}>}  $options
      */
-    public function send(MailAccount $account, string $to, string $subject, string $body, array $options = []): void
+    public function send(MailAccount $account, string $to, string $subject, string $body, array $options = []): ?string
     {
         if (! $account->smtp_host) {
             throw new RuntimeException(__('This account has no SMTP server set up.'));
@@ -59,7 +61,11 @@ class MailSender
             $email->getHeaders()->addTextHeader('References', $options['references']);
         }
 
+        $messageId = $email->generateMessageId();
+        $email->getHeaders()->addIdHeader('Message-ID', $messageId);
         $this->transport($account)->send($email);
+
+        return $messageId;
     }
 
     protected function transport(MailAccount $account): EsmtpTransport

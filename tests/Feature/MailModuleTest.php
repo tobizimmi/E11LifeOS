@@ -677,9 +677,11 @@ class MailModuleTest extends TestCase
             /** @var list<array{to: string, subject: string, body: string, options: array<string, mixed>}> */
             public array $sent = [];
 
-            public function send(MailAccount $account, string $to, string $subject, string $body, array $options = []): void
+            public function send(MailAccount $account, string $to, string $subject, string $body, array $options = []): ?string
             {
                 $this->sent[] = ['to' => $to, 'subject' => $subject, 'body' => $body, 'options' => $options];
+
+                return 'sent@example.com';
             }
         };
     }

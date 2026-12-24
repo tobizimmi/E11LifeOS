@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\MailCategory;
+use App\Enums\MailMark;
 use App\Models\Item;
 use App\Models\MailAccount;
 use App\Models\MailDraft;
@@ -12,9 +14,12 @@ use App\Support\Mail\MailAttachmentImport;
 use App\Support\Mail\Mailbox;
 use App\Support\Mail\MailHtml;
 use App\Support\Mail\MailSender;
+use App\Support\Mail\MailSorter;
 use App\Support\Mail\MailSwipeActions;
 use App\Support\Mail\MailSync;
 use App\Support\Mail\MailThreads;
+use App\Support\Mail\MailTidy;
+use App\Support\Mail\MailWaits;
 use App\Support\Mail\MimeMessage;
 use App\Support\Paperless\PaperlessUploader;
 use App\Support\QuickCapture;
@@ -25,6 +30,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -37,8 +43,6 @@ class MailController extends ApiController
 {
     /** Attachment types that can be archived to Paperless (documents and photos). */
     private const PAPERLESS_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'];
-
-    private const ARCHIVE_FOLDER = 'Archive';
 
     private const TRASH_FOLDER = 'Trash';
 
@@ -147,7 +151,9 @@ class MailController extends ApiController
      */
     public function allMessages(Request $request): JsonResponse
     {
-        return $this->threadList($request, array_values($this->accountQuery()->pluck('id')->all()), 'INBOX', ['INBOX']);
+        $folder = $request->query('folder') === MailThreads::SNOOZED ? MailThreads::SNOOZED : 'INBOX';
+
+        return $this->threadList($request, array_values($this->accountQuery()->pluck('id')->all()), $folder, ['INBOX']);
     }
 
     /**
@@ -156,14 +162,19 @@ class MailController extends ApiController
      */
     private function threadList(Request $request, array $accountIds, string $folder, array $folders): JsonResponse
     {
-        $request->validate(['limit' => ['sometimes', 'integer', 'between:1,500']]);
+        $request->validate(['limit' => ['sometimes', 'integer', 'between:1,500'], 'group' => ['sometimes', Rule::enum(MailCategory::class)], 'mark' => ['sometimes', Rule::enum(MailMark::class)]]);
+        $group = MailCategory::tryFrom((string) $request->query('group', ''));
+        $mark = MailMark::tryFrom((string) $request->query('mark', ''));
         $limit = $request->has('limit') ? $request->integer('limit') : null;
-        ['rows' => $threads, 'more' => $more] = MailThreads::list($accountIds, $folder, (string) $request->query('q', ''), $limit);
+        ['rows' => $threads, 'more' => $more] = MailThreads::list($accountIds, $folder, (string) $request->query('q', ''), $limit, $group, $mark);
         $previews = MailThreads::previews($threads->take($limit ?? self::PREVIEWS)->map(fn (array $row): int => $row['message']->id)->values()->all());
 
         return $this->ok([
             'more' => $more,
             'folders' => $folders,
+            'groups' => MailThreads::groups($accountIds),
+            'marks' => MailThreads::marks($accountIds),
+            'snoozed' => MailThreads::snoozedCount($accountIds),
             'threads' => $threads->map(fn (array $row): array => [
                 'id' => $row['message']->id,
                 'account_id' => $row['message']->mail_account_id,
@@ -176,6 +187,12 @@ class MailController extends ApiController
                 'is_flagged' => (bool) $row['message']->is_flagged,
                 'has_attachments' => (bool) $row['message']->has_attachments,
                 'processed_as' => $row['message']->processed_as,
+                'group' => ($row['message']->category ?? MailCategory::Personal)->value,
+                'mark' => $row['message']->mark?->value,
+                'task_id' => $row['message']->task_id,
+                'task_done' => (bool) $row['message']->task?->done,
+                'snoozed_until' => $row['message']->snoozed_until?->toIso8601String(),
+                'back_again' => $row['message']->woken_at !== null,
                 'count' => $row['count'],
             ])->values()->all(),
         ]);
@@ -189,8 +206,8 @@ class MailController extends ApiController
     {
         $model = $this->message($message);
 
-        if (! $model->is_read) {
-            $model->forceFill(['is_read' => true])->save();
+        if (! $model->is_read || $model->woken_at) {
+            $model->forceFill(['is_read' => true, 'woken_at' => null])->save();
         }
 
         $html = $model->body_html ? MailHtml::render((string) $model->body_html, $request->boolean('images')) : null;
@@ -223,6 +240,11 @@ class MailController extends ApiController
             ])->values()->all(),
             'thread' => $siblings->map(fn (MailMessage $sibling): array => ['id' => $sibling->id, 'from' => $sibling->fromLabel(), 'subject' => $sibling->subject ?: null, 'folder' => $sibling->folder, 'date' => $sibling->date?->toIso8601String()])->values()->all(),
             'processed_as' => $model->processed_as,
+            'group' => ($model->category ?? MailCategory::Personal)->value,
+            'mark' => $model->mark?->value,
+            'task_id' => $model->task_id,
+            'group_reason' => MailSorter::reason($model->category_reason),
+            'snoozed_until' => $model->snoozed_until?->toIso8601String(),
             'unsubscribe_url' => $model->unsubscribeUrl(),
             'linkable' => (string) $model->message_id !== '',
         ]);
@@ -251,7 +273,7 @@ class MailController extends ApiController
 
     public function archive(int $message): JsonResponse
     {
-        return $this->moveAway($message, self::ARCHIVE_FOLDER);
+        return $this->moveAway($message, $this->message($message)->account->archiveFolder());
     }
 
     public function trash(int $message): JsonResponse
@@ -406,6 +428,7 @@ class MailController extends ApiController
             'body' => ['nullable', 'string', 'max:100000'],
             'reply_to_id' => ['nullable', 'integer'],
             'draft_id' => ['nullable', 'integer'],
+            'wait_days' => ['nullable', Rule::in(MailWaits::DAYS)],
             'attachments' => ['nullable', 'array', 'max:5'],
             'attachments.*' => ['file', 'max:10240'],
         ]);
@@ -426,9 +449,13 @@ class MailController extends ApiController
         }
 
         try {
-            $sender->send($model, $data['to'], (string) ($data['subject'] ?? ''), (string) ($data['body'] ?? ''), $options);
+            $messageId = $sender->send($model, $data['to'], (string) ($data['subject'] ?? ''), (string) ($data['body'] ?? ''), $options);
         } catch (Throwable $exception) {
             throw ValidationException::withMessages(['to' => __('Sending failed: :error', ['error' => $exception->getMessage()])]);
+        }
+
+        if ($messageId && ! empty($data['wait_days'])) {
+            MailWaits::expect($model, $messageId, $data['to'], $data['subject'] ?? null, (int) $data['wait_days']);
         }
 
         if (! empty($data['draft_id'])) {
@@ -543,7 +570,11 @@ class MailController extends ApiController
 
         if ($model->folder !== $folder) {
             $this->onServer($model, fn (Mailbox $mailbox) => $mailbox->uidMove($model->uid, $folder));
+            $move = MailTidy::log($model, $folder);
             $model->delete();
+
+            // For "Undo" in the app.
+            return $this->ok(['move_id' => $model->message_id ? $move->id : null]);
         }
 
         return $this->ok();

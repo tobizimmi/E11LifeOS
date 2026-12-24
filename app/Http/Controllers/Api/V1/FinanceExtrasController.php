@@ -12,6 +12,9 @@ use App\Support\Finance\FinanceAi;
 use App\Support\Finance\FinanceCategories;
 use App\Support\Finance\FinanceReceiptAi;
 use App\Support\Finance\FinanceReport;
+use App\Support\Finance\TaxCategories;
+use App\Support\Finance\TaxSuggestions;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -34,24 +37,40 @@ class FinanceExtrasController extends ApiController
             'account' => ['nullable', 'integer'],
             'category' => ['nullable', 'string', 'max:40'],
             'q' => ['nullable', 'string', 'max:100'],
+            'documents' => ['nullable', Rule::in(['with', 'without'])],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
         $household = $this->user()->currentHousehold() ?? abort(404);
         $month = $data['month'] ?? now()->format('Y-m');
         $term = mb_strtolower(trim((string) ($data['q'] ?? '')));
 
-        $query = Transaction::where('household_id', $household->id)
+        $query = Transaction::where('user_id', $this->user()->id)->where('household_id', $household->id)
             ->when($month !== 'all', fn ($builder) => $builder->whereBetween('booked_on', [Carbon::parse($month.'-01')->toDateString(), Carbon::parse($month.'-01')->endOfMonth()->endOfDay()]))
             ->when(! empty($data['account']), fn ($builder) => $builder->where('bank_account_id', $data['account']))
             ->when(! empty($data['category']), fn ($builder) => $builder->where('category', $data['category']))
+            ->when(! empty($data['documents']), function (Builder $builder) use ($data, $household): void {
+                $linked = ExternalLink::where('household_id', $household->id)->where('linkable_type', 'transaction')->select('linkable_id');
+                $data['documents'] === 'with' ? $builder->whereIn('id', $linked) : $builder->whereNotIn('id', $linked);
+            })
             ->when($term !== '', fn ($builder) => $builder->where(fn ($inner) => $inner->whereRaw('LOWER(counterparty) LIKE ?', ['%'.$term.'%'])->orWhereRaw('LOWER(purpose) LIKE ?', ['%'.$term.'%'])));
 
         $income = round((float) (clone $query)->where('amount', '>', 0)->sum('amount'), 2);
         $expenses = round(abs((float) (clone $query)->where('amount', '<', 0)->sum('amount')), 2);
         $page = $query->with('account:id,name')->orderByDesc('booked_on')->orderByDesc('id')->paginate(self::PER_PAGE);
 
+        $items = collect($page->items());
+        $documents = ExternalLink::where('household_id', $household->id)->where('linkable_type', 'transaction')->whereIn('linkable_id', $items->pluck('id'))->selectRaw('linkable_id, COUNT(*) as total')->groupBy('linkable_id')->pluck('total', 'linkable_id');
+        $hints = $items->isEmpty() ? collect() : collect(TaxSuggestions::between($this->user(), $household->id, Carbon::parse((string) $items->min('booked_on')), Carbon::parse((string) $items->max('booked_on'))))
+            ->keyBy(fn (array $row): int => $row['transaction']->id);
+        $tax = TaxCategories::all();
+
         return $this->ok([
-            'items' => collect($page->items())->map(fn (Transaction $transaction): array => $this->present($transaction))->all(),
+            'items' => $items->map(fn (Transaction $transaction): array => $this->present($transaction) + [
+                'documents' => (int) ($documents[$transaction->id] ?? 0),
+                'tax_category' => $transaction->tax_category,
+                'tax_label' => $tax[$transaction->tax_category]['label'] ?? null,
+                'tax_hint' => isset($hints[$transaction->id]) ? ['key' => $hints[$transaction->id]['category'], 'label' => $tax[$hints[$transaction->id]['category']]['label'] ?? ''] : null,
+            ])->all(),
             'has_more' => $page->hasMorePages(),
             'income' => $income,
             'expenses' => $expenses,
@@ -76,7 +95,7 @@ class FinanceExtrasController extends ApiController
         $amount = round((float) $data['amount'], 2);
         $date = Carbon::parse($data['booked_on']);
 
-        $match = Transaction::where('household_id', $household->id)
+        $match = Transaction::where('user_id', $this->user()->id)->where('household_id', $household->id)
             ->where('amount', -$amount)
             ->whereBetween('booked_on', [$date->copy()->subDays(4)->toDateString(), $date->copy()->addDays(4)->toDateString()])
             ->orderBy('booked_on')->first();
@@ -220,7 +239,7 @@ class FinanceExtrasController extends ApiController
      */
     public function remember(int $transaction): JsonResponse
     {
-        $tx = Transaction::where('household_id', $this->householdId())->findOrFail($transaction);
+        $tx = Transaction::where('user_id', $this->user()->id)->where('household_id', $this->householdId())->findOrFail($transaction);
         abort_if($tx->category === null, 422);
         $pattern = mb_substr(FinanceReport::payeeKey($tx->counterparty, $tx->purpose), 0, 100);
         abort_if($pattern === '—', 422);
@@ -248,7 +267,7 @@ class FinanceExtrasController extends ApiController
      */
     private function accounts(int $householdId): array
     {
-        return BankAccount::where('household_id', $householdId)->withCount('transactions')->orderBy('name')->get()
+        return BankAccount::where('user_id', $this->user()->id)->where('household_id', $householdId)->withCount('transactions')->orderBy('name')->get()
             ->map(fn (BankAccount $account): array => ['id' => $account->id, 'name' => $account->name, 'count' => (int) $account->getAttribute('transactions_count')])->all();
     }
 

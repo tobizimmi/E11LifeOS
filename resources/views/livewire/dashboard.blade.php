@@ -429,33 +429,30 @@ new #[Layout('layouts.app')] class extends Component
     }
 }; ?>
 
-<div>
+<div x-on:page-primary.window="$wire.$toggle('customizing')">
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ $greeting }}, {{ Auth::user()->name }}
-        </h2>
-        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">{{ now()->translatedFormat('l, j. F Y') }}</p>
+        <x-page-header :title="$greeting.', '.Auth::user()->name" :subtitle="now()->translatedFormat('l, j. F Y')">
+            <x-header-link event="page-primary" icon="adjustments-horizontal" :label="__('Customize')" />
+        </x-page-header>
     </x-slot>
 
-    <div class="py-8 sm:py-12">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+    <div class="py-4 sm:py-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4 sm:space-y-6">
             @if ($householdId === null)
-                <div class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6 text-gray-700 dark:text-gray-300">
+                <div class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5 text-gray-700 dark:text-gray-300">
                     {{ __('You are not a member of a household yet. Ask a household member for an invite code.') }}
                 </div>
             @else
+                @if ($dashboards->count() > 1)
                 <div x-data="{
-                    many: {{ $dashboards->count() > 1 ? 'true' : 'false' }},
                     device() { return window.innerWidth < 1024 ? 'mobile' : 'desktop'; },
                     remember(id) { try { localStorage.setItem('e11-dashboard-' + this.device(), id); } catch (e) {} },
                     init() {
-                        if (! this.many) return;
                         let saved = null;
                         try { saved = localStorage.getItem('e11-dashboard-' + this.device()); } catch (e) {}
                         if (saved) { $wire.switchDashboard(Number(saved)); } else { $wire.autoSelectForDevice(this.device()); }
                     },
                 }">
-                    @if ($dashboards->count() > 1)
                         <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="{{ __('Dashboards') }}">
                             @foreach ($dashboards as $dash)
                                 <button type="button" wire:click="switchDashboard({{ $dash->id }})" x-on:click="remember({{ $dash->id }})" @class([
@@ -465,15 +462,68 @@ new #[Layout('layouts.app')] class extends Component
                                 ]) aria-pressed="{{ $dash->id === $activeDashboard->id ? 'true' : 'false' }}">{{ $dash->icon }} {{ $dash->name }}@if ($dash->device !== 'any')<span class="ms-1 opacity-60" title="{{ $dash->device === 'mobile' ? __('For the phone') : __('For the computer') }}">{{ $dash->device === 'mobile' ? '📱' : '💻' }}</span>@endif</button>
                             @endforeach
                         </div>
-                    @endif
                 </div>
+                @endif
+
+                @if ($customizing)
+                    <section class="space-y-4 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/50 p-4 dark:border-indigo-700 dark:bg-indigo-900/20">
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ __('Your dashboards') }}</h3>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Save several – e.g. one for the phone and one for the computer, or private and work. A device-specific one is shown automatically on that device.') }}</p>
+                            <ul class="mt-2 space-y-2">
+                                @foreach ($dashboards as $dash)
+                                    <li wire:key="dash-manage-{{ $dash->id }}" class="flex flex-wrap items-center gap-2 rounded-lg bg-white px-3 py-2 shadow-xs dark:bg-gray-800">
+                                        <button type="button" wire:click="switchDashboard({{ $dash->id }})" @class(['shrink-0 rounded-full px-2 py-0.5 text-xs font-medium', 'bg-indigo-600 text-white' => $dash->id === $activeDashboard->id, 'text-indigo-600 ring-1 ring-indigo-300 dark:text-indigo-300 dark:ring-indigo-700' => $dash->id !== $activeDashboard->id])>{{ $dash->id === $activeDashboard->id ? '✏️ '.__('Editing') : __('Edit') }}</button>
+                                        <input type="text" value="{{ $dash->name }}" wire:change="renameDashboard({{ $dash->id }}, $event.target.value)" maxlength="60" class="min-w-0 flex-1 border-0 border-b border-transparent bg-transparent px-0 py-1 text-sm focus:border-indigo-500 focus:ring-0 dark:text-gray-100" aria-label="{{ __('Dashboard name') }}" />
+                                        <select wire:change="setDashboardDevice({{ $dash->id }}, $event.target.value)" class="rounded-md border-gray-300 py-1 text-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300" aria-label="{{ __('Show on') }}">
+                                            <option value="any" @selected($dash->device === 'any')>{{ __('Any device') }}</option>
+                                            <option value="mobile" @selected($dash->device === 'mobile')>📱 {{ __('Phone') }}</option>
+                                            <option value="desktop" @selected($dash->device === 'desktop')>💻 {{ __('Computer') }}</option>
+                                        </select>
+                                        @if ($dashboards->count() > 1)
+                                            <button type="button" wire:click="deleteDashboard({{ $dash->id }})" wire:confirm="{{ __('Delete this dashboard?') }}" class="shrink-0 px-1 text-sm text-red-600 hover:text-red-700 dark:text-red-400" aria-label="{{ __('Delete dashboard :name', ['name' => $dash->name]) }}">✕</button>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                            <form wire:submit="createDashboard" class="mt-2 flex items-center gap-2">
+                                <span class="text-lg leading-none text-gray-400" aria-hidden="true">＋</span>
+                                <input type="text" wire:model="newDashboardName" maxlength="60" placeholder="{{ __('New dashboard (e.g. “Work”, “Mobile”)') }}" class="min-w-0 flex-1 border-0 border-b border-transparent bg-transparent px-0 py-1 text-sm focus:border-indigo-500 focus:ring-0 dark:text-gray-100" aria-label="{{ __('New dashboard') }}" />
+                                <button type="submit" class="shrink-0 rounded-lg bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-500">{{ __('Add') }}</button>
+                            </form>
+                        </div>
+                        <div class="border-t border-indigo-200/60 pt-3 dark:border-indigo-800/60">
+                            <p class="text-sm text-gray-700 dark:text-gray-200">{{ __('Cards on “:name” – choose which you see and in which order.', ['name' => $activeDashboard->name]) }}</p>
+                            <ul class="mt-3 grid gap-2 sm:grid-cols-2">
+                                @foreach ($widgets as $index => $key)
+                                    <li wire:key="widget-setting-{{ $key }}" class="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm shadow-xs dark:bg-gray-800">
+                                        <input type="checkbox" checked wire:click="toggleWidget('{{ $key }}')" class="rounded-sm border-gray-300 text-indigo-600" aria-label="{{ $allWidgets[$key]['label'] }}" />
+                                        <span class="flex-1 text-gray-800 dark:text-gray-100">{{ $allWidgets[$key]['icon'] }} {{ $allWidgets[$key]['label'] }}</span>
+                                        <button type="button" wire:click="moveWidget('{{ $key }}', -1)" @disabled($index === 0) class="px-1 text-gray-400 hover:text-gray-700 disabled:opacity-30" aria-label="{{ __('Move up') }}">↑</button>
+                                        <button type="button" wire:click="moveWidget('{{ $key }}', 1)" @disabled($loop->last) class="px-1 text-gray-400 hover:text-gray-700 disabled:opacity-30" aria-label="{{ __('Move down') }}">↓</button>
+                                    </li>
+                                @endforeach
+                                @foreach ($allWidgets as $key => $widget)
+                                    @if (! in_array($key, $widgets, true))
+                                        <li wire:key="widget-setting-{{ $key }}" class="flex items-center gap-2 rounded-lg bg-white/60 px-3 py-2 text-sm text-gray-500 dark:bg-gray-800/60">
+                                            <input type="checkbox" wire:click="toggleWidget('{{ $key }}')" class="rounded-sm border-gray-300 text-indigo-600" aria-label="{{ $widget['label'] }}" />
+                                            <span class="flex-1">{{ $widget['icon'] }} {{ $widget['label'] }}</span>
+                                        </li>
+                                    @endif
+                                @endforeach
+                            </ul>
+                            <button type="button" wire:click="resetWidgets" class="mt-3 text-xs text-gray-500 underline">{{ __('Reset cards to default') }}</button>
+                            <x-primary-button type="button" wire:click="$set('customizing', false)" class="mt-3 w-full sm:float-end sm:w-auto">{{ __('Finish editing') }}</x-primary-button>
+                        </div>
+                    </section>
+                @endif
 
                 @if ($onboarding)
                     @php
                         $onboardingDone = collect($onboarding)->where('done', true)->count();
                         $onboardingTotal = count($onboarding);
                     @endphp
-                    <section class="rounded-2xl bg-indigo-50 p-5 shadow-xs dark:bg-indigo-900/20" aria-labelledby="onboarding-heading" x-data="{ showDone: false }">
+                    <section class="rounded-2xl bg-indigo-50 p-4 shadow-xs sm:p-5 dark:bg-indigo-900/20" aria-labelledby="onboarding-heading" x-data="{ showDone: false, all: false }">
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0 flex-1">
                                 <h3 id="onboarding-heading" class="font-semibold text-gray-900 dark:text-gray-100">👋 {{ __('First steps') }}</h3>
@@ -486,7 +536,7 @@ new #[Layout('layouts.app')] class extends Component
                         </div>
                         <ol class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                             @foreach (collect($onboarding)->sortBy('done') as $step)
-                                <li wire:key="onboarding-{{ $step['key'] }}" @if ($step['done']) x-show="showDone" x-cloak @endif>
+                                <li wire:key="onboarding-{{ $step['key'] }}" @if (! $loop->first && ! $step['done']) x-bind:class="{ 'max-sm:hidden': ! all }" class="max-sm:hidden" @endif @if ($step['done']) x-show="showDone" x-cloak @endif>
                                     <a href="{{ $step['url'] }}" wire:navigate @class(['flex h-full gap-3 rounded-xl bg-white p-3 text-sm shadow-xs hover:ring-1 hover:ring-indigo-300 dark:bg-gray-800', 'opacity-60' => $step['done']])>
                                         <span aria-hidden="true">{{ $step['done'] ? '✅' : '⬜' }}</span>
                                         <span>
@@ -497,6 +547,9 @@ new #[Layout('layouts.app')] class extends Component
                                 </li>
                             @endforeach
                         </ol>
+                        @if ($onboardingTotal - $onboardingDone > 1)
+                            <button type="button" x-show="! all" x-on:click="all = true" class="mt-2 min-h-9 text-sm font-medium text-indigo-700 sm:hidden dark:text-indigo-300">{{ __('Show all steps') }}</button>
+                        @endif
                         @if ($onboardingDone > 0)
                             <button type="button" x-on:click="showDone = ! showDone" class="mt-2 text-xs text-indigo-700 hover:underline dark:text-indigo-300" x-text="showDone ? @js(__('Hide completed')) : @js(trans_choice(':count completed step|:count completed steps', $onboardingDone))"></button>
                         @endif
@@ -515,7 +568,7 @@ new #[Layout('layouts.app')] class extends Component
                         <div class="flex flex-wrap items-baseline justify-between gap-2">
                             <h3 id="today-heading" class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $today['mode'] === 'morning' ? '🌅' : ($today['mode'] === 'day' ? '☀️' : '🌙') }} {{ $today['title'] }}</h3>
                             <span class="flex items-center gap-3">
-                                <a href="{{ route('routine.index') }}" wire:navigate class="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">{{ $today['mode'] === 'evening' ? '🌙 '.__('Evening routine') : '☀️ '.__('Morning routine') }} →</a>
+                                <a href="{{ route('routine.index') }}" wire:navigate class="inline-flex min-h-9 items-center text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">{{ $today['mode'] === 'evening' ? '🌙 '.__('Evening routine') : '☀️ '.__('Morning routine') }} →</a>
                                 <a href="{{ route('calendar.index') }}" wire:navigate class="text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Calendar') }} →</a>
                             </span>
                         </div>
@@ -623,7 +676,8 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                 @endif
 
-                <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                {{-- Phones have "+" in the tab bar for this --}}
+                <section class="hidden rounded-2xl bg-white p-5 shadow-xs sm:block dark:bg-gray-800">
                     <div class="flex items-center justify-between gap-3 mb-3">
                         <h3 class="font-medium text-gray-900 dark:text-gray-100">{{ __('Quick capture') }}</h3>
                         <a href="{{ route('inbox.index') }}" wire:navigate class="text-sm text-indigo-600 dark:text-indigo-400 underline">
@@ -633,66 +687,12 @@ new #[Layout('layouts.app')] class extends Component
                     <livewire:quick-capture />
                 </section>
 
-                <div class="flex justify-end">
-                    <button type="button" wire:click="$toggle('customizing')" class="text-sm text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">{{ $customizing ? '✓ '.__('Done') : '⚙ '.__('Customize dashboard') }}</button>
-                </div>
-
-                @if ($customizing)
-                    <section class="space-y-4 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/50 p-4 dark:border-indigo-700 dark:bg-indigo-900/20">
-                        <div>
-                            <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ __('Your dashboards') }}</h3>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Save several – e.g. one for the phone and one for the computer, or private and work. A device-specific one is shown automatically on that device.') }}</p>
-                            <ul class="mt-2 space-y-2">
-                                @foreach ($dashboards as $dash)
-                                    <li wire:key="dash-manage-{{ $dash->id }}" class="flex flex-wrap items-center gap-2 rounded-lg bg-white px-3 py-2 shadow-xs dark:bg-gray-800">
-                                        <button type="button" wire:click="switchDashboard({{ $dash->id }})" @class(['shrink-0 rounded-full px-2 py-0.5 text-xs font-medium', 'bg-indigo-600 text-white' => $dash->id === $activeDashboard->id, 'text-indigo-600 ring-1 ring-indigo-300 dark:text-indigo-300 dark:ring-indigo-700' => $dash->id !== $activeDashboard->id])>{{ $dash->id === $activeDashboard->id ? '✏️ '.__('Editing') : __('Edit') }}</button>
-                                        <input type="text" value="{{ $dash->name }}" wire:change="renameDashboard({{ $dash->id }}, $event.target.value)" maxlength="60" class="min-w-0 flex-1 border-0 border-b border-transparent bg-transparent px-0 py-1 text-sm focus:border-indigo-500 focus:ring-0 dark:text-gray-100" aria-label="{{ __('Dashboard name') }}" />
-                                        <select wire:change="setDashboardDevice({{ $dash->id }}, $event.target.value)" class="rounded-md border-gray-300 py-1 text-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300" aria-label="{{ __('Show on') }}">
-                                            <option value="any" @selected($dash->device === 'any')>{{ __('Any device') }}</option>
-                                            <option value="mobile" @selected($dash->device === 'mobile')>📱 {{ __('Phone') }}</option>
-                                            <option value="desktop" @selected($dash->device === 'desktop')>💻 {{ __('Computer') }}</option>
-                                        </select>
-                                        @if ($dashboards->count() > 1)
-                                            <button type="button" wire:click="deleteDashboard({{ $dash->id }})" wire:confirm="{{ __('Delete this dashboard?') }}" class="shrink-0 px-1 text-sm text-red-600 hover:text-red-700 dark:text-red-400" aria-label="{{ __('Delete dashboard :name', ['name' => $dash->name]) }}">✕</button>
-                                        @endif
-                                    </li>
-                                @endforeach
-                            </ul>
-                            <form wire:submit="createDashboard" class="mt-2 flex items-center gap-2">
-                                <span class="text-lg leading-none text-gray-400" aria-hidden="true">＋</span>
-                                <input type="text" wire:model="newDashboardName" maxlength="60" placeholder="{{ __('New dashboard (e.g. “Work”, “Mobile”)') }}" class="min-w-0 flex-1 border-0 border-b border-transparent bg-transparent px-0 py-1 text-sm focus:border-indigo-500 focus:ring-0 dark:text-gray-100" aria-label="{{ __('New dashboard') }}" />
-                                <button type="submit" class="shrink-0 rounded-lg bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-500">{{ __('Add') }}</button>
-                            </form>
-                        </div>
-                        <div class="border-t border-indigo-200/60 pt-3 dark:border-indigo-800/60">
-                            <p class="text-sm text-gray-700 dark:text-gray-200">{{ __('Cards on “:name” – choose which you see and in which order.', ['name' => $activeDashboard->name]) }}</p>
-                            <ul class="mt-3 grid gap-2 sm:grid-cols-2">
-                                @foreach ($widgets as $index => $key)
-                                    <li wire:key="widget-setting-{{ $key }}" class="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm shadow-xs dark:bg-gray-800">
-                                        <input type="checkbox" checked wire:click="toggleWidget('{{ $key }}')" class="rounded-sm border-gray-300 text-indigo-600" aria-label="{{ $allWidgets[$key]['label'] }}" />
-                                        <span class="flex-1 text-gray-800 dark:text-gray-100">{{ $allWidgets[$key]['icon'] }} {{ $allWidgets[$key]['label'] }}</span>
-                                        <button type="button" wire:click="moveWidget('{{ $key }}', -1)" @disabled($index === 0) class="px-1 text-gray-400 hover:text-gray-700 disabled:opacity-30" aria-label="{{ __('Move up') }}">↑</button>
-                                        <button type="button" wire:click="moveWidget('{{ $key }}', 1)" @disabled($loop->last) class="px-1 text-gray-400 hover:text-gray-700 disabled:opacity-30" aria-label="{{ __('Move down') }}">↓</button>
-                                    </li>
-                                @endforeach
-                                @foreach ($allWidgets as $key => $widget)
-                                    @if (! in_array($key, $widgets, true))
-                                        <li wire:key="widget-setting-{{ $key }}" class="flex items-center gap-2 rounded-lg bg-white/60 px-3 py-2 text-sm text-gray-500 dark:bg-gray-800/60">
-                                            <input type="checkbox" wire:click="toggleWidget('{{ $key }}')" class="rounded-sm border-gray-300 text-indigo-600" aria-label="{{ $widget['label'] }}" />
-                                            <span class="flex-1">{{ $widget['icon'] }} {{ $widget['label'] }}</span>
-                                        </li>
-                                    @endif
-                                @endforeach
-                            </ul>
-                            <button type="button" wire:click="resetWidgets" class="mt-3 text-xs text-gray-500 underline">{{ __('Reset cards to default') }}</button>
-                        </div>
-                    </section>
-                @endif
-
-                <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-3" x-sort="$wire.sortWidget($item, $position)" x-sort:config="{ handle: '.widget-handle', animation: 180, ghostClass: 'opacity-40' }">
+                <div class="grid gap-4 sm:gap-6 md:grid-cols-2 xl:grid-cols-3" x-sort="$wire.sortWidget($item, $position)" x-sort:config="{ handle: '.widget-handle', animation: 180, ghostClass: 'opacity-40' }">
                     @foreach ($widgets as $widget)
                         <div wire:key="widget-{{ $widget }}" x-sort:item="@js($widget)" @class(['group/widget relative', 'md:col-span-2 xl:col-span-3' => $widget === 'smart_home_board'])>
-                            <button type="button" class="widget-handle absolute right-2 top-2 z-10 cursor-grab opacity-70 sm:opacity-0 focus:opacity-100 rounded-md bg-white/80 px-1.5 py-0.5 text-xs text-gray-400 shadow-xs ring-1 ring-gray-200 sm:group-hover/widget:opacity-100 hover:text-gray-700 dark:bg-gray-900/80 dark:ring-gray-700" title="{{ __('Drag to move the card') }}" aria-label="{{ __('Drag to move the card') }}">⋮⋮</button>
+                            @if ($customizing)
+                                <button type="button" class="widget-handle absolute right-2 top-2 z-10 cursor-grab rounded-md bg-white px-3 py-1.5 text-sm text-gray-400 shadow-xs ring-1 ring-gray-200 hover:text-gray-700 dark:bg-gray-900/80 dark:ring-gray-700" title="{{ __('Drag to move the card') }}" aria-label="{{ __('Drag to move the card') }}">⋮⋮</button>
+                            @endif
                         @if (! $widgetsLoaded && in_array($widget, $this::LAZY_WIDGETS, true))
                             <section class="animate-pulse rounded-lg bg-white p-6 shadow-xs dark:bg-gray-800" aria-busy="true" aria-label="{{ $allWidgets[$widget]['label'] ?? __('Loading …') }}">
                                 <div class="h-4 w-1/3 rounded-sm bg-gray-200 dark:bg-gray-700"></div>
@@ -702,7 +702,7 @@ new #[Layout('layouts.app')] class extends Component
                         @else
                         @switch($widget)
                             @case('tasks')
-                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Open tasks')" :count="$openTodoCount" :href="route('tasks.index')" />
                         @if ($overdueCount > 0)
                             <p class="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{{ trans_choice(':count task is overdue|:count tasks are overdue', $overdueCount) }}</p>
@@ -769,7 +769,7 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                                 @break
                             @case('energy')
-                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Energy today')" :href="route('smart-home.index', ['tab' => 'energy'])" />
                         @if (! $energyToday || array_filter($energyToday, fn ($value) => $value !== null) === [])
                             <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">{{ __('Connect evcc under Smart home to see PV, consumption and charging here.') }}</p>
@@ -785,7 +785,7 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                                 @break
                             @case('smart_home')
-                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Favourite devices')" :href="route('smart-home.index')" />
                         @if ($favoriteDevices->isEmpty())
                             <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">{{ __('Mark devices with ★ under Smart home › Connections & devices.') }}</p>
@@ -813,7 +813,7 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                                 @break
                             @case('habits')
-                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Habits today')" :count="count($todayHabits) ? collect($todayHabits)->where('done', true)->count().' / '.count($todayHabits) : null" :href="route('journal.index')" />
                         @if ($todayHabits === [])
                             <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">{{ __('No habits for today yet.') }} <a href="{{ route('journal.index', ['tab' => 'habits']) }}" wire:navigate class="text-indigo-600 underline dark:text-indigo-400">{{ __('Add a habit') }}</a></p>
@@ -832,7 +832,7 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                                 @break
                             @case('shopping')
-                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Shopping List')" :count="$openShoppingCount" :href="route('shopping-list.index')" />
                         <ul class="mt-3 space-y-1">
                             @forelse ($openShopping as $entry)
@@ -860,7 +860,7 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                                 @break
                             @case('pages')
-                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Recent pages')" :href="route('pages.index')" />
                         <ul class="mt-3 space-y-2">
                             @forelse ($recentNotes as $note)
@@ -879,7 +879,7 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                                 @break
                             @case('meals')
-                        <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                        <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                             <x-dashboard-card-header :title="__('Today on the meal plan')" :href="route('recipes.plan')" />
                             <ul class="mt-3 space-y-2">
                                 @forelse ($todaysMeals as $meal)
@@ -901,7 +901,7 @@ new #[Layout('layouts.app')] class extends Component
                         </section>
                                 @break
                             @case('inbox')
-                        <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                        <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                             <x-dashboard-card-header :title="__('Inbox')" :count="$inboxCount" :href="route('inbox.index')" />
                             <ul class="mt-3 space-y-1">
                                 @forelse ($inboxEntries as $entry)
@@ -915,7 +915,7 @@ new #[Layout('layouts.app')] class extends Component
                         </section>
                                 @break
                             @case('weather')
-                        <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                        <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                             <x-dashboard-card-header :title="__('Weather today')" />
                             @if ($weather)
                                 <div class="mt-3 flex items-center gap-4">
@@ -937,7 +937,7 @@ new #[Layout('layouts.app')] class extends Component
                         </section>
                                 @break
                             @case('deadlines')
-                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Deadlines (next 30 days)')" :count="count($deadlines) ?: null" />
                         <ul class="mt-3 space-y-2">
                             @forelse ($deadlines as $row)
@@ -961,7 +961,7 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                                 @break
                             @case('portfolio')
-                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Portfolio')" :href="route('portfolio.index')" />
                         @php($tone = fn (?float $value) => $value > 0 ? 'text-emerald-700 dark:text-emerald-400' : ($value < 0 ? 'text-orange-700 dark:text-orange-400' : 'text-gray-500 dark:text-gray-400'))
                         @if ($portfolio === null)
@@ -998,7 +998,7 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                                 @break
                             @case('real_estate')
-                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Real estate')" :href="route('real-estate.index')" />
                         @forelse ($realEstates as $row)
                             <a href="{{ route('real-estate.show', $row['model']) }}" wire:navigate wire:key="dashboard-real-estate-{{ $row['model']->id }}" class="mt-3 block rounded-lg p-2 hover:bg-gray-50 dark:hover:bg-gray-700/40">
@@ -1024,7 +1024,7 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                                 @break
                             @case('tax')
-                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Tax :year', ['year' => now()->year])" :href="route('finance.index', ['tab' => 'tax'])" />
                         @if ($taxYear)
                             <p @class(['mt-2 text-3xl font-semibold', 'text-green-700 dark:text-green-400' => $taxYear['effect'] >= 0, 'text-red-700 dark:text-red-400' => $taxYear['effect'] < 0])>≈ {{ number_format(abs($taxYear['effect']), 0, ',', '.') }} €</p>
@@ -1034,7 +1034,7 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                                 @break
                             @case('costs')
-                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Fixed costs per month')" />
                         @if ($monthlyCosts['collections'] === [])
                             <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">{{ __('Add contracts with a monthly cost to see your fixed costs here.') }}</p>
@@ -1053,7 +1053,7 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                                 @break
                             @case('life')
-                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Life & provisions: next dates')" :href="route('emergency.index')" />
                         @if ($lifeDates === [])
                             <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">{{ __('No dates in the next 60 days – documents, vehicles and maintenance are all fine.') }}</p>
@@ -1070,7 +1070,7 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                                 @break
                             @case('freedom')
-                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6">
+                    <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Financial freedom')" :href="route('cashflow.index')" />
                         @if ($freedom && $freedom['has_data'])
                             @php($freedomPercent = (int) round(min(1, $freedom['freedom']) * 100))

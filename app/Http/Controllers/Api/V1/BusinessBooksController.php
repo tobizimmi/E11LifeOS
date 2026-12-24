@@ -11,6 +11,7 @@ use App\Support\Business\BookkeepingCategories;
 use App\Support\Business\EuerReport;
 use App\Support\Business\ReceiptAi;
 use App\Support\Business\VatReturn;
+use App\Support\Paperless\PaperlessDocuments;
 use App\Support\PdfTheme;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -40,7 +41,7 @@ class BusinessBooksController extends ApiController
             ->when(in_array($kind, [BookkeepingEntry::EXPENSE, BookkeepingEntry::INCOME], true), fn ($query) => $query->where('kind', $kind))
             ->when($kind === 'missing', fn ($query) => $query->where('kind', BookkeepingEntry::EXPENSE)->withoutReceipt())
             ->when($term !== '', fn ($query) => $query->where(fn ($query) => $query->whereRaw('LOWER(description) LIKE ?', ['%'.$term.'%'])->orWhereRaw('LOWER(counterparty) LIKE ?', ['%'.$term.'%'])))
-            ->orderByDesc('booked_on')->orderByDesc('id')->limit(500)->get();
+            ->with('documents')->orderByDesc('booked_on')->orderByDesc('id')->limit(500)->get();
 
         $categories = [];
 
@@ -237,7 +238,10 @@ class BusinessBooksController extends ApiController
             $attributes += ['receipt_path' => null, 'receipt_name' => null, 'receipt_mime' => null];
         }
 
-        if ($file !== null) {
+        // With paperless the receipt is filed there and only linked here.
+        $paperless = $file !== null ? PaperlessDocuments::connected($this->user()) : null;
+
+        if ($file !== null && $paperless === null) {
             $extension = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension());
             $attributes['receipt_path'] = $file->storeAs('business-receipts/'.$this->user()->id, Str::uuid().'.'.$extension, BookkeepingEntry::RECEIPT_DISK);
             $attributes['receipt_name'] = mb_substr($file->getClientOriginalName(), 0, 255);
@@ -245,6 +249,10 @@ class BusinessBooksController extends ApiController
         }
 
         $entry->fill($attributes)->save();
+
+        if ($file !== null && $paperless !== null) {
+            app(PaperlessDocuments::class)->attach($paperless, $this->user(), $this->household()->id, 'bookkeeping_entry', $entry->id, $file, trim($entry->counterparty.' '.$entry->description.' '.Carbon::parse((string) $entry->booked_on)->format('d.m.Y')));
+        }
     }
 
     /**
@@ -262,7 +270,8 @@ class BusinessBooksController extends ApiController
             'category_label' => BookkeepingCategories::label($entry->category),
             'amount' => $entry->amount,
             'vat_amount' => $entry->vat_amount,
-            'has_receipt' => $entry->receipt_path !== null,
+            'has_receipt' => $entry->hasReceipt(),
+            'receipt_in_app' => $entry->receipt_path !== null,
             'receipt_name' => $entry->receipt_name,
         ];
     }

@@ -41,6 +41,12 @@ class MailController extends ApiController
 
     private const TRASH_FOLDER = 'Trash';
 
+    /** What a list row needs; the (large, encrypted) mail bodies stay in the database. */
+    private const LIST_COLUMNS = ['id', 'mail_account_id', 'folder', 'uid', 'thread_key', 'from_address', 'from_name', 'subject', 'date', 'is_read', 'is_flagged', 'has_attachments', 'processed_as'];
+
+    /** Conversations that get a text preview when the app does not ask for a certain number. */
+    private const PREVIEWS = 60;
+
     // ── Accounts ─────────────────────────────────────────────────────
     public function accounts(): JsonResponse
     {
@@ -119,7 +125,7 @@ class MailController extends ApiController
         } catch (Throwable $exception) {
             $model->forceFill(['last_error' => mb_substr($exception->getMessage(), 0, 300)])->save();
 
-            return response()->json(['success' => false, 'message' => __('Sync failed: :error', ['error' => $exception->getMessage()])], 502);
+            return response()->json(['success' => false, 'error' => __('Sync failed: :error', ['error' => $exception->getMessage()])], 502);
         }
     }
 
@@ -130,6 +136,8 @@ class MailController extends ApiController
     public function messages(Request $request, int $account): JsonResponse
     {
         $model = $this->account($account);
+        $request->validate(['limit' => ['sometimes', 'integer', 'between:1,500']]);
+        $limit = $request->has('limit') ? $request->integer('limit') : null;
         $folder = (string) $request->query('folder', 'INBOX');
         $search = trim(mb_strtolower((string) $request->query('q', '')));
 
@@ -143,7 +151,7 @@ class MailController extends ApiController
             $query->where('folder', $folder);
         }
 
-        $messages = $query->orderByDesc('date')->orderByDesc('uid')->limit(500)->get();
+        $messages = $query->select(self::LIST_COLUMNS)->orderByDesc('date')->orderByDesc('uid')->limit(500)->get();
 
         if ($search !== '') {
             // Subject and sender are encrypted at rest, so filtering happens after decryption.
@@ -155,15 +163,20 @@ class MailController extends ApiController
             ->map(fn ($group): array => ['message' => $group->firstOrFail(), 'count' => $group->count(), 'unread' => $group->where('is_read', false)->count()])
             ->sortByDesc(fn (array $row): int => $row['message']->date?->getTimestamp() ?? 0)
             ->values();
+        $more = $limit !== null && $threads->count() > $limit;
+        $threads = $limit !== null ? $threads->take($limit) : $threads;
+        $previews = MailMessage::query()->whereKey($threads->take($limit ?? self::PREVIEWS)->map(fn (array $row): int => $row['message']->id)->all())
+            ->get(['id', 'body_text'])->mapWithKeys(fn (MailMessage $message): array => [$message->id => mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) $message->body_text)), 0, 120)]);
 
         return $this->ok([
+            'more' => $more,
             'folders' => $present !== [] ? $present : ['INBOX'],
             'threads' => $threads->map(fn (array $row): array => [
                 'id' => $row['message']->id,
                 'folder' => $row['message']->folder,
                 'from' => $row['message']->fromLabel(),
                 'subject' => $row['message']->subject ?: null,
-                'preview' => mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) $row['message']->body_text)), 0, 120),
+                'preview' => (string) ($previews[$row['message']->id] ?? ''),
                 'date' => $row['message']->date?->toIso8601String(),
                 'is_read' => $row['unread'] === 0,
                 'is_flagged' => (bool) $row['message']->is_flagged,
@@ -188,7 +201,7 @@ class MailController extends ApiController
 
         $html = $model->body_html ? MailHtml::render((string) $model->body_html, $request->boolean('images')) : null;
         $siblings = $model->thread_key
-            ? MailMessage::query()->where('mail_account_id', $model->mail_account_id)->where('thread_key', $model->thread_key)->where('id', '!=', $model->id)->orderBy('date')->get()
+            ? MailMessage::query()->where('mail_account_id', $model->mail_account_id)->where('thread_key', $model->thread_key)->where('id', '!=', $model->id)->orderBy('date')->get(self::LIST_COLUMNS)
             : collect();
 
         return $this->ok([

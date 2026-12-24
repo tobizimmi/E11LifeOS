@@ -38,13 +38,15 @@ class OrganizationExtrasTest extends TestCase
         PaperlessInstance::create(['user_id' => $user->id, 'household_id' => $household->id, 'name' => 'Archiv', 'url' => 'https://paperless.test', 'token' => 'secret-token']);
         Http::fake(['paperless.test/api/documents/*' => Http::response(['results' => [['id' => 7, 'title' => 'Mietvertrag Palma', 'created' => '2024-05-01T10:00:00Z']]])]);
 
-        $palette = Volt::test('search-palette')->set('query', 'palm')
+        Volt::test('search-palette')->set('query', 'palm')
             ->assertSee('🧳 Mallorca')
             ->assertSee('👤 Oma Palmira')
-            ->assertSee('In paperless-Dokumenten nach „palm“ suchen');
+            ->assertViewHas('sources', ['paperless' => 'Dokumente in Paperless']);
+        // The palette itself never waits for paperless; the source searches on its own.
         Http::assertNothingSent();
 
-        $palette->call('searchPaperless')->assertSee('📄 Mietvertrag Palma · 01.05.2024')->assertSee('https://paperless.test/documents/7/details');
+        Volt::test('search-documents', ['source' => 'paperless'])->call('search', 'palm')
+            ->assertSee('Mietvertrag Palma')->assertSee('01.05.2024')->assertSeeHtml('/7/preview');
         Http::assertSent(fn ($request) => str_contains($request->url(), 'query=palm'));
     }
 

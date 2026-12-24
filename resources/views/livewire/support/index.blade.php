@@ -105,7 +105,7 @@ new #[Layout('layouts.app')] class extends Component
 
 <div>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('Help & support') }}</h2>
+        <x-page-header :title="__('Help & support')" />
     </x-slot>
 
     <div class="py-8">

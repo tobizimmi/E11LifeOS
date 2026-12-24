@@ -10,6 +10,7 @@ use App\Support\Mail\MailSender;
 use App\Support\Mail\MailSync;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Mockery\MockInterface;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
@@ -133,6 +134,28 @@ class ApiMailTest extends TestCase
         $this->postJson("/api/v1/mail/messages/{$first->id}/read", [], $headers)->assertOk()->assertJsonPath('data.is_read', false);
         $this->postJson("/api/v1/mail/messages/{$first->id}/archive", [], $headers)->assertOk();
         $this->assertNull(MailMessage::find($first->id));
+    }
+
+    public function test_the_list_leaves_the_bodies_alone_and_comes_in_portions(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $headers = $this->headersFor($user);
+        $account = MailAccount::factory()->create(['user_id' => $user->id, 'household_id' => $household->id]);
+        foreach (range(1, 5) as $number) {
+            MailMessage::factory()->create(['mail_account_id' => $account->id, 'folder' => 'INBOX', 'uid' => $number, 'thread_key' => 'k'.$number, 'subject' => 'Mail '.$number, 'body_text' => "Text  \n".$number, 'body_html' => '<p>groß</p>', 'date' => now()->subDays(10 - $number)]);
+        }
+
+        DB::enableQueryLog();
+        $this->getJson('/api/v1/mail/accounts/'.$account->id.'/messages?limit=2', $headers)->assertOk()
+            ->assertJsonCount(2, 'data.threads')->assertJsonPath('data.more', true)
+            ->assertJsonPath('data.threads.0.subject', 'Mail 5')->assertJsonPath('data.threads.0.preview', 'Text 5');
+        $queries = collect(DB::getQueryLog())->pluck('query')->filter(fn (string $query): bool => str_contains($query, 'mail_messages'));
+        $this->assertTrue($queries->isNotEmpty() && $queries->every(fn (string $query): bool => ! str_contains($query, 'body_html') && ! str_contains($query, 'select *')));
+
+        // Older app versions ask without a number and still get the whole folder.
+        $this->getJson('/api/v1/mail/accounts/'.$account->id.'/messages', $headers)->assertJsonCount(5, 'data.threads')->assertJsonPath('data.more', false)->assertJsonPath('data.threads.4.preview', 'Text 1');
+        $this->getJson('/api/v1/mail/accounts/'.$account->id.'/messages?limit=2&q=mail%201', $headers)->assertJsonCount(1, 'data.threads')->assertJsonPath('data.more', false);
+        $this->getJson('/api/v1/mail/accounts/'.$account->id.'/messages?limit=0', $headers)->assertStatus(422);
     }
 
     public function test_sending_drafts_and_swipe_actions(): void

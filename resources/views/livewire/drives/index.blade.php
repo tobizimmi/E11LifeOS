@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\NetworkDrive;
+use App\Support\Drives\DriveFileText;
 use App\Support\Drives\GoogleDriveClient;
 use App\Support\Drives\WebDavClient;
 use App\Support\Security\VirusScanner;
@@ -30,9 +31,9 @@ new #[Layout('layouts.app')] class extends Component
     public ?int $editingId = null;
 
     /**
-     * @var array{name: string, url: string, username: string, password: string}
+     * @var array{name: string, url: string, username: string, password: string, search_contents: bool}
      */
-    public array $form = ['name' => '', 'url' => '', 'username' => '', 'password' => ''];
+    public array $form = ['name' => '', 'url' => '', 'username' => '', 'password' => '', 'search_contents' => true];
 
     public $upload = null;
 
@@ -55,7 +56,7 @@ new #[Layout('layouts.app')] class extends Component
         $drive = $this->findDrive($id);
         $this->editingId = $drive->id;
         // The password is never sent back to the browser; empty keeps the saved one.
-        $this->form = ['name' => $drive->name, 'url' => $drive->url, 'username' => (string) $drive->username, 'password' => ''];
+        $this->form = ['name' => $drive->name, 'url' => $drive->url, 'username' => (string) $drive->username, 'password' => '', 'search_contents' => $drive->search_contents];
         $this->showForm = true;
     }
 
@@ -75,9 +76,10 @@ new #[Layout('layouts.app')] class extends Component
             'form.url' => ['required', 'url:http,https', 'max:500', fn ($attribute, $value, $fail) => WebDavClient::isAllowedUrl((string) $value) ? null : $fail(__('This address is not allowed: it is neither in a VPN network nor public. Enter your home network (e.g. 192.168.1.0/24) under Admin › Server settings › VPN › Networks through the VPN, or use a public address.'))],
             'form.username' => ['nullable', 'string', 'max:150'],
             'form.password' => ['nullable', 'string', 'max:255'],
+            'form.search_contents' => ['sometimes', 'boolean'],
         ], attributes: ['form.url' => __('WebDAV address')])['form'];
 
-        $attributes = ['name' => $data['name'], 'url' => $data['url'], 'username' => $data['username'] ?: null];
+        $attributes = ['name' => $data['name'], 'url' => $data['url'], 'username' => $data['username'] ?: null, 'search_contents' => (bool) ($data['search_contents'] ?? true)];
 
         if ($data['password'] !== '' && $data['password'] !== null) {
             $attributes['password'] = $data['password'];
@@ -92,6 +94,27 @@ new #[Layout('layouts.app')] class extends Component
     {
         $this->findDrive($id)->delete();
         $this->reset(['drive', 'path', 'editingId', 'form', 'showForm']);
+    }
+
+    /**
+     * Walk through all folders again with the next run of the scheduler (every ten minutes).
+     */
+    public function refreshIndex(int $id): void
+    {
+        $this->findDrive($id)->forceFill(['index_started_at' => null, 'indexed_at' => null])->save();
+        $this->dispatch('toast', message: __('The search will be updated in the next few minutes.'));
+    }
+
+    /**
+     * How much of the drive the search already knows.
+     *
+     * @return array{files: int, read: int, open: int}
+     */
+    private function indexStatus(NetworkDrive $drive): array
+    {
+        $files = fn () => $drive->files()->where('is_dir', false);
+
+        return ['files' => $files()->count(), 'read' => $files()->where('content_state', 'done')->count(), 'open' => $files()->whereNull('content_state')->count()];
     }
 
     public function open(int $id, string $path = ''): void
@@ -141,6 +164,7 @@ new #[Layout('layouts.app')] class extends Component
             'drives' => $drives,
             'current' => $current,
             'entries' => $entries,
+            'index' => $current && ! $current->isGoogle() ? $this->indexStatus($current) : null,
             'crumbs' => collect(explode('/', $this->path))->filter()->values(),
             'vpnReady' => Vpn::isConfigured(),
             'googleReady' => GoogleDriveClient::isConfigured(),
@@ -156,10 +180,7 @@ new #[Layout('layouts.app')] class extends Component
 
 <div x-on:page-primary.window="$wire.create()">
     <x-slot name="header">
-        <div class="flex items-center justify-between gap-3">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('Network drives') }}</h2>
-            <x-primary-button type="button" x-on:click="$dispatch('page-primary')" class="shrink-0">+ {{ __('Add drive') }}</x-primary-button>
-        </div>
+        <x-page-header :title="__('Network drives')" :action="__('Add drive')" />
     </x-slot>
 
     <div class="py-6">
@@ -186,6 +207,10 @@ new #[Layout('layouts.app')] class extends Component
                     <label class="text-sm text-gray-700 sm:col-span-4 dark:text-gray-300">{{ __('WebDAV address') }}<input type="url" wire:model="form.url" class="{{ $input }}" placeholder="https://192.168.1.10:5006/home/"><x-input-error :messages="$errors->get('form.url')" /></label>
                     <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('User name') }}<input type="text" wire:model="form.username" class="{{ $input }}" autocomplete="off"></label>
                     <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('Password') }}<input type="password" wire:model="form.password" class="{{ $input }}" autocomplete="new-password" placeholder="{{ $editingId ? __('unchanged') : '' }}"></label>
+                    <label class="flex items-start gap-2 text-sm text-gray-700 sm:col-span-6 dark:text-gray-300">
+                        <input type="checkbox" wire:model="form.search_contents" class="mt-0.5 rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600">
+                        <span>{{ __('Also search inside documents (PDF, Word, Excel, text)') }}<span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('For this the text of the documents is stored in the database of this server, visible to you only. Without the tick only names and folders are searched.') }}</span></span>
+                    </label>
                     <p class="text-xs text-gray-500 sm:col-span-6 dark:text-gray-400">{{ __('Synology: enable “WebDAV Server” in the Package Center (HTTPS port 5006). QNAP: Control Panel → Network services → WebDAV. Nextcloud: address from Files → Settings → WebDAV. Use a separate user with access to the shared folders you need only.') }}</p>
                     @endif
                     <div class="flex flex-wrap gap-2 sm:col-span-6">
@@ -220,6 +245,16 @@ new #[Layout('layouts.app')] class extends Component
                         </nav>
                         <button type="button" wire:click="edit({{ $current->id }})" class="text-sm text-gray-500 underline dark:text-gray-400">{{ __('Settings') }}</button>
                     </div>
+
+                    @if ($index)
+                        <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+                            <span>🔍 {{ $current->index_started_at === null && $index['files'] === 0 ? __('The search will know this drive in a few minutes.') : __('Search: :files files known, :read with text', ['files' => number_format($index['files'], 0, ',', '.'), 'read' => number_format($index['read'], 0, ',', '.')]) }}@if ($current->indexed_at) · {{ __('as of :date', ['date' => $current->indexed_at->format('d.m.Y H:i')]) }}@endif @if ($current->search_contents && $index['open'] > 0) · {{ __(':count still to read', ['count' => number_format($index['open'], 0, ',', '.')]) }}@endif</span>
+                            <button type="button" wire:click="refreshIndex({{ $current->id }})" class="min-h-8 text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Update search') }}</button>
+                        </p>
+                        @if ($current->search_contents && ! DriveFileText::readsPdf())
+                            <p class="mt-1 text-xs text-amber-700 dark:text-amber-300">{{ __('PDFs are found by name only: the server lacks the program pdftotext (package poppler-utils).') }}</p>
+                        @endif
+                    @endif
 
                     @if ($error)
                         <p class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-900/30 dark:text-red-200" role="alert">⚠️ {{ $error }}</p>

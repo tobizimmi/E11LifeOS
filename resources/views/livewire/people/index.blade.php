@@ -215,9 +215,9 @@ new #[Layout('layouts.app')] class extends Component
     $statusLabels = ['idea' => __('Idea'), 'bought' => __('Bought'), 'given' => __('Given')];
 @endphp
 
-<div>
+<div x-on:page-primary.window="$wire.add()">
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('People & occasions') }}</h2>
+        <x-page-header :title="__('People & occasions')" :action="__('Add person')" />
     </x-slot>
 
     <div class="py-6">
@@ -243,7 +243,6 @@ new #[Layout('layouts.app')] class extends Component
                 <section class="space-y-3 md:col-span-2">
                     <div class="flex gap-2">
                         <input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('Search people…') }}" class="w-full rounded-lg border-gray-300 text-sm shadow-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
-                        <x-primary-button type="button" wire:click="add">+</x-primary-button>
                     </div>
                     <ul class="overflow-hidden rounded-2xl bg-white shadow-xs dark:bg-gray-800">
                         @forelse ($people as $person)
@@ -259,12 +258,16 @@ new #[Layout('layouts.app')] class extends Component
                                 </button>
                             </li>
                         @empty
-                            <li class="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{{ __('No people yet – add family and friends with their birthdays.') }}</li>
+                            <li>
+                                <x-empty-state icon="cake" :title="$search === '' ? __('Never miss a birthday again') : __('Nobody found')" :text="$search === '' ? __('No people yet – add family and friends with their birthdays.') : null" class="shadow-none!">
+                                    @if ($search === '')<x-primary-button type="button" wire:click="add">{{ __('Add person') }}</x-primary-button>@endif
+                                </x-empty-state>
+                            </li>
                         @endforelse
                     </ul>
                 </section>
 
-                <section class="md:col-span-3">
+                <section @class(['md:col-span-3', 'max-md:hidden' => ! $selected])>
                     @if ($selected)
                         <div class="space-y-4 rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
                             <div class="flex items-start justify-between gap-3">

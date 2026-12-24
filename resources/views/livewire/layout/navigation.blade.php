@@ -6,12 +6,15 @@ use App\Models\Collection;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\Space;
+use App\Models\SupportTicket;
+use App\Support\AppVersion;
 use App\Support\InAppNotifications;
 use App\Support\Navigation;
 use App\Support\PageMover;
 use App\Support\PageTree;
 use App\Support\TaskLists;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Volt\Component;
 
@@ -29,9 +32,15 @@ new class extends Component
     public ?int $currentCollectionId = null;
 
     /**
+     * Route of the open page, so the current entry stays marked when the menu refreshes itself.
+     */
+    #[Locked]
+    public string $currentRoute = '';
+
+    /**
      * @var array<string, string>
      */
-    protected $listeners = ['item-captured' => '$refresh', 'notifications-read' => '$refresh'];
+    protected $listeners = ['item-captured' => '$refresh', 'notifications-read' => '$refresh', 'navigation-changed' => '$refresh'];
 
     protected function requiresHousehold(): bool
     {
@@ -40,6 +49,7 @@ new class extends Component
 
     public function mount(): void
     {
+        $this->currentRoute = (string) request()->route()?->getName();
         $item = request()->route('item');
 
         if (request()->routeIs('pages.index') && is_numeric($item)) {
@@ -96,9 +106,14 @@ new class extends Component
             'navModules' => $modules,
             'navHidden' => $preferences['hidden'],
             'navPinned' => array_values(array_filter($preferences['pinned'], fn (string $key) => isset($modules[$key]))),
-            'navFrequent' => Navigation::frequent($user),
+            // Suggested only until the member has favourites, and only what is not in sight anyway.
+            'navFrequent' => $preferences['pinned'] === []
+                ? array_values(array_filter(Navigation::frequent($user, 8), fn (string $key) => ! in_array($modules[$key]['group'], ['start', 'everyday'], true)))
+                : [],
+            'navTabs' => Navigation::tabs($user),
+            'supportUnread' => SupportTicket::where('user_id', $user->id)->where('requester_unread', true)->count(),
             'navBadges' => ['inbox' => $inboxCount, 'tasks' => $todayTaskCount, 'shopping' => $shoppingCount, 'mail' => $mailUnread],
-            'navActive' => fn (string $key) => isset($modules[$key]) && (request()->routeIs(...$modules[$key]['active']) || ($key === 'tasks' && $tasksCollectionId !== null && $this->currentCollectionId === $tasksCollectionId)),
+            'navActive' => fn (string $key) => isset($modules[$key]) && (Str::is($modules[$key]['active'], $this->currentRoute) || ($key === 'tasks' && $tasksCollectionId !== null && $this->currentCollectionId === $tasksCollectionId)),
         ];
     }
 
@@ -139,71 +154,69 @@ new class extends Component
     }
 }; ?>
 
-<div x-data="{ sidebarOpen: false }" x-on:keydown.escape.window="sidebarOpen = false" x-on:open-sidebar.window="sidebarOpen = true">
-    {{-- Mobile top bar: fixed, so the menu button stays reachable while scrolling (spacer below keeps the content clear of it) --}}
-    <div class="lg:hidden h-14" aria-hidden="true"></div>
-    <div class="e11-material lg:hidden fixed inset-x-0 top-0 z-30 flex h-14 items-center justify-between gap-2 border-b bg-white/80 backdrop-blur-sm transition-colors duration-200 dark:bg-gray-900/80 px-3" :class="$store.chrome.compact ? 'border-gray-200/70 dark:border-gray-800' : 'border-transparent'">
-        <button type="button" x-on:click="sidebarOpen = true" class="p-2 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700" aria-label="{{ __('Open menu') }}">
-            <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-        </button>
-        <div class="relative flex min-w-0 flex-1 justify-center">
-            <a href="{{ route('dashboard') }}" wire:navigate class="flex items-center gap-2 font-semibold text-gray-800 transition duration-200 dark:text-gray-200" :class="$store.chrome.compact && $store.chrome.title ? 'opacity-0 -translate-y-1 pointer-events-none' : ''">
+<div>
+    {{-- Phone top bar: where am I, notifications, search (spacer keeps the content clear of it) --}}
+    <div class="h-14 lg:hidden" aria-hidden="true"></div>
+    <div class="e11-material fixed inset-x-0 top-0 z-30 flex h-14 items-center justify-between gap-2 border-b bg-white/80 px-3 backdrop-blur-sm transition-colors duration-200 lg:hidden dark:bg-gray-900/80" x-data :class="$store.chrome.compact ? 'border-gray-200/70 dark:border-gray-800' : 'border-transparent'">
+        <div class="relative flex min-w-0 flex-1 items-center">
+            <a href="{{ route('dashboard') }}" wire:navigate class="flex items-center gap-2 px-1 font-semibold text-gray-800 transition duration-200 dark:text-gray-200" :class="$store.chrome.compact && $store.chrome.title ? 'opacity-0 -translate-y-1 pointer-events-none' : ''">
                 <x-application-logo class="h-7 w-auto fill-current" />
                 {{ config('app.name') }}
             </a>
             <span x-cloak x-show="$store.chrome.compact && $store.chrome.title" x-text="$store.chrome.title"
                 x-transition:enter="transition duration-200 ease-out" x-transition:enter-start="opacity-0 translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
                 x-transition:leave="transition duration-150 ease-in" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
-                class="absolute inset-x-0 top-1/2 -translate-y-1/2 truncate text-center text-[17px] font-semibold text-gray-900 dark:text-gray-100"></span>
+                class="absolute inset-x-1 top-1/2 -translate-y-1/2 truncate text-[17px] font-semibold text-gray-900 dark:text-gray-100"></span>
         </div>
-        <div class="flex items-center">
-            <x-notification-bell :count="$unreadNotifications" />
-            <button type="button" x-on:click="$dispatch('open-search')" class="p-2 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700" aria-label="{{ __('Search') }}">
+        <div class="flex items-center gap-1">
+            <button type="button" x-on:click="$dispatch('open-search')" class="rounded-full p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700" aria-label="{{ __('Search') }}">
                 <x-search-icon class="h-6 w-6" />
             </button>
+            <x-notification-bell :count="$unreadNotifications" />
         </div>
     </div>
 
-    {{-- Backdrop (mobile) --}}
-    <div id="e11-drawer-backdrop" x-show="sidebarOpen" x-cloak x-transition.opacity.duration.300ms x-on:click="sidebarOpen = false" class="lg:hidden fixed inset-0 z-40 bg-gray-900/40"></div>
+    {{-- Phone tab bar: start, two modules of choice, "create" in the middle and all areas --}}
+    <nav class="e11-material fixed inset-x-0 bottom-0 z-30 border-t border-gray-200/70 bg-white/90 backdrop-blur-sm lg:hidden dark:border-gray-800 dark:bg-gray-900/90" style="padding-bottom: env(safe-area-inset-bottom)" aria-label="{{ __('Quick navigation') }}">
+        <ul class="mx-auto grid max-w-md grid-cols-5 text-[11px]">
+            <x-tab-bar-item :href="route('dashboard')" icon="home" :label="__('Start')" :active="$currentRoute === 'dashboard'" />
+            @if (isset($navTabs[0]))
+                <x-tab-bar-item :href="route($navModules[$navTabs[0]]['route'])" :icon="$navModules[$navTabs[0]]['icon']" :label="$navModules[$navTabs[0]]['label']" :active="$navActive($navTabs[0])" :badge="$navBadges[$navTabs[0]] ?? 0" />
+            @endif
+            <li>
+                <button type="button" x-data x-on:click="$dispatch('open-create')" class="flex w-full flex-col items-center gap-0.5 py-1.5 text-gray-600 dark:text-gray-400">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-white shadow-sm" aria-hidden="true"><x-icon name="plus" class="h-5 w-5" stroke-width="2" /></span>{{ __('Create') }}
+                </button>
+            </li>
+            @if (isset($navTabs[1]))
+                <x-tab-bar-item :href="route($navModules[$navTabs[1]]['route'])" :icon="$navModules[$navTabs[1]]['icon']" :label="$navModules[$navTabs[1]]['label']" :active="$navActive($navTabs[1])" :badge="$navBadges[$navTabs[1]] ?? 0" />
+            @endif
+            <x-tab-bar-item :href="route('navigation.settings')" icon="squares-2x2" :label="__('Areas')" :active="$currentRoute === 'navigation.settings'" />
+        </ul>
+    </nav>
 
-    {{-- Sidebar --}}
-    <aside
-        class="e11-material fixed inset-y-0 start-0 z-50 flex w-72 lg:w-64 flex-col border-e border-gray-200/70 dark:border-gray-800 bg-white/90 backdrop-blur-sm dark:bg-gray-900 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] lg:translate-x-0"
-        x-data="e11Drawer"
-        x-on:pointerdown="drawerStart($event)"
-        x-on:pointermove="drawerMove($event)"
-        x-on:pointerup="drawerEnd()"
-        x-on:pointercancel="drawerEnd()"
-        :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
-        x-cloak
-        aria-label="{{ __('Main navigation') }}"
-    >
-        <div class="flex h-14 items-center justify-between gap-2 px-4 border-b border-gray-100 dark:border-gray-800">
+    {{-- Sidebar (larger screens) --}}
+    <aside class="e11-material fixed inset-y-0 start-0 z-40 hidden w-64 flex-col border-e border-gray-200/70 bg-white/90 backdrop-blur-sm lg:flex dark:border-gray-800 dark:bg-gray-900" aria-label="{{ __('Main navigation') }}">
+        <div class="flex h-14 items-center justify-between gap-2 px-4">
             <a href="{{ route('dashboard') }}" wire:navigate class="flex items-center gap-2 font-semibold text-gray-800 dark:text-gray-200">
                 <x-application-logo class="h-7 w-auto fill-current" />
                 {{ config('app.name') }}
             </a>
-            <x-notification-bell :count="$unreadNotifications" class="hidden lg:block" />
-            <button type="button" x-on:click="sidebarOpen = false" class="lg:hidden p-1 text-gray-400 hover:text-gray-600" aria-label="{{ __('Close menu') }}">
-                <svg class="h-5 w-5" stroke="currentColor" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
+            <x-notification-bell :count="$unreadNotifications" />
+        </div>
+
+        <div class="flex gap-2 px-3 pb-3" x-data>
+            <button type="button" x-on:click="$dispatch('open-search')" class="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg bg-gray-100 px-2.5 py-2 text-sm text-gray-500 hover:bg-gray-200/70 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700">
+                <span class="flex min-w-0 items-center gap-2"><x-search-icon /> {{ __('Search') }}</span>
+                <kbd class="shrink-0 text-xs text-gray-400">Ctrl K</kbd>
+            </button>
+            <button type="button" x-on:click="$dispatch('open-create')" class="flex w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs hover:bg-indigo-500" aria-label="{{ __('Create') }}" title="{{ __('Create') }} (N)">
+                <x-icon name="plus" class="h-5 w-5" stroke-width="2" />
             </button>
         </div>
 
-        <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-5">
+        <nav class="flex-1 space-y-4 overflow-y-auto px-3 pb-4" aria-label="{{ __('Areas') }}" x-data x-init="$nextTick(() => $el.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest' }))">
             <div class="space-y-0.5">
-                <button
-                    type="button"
-                    x-on:click="sidebarOpen = false; $dispatch('open-search')"
-                    class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700/60"
-                >
-                    <span class="flex items-center gap-2"><x-search-icon /> {{ __('Search') }}</span>
-                    <kbd class="hidden lg:inline text-xs text-gray-400">Ctrl K</kbd>
-                </button>
                 @foreach ($navModules as $key => $module)
                     @if ($module['group'] === 'start' && ! in_array($key, $navHidden, true))
                         <x-sidebar-module :key="$key" :module="$module" :badge="$navBadges[$key] ?? null" :active="$navActive($key)" />
@@ -214,103 +227,89 @@ new class extends Component
             @if ($householdId !== null)
                 @if ($navPinned !== [] || $navFrequent !== [])
                     <div class="space-y-0.5">
-                        <p class="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">{{ $navPinned !== [] ? __('Pinned') : __('Often used') }}</p>
-                        @foreach ([...$navPinned, ...$navFrequent] as $key)
-                            @isset($navModules[$key])
-                                <x-sidebar-module :key="$key" :module="$navModules[$key]" :badge="$navBadges[$key] ?? null" :active="$navActive($key)" :pinned="in_array($key, $navPinned, true)" wire:key="nav-top-{{ $key }}" />
-                            @endisset
+                        <p class="px-2 pb-1 text-xs font-semibold text-gray-500 dark:text-gray-400">{{ $navPinned !== [] ? __('Favourites') : __('Often used') }}</p>
+                        @foreach ([...$navPinned, ...array_slice($navFrequent, 0, 3)] as $key)
+                            <x-sidebar-module :key="$key" :module="$navModules[$key]" :badge="$navBadges[$key] ?? null" :active="$navActive($key)" wire:key="nav-top-{{ $key }}" />
                         @endforeach
                     </div>
                 @endif
 
-                @foreach (\App\Support\Navigation::groups() as $group => $title)
-                    @continue($group === 'start')
-                    @php($groupModules = collect($navModules)->filter(fn ($module, $key) => $module['group'] === $group && ! in_array($key, $navHidden, true) && ! in_array($key, $navPinned, true)))
-                    @if ($groupModules->isNotEmpty())
-                        <x-sidebar-group :title="$title" :section="$group" :default="$group === 'everyday'" :active="$groupModules->keys()->contains(fn ($key) => $navActive($key))">
-                            @foreach ($groupModules as $key => $module)
-                                <x-sidebar-module :key="$key" :module="$module" :badge="$navBadges[$key] ?? null" :active="$navActive($key)" wire:key="nav-{{ $key }}" />
+                <div class="space-y-1.5">
+                    @foreach (Navigation::groups() as $group => $title)
+                        @continue($group === 'start')
+                        @php($groupModules = collect($navModules)->filter(fn ($module, $key) => $module['group'] === $group && ! in_array($key, $navHidden, true) && ! in_array($key, $navPinned, true)))
+                        @if ($groupModules->isNotEmpty())
+                            <x-sidebar-group :title="$title" :section="$group" :default="$group === 'everyday'" :active="$groupModules->keys()->contains(fn ($key) => $navActive($key))">
+                                @foreach ($groupModules as $key => $module)
+                                    <x-sidebar-module :key="$key" :module="$module" :badge="$navBadges[$key] ?? null" :active="$navActive($key)" wire:key="nav-{{ $key }}" />
+                                @endforeach
+                            </x-sidebar-group>
+                        @endif
+                    @endforeach
+                </div>
+
+                <x-sidebar-link :href="route('navigation.settings')" icon="squares-2x2" :active="$currentRoute === 'navigation.settings'" wire:navigate>{{ __('All areas') }}</x-sidebar-link>
+
+                <div class="space-y-4 border-t border-gray-100 pt-4 dark:border-gray-800">
+                    @if ($spaces->isNotEmpty())
+                        <x-sidebar-section :title="__('Spaces')" :add-href="route('spaces.index', ['create' => 1])" :all-href="route('spaces.index')" :add-label="__('New space')">
+                            @foreach ($spaces as $sidebarSpace)
+                                <x-sidebar-link :href="route('spaces.show', $sidebarSpace)" :active="$currentRoute === 'spaces.show' && (int) request()->route('space')?->id === $sidebarSpace->id" wire:navigate wire:key="sidebar-space-{{ $sidebarSpace->id }}">
+                                    {{ $sidebarSpace->icon }} {{ $sidebarSpace->name }}
+                                </x-sidebar-link>
                             @endforeach
-                        </x-sidebar-group>
+                        </x-sidebar-section>
                     @endif
-                @endforeach
 
-                <a href="{{ route('navigation.settings') }}" wire:navigate class="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-500 dark:hover:bg-gray-700/60 dark:hover:text-gray-300">⚙ {{ __('Customize menu') }}</a>
+                    <x-sidebar-section :title="__('Pages')" :add-href="route('pages.index', ['create' => 1])" :all-href="route('pages.index')">
+                        @if ($sharedRoots !== [])
+                            <x-page-tree :tree="$tree" :pages="$sharedRoots" :current-id="$currentPageId" :open-ids="$openIds" sort-group="pages-shared" />
+                        @else
+                            <p class="px-2 text-xs text-gray-400">{{ __('No shared pages yet.') }}</p>
+                        @endif
+                    </x-sidebar-section>
 
-                <x-sidebar-section :title="__('Spaces')" :add-href="route('spaces.index', ['create' => 1])" :all-href="route('spaces.index')" :add-label="__('New space')">
-                    @forelse ($spaces as $sidebarSpace)
-                        <x-sidebar-link :href="route('spaces.show', $sidebarSpace)" :active="request()->routeIs('spaces.show') && (int) request()->route('space')?->id === $sidebarSpace->id" wire:navigate wire:key="sidebar-space-{{ $sidebarSpace->id }}">
-                            {{ $sidebarSpace->icon }} {{ $sidebarSpace->name }}
-                        </x-sidebar-link>
-                    @empty
-                        <p class="px-2 text-xs text-gray-400">{{ __('Group pages and tasks, e.g. Work, Home, Club.') }}</p>
-                    @endforelse
-                </x-sidebar-section>
-
-                <x-sidebar-section :title="__('Pages')" :add-href="route('pages.index', ['create' => 1])" :all-href="route('pages.index')">
-                    @if ($sharedRoots !== [])
-                        <x-page-tree :tree="$tree" :pages="$sharedRoots" :current-id="$currentPageId" :open-ids="$openIds" sort-group="pages-shared" />
-                    @else
-                        <p class="px-2 text-xs text-gray-400">{{ __('No shared pages yet.') }}</p>
-                    @endif
-                </x-sidebar-section>
-
-                <x-sidebar-section :title="__('Private')" :add-href="route('pages.index', ['create' => 1, 'private' => 1])">
                     @if ($privateRoots !== [])
-                        <x-page-tree :tree="$tree" :pages="$privateRoots" :current-id="$currentPageId" :open-ids="$openIds" :private-section="true" sort-group="pages-private" />
-                    @else
-                        <p class="px-2 text-xs text-gray-400">{{ __('Only you can see pages here.') }}</p>
+                        <x-sidebar-section :title="__('Private')" :add-href="route('pages.index', ['create' => 1, 'private' => 1])">
+                            <x-page-tree :tree="$tree" :pages="$privateRoots" :current-id="$currentPageId" :open-ids="$openIds" :private-section="true" sort-group="pages-private" />
+                        </x-sidebar-section>
                     @endif
-                </x-sidebar-section>
 
-                <x-sidebar-section :title="__('Collections')" :add-href="route('collections.index', ['create' => 1])" :all-href="route('collections.index')" :add-label="__('New collection')">
-                    @forelse ($collections as $sidebarCollection)
-                        <x-sidebar-link :href="route('collections.show', $sidebarCollection)" :active="$currentCollectionId === $sidebarCollection->id" wire:navigate wire:key="sidebar-collection-{{ $sidebarCollection->id }}">
-                            {{ $sidebarCollection->displayIcon() }} {{ $sidebarCollection->name }}
-                        </x-sidebar-link>
-                    @empty
-                        <p class="px-2 text-xs text-gray-400">{{ __('Tables and boards with your own properties.') }}</p>
-                    @endforelse
-                </x-sidebar-section>
+                    <x-sidebar-section :title="__('Collections')" :add-href="route('collections.index', ['create' => 1])" :all-href="route('collections.index')" :add-label="__('New collection')">
+                        @forelse ($collections as $sidebarCollection)
+                            <x-sidebar-link :href="route('collections.show', $sidebarCollection)" :active="$currentCollectionId === $sidebarCollection->id" wire:navigate wire:key="sidebar-collection-{{ $sidebarCollection->id }}">
+                                {{ $sidebarCollection->displayIcon() }} {{ $sidebarCollection->name }}
+                            </x-sidebar-link>
+                        @empty
+                            <p class="px-2 text-xs text-gray-400">{{ __('Tables and boards with your own properties.') }}</p>
+                        @endforelse
+                    </x-sidebar-section>
+                </div>
             @endif
         </nav>
 
-        <div class="border-t border-gray-100 dark:border-gray-700 p-3" x-data="{ menuOpen: false }">
-            {{-- Version with a dot until the changes of a new version were looked at. --}}
-            <a href="{{ route('changelog') }}" wire:navigate class="mb-1 flex items-center gap-1.5 px-2 text-[11px] text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
-                x-data="{ fresh: false }" x-init="fresh = (() => { try { return localStorage.getItem('e11-seen-version') !== @js(\App\Support\AppVersion::version()) } catch (e) { return false } })()" x-on:version-seen.window="fresh = false">
-                <span x-show="fresh" x-cloak class="h-1.5 w-1.5 rounded-full bg-indigo-500" aria-hidden="true"></span>
-                <span>{{ \App\Support\AppVersion::label() }}</span>
-                <span x-show="fresh" x-cloak class="font-medium text-indigo-600 dark:text-indigo-400">{{ __('New') }}</span>
-            </a>
-            <a href="{{ route('support.index', ['from' => request()->path()]) }}" wire:navigate @class(['mb-1 flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-700/60', 'bg-gray-100 font-medium text-gray-900 dark:bg-gray-700/60 dark:text-gray-100' => request()->routeIs('support.*'), 'text-gray-700 dark:text-gray-300' => ! request()->routeIs('support.*')])>
-                <span class="flex items-center gap-2"><span aria-hidden="true">💬</span> {{ __('Help & support') }}</span>
-                @if ($supportUnread = \App\Models\SupportTicket::where('user_id', auth()->id())->where('requester_unread', true)->count())
-                    <span class="rounded-full bg-indigo-600 px-1.5 text-[11px] font-semibold text-white" aria-label="{{ trans_choice(':count new answer|:count new answers', $supportUnread) }}">{{ $supportUnread }}</span>
-                @endif
-            </a>
-            <button type="button" x-on:click="menuOpen = ! menuOpen" class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60" :aria-expanded="menuOpen">
-                <span class="min-w-0 text-start">
-                    <span class="block truncate font-medium" x-data="{{ json_encode(['name' => auth()->user()->name]) }}" x-text="name" x-on:profile-updated.window="name = $event.detail.name"></span>
-                    <span class="block truncate text-xs text-gray-500">{{ auth()->user()->email }}</span>
-                </span>
-                <svg class="h-4 w-4 shrink-0 transition-transform" :class="menuOpen && 'rotate-180'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path fill-rule="evenodd" d="M14.77 12.79a.75.75 0 01-1.06-.02L10 8.832 6.29 12.77a.75.75 0 11-1.08-1.04l4.25-4.5a.75.75 0 011.08 0l4.25 4.5a.75.75 0 01-.02 1.06z" clip-rule="evenodd" />
-                </svg>
-            </button>
-            <div x-show="menuOpen" x-cloak class="mt-1 space-y-0.5">
-                <x-sidebar-link :href="route('profile')" :active="request()->routeIs('profile')" wire:navigate>{{ __('Profile') }}</x-sidebar-link>
-                @if (collect(\App\Support\Modules\ModuleAccess::plans())->isNotEmpty())
-                    <x-sidebar-link :href="route('modules.index')" :active="request()->routeIs('modules.index')" wire:navigate>{{ __('Modules & subscription') }}</x-sidebar-link>
-                @endif
-                @can('admin')
-                    <x-sidebar-link :href="route('admin.overview')" :active="request()->routeIs('admin.*')" wire:navigate>{{ __('Administration') }}</x-sidebar-link>
-                @endcan
-                <x-sidebar-link :href="route('changelog')" :active="request()->routeIs('changelog')" wire:navigate>{{ __('What\'s new') }}</x-sidebar-link>
-                <button type="button" wire:click="logout" class="w-full rounded-md px-2 py-1.5 text-start text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60">
-                    {{ __('Log Out') }}
+        {{-- Everything about the account in one menu; the dot marks a new version or an answer from support. --}}
+        <div class="relative border-t border-gray-100 p-2 dark:border-gray-800"
+            x-data="{ menuOpen: false, fresh: false }"
+            x-init="fresh = (() => { try { return localStorage.getItem('e11-seen-version') !== @js(AppVersion::version()) } catch (e) { return false } })()"
+            x-on:version-seen.window="fresh = false"
+            x-on:keydown.escape.window="menuOpen = false"
+            x-on:click.outside="menuOpen = false">
+            <div x-show="menuOpen" x-cloak x-transition.origin.bottom class="absolute inset-x-2 bottom-full z-10 mb-1 space-y-0.5 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg dark:border-gray-700 dark:bg-gray-800">
+                <x-account-links :support-unread="$supportUnread" :current-route="$currentRoute" />
+                <button type="button" wire:click="logout" class="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/60">
+                    <x-icon name="arrow-right-start-on-rectangle" class="h-5 w-5 text-gray-400" /> {{ __('Log Out') }}
                 </button>
+                <p class="px-2 pt-1 text-[11px] text-gray-400">{{ AppVersion::label() }}</p>
             </div>
+            <button type="button" x-on:click="menuOpen = ! menuOpen" class="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/60" :aria-expanded="menuOpen" aria-label="{{ __('Profile and settings') }}">
+                <span class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200" aria-hidden="true">
+                    {{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}
+                    <span x-show="fresh || {{ $supportUnread > 0 ? 'true' : 'false' }}" x-cloak class="absolute -end-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-indigo-500 dark:border-gray-900"></span>
+                </span>
+                <span class="min-w-0 flex-1 truncate text-start font-medium" x-data="{{ json_encode(['name' => auth()->user()->name]) }}" x-text="name" x-on:profile-updated.window="name = $event.detail.name"></span>
+                <x-icon name="chevron-down" class="h-4 w-4 text-gray-400 transition-transform" ::class="menuOpen || 'rotate-180'" stroke-width="2" />
+            </button>
         </div>
     </aside>
 

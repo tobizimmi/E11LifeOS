@@ -40,6 +40,8 @@ class ModuleCatalog
             'insurance' => $module(__('Insurances'), '🛡️', ['insurance.*', 'api.v1.insurance.*']),
             'net_worth' => $module(__('Net worth'), '🥧', ['net-worth.*', 'api.v1.net-worth', 'api.v1.net-worth.*']),
             'cashflow' => $module(__('Cashflow analysis'), '🔁', ['cashflow.*']),
+            'retirement' => $module(__('Retirement & wealth'), '🌅', ['retirement.*']),
+            'tax_return' => $module(__('Tax return'), '🧾', ['tax-return.*']),
             'wealth_plan' => $module(__('Wealth plan'), '🚀', ['wealth-plan.*', 'api.v1.wealth-plan.*']),
             'contracts' => $module(__('Contract costs'), '📄', ['contracts.*', 'letters.*', 'api.v1.contracts.*', 'api.v1.letters.*']),
             'quotes' => $module(__('Quote comparisons'), '⚖️', ['quotes.*', 'api.v1.quote-comparisons.*']),

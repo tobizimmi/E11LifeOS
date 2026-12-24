@@ -263,6 +263,9 @@ new #[Layout('layouts.app')] class extends Component
     <div class="py-6">
         <div class="mx-auto max-w-4xl space-y-5 px-4 sm:px-6 lg:px-8">
             <x-section-nav :label="__('Provision')" :active="$tab" :groups="['' => ['insurance' => ['🛡️', __('Insurances')], 'retirement' => ['🌅', __('Pension & freedom')]]]" />
+            @if ($tab === 'retirement')
+                <a href="{{ route('retirement.index') }}" wire:navigate class="flex items-center gap-3 rounded-2xl bg-indigo-50 p-4 text-indigo-950 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-100 dark:hover:bg-indigo-900/50"><x-icon name="sun" class="h-6 w-6 shrink-0 text-indigo-600 dark:text-indigo-300" /><span class="min-w-0 flex-1"><span class="block text-sm font-semibold">{{ __('Compare ways to save') }}</span><span class="block text-xs text-indigo-800 dark:text-indigo-200">{{ __('Pension depot from 2027, fund, basic pension or a flat – what is left after tax?') }}</span></span><span aria-hidden="true">→</span></a>
+            @endif
 
             @if ($tab === 'insurance')
                 <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">

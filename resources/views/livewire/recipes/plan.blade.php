@@ -526,31 +526,33 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-            <a href="{{ route('recipes.index') }}" wire:navigate class="text-sm text-gray-500 dark:text-gray-400 hover:underline">&larr; {{ __('All recipes') }}</a>
+            <a href="{{ route('recipes.index') }}" wire:navigate class="block w-fit text-sm text-gray-500 dark:text-gray-400 hover:underline">&larr; {{ __('All recipes') }}</a>
 
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" wire:click="changeWeek(-1)" class="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-gray-700 dark:text-gray-200" aria-label="{{ __('Previous week') }}">&larr;</button>
-                <h1 class="min-w-[14rem] text-center text-lg font-semibold text-gray-900 dark:text-gray-100">
-                    {{ $start->translatedFormat('d. M') }} – {{ $start->copy()->addDays(6)->translatedFormat('d. M Y') }}
-                    <span class="block text-xs font-normal text-gray-500 dark:text-gray-400">{{ __('Week :number', ['number' => $start->isoWeek()]) }}</span>
-                </h1>
-                <button type="button" wire:click="changeWeek(1)" class="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-gray-700 dark:text-gray-200" aria-label="{{ __('Next week') }}">&rarr;</button>
-                @unless ($isCurrentWeek)
-                    <button type="button" wire:click="$set('week', '')" class="text-sm text-indigo-600 dark:text-indigo-400 underline">{{ __('This week') }}</button>
-                @endunless
-                <span class="flex-1"></span>
-                <div class="inline-flex items-stretch overflow-hidden rounded-md ring-1 ring-indigo-200 dark:ring-indigo-800">
+                {{-- On the phone the arrows sit at both edges with the week in the middle --}}
+                <div class="flex w-full items-center gap-2 sm:w-auto">
+                    <button type="button" wire:click="changeWeek(-1)" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700" aria-label="{{ __('Previous week') }}">&larr;</button>
+                    <div class="min-w-0 flex-1 text-center sm:min-w-[14rem]">
+                        <h1 class="text-lg font-semibold leading-tight text-gray-900 dark:text-gray-100">
+                            {{ $start->translatedFormat('d. M') }} – {{ $start->copy()->addDays(6)->translatedFormat('d. M Y') }}
+                        </h1>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Week :number', ['number' => $start->isoWeek()]) }}@unless ($isCurrentWeek) · <button type="button" wire:click="$set('week', '')" class="py-1 text-indigo-600 underline dark:text-indigo-400">{{ __('This week') }}</button>@endunless</p>
+                    </div>
+                    <button type="button" wire:click="changeWeek(1)" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700" aria-label="{{ __('Next week') }}">&rarr;</button>
+                </div>
+                <span class="hidden flex-1 sm:block"></span>
+                <div class="flex w-full items-stretch overflow-hidden rounded-md ring-1 ring-indigo-200 sm:w-auto dark:ring-indigo-800">
                     <select wire:model="suggestMealType" aria-label="{{ __('Course to suggest') }}" class="border-0 bg-white py-2 pl-3 pr-8 text-sm text-indigo-700 focus:ring-0 dark:bg-gray-800 dark:text-indigo-300">
                         @foreach (\App\Models\MealPlan::MEAL_TYPES as $mealType)
                             <option value="{{ $mealType }}">{{ \App\Models\MealPlan::mealTypeLabel($mealType) }}</option>
                         @endforeach
                     </select>
-                    <button type="button" wire:click="suggestWeek" wire:loading.attr="disabled" wire:target="suggestWeek" class="border-l border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-300 dark:hover:bg-gray-700">✨ {{ __('Suggest the week') }}</button>
+                    <button type="button" wire:click="suggestWeek" wire:loading.attr="disabled" wire:target="suggestWeek" class="flex-1 border-l border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-300 dark:hover:bg-gray-700">✨ {{ __('Suggest the week') }}</button>
                 </div>
                 @if ($hasRecipes)
-                    <button type="button" wire:click="chooseShopping" class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">🛒 {{ __('Ingredients of the week to shopping list') }}</button>
+                    <button type="button" wire:click="chooseShopping" class="flex-1 rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 sm:flex-none">🛒 <span class="sm:hidden">{{ __('Ingredients to the shopping list') }}</span><span class="max-sm:hidden">{{ __('Ingredients of the week to shopping list') }}</span></button>
                 @endif
-                <a href="{{ route('recipes.plan.pdf', ['week' => $start->toDateString()]) }}" download target="_blank" rel="noopener" class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">📄 {{ __('Week as PDF') }}</a>
+                <a href="{{ route('recipes.plan.pdf', ['week' => $start->toDateString()]) }}" download target="_blank" rel="noopener" aria-label="{{ __('Week as PDF') }}" class="rounded-md border border-gray-300 bg-white px-3 py-2 text-center text-sm {{ $hasRecipes ? '' : 'max-sm:grow' }} text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">📄 <span class="sm:hidden">PDF</span><span class="max-sm:hidden">{{ __('Week as PDF') }}</span></a>
             </div>
 
             @if ($suggestions !== [])

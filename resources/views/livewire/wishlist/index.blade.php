@@ -223,10 +223,7 @@ new #[Layout('layouts.app')] class extends Component
 
 <div x-on:page-primary.window="$wire.create()">
     <x-slot name="header">
-        <div class="flex items-center justify-between gap-3">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('Wishlist') }}</h2>
-            <x-primary-button type="button" x-on:click="$dispatch('page-primary')" class="shrink-0">+ {{ __('New wish') }}</x-primary-button>
-        </div>
+        <x-page-header :title="__('Wishlist')" :action="__('New wish')" />
     </x-slot>
 
     <div class="py-6">

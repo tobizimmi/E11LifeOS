@@ -804,6 +804,18 @@ h1, h2, h3,
     }
 }
 
+/* Touch screens: chips and small buttons are at least 36px high, so the finger hits them. */
+@media (pointer: coarse) {
+    main button:is(.rounded-full, .rounded-lg, .rounded-md)[class*='px-']:not([role='switch']):not(.px-1):not(.px-0\.5):not(.px-1\.5) {
+        min-height: 2.25rem;
+    }
+
+    main a:is(.rounded-full, .rounded-lg, .rounded-md)[class*='px-'][class*='py-1']:not(.flex):not(.inline-flex) {
+        align-content: center;
+        min-height: 2.25rem;
+    }
+}
+
 /*
  * Floating chrome (top bar, sidebar, tab bar): a translucent material that turns solid when the
  * system asks for less transparency or more contrast.

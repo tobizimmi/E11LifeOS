@@ -16,4 +16,4 @@
     {{ $attributes->merge(['class' => 'shrink-0 rounded-md px-3 ring-1 text-lg']) }}
     :title="listening ? @js(__('Stop dictation')) : @js(__('Dictate'))"
     :aria-label="listening ? @js(__('Stop dictation')) : @js(__('Dictate'))"
->🎤</button>
+><x-icon name="microphone" class="mx-auto h-5 w-5" /></button>

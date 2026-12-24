@@ -167,12 +167,14 @@ new #[Layout('layouts.app')] class extends Component
 
 <div>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ __('Recipes') }}
-        </h2>
+        <x-page-header :title="__('Recipes')" :action="__('New recipe')" :action-href="route('recipes.create')">
+            <x-header-link :href="route('recipes.plan')" icon="calendar-days" :label="__('Meal plan')" />
+            <x-header-link :href="route('recipes.planner')" icon="sparkles" :label="__('AI planner')" />
+            <x-header-link :href="route('recipes.import')" icon="link" :label="__('Import')" />
+        </x-page-header>
     </x-slot>
 
-    <div class="py-6 sm:py-8">
+    <div class="py-4 sm:py-6">
         <div
             class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4"
             x-data="{
@@ -182,9 +184,9 @@ new #[Layout('layouts.app')] class extends Component
                 open(base) { if (this.selected.length) window.open(base + (base.includes('?') ? '&' : '?') + 'ids=' + this.selected.join(','), '_blank') },
             }"
         >
-            <div class="flex flex-wrap items-center gap-3">
-                <x-text-input wire:model.live.debounce.300ms="search" type="search" class="block flex-1 min-w-[14rem]" placeholder="{{ __('Search recipes or ingredients...') }}" aria-label="{{ __('Search recipes') }}" />
-                <select wire:model.live="sort" aria-label="{{ __('Sort') }}" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 shadow-xs text-sm">
+            <div class="flex items-center gap-2">
+                <x-text-input wire:model.live.debounce.300ms="search" type="search" class="block min-w-0 flex-1" placeholder="{{ __('Search recipes or ingredients...') }}" aria-label="{{ __('Search recipes') }}" />
+                <select wire:model.live="sort" aria-label="{{ __('Sort') }}" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 w-32 shrink-0 shadow-xs text-sm sm:w-auto">
                     <option value="newest">{{ __('Newest first') }}</option>
                     <option value="title">{{ __('A–Z') }}</option>
                     <option value="time">{{ __('Quickest first') }}</option>
@@ -192,14 +194,9 @@ new #[Layout('layouts.app')] class extends Component
                     <option value="forgotten">{{ __('Not cooked for a long time') }}</option>
                     <option value="rating">{{ __('Best rated') }}</option>
                 </select>
-                <a href="{{ route('recipes.plan') }}" wire:navigate class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">📅 {{ __('Meal plan') }}</a>
-                <a href="{{ route('recipes.planner') }}" wire:navigate class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">🤖 {{ __('AI planner') }}</a>
-                <a href="{{ route('recipes.import') }}" wire:navigate class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">⬇️ {{ __('Import') }}</a>
-                <a href="{{ route('recipes.create') }}" wire:navigate class="inline-flex items-center px-4 py-2 bg-indigo-600 dark:bg-indigo-500 rounded-md font-semibold text-sm text-white hover:bg-indigo-500 dark:hover:bg-indigo-400">
-                    + {{ __('New recipe') }}
-                </a>
             </div>
 
+            <x-filter-panel :count="(int) $pantryMode + (int) $favorites + (int) ($category !== '') + (int) $archived">
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" wire:click="togglePantryMode" @class(['rounded-full px-3 py-1 text-sm', 'bg-emerald-600 text-white' => $pantryMode, 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 ring-1 ring-gray-200 dark:ring-gray-700' => ! $pantryMode]) aria-pressed="{{ $pantryMode ? 'true' : 'false' }}">🧺 {{ __('What can I cook?') }}</button>
                 <button type="button" wire:click="$toggle('favorites')" @class(['rounded-full px-3 py-1 text-sm', 'bg-rose-600 text-white' => $favorites, 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 ring-1 ring-gray-200 dark:ring-gray-700' => ! $favorites]) aria-pressed="{{ $favorites ? 'true' : 'false' }}">♥ {{ __('Favorites') }}</button>
@@ -218,6 +215,7 @@ new #[Layout('layouts.app')] class extends Component
                     {{ __('Archive') }}
                 </label>
             </div>
+            </x-filter-panel>
 
             @if ($expiring->isNotEmpty())
                 <div class="flex flex-wrap items-center gap-3 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-100 dark:bg-amber-900/20 dark:text-amber-200 dark:ring-amber-900/40">
@@ -400,8 +398,15 @@ new #[Layout('layouts.app')] class extends Component
                         >{{ $recipe->favoritedBy->isNotEmpty() ? '♥' : '♡' }}</button>
                     </li>
                 @empty
-                    <li class="col-span-full rounded-lg bg-white dark:bg-gray-800 p-8 text-center text-gray-500 dark:text-gray-400">
-                        {{ $filtered ? __('No recipes match your filter.') : ($archived ? __('The archive is empty.') : __('No recipes yet – add your first one!')) }}
+                    <li class="col-span-full">
+                        @if ($filtered || $archived)
+                            <x-empty-state icon="magnifying-glass" :title="$filtered ? __('No recipes match your filter.') : __('The archive is empty.')" />
+                        @else
+                            <x-empty-state icon="book-open" :title="__('No recipes yet – add your first one!')" :text="__('Write one down yourself or take it over from a website or photo – ingredients then go to the shopping list with one tap.')">
+                                <a href="{{ route('recipes.create') }}" wire:navigate class="inline-flex min-h-10 items-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-500">{{ __('New recipe') }}</a>
+                                <a href="{{ route('recipes.import') }}" wire:navigate class="inline-flex min-h-10 items-center rounded-lg bg-white px-4 text-sm font-semibold text-gray-700 ring-1 ring-gray-300 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-600">{{ __('Import') }}</a>
+                            </x-empty-state>
+                        @endif
                     </li>
                 @endforelse
             </ul>

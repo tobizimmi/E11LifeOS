@@ -51,7 +51,18 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
 ## UI-Feedback (Toast, Feier, Haptik)
 - Kurzbestätigung: `$this->dispatch('toast', message: …, action: [...])` (Layout rendert es, optional „Undo"-Button).
 - Kleine Erfolge feiern: `$this->dispatch('celebrate')` → `app.js` (`window.Livewire.on('celebrate')`) löst `window.E11Celebrate()` aus (Konfetti + `E11Haptic`), respektiert `prefers-reduced-motion`. Nur für echte Mini-Erfolge (Aufgabe erledigt, erfasst), nicht inflationär.
-- Globale Erfassung: Events `open-create` / `open-search` öffnen die `search-palette` (⌘K/Strg+K; Handy: untere Leiste „+"; Desktop: schwebender „+"-Button im Layout).
+- Globale Erfassung: Events `open-create` / `open-search` öffnen die `search-palette` (⌘K/Strg+K; Handy: untere Leiste „+"; Desktop: „+" oben in der Seitenleiste).
+
+## Bedienung & Seitenaufbau (einheitlich halten)
+- Seitenkopf: `<x-page-header title action|action-href>`; EINE Hauptaktion oben rechts, Nebenaktionen als `<x-header-link>` im Slot.
+  Der Kopf liegt außerhalb der Komponente → Knopf sendet `page-primary`, die Seite hört mit `x-on:page-primary.window`.
+- Filter: `<x-filter-panel count>` (am Handy eingeklappt). Leere Listen: `<x-empty-state icon title text>` mit nächstem Schritt.
+  Ansichten umschalten: `<x-view-switch>`; Unterbereiche: `<x-section-nav>`. Linien-Icons (`<x-icon>`) statt Emojis in Knöpfen.
+- Klassen, die auch statisch gesetzt sind, in Alpine nur mit Objekt-Syntax umschalten (`{ 'max-lg:hidden': ! open }`) –
+  String-Syntax entfernt statische Klassen nicht.
+- Navigation: `App\Support\Navigation` (Gruppen, Favoriten, ausgeblendet, `tabs()` = 2 freie Plätze der Handy-Leiste). Leiste,
+  Kopfzeile und Seitenleiste in `livewire/layout/navigation`, „Alle Bereiche" + Anpassen in `livewire/navigation/settings`;
+  Änderungen melden mit `navigation-changed`. Das Handy hat keine Seitenleiste.
 
 ## Dokumente (Paperless zuerst)
 - Neue Dokument-Uploads **nie direkt ablegen**, sondern `PaperlessDocuments::attach()` (Datei wartet lokal, bis Paperless sie

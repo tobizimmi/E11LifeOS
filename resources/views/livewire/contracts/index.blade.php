@@ -155,18 +155,13 @@ new #[Layout('layouts.app')] class extends Component
     $maxCategory = max([1, ...array_values($overview['by_category'])]);
 @endphp
 
-<div>
+<div x-on:page-primary.window="if (! $wire.creating) $wire.startCreate()">
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('Contract costs') }}</h2>
+        <x-page-header :title="__('Contract costs')" :action="__('New contract')"><x-header-link :href="route('letters.index')" icon="envelope" :label="__('Write a letter')" /></x-page-header>
     </x-slot>
 
     <div class="py-6">
         <div class="mx-auto max-w-5xl space-y-5 px-4 sm:px-6 lg:px-8">
-            <div class="flex flex-wrap justify-end gap-2">
-                <button type="button" wire:click="startCreate" class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white shadow-xs hover:bg-indigo-500">+ {{ __('New contract') }}</button>
-                <a href="{{ route('letters.index') }}" wire:navigate class="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-gray-700 shadow-xs ring-1 ring-gray-200 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-700">✉️ {{ __('Write a letter') }}</a>
-            </div>
-
             @if ($creating)
                 <form wire:submit="saveContract" class="grid gap-3 rounded-2xl bg-white p-5 shadow-xs sm:grid-cols-2 dark:bg-gray-800">
                     <h3 class="font-semibold text-gray-900 sm:col-span-2 dark:text-gray-100">📄 {{ __('New contract') }}</h3>

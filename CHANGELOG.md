@@ -3,6 +3,20 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.218.0] – 2026-12-24
+
+### Verbessert (Bedienung im ganzen Tool)
+- **Alle Bereiche auf einen Blick**: Neue Kachelseite mit allen Bereichen in klaren Gruppen und einem Feld zum schnellen Finden. Am Handy ersetzt sie das lange Seitenmenü, das bisher doppelt erreichbar war. Profil, Hilfe, Neuerungen und Abmelden stehen am Ende der Seite.
+- **Leiste unten am Handy selbst belegen**: Die zwei Plätze links und rechts von „Anlegen“ wählst du unter „Alle Bereiche → Anpassen“. Offene Aufgaben und Einkäufe erscheinen dort als Zahl.
+- **Menü anpassen ist einfacher**: Favoriten mit dem Stern, per Ziehen sortiert; Änderungen wirken sofort, ohne dass die Seite nach oben springt.
+- **Aufgeräumte Seitenleiste am Computer**: kleinere Gruppen (neu: Notizen & Wissen, Planen & sparen, Familie & ich), „Anlegen“ oben neben der Suche statt eines schwebenden Knopfs über dem Inhalt, Konto und Hilfe in einem Menü.
+- **Einheitlicher Seitenkopf**: Die wichtigste Aktion sitzt auf den umgestellten Seiten immer oben rechts, z. B. bei Seiten, Personen, Verträgen, Rezepten, Reisen und Fahrzeugen.
+- **Aufgaben ruhiger**: Kategorien, Spaces, Schlagwörter und Suche liegen am Handy hinter „Filter“. Eingabehilfe und Zusatzknöpfe erscheinen erst beim Schreiben.
+- **Übersicht kompakter**: „Erste Schritte“ zeigt am Handy nur den nächsten Schritt, „Anpassen“ steht oben im Kopf, die ganze Titelzeile einer Kachel öffnet den Bereich, Zieh-Griffe erscheinen nur beim Anpassen.
+- **Profil in fünf Reitern**: Konto, Anmeldung & Sicherheit, Benachrichtigungen, Verbindungen, Deine Daten – statt einer sehr langen Seite.
+- **Kalender, Rezepte und Einkauf** mit weniger Knöpfen auf den ersten Blick; „Einkaufen gehen“ startet den Einkaufsmodus direkt oben.
+- Kleine Knöpfe sind auf Touch-Geräten höher und leichter zu treffen. Leere Seiten bei Personen, Seiten und Rezepten erklären den nächsten Schritt.
+
 ## [1.217.0] – 2026-12-24
 
 ### Neu (Eigene Finanz-Dashboards)

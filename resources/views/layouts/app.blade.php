@@ -60,7 +60,7 @@
                     <header data-page-header class="border-b border-gray-200/70 bg-white/60 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/60"
                         x-data
                         x-init="$store.chrome.watch($el)">
-                        <div class="max-w-7xl mx-auto py-5 px-4 sm:px-6 lg:px-8">
+                        <div class="max-w-7xl mx-auto px-4 pt-3 pb-4 sm:px-6 lg:px-8 lg:py-5">
                             {{ $header }}
                         </div>
                     </header>
@@ -86,43 +86,7 @@
                     {{-- Optional action, e.g. "Undo": dispatches a Livewire event ($this->dispatch('toast', message: ..., action: ['label' => ..., 'event' => ..., 'params' => [...]])) --}}
                     <button type="button" x-show="action" x-text="action?.label" x-on:click="Livewire.dispatch(action.event, action.params ?? {}); visible = false" class="font-semibold text-indigo-300 dark:text-indigo-700 hover:underline"></button>
                 </div>
-
-                {{-- Desktop: a quick-create button always in reach (phones have "+" in the tab bar). Opens the same capture palette as ⌘K. --}}
-                <button
-                    type="button"
-                    x-data
-                    x-on:click="$dispatch('open-create')"
-                    class="hidden lg:flex fixed bottom-6 right-6 z-40 h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg transition hover:bg-indigo-500 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2"
-                    aria-label="{{ __('Create') }}"
-                    title="{{ __('Create') }} (⌘K)"
-                >
-                    <x-icon name="plus" class="h-6 w-6" stroke-width="2" />
-                </button>
             </div>
-
-            {{-- Tab bar on phones: the most used places and "create" in thumb reach --}}
-            <nav class="e11-material fixed inset-x-0 bottom-0 z-30 border-t border-gray-200/70 bg-white/90 backdrop-blur-sm lg:hidden dark:border-gray-800 dark:bg-gray-900/90" style="padding-bottom: env(safe-area-inset-bottom)" aria-label="{{ __('Quick navigation') }}">
-                <ul class="mx-auto grid max-w-md grid-cols-5 text-[11px]">
-                    @foreach ([['dashboard', 'home', __('Start')], ['tasks.index', 'check-circle', __('Tasks')], [null, 'plus', __('Create')], ['shopping-list.index', 'shopping-cart', __('Shopping trip')]] as [$tabRoute, $tabIcon, $tabLabel])
-                        <li>
-                            @if ($tabRoute)
-                                <a href="{{ route($tabRoute) }}" wire:navigate @class(['flex flex-col items-center gap-0.5 py-2', 'text-indigo-600 dark:text-indigo-400' => request()->routeIs($tabRoute.'*'), 'text-gray-600 dark:text-gray-400' => ! request()->routeIs($tabRoute.'*')])>
-                                    <x-icon :name="$tabIcon" class="h-6 w-6" />{{ $tabLabel }}
-                                </a>
-                            @else
-                                <button type="button" x-data x-on:click="$dispatch('open-create')" class="flex w-full flex-col items-center gap-0.5 py-1.5 text-gray-600 dark:text-gray-400">
-                                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-600 text-white shadow-sm" aria-hidden="true"><x-icon :name="$tabIcon" class="h-5 w-5" stroke-width="2" /></span>{{ $tabLabel }}
-                                </button>
-                            @endif
-                        </li>
-                    @endforeach
-                    <li>
-                        <button type="button" x-data x-on:click="$dispatch('open-sidebar')" class="flex w-full flex-col items-center gap-0.5 py-2 text-gray-600 dark:text-gray-400">
-                            <x-icon name="bars-3" class="h-6 w-6" />{{ __('More') }}
-                        </button>
-                    </li>
-                </ul>
-            </nav>
 
             {{-- Keyboard shortcuts: "/" search, "g" + letter to jump, "?" for this overview --}}
             <div

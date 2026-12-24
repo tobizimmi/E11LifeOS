@@ -49,6 +49,7 @@ use App\Http\Controllers\Api\V1\LearningController;
 use App\Http\Controllers\Api\V1\LettersController;
 use App\Http\Controllers\Api\V1\LifeController;
 use App\Http\Controllers\Api\V1\LoyaltyCardController;
+use App\Http\Controllers\Api\V1\MailBatchController;
 use App\Http\Controllers\Api\V1\MailController;
 use App\Http\Controllers\Api\V1\MailSortingController;
 use App\Http\Controllers\Api\V1\MarketController;
@@ -83,6 +84,7 @@ use App\Http\Controllers\Api\V1\RecipeController;
 use App\Http\Controllers\Api\V1\RecipeImportController;
 use App\Http\Controllers\Api\V1\RecommendationController;
 use App\Http\Controllers\Api\V1\ReflectionController;
+use App\Http\Controllers\Api\V1\RetirementController;
 use App\Http\Controllers\Api\V1\ReviewController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\ShoppingNotesController;
@@ -95,6 +97,7 @@ use App\Http\Controllers\Api\V1\SplitShareController;
 use App\Http\Controllers\Api\V1\SupportController;
 use App\Http\Controllers\Api\V1\SystemExtrasController;
 use App\Http\Controllers\Api\V1\TaskDetailsController;
+use App\Http\Controllers\Api\V1\TaxReturnController;
 use App\Http\Controllers\Api\V1\TodayController;
 use App\Http\Controllers\Api\V1\TripCollabController;
 use App\Http\Controllers\Api\V1\TripController;
@@ -216,6 +219,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('mail/rules/{rule}', [MailSortingController::class, 'destroyRule'])->whereNumber('rule')->name('mail.rules.destroy');
         Route::get('mail/moves', [MailSortingController::class, 'moves'])->name('mail.moves.index');
         Route::post('mail/moves/{move}/undo', [MailSortingController::class, 'undo'])->whereNumber('move')->middleware('throttle:api-20')->name('mail.moves.undo');
+        Route::post('mail/batch', [MailBatchController::class, 'store'])->middleware('throttle:api-60')->name('mail.batch');
+        Route::post('mail/marks/undo', [MailBatchController::class, 'undoMarks'])->name('mail.marks.undo');
+        Route::post('mail/moves/undo', [MailBatchController::class, 'undoMoves'])->middleware('throttle:api-20')->name('mail.moves.undo-many');
+        Route::post('mail/unimportant/archive', [MailBatchController::class, 'archiveUnimportant'])->middleware('throttle:api-20')->name('mail.unimportant.archive');
+        Route::post('mail/messages/{message}/finish', [MailBatchController::class, 'finish'])->whereNumber('message')->middleware('throttle:api-60')->name('mail.messages.finish');
+        Route::get('mail/newsletters', [MailBatchController::class, 'newsletters'])->name('mail.newsletters');
+        Route::post('mail/newsletters/archive', [MailBatchController::class, 'archiveSender'])->middleware('throttle:api-20')->name('mail.newsletters.archive');
+        Route::post('mail/sorting/accounts/{account}/older', [MailBatchController::class, 'loadOlder'])->whereNumber('account')->middleware('throttle:api-20')->name('mail.sorting.older');
+        Route::put('mail/sorting/grouped', [MailBatchController::class, 'setGrouped'])->name('mail.sorting.grouped');
         Route::put('mail/swipe', [MailController::class, 'saveSwipe'])->name('mail.swipe');
         Route::post('mail/messages/{message}/task', [MailController::class, 'toTask'])->whereNumber('message')->name('mail.messages.task');
         Route::post('mail/messages/{message}/inbox', [MailController::class, 'toInbox'])->whereNumber('message')->name('mail.messages.inbox');
@@ -571,6 +583,21 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('provision/retirement', [ProvisionController::class, 'updateRetirement'])->name('provision.retirement.update');
         Route::delete('provision/retirement', [ProvisionController::class, 'resetRetirement'])->name('provision.retirement.reset');
 
+        Route::get('retirement', [RetirementController::class, 'show'])->name('retirement.show');
+        Route::put('retirement', [RetirementController::class, 'update'])->name('retirement.update');
+        Route::delete('retirement', [RetirementController::class, 'reset'])->name('retirement.reset');
+
+        // The member's own tax return.
+        Route::get('tax-return', [TaxReturnController::class, 'show'])->name('tax-return.show');
+        Route::prefix('tax-return/{year}')->whereNumber('year')->group(function () {
+            Route::put('person', [TaxReturnController::class, 'savePerson'])->name('tax-return.person');
+            Route::post('children/import', [TaxReturnController::class, 'takeKids'])->name('tax-return.children.import');
+            Route::delete('children/{index}', [TaxReturnController::class, 'removeChild'])->whereNumber('index')->name('tax-return.children.destroy');
+            Route::put('entries', [TaxReturnController::class, 'setEntry'])->name('tax-return.entries');
+            Route::put('filed', [TaxReturnController::class, 'setFiled'])->name('tax-return.filed');
+            Route::get('pdf/{kind}', [TaxReturnController::class, 'pdf'])->whereIn('kind', ['forms', 'overview', 'business'])->middleware('throttle:api-20')->name('tax-return.pdf.api');
+        });
+
         Route::get('automations', [AutomationsController::class, 'index'])->name('automations.index');
         Route::get('automations/catalog', [AutomationEditorController::class, 'catalog'])->name('automations.catalog');
         Route::post('automations', [AutomationEditorController::class, 'store'])->name('automations.store');
@@ -869,6 +896,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('recipes', [RecipeController::class, 'store'])->name('recipes.store');
             Route::get('recipes/{recipe}', [RecipeController::class, 'show'])->whereNumber('recipe')->name('recipes.show');
             Route::get('recipes/{recipe}/image', [RecipeController::class, 'image'])->whereNumber('recipe')->name('recipes.image.api');
+            Route::post('recipes/{recipe}/nutrition', [RecipeController::class, 'nutrition'])->whereNumber('recipe')->middleware('throttle:api-20')->name('recipes.nutrition');
             Route::put('recipes/{recipe}', [RecipeController::class, 'update'])->whereNumber('recipe')->name('recipes.update');
             Route::delete('recipes/{recipe}', [RecipeController::class, 'destroy'])->whereNumber('recipe')->name('recipes.destroy');
 

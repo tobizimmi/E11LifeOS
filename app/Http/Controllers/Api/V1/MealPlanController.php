@@ -50,6 +50,7 @@ class MealPlanController extends ApiController
             'title' => ['nullable', 'string', 'max:500', 'required_without:recipe_id'],
             'servings' => ['nullable', 'integer', 'min:1', 'max:99'],
             'private' => ['sometimes', 'boolean'],
+            'note' => ['nullable', Rule::in(['leftovers'])],
         ]);
 
         $household = $this->household();
@@ -65,6 +66,7 @@ class MealPlanController extends ApiController
             'recipe_id' => $recipe?->id,
             'title' => $recipe ? $recipe->title : trim((string) $data['title']),
             'servings' => ($data['servings'] ?? null) ?: $recipe?->servings,
+            'note' => $data['note'] ?? null,
         ]);
 
         return $this->ok($this->entryData($entry->load('recipe')), 201);

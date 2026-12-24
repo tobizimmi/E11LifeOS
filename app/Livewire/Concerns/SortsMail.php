@@ -11,6 +11,7 @@ use App\Models\MailMove;
 use App\Models\MailRule;
 use App\Support\Mail\MailHabits;
 use App\Support\Mail\MailMarks;
+use App\Support\Mail\MailNewsletters;
 use App\Support\Mail\MailSnooze;
 use App\Support\Mail\MailSorter;
 use App\Support\Mail\MailSync;
@@ -623,17 +624,7 @@ trait SortsMail
     #[Computed]
     public function newsletters(): Collection
     {
-        $senders = MailMessage::query()->whereIn('mail_account_id', $this->accounts->modelKeys())->whereNotNull('unsubscribe')->whereNotNull('sender_hash')
-            ->where('date', '>=', now()->subDays(180))->toBase()
-            ->selectRaw("sender_hash, count(*) as mails, sum(case when is_read then 0 else 1 end) as unread, sum(case when folder = 'INBOX' then 1 else 0 end) as in_inbox, max(id) as latest_id")
-            ->groupBy('sender_hash')->orderByDesc('mails')->limit(60)->get();
-        $latest = MailMessage::query()->whereKey($senders->pluck('latest_id'))->get(['id', 'from_address', 'from_name', 'unsubscribe', 'date'])->keyBy('id');
-
-        return $senders->map(function (object $row) use ($latest): array {
-            $message = $latest->get($row->latest_id);
-
-            return ['hash' => (string) $row->sender_hash, 'sender' => $message?->fromLabel() ?? '', 'count' => (int) $row->mails, 'unread' => (int) $row->unread, 'inbox' => (int) $row->in_inbox, 'url' => $message?->unsubscribeUrl(), 'last' => $message?->date?->isoFormat('D. MMM')];
-        });
+        return MailNewsletters::senders(array_values($this->accounts->modelKeys()));
     }
 
     /**
@@ -644,7 +635,7 @@ trait SortsMail
         $moved = 0;
 
         foreach ($this->accounts as $account) {
-            $messages = MailMessage::query()->where('mail_account_id', $account->id)->where('folder', 'INBOX')->where('sender_hash', $hash)->where('is_flagged', false)->limit(200)->get();
+            $messages = MailNewsletters::inInbox($account->id, $hash);
             $moved += $messages->isEmpty() ? 0 : $this->onAccount($account, fn (): int => app(MailTidy::class)->archive($account, $messages));
         }
 

@@ -13,6 +13,7 @@ use App\Support\Mail\MailHabits;
 use App\Support\Mail\MailMarks;
 use App\Support\Mail\MailSnooze;
 use App\Support\Mail\MailSorter;
+use App\Support\Mail\MailThreads;
 use App\Support\Mail\MailTidy;
 use App\Support\Mail\MailWaits;
 use Illuminate\Database\Eloquent\Builder;
@@ -33,6 +34,9 @@ class MailSortingController extends ApiController
             'groups' => array_map(fn (MailCategory $category): array => ['key' => $category->value, 'label' => $category->label(), 'default_days' => $category->defaultDays()], MailCategory::cases()),
             'marks' => array_map(fn (MailMark $mark): array => ['key' => $mark->value, 'label' => $mark->label(), 'icon' => $mark->icon()], MailMark::cases()),
             'modes' => MailTidy::MODES,
+            'grouped' => $this->user()->mail_groups !== false,
+            'fields' => array_map(fn (string $field): array => ['key' => $field, 'label' => MailRule::fieldLabel($field)], MailRule::FIELDS),
+            'actions' => array_map(fn (string $action): array => ['key' => $action, 'label' => MailRule::actionLabel($action)], MailRule::ACTIONS),
             'snooze' => collect(MailSnooze::options())->map(fn (array $option, string $key): array => ['key' => $key, 'label' => $option['label'], 'at' => $option['at']->toIso8601String()])->values()->all(),
             'accounts' => $this->accounts()->orderBy('label')->get()->map(fn (MailAccount $account): array => $this->accountData($account))->all(),
             'rules' => MailRule::query()->where('user_id', $this->user()->id)->latest('id')->get()->map(fn (MailRule $rule): array => $this->ruleData($rule))->all(),
@@ -63,8 +67,12 @@ class MailSortingController extends ApiController
         $model = $this->message($message);
         $mark = MailMark::tryFrom((string) ($data['mark'] ?? ''));
         $before = $model->mark;
-        MailMarks::set($model, $mark, $this->user(), $this->householdId());
+        $created = MailMarks::set($model, $mark, $this->user(), $this->householdId());
         $times = $mark && $mark !== $before ? MailHabits::note($this->user(), $model, $mark) : null;
+
+        if ($before && $before !== $mark) {
+            MailHabits::forget($this->user(), $model, $before);
+        }
 
         if ($mark === MailMark::Todo && isset($data['due'])) {
             MailMarks::due($model, $data['due'], $this->user(), $this->householdId());
@@ -74,7 +82,7 @@ class MailSortingController extends ApiController
             MailSorter::always($this->user(), $model, $mark);
         }
 
-        return $this->ok(['mark' => $mark?->value, 'task_id' => $model->task_id, 'suggest_always' => $times !== null]);
+        return $this->ok(['mark' => $mark?->value, 'task_id' => $model->task_id, 'suggest_always' => $times !== null, 'undo' => [['id' => $model->id, 'mark' => $before?->value, 'task' => $created]]]);
     }
 
     /**
@@ -190,7 +198,9 @@ class MailSortingController extends ApiController
      */
     private function waitData(MailWait $wait): array
     {
-        return ['id' => $wait->id, 'account_id' => $wait->mail_account_id, 'to' => $wait->recipients, 'subject' => $wait->subject, 'sent_at' => $wait->sent_at->toIso8601String(), 'remind_at' => $wait->remind_at->toIso8601String(), 'overdue' => $wait->isOverdue()];
+        $sent = MailMessage::query()->where('mail_account_id', $wait->mail_account_id)->where('message_id', $wait->message_id)->value('id');
+
+        return ['id' => $wait->id, 'message_id' => $sent, 'account_id' => $wait->mail_account_id, 'to' => $wait->recipients, 'subject' => $wait->subject, 'sent_at' => $wait->sent_at->toIso8601String(), 'remind_at' => $wait->remind_at->toIso8601String(), 'overdue' => $wait->isOverdue()];
     }
 
     /**
@@ -237,6 +247,7 @@ class MailSortingController extends ApiController
     {
         return [
             'id' => $account->id, 'label' => $account->label, 'mode' => $account->tidy_mode, 'notify' => $account->notifyGroups(), 'due' => $account->tidy_mode === MailTidy::OFF ? 0 : MailTidy::due($account)->count(),
+            'preview' => $account->tidy_mode === MailTidy::OFF ? [] : MailTidy::due($account)->oldest('date')->limit(8)->get(MailThreads::COLUMNS)->map(fn (MailMessage $message): array => ['id' => $message->id, 'from' => $message->fromLabel(), 'subject' => $message->subject ?: null, 'date' => $message->date?->toIso8601String()])->all(),
             'days' => collect(MailCategory::tidied())->mapWithKeys(fn (MailCategory $category): array => [$category->value => $account->tidyDays($category)])->all() + [MailMark::Unimportant->value => $account->unimportantDays()],
         ];
     }

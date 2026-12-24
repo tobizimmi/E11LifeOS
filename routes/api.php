@@ -185,6 +185,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('mail/accounts/{account}', [MailController::class, 'updateAccount'])->whereNumber('account')->name('mail.accounts.update');
         Route::delete('mail/accounts/{account}', [MailController::class, 'destroyAccount'])->whereNumber('account')->name('mail.accounts.destroy');
         Route::post('mail/accounts/{account}/sync', [MailController::class, 'sync'])->whereNumber('account')->middleware('throttle:api-20')->name('mail.accounts.sync');
+        Route::get('mail/messages', [MailController::class, 'allMessages'])->name('mail.messages.all');
+        Route::get('mail/drafts', [MailController::class, 'allDrafts'])->name('mail.drafts.all');
         Route::get('mail/accounts/{account}/messages', [MailController::class, 'messages'])->whereNumber('account')->name('mail.messages.index');
         Route::get('mail/messages/{message}', [MailController::class, 'show'])->whereNumber('message')->name('mail.messages.show');
         Route::post('mail/messages/{message}/read', [MailController::class, 'toggleRead'])->whereNumber('message')->middleware('throttle:api-60')->name('mail.messages.read');

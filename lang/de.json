@@ -8297,5 +8297,14 @@
     "PDFs are found by name only: the server lacks the program pdftotext (package poppler-utils).": "PDFs werden nur über den Namen gefunden: Auf dem Server fehlt das Programm pdftotext (Paket poppler-utils).",
     "Bookmarks": "Lesezeichen",
     "At most :count dashboards are possible.": "Es sind höchstens :count Dashboards möglich.",
-    "paperless is not connected.": "Paperless ist nicht verbunden."
+    "paperless is not connected.": "Paperless ist nicht verbunden.",
+    "All inboxes": "Alle Posteingänge",
+    "Mailboxes": "Postfächer",
+    "Folders of :name": "Ordner von :name",
+    "Settings & colour": "Einstellungen & Farbe",
+    "Search all mailboxes …": "In allen Postfächern suchen …",
+    "Load older mails": "Ältere Mails laden",
+    "marks its mails in the shared inbox": "markiert die Mails im gemeinsamen Posteingang",
+    "Trash": "Papierkorb",
+    "Junk": "Spam"
 }

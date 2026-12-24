@@ -177,7 +177,7 @@ new #[Layout('layouts.app')] class extends Component
             $this->selectedAccountId = $message->mail_account_id;
             $this->folder = $message->folder;
             $this->openId = $message->id;
-            $this->group = $message->category->value ?? 'personal';
+            $this->group = $message->mark->value ?? $message->category->value ?? 'personal';
             $message->woken_at && $message->forceFill(['woken_at' => null])->save();
         }
     }
@@ -238,7 +238,7 @@ new #[Layout('layouts.app')] class extends Component
     #[Computed]
     public function messages(): array
     {
-        $list = MailThreads::list($this->shownAccountIds(), $this->isUnified && $this->folder !== MailThreads::SNOOZED ? 'INBOX' : $this->folder, $this->search, $this->shown, $this->shownCategory());
+        $list = MailThreads::list($this->shownAccountIds(), $this->isUnified && $this->folder !== MailThreads::SNOOZED ? 'INBOX' : $this->folder, $this->search, $this->shown, $this->shownCategory(), $this->shownMark());
 
         return $list + ['previews' => MailThreads::previews(array_values($list['rows']->map(fn (array $row): int => $row['message']->id)->all()))];
     }
@@ -335,6 +335,8 @@ new #[Layout('layouts.app')] class extends Component
         $this->folder = $folder;
         $this->group = 'personal';
         $this->askAlways = null;
+        $this->markUndo = null;
+        $this->walking = false;
         $this->openId = null;
         $this->search = '';
         $this->shown = self::PAGE;
@@ -875,6 +877,7 @@ new #[Layout('layouts.app')] class extends Component
 
         $this->forgetLists();
         $this->lastMoveId = null;
+        $this->markUndo = null;
         $loaded = trans_choice(':count new mail loaded.|:count new mails loaded.', $new, ['count' => $new]);
         $this->flash = $errors === [] ? $loaded : ($new > 0 ? $loaded.' ' : '').__('Sync failed: :error', ['error' => implode('; ', $errors)]);
     }
@@ -1248,16 +1251,19 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         if ($this->onServer($message, fn (Mailbox $mailbox) => $mailbox->uidMove($message->uid, $folder))) {
+            $next = $this->nextAfter($id);
             $move = MailTidy::log($message, $folder);
             $message->delete();
+            $this->lastMoveId = $message->message_id ? $move->id : null;
+            $this->markUndo = null;
+            $this->askAlways = null;
+            $this->flash = $success;
 
             if ($this->openId === $id) {
-                $this->openId = null;
+                $this->goOn($next);
             }
 
             $this->forgetLists();
-            $this->lastMoveId = $message->message_id ? $move->id : null;
-            $this->flash = $success;
         }
     }
 
@@ -1449,7 +1455,10 @@ new #[Layout('layouts.app')] class extends Component
     </div>
 
     @if ($flash)
-        <div class="mb-4 flex items-center gap-3 rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" wire:key="flash" role="status"><span class="min-w-0 flex-1">{{ $flash }}</span>@if ($lastMoveId)<button type="button" wire:click="undoMove({{ $lastMoveId }})" wire:loading.attr="disabled" class="min-h-9 shrink-0 px-2 font-semibold underline">{{ __('Undo') }}</button>@endif</div>
+        {{-- On the phone an undo floats above the tab bar for a while, wherever the list is scrolled to --}}
+        <div @class(['mb-4 flex flex-wrap items-center gap-x-3 rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200', 'max-lg:fixed max-lg:inset-x-4 max-lg:bottom-24 max-lg:z-20 max-lg:mb-0 max-lg:shadow-lg max-lg:ring-1 max-lg:ring-emerald-200 max-lg:dark:bg-emerald-950 max-lg:dark:ring-emerald-800' => $lastMoveId || $markUndo])
+            wire:key="flash-{{ md5($flash.$lastMoveId.json_encode($markUndo)) }}" role="status" x-data="{ old: false }" x-init="setTimeout(() => old = true, 10000)" :class="{ 'max-lg:hidden': old && {{ $lastMoveId || $markUndo ? 'true' : 'false' }} }"><span class="min-w-0 flex-1">{{ $flash }}</span>@if ($lastMoveId)<button type="button" wire:click="undoMove({{ $lastMoveId }})" wire:loading.attr="disabled" class="min-h-9 shrink-0 px-2 font-semibold underline">{{ __('Undo') }}</button>@elseif ($markUndo)<button type="button" wire:click="undoMark" class="min-h-9 shrink-0 px-2 font-semibold underline">{{ __('Undo') }}</button>@endif
+            @if ($markUndo && $askAlways)<button type="button" wire:click="alwaysLikeThis" class="min-h-9 shrink-0 px-2 underline">{{ __('Always for :sender', ['sender' => \Illuminate\Support\Str::limit($askAlways['sender'], 24)]) }}</button>@endif</div>
     @endif
 
     @if ($this->accounts->isEmpty())
@@ -1513,6 +1522,7 @@ new #[Layout('layouts.app')] class extends Component
                 @php($msgAccount = $this->accounts->firstWhere('id', $msg->mail_account_id))
                 <div class="rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-900 lg:order-2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
                     <button type="button" wire:click="close" class="mb-3 text-sm text-indigo-600 dark:text-indigo-300 lg:hidden">← {{ __('Back to list') }}</button>
+                    @include('mail.partials.marks')
                     <div class="flex items-start gap-3">
                         <span class="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 text-sm font-semibold text-white">{{ $msg->senderInitials() }}</span>
                         <div class="min-w-0 flex-1">
@@ -1743,7 +1753,7 @@ new #[Layout('layouts.app')] class extends Component
                 @endif
 
                 {{-- Tailwind safelist for the dynamic swipe-action backgrounds --}}
-                <span class="hidden bg-teal-600 bg-amber-500 bg-red-600 bg-indigo-500 bg-yellow-500 bg-gray-400"></span>
+                <span class="hidden bg-emerald-600 bg-sky-600 bg-gray-500 bg-teal-600 bg-amber-500 bg-red-600 bg-indigo-500 bg-yellow-500 bg-gray-400"></span>
 
                 {{-- Swipe settings: pick the action for a right and a left swipe (Spark-style) --}}
                 <div class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400" x-data="{ open: false }">
@@ -1772,12 +1782,13 @@ new #[Layout('layouts.app')] class extends Component
                 @else
                     @php($sr = $this->swipe['right'])
                     @php($sl = $this->swipe['left'])
-                    <div class="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
+                    <div class="divide-y divide-gray-100 overflow-clip rounded-xl border border-gray-200 dark:divide-gray-800 dark:border-gray-700">
                         @foreach ($this->messages['rows'] as $row)
                             @php($message = $row['message'])
                             @php($box = $this->isUnified ? $this->accounts->firstWhere('id', $message->mail_account_id) : null)
                             @php($preview = $this->messages['previews'][$message->id] ?? '')
-                            <div wire:key="m{{ $message->id }}"
+                            <div wire:key="m{{ $message->id }}" class="group/row relative" x-data="{ quick: false }">
+                            <div
                                 x-data="e11Swipe({
                                     onRight: {{ $sr['method'] ? '() => $wire.'.$sr['method'].'('.$message->id.')' : 'null' }},
                                     leaveOnRight: {{ $sr['leave'] ? 'true' : 'false' }},
@@ -1801,13 +1812,14 @@ new #[Layout('layouts.app')] class extends Component
                                         @unless ($message->is_read)<span class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-indigo-500 dark:border-gray-900"></span>@endunless
                                     </span>
                                     <span class="min-w-0 flex-1">
-                                        <span class="flex items-center gap-2">
+                                        <span @class(['flex items-center gap-2', 'pe-9' => $message->folder === 'INBOX'])>
                                             <span class="min-w-0 flex-1 truncate text-sm {{ $message->is_read ? 'text-gray-700 dark:text-gray-300' : 'font-semibold text-gray-900 dark:text-gray-100' }}">{{ $message->fromLabel() }}</span>
                                             @if ($message->woken_at)<span class="shrink-0 rounded-full bg-teal-100 px-1.5 text-[11px] text-teal-800 dark:bg-teal-900/50 dark:text-teal-200">⏰ {{ __('Back again') }}</span>@endif
                                             @if ($message->snoozed_until?->isFuture())<span class="shrink-0 rounded-full bg-teal-100 px-1.5 text-[11px] text-teal-800 dark:bg-teal-900/50 dark:text-teal-200">⏰ {{ $message->snoozed_until->isoFormat('dd D.M. LT') }}</span>@endif
+                                            @if ($message->mark === \App\Enums\MailMark::Todo && $message->task?->done)<span class="shrink-0 rounded-full bg-emerald-100 px-1.5 text-[11px] text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">✓ {{ __('Task done') }}</span>@endif
                                             @if ($message->is_flagged)<span class="shrink-0 text-xs">⭐</span>@endif
                                             @if ($message->has_attachments)<span class="shrink-0 text-xs text-gray-400">📎</span>@endif
-                                            @if ($message->processed_as)<span class="shrink-0 text-xs text-emerald-500" title="{{ __('Already taken over') }}">✓</span>@endif
+                                            @if ($message->processed_as && $message->mark !== \App\Enums\MailMark::Todo)<span class="shrink-0 text-xs text-emerald-500" title="{{ __('Already taken over') }}">✓</span>@endif
                                             @if ($row['count'] > 1)<span class="shrink-0 rounded-full bg-gray-200 px-1.5 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ $row['count'] }}</span>@endif
                                             <span class="shrink-0 text-xs text-gray-400">{{ $message->date?->isoFormat('DD.MM.') }}</span>
                                         </span>
@@ -1819,6 +1831,8 @@ new #[Layout('layouts.app')] class extends Component
                                         @if ($box)<span class="mt-1 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400"><span class="h-2 w-2 shrink-0 rounded-full" style="background-color: {{ $box->displayColor() }}" aria-hidden="true"></span><span class="truncate">{{ $box->label }}</span></span>@endif
                                     </span>
                                 </button>
+                            </div>
+                            @if ($message->folder === 'INBOX')@include('mail.partials.quick-marks')@endif
                             </div>
                         @endforeach
                     </div>

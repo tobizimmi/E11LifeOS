@@ -3,6 +3,7 @@
 namespace App\Support\Mail;
 
 use App\Enums\MailCategory;
+use App\Enums\MailMark;
 use App\Models\Contact;
 use App\Models\MailAccount;
 use App\Models\MailMessage;
@@ -57,7 +58,13 @@ class MailSorter
         $rule = $this->ruleFor($message, $account);
         [$category, $reason] = $rule?->category !== null ? [$rule->category, 'rule'] : $this->detect($message, $account);
 
-        $message->forceFill(['category' => $category, 'category_reason' => $reason, 'sender_hash' => self::senderHash($message->from_address)])->saveQuietly();
+        $message->forceFill(['category' => $category, 'category_reason' => $reason, 'sender_hash' => self::senderHash($message->from_address)]);
+
+        if ($message->mark === null && $message->folder === 'INBOX' && in_array(MailMark::Unimportant->value, $rule->actions ?? [], true)) {
+            $message->forceFill(['mark' => MailMark::Unimportant, 'marked_at' => now()]);
+        }
+
+        $message->saveQuietly();
 
         return $rule;
     }
@@ -86,19 +93,20 @@ class MailSorter
     }
 
     /**
-     * From now on all mails of this sender belong to the group: a rule for new ones, applied to those
+     * From now on all mails of this sender belong to the group (or count as unimportant): a rule for new ones, applied to those
      * already in the member's inboxes. An earlier rule for the same sender is replaced.
      */
-    public static function always(User $user, MailMessage $message, MailCategory $category): MailRule
+    public static function always(User $user, MailMessage $message, MailCategory|MailMark $target): MailRule
     {
         $address = mb_strtolower(trim((string) $message->from_address));
         MailRule::query()->where('user_id', $user->id)->where('field', 'sender')->get()
             ->filter(fn (MailRule $rule): bool => mb_strtolower(trim($rule->value)) === $address)->each(fn (MailRule $rule) => $rule->delete());
 
         MailMessage::query()->whereIn('mail_account_id', MailAccount::query()->where('user_id', $user->id)->select('id'))->where('folder', 'INBOX')
-            ->where('sender_hash', self::senderHash($address))->update(['category' => $category->value, 'category_reason' => 'rule']);
+            ->where('sender_hash', self::senderHash($address))->when($target instanceof MailMark, fn ($query) => $query->whereNull('mark'))
+            ->update($target instanceof MailMark ? ['mark' => $target->value, 'marked_at' => now()] : ['category' => $target->value, 'category_reason' => 'rule']);
 
-        return MailRule::create(['user_id' => $user->id, 'field' => 'sender', 'value' => $address, 'category' => $category, 'actions' => []]);
+        return MailRule::create(['user_id' => $user->id, 'field' => 'sender', 'value' => $address] + ($target instanceof MailMark ? ['actions' => [$target->value]] : ['category' => $target, 'actions' => []]));
     }
 
     /**

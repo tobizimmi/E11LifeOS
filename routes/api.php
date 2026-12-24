@@ -204,6 +204,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('mail/accounts/{account}/drafts', [MailController::class, 'saveDraft'])->whereNumber('account')->name('mail.drafts.store');
         Route::delete('mail/drafts/{draft}', [MailController::class, 'destroyDraft'])->whereNumber('draft')->name('mail.drafts.destroy');
         Route::post('mail/messages/{message}/group', [MailSortingController::class, 'group'])->whereNumber('message')->name('mail.messages.group');
+        Route::post('mail/messages/{message}/mark', [MailSortingController::class, 'mark'])->whereNumber('message')->name('mail.messages.mark');
         Route::post('mail/messages/{message}/snooze', [MailSortingController::class, 'snooze'])->whereNumber('message')->name('mail.messages.snooze');
         Route::get('mail/sorting', [MailSortingController::class, 'index'])->name('mail.sorting.index');
         Route::put('mail/sorting/accounts/{account}', [MailSortingController::class, 'update'])->whereNumber('account')->name('mail.sorting.update');

@@ -1,5 +1,6 @@
 {{-- Sheet: archive periods, own rules, newsletters and what was moved. Rendered inside the mail component ($this). --}}
 @use('App\Enums\MailCategory')
+@use('App\Enums\MailMark')
 @use('App\Models\MailRule')
 @use('App\Support\Mail\MailTidy')
 @php
@@ -39,6 +40,13 @@
                                 <label class="flex min-h-9 items-center gap-1.5 {{ $quiet }}"><input type="checkbox" wire:click="toggleNotifyGroup({{ $account->id }}, '{{ $category->value }}')" @checked(in_array($category->value, $account->notifyGroups(), true)) @disabled(! $account->notify_new_mail) class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900"> {{ __('Notify') }}</label>
                             </li>
                         @endforeach
+                        <li class="flex flex-wrap items-center gap-x-3 gap-y-1" wire:key="tidy-{{ $account->id }}-unimportant">
+                            <span class="min-w-0 flex-1 basis-32">{{ MailMark::Unimportant->label() }}</span>
+                            <select wire:change="setTidyDays({{ $account->id }}, 'unimportant', $event.target.value)" aria-label="{{ __('Archive after, :group', ['group' => MailMark::Unimportant->label()]) }}" class="{{ $select }}" @disabled($account->tidy_mode === MailTidy::OFF)>
+                                @foreach (collect([1, 3, 7, 14, 30])->push($account->unimportantDays())->filter()->unique()->sort() as $option)<option value="{{ $option }}" @selected($account->unimportantDays() === $option)>{{ trans_choice('after :count day|after :count days', $option) }}</option>@endforeach
+                                <option value="" @selected($account->unimportantDays() === null)>{{ __('stays') }}</option>
+                            </select>
+                        </li>
                     </ul>
                     @if (($this->dueCounts[$account->id] ?? 0) > 0)
                         <details class="rounded-lg bg-white p-3 dark:bg-gray-800">

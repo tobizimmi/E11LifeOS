@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.226.0] – 2026-12-24
+
+### Neu (Mails mit einem Tipp einordnen)
+- **Unwichtig, To-do, Für später**: Drei große Knöpfe in jeder geöffneten Mail. In der Liste geht es über den Pfeil an der Mail, mit der Maus direkt beim Darüberfahren. Jede Auswahl hat ihre eigene Liste über dem Posteingang.
+- **To-do** legt zugleich eine private Aufgabe mit Link zur Mail an. „Erledigt, Mail archivieren“ hakt sie ab und räumt die Mail weg.
+- **Unwichtig** wandert nach 3 Tagen ins Archiv (einstellbar) oder sofort mit „Alle archivieren“. Mit „Immer bei …“ merkt sich die App den Absender.
+- **Alle durchgehen**: Nach jeder Entscheidung öffnet sich von selbst die nächste Mail.
+- Alle drei lassen sich auch als Wischgeste belegen und mit einem Tipp rückgängig machen.
+
 ## [1.225.0] – 2026-12-24
 
 ### Neu (Mail sortiert sich selbst)

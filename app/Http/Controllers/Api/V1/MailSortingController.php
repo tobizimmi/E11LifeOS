@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\MailCategory;
+use App\Enums\MailMark;
 use App\Models\MailAccount;
 use App\Models\MailMessage;
 use App\Models\MailMove;
 use App\Models\MailRule;
+use App\Support\Mail\MailMarks;
 use App\Support\Mail\MailSnooze;
 use App\Support\Mail\MailSorter;
 use App\Support\Mail\MailTidy;
@@ -26,6 +28,7 @@ class MailSortingController extends ApiController
     {
         return $this->ok([
             'groups' => array_map(fn (MailCategory $category): array => ['key' => $category->value, 'label' => $category->label(), 'default_days' => $category->defaultDays()], MailCategory::cases()),
+            'marks' => array_map(fn (MailMark $mark): array => ['key' => $mark->value, 'label' => $mark->label(), 'icon' => $mark->icon()], MailMark::cases()),
             'modes' => MailTidy::MODES,
             'snooze' => collect(MailSnooze::options())->map(fn (array $option, string $key): array => ['key' => $key, 'label' => $option['label'], 'at' => $option['at']->toIso8601String()])->values()->all(),
             'accounts' => $this->accounts()->orderBy('label')->get()->map(fn (MailAccount $account): array => $this->accountData($account))->all(),
@@ -48,6 +51,23 @@ class MailSortingController extends ApiController
     }
 
     /**
+     * To do, for later or unimportant; empty removes the mark. `always` remembers "unimportant" for the sender.
+     */
+    public function mark(Request $request, int $message): JsonResponse
+    {
+        $data = $request->validate(['mark' => ['nullable', Rule::enum(MailMark::class)], 'always' => ['sometimes', 'boolean']]);
+        $model = $this->message($message);
+        $mark = MailMark::tryFrom((string) ($data['mark'] ?? ''));
+        MailMarks::set($model, $mark, $this->user(), $this->householdId());
+
+        if (($data['always'] ?? false) && $mark === MailMark::Unimportant && filled($model->from_address)) {
+            MailSorter::always($this->user(), $model, $mark);
+        }
+
+        return $this->ok(['mark' => $mark?->value, 'task_id' => $model->task_id]);
+    }
+
+    /**
      * `until` is one of the offered keys or a date; empty shows the mail in the inbox again.
      */
     public function snooze(Request $request, int $message): JsonResponse
@@ -63,6 +83,7 @@ class MailSortingController extends ApiController
     public function update(Request $request, int $account): JsonResponse
     {
         $tidied = array_map(fn (MailCategory $category): string => $category->value, MailCategory::tidied());
+        $tidied[] = MailMark::Unimportant->value;
         $data = $request->validate([
             'mode' => ['sometimes', Rule::in(MailTidy::MODES)],
             'days' => ['sometimes', 'array:'.implode(',', $tidied)],
@@ -171,7 +192,7 @@ class MailSortingController extends ApiController
     {
         return [
             'id' => $account->id, 'label' => $account->label, 'mode' => $account->tidy_mode, 'notify' => $account->notifyGroups(), 'due' => $account->tidy_mode === MailTidy::OFF ? 0 : MailTidy::due($account)->count(),
-            'days' => collect(MailCategory::tidied())->mapWithKeys(fn (MailCategory $category): array => [$category->value => $account->tidyDays($category)])->all(),
+            'days' => collect(MailCategory::tidied())->mapWithKeys(fn (MailCategory $category): array => [$category->value => $account->tidyDays($category)])->all() + [MailMark::Unimportant->value => $account->unimportantDays()],
         ];
     }
 

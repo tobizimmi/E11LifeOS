@@ -31,12 +31,17 @@
         @elseif ($this->snoozedCount > 0)
             <button type="button" wire:click="showSnoozed" class="min-h-9 text-gray-600 underline-offset-2 hover:underline dark:text-gray-300">⏰ {{ trans_choice(':count mail put aside|:count mails put aside', $this->snoozedCount) }}</button>
         @endif
+        @if ($this->waits->isNotEmpty())
+            @php($overdue = $this->waits->filter->isOverdue()->count())
+            <button type="button" wire:click="openWaits" @class(['min-h-9 text-start underline-offset-2 hover:underline max-sm:order-last max-sm:basis-full', 'font-medium text-amber-700 dark:text-amber-300' => $overdue > 0, 'text-gray-600 dark:text-gray-300' => $overdue === 0])>⏳ {{ $overdue > 0 ? trans_choice(':count mail without an answer|:count mails without an answer', $overdue) : trans_choice('Waiting for :count answer|Waiting for :count answers', $this->waits->count()) }}</button>
+        @endif
         @if ($group === 'unimportant' && $this->marks['unimportant'] > 0)
             <button type="button" wire:click="archiveUnimportant" wire:loading.attr="disabled" class="min-h-9 font-medium text-indigo-600 disabled:opacity-50 dark:text-indigo-300">🗄 {{ __('Archive all') }}</button>
         @elseif ($folder === 'INBOX' && ! $this->messages['rows']->isEmpty() && trim($search) === '')
             <button type="button" wire:click="startWalking" class="min-h-9 font-medium text-indigo-600 dark:text-indigo-300">▶ {{ __('Go through one by one') }}</button>
         @endif
-        <button type="button" wire:click="openSorting" class="ms-auto inline-flex min-h-9 items-center gap-1.5 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100"><x-icon name="adjustments-horizontal" class="h-4 w-4" /> {{ __('Sorting & archive') }}</button>
+        @if (! $this->messages['rows']->isEmpty())<button type="button" x-on:click="picking ? pickStop() : picking = true" :aria-pressed="picking" class="min-h-9 font-medium text-indigo-600 dark:text-indigo-300">{{ __('Select mails') }}</button>@endif
+        <button type="button" wire:click="openSorting" class="ms-auto inline-flex min-h-9 items-center gap-1.5 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100"><x-icon name="adjustments-horizontal" class="h-4 w-4" /> <span class="max-sm:sr-only">{{ __('Sorting & archive') }}</span></button>
     </div>
 
     @if ($due > 0 && $suggesting && $this->isGrouped && ! MailMark::tryFrom($group))

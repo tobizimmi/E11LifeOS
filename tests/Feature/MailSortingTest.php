@@ -515,4 +515,50 @@ class MailSortingTest extends TestCase
         Volt::test('mail.index')->call('startWalking')->assertSee('1 von 2')->call('archive', $first->id)->assertSet('openId', $second->id)->assertSee('2 von 2')
             ->call('mark', $second->id, 'later')->assertSet('walking', false);
     }
+
+    public function test_several_mails_are_marked_at_once_and_taken_back(): void
+    {
+        $first = $this->mail('Eins', ['thread_key' => 'a']);
+        $older = $this->mail('Eins, früher', ['thread_key' => 'a', 'date' => now()->subDays(2)]);
+        $second = $this->mail('Zwei', ['mark' => 'later']);
+        $foreign = MailMessage::factory()->create();
+        $this->actingAs($this->user);
+
+        $page = Volt::test('mail.index')->call('markMany', [$first->id, $second->id, $foreign->id, 'x'], 'unimportant')->assertSee('2 Mails unter „Unwichtig“ einsortiert.');
+        $this->assertSame(['unimportant', 'unimportant', 'unimportant'], [$first->refresh()->mark->value, $older->refresh()->mark->value, $second->refresh()->mark->value]);
+        $this->assertNull($foreign->refresh()->mark);
+
+        $page->call('undoMark');
+        $this->assertNull($first->refresh()->mark);
+        $this->assertNull($older->refresh()->mark);
+        $this->assertSame('later', $second->refresh()->mark->value);
+
+        // One task per conversation; taking it back removes the tasks.
+        $page->call('markMany', [$first->id, $second->id], 'todo');
+        $this->assertSame(2, Item::query()->where('type', Item::TYPE_TODO)->count());
+        $page->call('undoMark');
+        $this->assertSame(0, Item::query()->where('type', Item::TYPE_TODO)->count());
+    }
+
+    public function test_several_mails_are_archived_with_their_conversation_and_brought_back(): void
+    {
+        $first = $this->mail('Eins', ['thread_key' => 'a', 'uid' => 1, 'message_id' => 'eins@x.example']);
+        $older = $this->mail('Eins, früher', ['thread_key' => 'a', 'uid' => 2, 'message_id' => 'frueher@x.example']);
+        $stays = $this->mail('Bleibt', ['uid' => 3]);
+        $this->actingAs($this->user);
+        $this->mock(Mailbox::class, function (MockInterface $mailbox) {
+            $mailbox->shouldReceive('open', 'selectFolder', 'logout');
+            $mailbox->shouldReceive('uidFlags')->twice()->andReturn([]);
+            $mailbox->shouldReceive('uidMove')->once()->with(1, 'Trash');
+            $mailbox->shouldReceive('uidMove')->once()->with(2, 'Trash');
+            $mailbox->shouldReceive('uidSearchMessageId')->twice()->andReturn([8]);
+            $mailbox->shouldReceive('uidMove')->twice()->with(8, 'INBOX');
+        });
+
+        $page = Volt::test('mail.index')->call('trashMany', [$first->id])->assertSee('2 Mails in den Papierkorb verschoben.')->assertSee('Rückgängig');
+        $this->assertModelMissing($older);
+        $this->assertModelExists($stays);
+        $page->call('undoMany')->assertSet('lastMoves', null);
+        $this->assertSame(2, MailMove::whereNotNull('undone_at')->count());
+    }
 }

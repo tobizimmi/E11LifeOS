@@ -27,6 +27,10 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
   `MailMarks::set()` (To-do legt eine **private** Aufgabe an, `task_id`). Archiviert wird automatisch nur „Unwichtig“ (ab `marked_at`).
   Regeln können Markierungen setzen (`todo` erst nach dem Abgleich in `MailRuleActions`, sonst in `MailSorter::sort()`, nur bei neuen Mails). `MailHabits` zählt gleiche
   Entscheidungen pro Absender (`mail_habits`) und bietet beim 3. Mal eine Regel an.
+- Mehrere Mails auf einmal: Auswahl nur im Browser (Alpine `picked`), Trait `PicksMails` (`markMany`, `archiveMany`, `trashMany`, `readMany`); `MailThreads::conversations()`
+  nimmt die ganze Unterhaltung mit. „Rückgängig“: `markUndo['items']` bzw. `lastMoves`.
+- „Warte auf Antwort“: `mail_waits`, `MailWaits` (`expect()`, `check()` in `mail:sort`), Trait `WaitsForAnswers`. Antwort = `In-Reply-To`/`References` oder gleicher Betreff
+  vom Empfänger; Abwesenheitsnotizen zählen nicht. `MailSender::send()` gibt dafür die Message-ID zurück.
 - `MailSnooze`: `snoozed_until` blendet nur in der App aus; `mail:sort` (alle 5 min) weckt → `woken_at` (oben in der Liste, bis geöffnet).
 - `MailSync::followOtherDevices()` entfernt nur, wenn der Server genau so viele UIDs nennt wie `EXISTS`.
 - Weitere Aktionen von Regeln (`MailRuleActions`) laufen erst **nach** dem Abgleich, da sie das Postfach selbst öffnen. UI: Trait `SortsMail` + `resources/views/mail/partials/*`. API: `MailSortingController`.

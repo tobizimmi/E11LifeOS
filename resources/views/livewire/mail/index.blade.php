@@ -1,7 +1,9 @@
 <?php
 
 use App\Livewire\Concerns\InteractsWithHousehold;
+use App\Livewire\Concerns\PicksMails;
 use App\Livewire\Concerns\SortsMail;
+use App\Livewire\Concerns\WaitsForAnswers;
 use App\Models\Attachment;
 use App\Models\Item;
 use App\Models\MailAccount;
@@ -32,7 +34,7 @@ use Livewire\WithFileUploads;
 
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold, SortsMail, WithFileUploads;
+    use InteractsWithHousehold, PicksMails, SortsMail, WaitsForAnswers, WithFileUploads;
 
     /** Attachment types that can be archived to Paperless (documents and photos). */
     public const PAPERLESS_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'];
@@ -153,6 +155,8 @@ new #[Layout('layouts.app')] class extends Component
         if ($ref !== '') {
             $this->openByRef($ref);
         }
+
+        $this->showWaits = request()->boolean('waits');
 
         if (is_string($tab = request()->query('tidy'))) {
             $this->openSorting($tab);
@@ -418,7 +422,7 @@ new #[Layout('layouts.app')] class extends Component
 
     private function resetCompose(): void
     {
-        $this->reset(['composeAccountId', 'composeTo', 'composeCc', 'composeBcc', 'composeSubject', 'composeBody', 'composeReplyToId', 'composeDraftId', 'composeAttachments']);
+        $this->reset(['composeAccountId', 'composeTo', 'composeCc', 'composeBcc', 'composeSubject', 'composeBody', 'composeReplyToId', 'composeDraftId', 'composeAttachments', 'composeWait', 'composeWaitId']);
     }
 
     /**
@@ -513,7 +517,7 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         try {
-            $sender->send($account, $this->composeTo, $this->composeSubject, $this->composeBody, $options);
+            $messageId = $sender->send($account, $this->composeTo, $this->composeSubject, $this->composeBody, $options);
         } catch (\Throwable $exception) {
             $this->flash = __('Sending failed: :error', ['error' => $exception->getMessage()]);
 
@@ -525,9 +529,10 @@ new #[Layout('layouts.app')] class extends Component
             unset($this->drafts);
         }
 
+        $waiting = $this->waitForSent($messageId);
         $this->showCompose = false;
         $this->resetCompose();
-        $this->flash = __('Mail sent.');
+        $this->flash = $waiting ? __('Mail sent. You will be reminded if nobody answers.') : __('Mail sent.');
     }
 
     /**
@@ -1464,7 +1469,13 @@ new #[Layout('layouts.app')] class extends Component
         </div>
     @else
         <div class="lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:items-start lg:gap-5"
-            x-data="{ boxes: false, find: false, expanded: @js($this->selectedAccount?->id) }" x-on:keydown.escape.window="boxes = false">
+            x-data="{ boxes: false, find: false, expanded: @js($this->selectedAccount?->id),
+                picking: false, picked: [],
+                pick(id) { this.picking = true; this.picked = this.picked.includes(id) ? this.picked.filter((other) => other !== id) : [...this.picked, id]; if (! this.picked.length) this.picking = false },
+                pickAll() { this.picked = [...document.querySelectorAll('[data-mail]')].map((row) => Number(row.dataset.mail)).slice(0, {{ $this::PICK_LIMIT }}) },
+                pickStop() { this.picking = false; this.picked = [] },
+                pickDone(method, ...args) { const ids = this.picked; this.pickStop(); $wire[method](ids, ...args) },
+            }" x-init="['group', 'folder', 'selectedAccountId', 'search'].forEach((name) => $wire.$watch(name, () => pickStop()))" x-on:keydown.escape.window="boxes = false">
             {{-- Mailboxes and folders: a rail at the side on large screens, a popup on phones --}}
             <div class="fixed inset-0 z-30 bg-gray-900/40 lg:hidden" x-show="boxes" x-cloak x-transition.opacity x-on:click="boxes = false" aria-hidden="true"></div>
             <nav aria-label="{{ __('Mailboxes') }}" :class="{ 'max-lg:hidden': ! boxes }"
@@ -1564,6 +1575,18 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
 
                     @include('mail.partials.message-group')
+                    @if ($msg->folder === 'Sent' && $msg->message_id)
+                        @php($wait = $this->waits->first(fn ($wait) => $wait->mail_account_id === $msg->mail_account_id && $wait->message_id === trim((string) $msg->message_id, '<> ')))
+                        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-gray-50 px-4 py-2 text-sm dark:bg-gray-800/60">
+                            @if ($wait)
+                                <span class="min-w-0 flex-1 basis-40">⏳ {{ __('Waiting for an answer') }} · {{ __('Reminder on :date', ['date' => $wait->remind_at->isoFormat('dd, D. MMM')]) }}</span>
+                                <button type="button" wire:click="endWait({{ $wait->id }})" class="min-h-9 underline">{{ __('Stop') }}</button>
+                            @else
+                                <span class="min-w-0 basis-full sm:basis-auto">⏳ {{ __('Remind me if nobody answers') }}</span>
+                                @foreach (\App\Support\Mail\MailWaits::DAYS as $days)<button type="button" wire:click="waitFor({{ $msg->id }}, {{ $days }})" class="min-h-9 text-indigo-600 underline dark:text-indigo-300">{{ trans_choice('after :count day|after :count days', $days) }}</button>@endforeach
+                            @endif
+                        </div>
+                    @endif
 
                     @php($unsubscribeUrl = $msg->unsubscribeUrl())
                     @if ($unsubscribeUrl)
@@ -1760,6 +1783,8 @@ new #[Layout('layouts.app')] class extends Component
                 {{-- Tailwind safelist for the dynamic swipe-action backgrounds --}}
                 <span class="hidden bg-emerald-600 bg-sky-600 bg-gray-500 bg-teal-600 bg-amber-500 bg-red-600 bg-indigo-500 bg-yellow-500 bg-gray-400"></span>
 
+                @include('mail.partials.pick-bar')
+
                 {{-- List --}}
                 @if ($this->messages['rows']->isEmpty())
                     <div class="rounded-xl border border-dashed border-gray-300 p-8 text-center text-gray-500 dark:border-gray-700">{{ $this->isGrouped && array_sum(array_column($this->groups, 'total')) > 0 ? __('Nothing here – all done.') : ($folder === \App\Support\Mail\MailThreads::SNOOZED ? __('No mail is put aside.') : __('No mails yet – use “Sync now”.')) }}</div>
@@ -1771,7 +1796,7 @@ new #[Layout('layouts.app')] class extends Component
                             @php($message = $row['message'])
                             @php($box = $this->isUnified ? $this->accounts->firstWhere('id', $message->mail_account_id) : null)
                             @php($preview = $this->messages['previews'][$message->id] ?? '')
-                            <div wire:key="m{{ $message->id }}" class="group/row relative" x-data="{ quick: false }">
+                            <div wire:key="m{{ $message->id }}" data-mail="{{ $message->id }}" class="group/row relative" x-data="{ quick: false }">
                             <div
                                 x-data="e11Swipe({
                                     onRight: {{ $sr['method'] ? '() => $wire.'.$sr['method'].'('.$message->id.')' : 'null' }},
@@ -1784,15 +1809,17 @@ new #[Layout('layouts.app')] class extends Component
                                     <span x-show="dx > 0">{{ trim($sr['icon'].' '.$sr['label']) }}</span>
                                     <span x-show="dx < 0" class="ml-auto">{{ trim($sl['label'].' '.$sl['icon']) }}</span>
                                 </div>
-                                <button type="button" wire:click="open({{ $message->id }})"
+                                <button type="button" x-on:click="picking ? pick({{ $message->id }}) : $wire.open({{ $message->id }})" :aria-pressed="picking ? picked.includes({{ $message->id }}) : null"
                                     x-ref="content" style="touch-action: pan-y"
                                     x-on:pointerdown="start($event)" x-on:pointermove="move($event)" x-on:pointerup="end()" x-on:pointercancel="end()"
                                     :class="{ 'opacity-40': leaving }"
                                     class="relative flex w-full items-start gap-3 px-3 py-3 text-left transition-opacity duration-300 hover:bg-gray-50 dark:hover:bg-gray-800 {{ $message->is_read ? 'bg-white dark:bg-gray-900' : 'bg-indigo-50/40 dark:bg-indigo-900/10' }}">
                                     {{-- Shared inbox: a strip in the account's colour, its name below --}}
                                     @if ($box)<span class="absolute inset-y-0 start-0 w-1" style="background-color: {{ $box->displayColor() }}" aria-hidden="true"></span>@endif
-                                    <span class="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 text-xs font-semibold text-white">
-                                        {{ $message->senderInitials() }}
+                                    {{-- A tap on the picture picks the mail, like in other mail apps --}}
+                                    <span x-on:click.stop="pick({{ $message->id }})" title="{{ __('Select mails') }}" class="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-indigo-600 text-xs font-semibold text-white after:absolute after:-inset-2">
+                                        <span x-show="! picking">{{ $message->senderInitials() }}</span>
+                                        <span x-show="picking" x-cloak class="absolute inset-0 flex items-center justify-center rounded-full border-2 border-indigo-600" :class="picked.includes({{ $message->id }}) ? 'bg-indigo-600' : 'bg-white dark:bg-gray-900'"><span x-show="picked.includes({{ $message->id }})"><x-icon name="check" class="h-5 w-5" /></span></span>
                                         @unless ($message->is_read)<span class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-indigo-500 dark:border-gray-900"></span>@endunless
                                     </span>
                                     <span class="min-w-0 flex-1">
@@ -1816,7 +1843,7 @@ new #[Layout('layouts.app')] class extends Component
                                     </span>
                                 </button>
                             </div>
-                            @if ($message->folder === 'INBOX')@include('mail.partials.quick-marks')@endif
+                            @if ($message->folder === 'INBOX')<div x-show="! picking">@include('mail.partials.quick-marks')</div>@endif
                             </div>
                         @endforeach
                     </div>
@@ -1835,6 +1862,10 @@ new #[Layout('layouts.app')] class extends Component
     @endif
 
     {{-- Compose dialog --}}
+    @if ($showWaits)
+        @include('mail.partials.waits')
+    @endif
+
     @if ($showCompose)
         <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4" wire:key="compose">
             <div class="mt-8 w-full max-w-xl rounded-xl bg-white p-5 shadow-xl dark:bg-gray-900">
@@ -1894,6 +1925,10 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
                     </div>
                 </div>
+
+                <label class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-gray-700 dark:text-gray-200">⏳ {{ __('Remind me if nobody answers') }}
+                    <select wire:model="composeWait" class="rounded-lg border-gray-300 text-sm font-normal dark:border-gray-700 dark:bg-gray-800"><option value="">{{ __('No') }}</option>@foreach (\App\Support\Mail\MailWaits::DAYS as $days)<option value="{{ $days }}">{{ trans_choice('after :count day|after :count days', $days) }}</option>@endforeach</select>
+                </label>
 
                 <div class="mt-5 flex items-center justify-between gap-2">
                     <button type="button" wire:click="saveDraft" wire:loading.attr="disabled" wire:target="saveDraft" class="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800">

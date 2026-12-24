@@ -8,11 +8,13 @@ use App\Models\MailAccount;
 use App\Models\MailMessage;
 use App\Models\MailMove;
 use App\Models\MailRule;
+use App\Models\MailWait;
 use App\Support\Mail\MailHabits;
 use App\Support\Mail\MailMarks;
 use App\Support\Mail\MailSnooze;
 use App\Support\Mail\MailSorter;
 use App\Support\Mail\MailTidy;
+use App\Support\Mail\MailWaits;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -154,6 +156,41 @@ class MailSortingController extends ApiController
         $model = MailMove::query()->forUser($this->user(), $this->householdId())->with('account')->findOrFail($move);
 
         return $this->onServer(fn (): array => ['restored' => app(MailTidy::class)->undo($model->account, collect([$model]))]);
+    }
+
+    /**
+     * Sent mails that still need an answer.
+     */
+    public function waits(): JsonResponse
+    {
+        return $this->ok(MailWait::query()->forUser($this->user(), $this->householdId())->orderBy('remind_at')->limit(200)->get()->map($this->waitData(...))->all());
+    }
+
+    /**
+     * Waits for the answer to a sent mail; `days` is 3, 7 or 14.
+     */
+    public function storeWait(Request $request, int $message): JsonResponse
+    {
+        $days = (int) $request->validate(['days' => ['required', Rule::in(MailWaits::DAYS)]])['days'];
+        $model = $this->message($message);
+        $wait = $model->folder === 'Sent' ? MailWaits::expect($model->account, (string) $model->message_id, (string) $model->to_addresses, $model->subject, $days, $model->date) : null;
+
+        return $this->ok($this->waitData($wait ?? throw ValidationException::withMessages(['message' => __('This only works for sent mails.')])), 201);
+    }
+
+    public function destroyWait(int $wait): JsonResponse
+    {
+        MailWait::query()->forUser($this->user(), $this->householdId())->findOrFail($wait)->delete();
+
+        return $this->ok();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function waitData(MailWait $wait): array
+    {
+        return ['id' => $wait->id, 'account_id' => $wait->mail_account_id, 'to' => $wait->recipients, 'subject' => $wait->subject, 'sent_at' => $wait->sent_at->toIso8601String(), 'remind_at' => $wait->remind_at->toIso8601String(), 'overdue' => $wait->isOverdue()];
     }
 
     /**

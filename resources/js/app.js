@@ -1359,6 +1359,96 @@ document.addEventListener('alpine:init', () => {
             }
         },
     }));
+
+    /**
+     * Mobile sidebar: follows the finger when swiped to the left and decides by projected
+     * momentum whether to close or to spring back.
+     */
+    window.Alpine.data('e11Drawer', () => ({
+        drawerDrag: null,
+
+        backdrop() {
+            return document.getElementById('e11-drawer-backdrop') ?? document.createElement('div');
+        },
+
+        drawerStart(event) {
+            if (window.matchMedia('(min-width: 1024px)').matches || !this.sidebarOpen || event.button > 0) {
+                return;
+            }
+
+            this.drawerDrag = { x: event.clientX, y: event.clientY, active: false, samples: [], width: this.$el.offsetWidth };
+        },
+
+        drawerMove(event) {
+            const drag = this.drawerDrag;
+
+            if (!drag) {
+                return;
+            }
+
+            const dx = event.clientX - drag.x;
+            const dy = event.clientY - drag.y;
+
+            if (!drag.active) {
+                // Commit to a horizontal swipe only after ~10px, so scrolling and taps still work.
+                if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) {
+                    if (Math.abs(dy) > 10) {
+                        this.drawerDrag = null;
+                    }
+
+                    return;
+                }
+
+                drag.active = true;
+                this.$el.setPointerCapture(event.pointerId);
+                this.$el.style.transition = 'none';
+            }
+
+            const offset = dx > 0 ? Motion.rubberband(dx, drag.width) : dx;
+            drag.offset = offset;
+            drag.samples.push({ t: performance.now(), v: dx });
+            drag.samples = drag.samples.slice(-8);
+            this.$el.style.transform = `translate3d(${offset}px, 0, 0)`;
+            this.backdrop().style.opacity = String(Math.max(0, 1 + Math.min(0, offset) / drag.width));
+        },
+
+        drawerEnd() {
+            const drag = this.drawerDrag;
+            this.drawerDrag = null;
+
+            if (!drag?.active) {
+                return;
+            }
+
+            const velocity = Motion.velocity(drag.samples);
+            const shouldClose = (drag.offset ?? 0) + Motion.project(velocity) < -drag.width / 2;
+            const drawer = this.$el;
+            const backdrop = this.backdrop();
+
+            Motion.spring({
+                from: drag.offset ?? 0,
+                to: shouldClose ? -drag.width : 0,
+                velocity,
+                damping: 1,
+                response: 0.3,
+                onUpdate: (value) => {
+                    drawer.style.transform = `translate3d(${value}px, 0, 0)`;
+                    backdrop.style.opacity = String(Math.max(0, 1 + Math.min(0, value) / drag.width));
+                },
+                onComplete: () => {
+                    if (shouldClose) {
+                        this.sidebarOpen = false;
+                    }
+
+                    requestAnimationFrame(() => {
+                        drawer.style.transform = '';
+                        drawer.style.transition = '';
+                        backdrop.style.opacity = '';
+                    });
+                },
+            });
+        },
+    }));
 });
 
 /** A short tap of the vibration motor where the device supports it (Android; ignored elsewhere). */

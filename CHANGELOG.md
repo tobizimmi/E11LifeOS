@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.224.0] – 2026-12-24
+
+### Verbessert (Bedienung am Handy)
+- **Das Seitenmenü ist zurück**: ☰ oben links öffnet am Handy wieder das Menü mit Favoriten, allen Gruppen, Seiten und Sammlungen – zusätzlich zur Leiste unten und zu „Bereiche“. Schließen mit ✕, einem Tipp daneben oder per Wischen nach links.
+
 ## [1.223.0] – 2026-12-24
 
 ### Neu

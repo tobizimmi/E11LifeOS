@@ -29,12 +29,15 @@ class MealPlanController extends ApiController
     public function index(Request $request): JsonResponse
     {
         [$from, $to] = $this->range($request);
+        $entries = $this->entries($from, $to);
 
         return $this->ok([
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
             'meal_types' => collect(MealPlan::MEAL_TYPES)->map(fn (string $type) => ['key' => $type, 'label' => MealPlan::mealTypeLabel($type)])->all(),
-            'entries' => $this->entries($from, $to)->map(fn (MealPlan $entry) => $this->entryData($entry))->values()->all(),
+            'entries' => $entries->map(fn (MealPlan $entry) => $this->entryData($entry))->values()->all(),
+            // Per person and day, as far as the planned recipes state it.
+            'nutrition' => (object) $entries->groupBy(fn (MealPlan $entry): string => $entry->date->toDateString())->map(fn (Collection $day): array => MealPlan::nutritionPerPerson($day))->filter()->all(),
         ]);
     }
 
@@ -50,6 +53,7 @@ class MealPlanController extends ApiController
             'title' => ['nullable', 'string', 'max:500', 'required_without:recipe_id'],
             'servings' => ['nullable', 'integer', 'min:1', 'max:99'],
             'private' => ['sometimes', 'boolean'],
+            'note' => ['nullable', Rule::in(['leftovers'])],
         ]);
 
         $household = $this->household();
@@ -65,6 +69,7 @@ class MealPlanController extends ApiController
             'recipe_id' => $recipe?->id,
             'title' => $recipe ? $recipe->title : trim((string) $data['title']),
             'servings' => ($data['servings'] ?? null) ?: $recipe?->servings,
+            'note' => $data['note'] ?? null,
         ]);
 
         return $this->ok($this->entryData($entry->load('recipe')), 201);

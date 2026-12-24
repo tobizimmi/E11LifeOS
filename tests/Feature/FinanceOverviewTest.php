@@ -12,6 +12,7 @@ use App\Models\Security;
 use App\Models\Transaction;
 use App\Support\Finance\DashboardCards;
 use App\Support\Finance\DashboardData;
+use App\Support\Finance\FinanceOverview;
 use App\Support\Finance\FinanceScope;
 use App\Support\Finance\WealthHistory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -54,6 +55,28 @@ class FinanceOverviewTest extends TestCase
         $this->assertSame('2026-10-01', $data['deadlines']['dates'][0]['date']->toDateString());
 
         $this->actingAs($user)->get(route('finance-overview.index'))->assertOk()->assertSee('FTSE All-World')->assertSee('Golf')->assertSee('Oldtimer')->assertSee('Malerbetrieb Kurz');
+    }
+
+    public function test_every_range_comes_with_its_points_change_and_start(): void
+    {
+        [$user] = $this->memberWithHousehold();
+
+        foreach (['2026-04-20' => 1000, '2026-05-20' => 2000, '2026-06-10' => 3000, '2026-07-01' => 4000] as $day => $value) {
+            NetWorthSnapshot::create(['user_id' => $user->id, 'taken_on' => $day, 'assets' => $value, 'liabilities' => 0, 'breakdown' => ['other_assets' => $value]]);
+        }
+
+        $development = app(FinanceOverview::class)->development($user, new FinanceScope, 5000.0, '1m');
+
+        $this->assertSame(['1m', '3m', '1y', 'all'], array_keys($development['ranges']));
+        $this->assertSame([4000.0, 5000.0], array_column($development['points'], 'value'));
+        $this->assertSame([2000.0, null], [$development['ranges']['1m']['change'], $development['ranges']['1m']['since']]);
+        // 92 days ago nothing was known yet: counted from the first day, which is named.
+        $this->assertSame(4000.0, $development['ranges']['3m']['change']);
+        $this->assertStringContainsString('2026', (string) $development['ranges']['3m']['since']);
+        $this->assertCount(5, $development['ranges']['all']['points']);
+
+        $empty = app(FinanceOverview::class)->development($this->memberWithHousehold()[0], new FinanceScope, 0.0);
+        $this->assertSame(['points' => [], 'change' => null, 'since' => null], $empty['ranges']['1m']);
     }
 
     public function test_three_dashboards_are_set_up_and_the_pages_open_without_any_data(): void

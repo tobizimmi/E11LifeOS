@@ -3,6 +3,24 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.231.0] – 2026-12-25
+
+### Neu (App)
+- **Mail sortiert sich selbst** jetzt auch in der App: Gruppen, To-do, Für später, Unwichtig, Später, „Alle durchgehen“, mehrere Mails auf einmal, „Warte auf Antwort“ mit Nachfassen, eigene Regeln, Archivfristen, Abos aufräumen und Rückgängig.
+- **Steuererklärung** in der App: Zahlen prüfen und ändern, geschätzte Erstattung, Tipps und die Formulare als PDF.
+- **Rente & Vermögensaufbau** in der App: Sparwege vergleichen, Altersvorsorgedepot, Wohnung oder Fonds.
+- **Essensplan** in der App: erst Mahlzeit und Portionen, dann das Rezept; Reste planen und löschen per Wischen, mit „Rückgängig“; dazu Kalorien und Eiweiß pro Person und Tag.
+- **Nährwerte** beim Rezept in der App, auch nachträglich von der Originalseite.
+
+## [1.230.0] – 2026-12-25
+
+### Verbessert (Finanz-Überblick)
+- **Vermögensverlauf**: neuer Zeitraum „30 Tage“. In der App wechselt der Zeitraum sofort, statt auf das ganze Dashboard zu warten, und die Veränderung passt zum gewählten Zeitraum.
+- Reicht der Verlauf noch nicht so weit zurück wie der gewählte Zeitraum, steht dort jetzt, wann er beginnt.
+
+### Behoben (App)
+- **Mail** stürzte beim Öffnen ab, wenn auf dem Gerät noch Daten einer App-Version vom November lagen. Nach einem Fehler räumt die App alte Zwischenstände jetzt selbst weg.
+
 ## [1.229.1] – 2026-12-25
 
 ### Verbessert

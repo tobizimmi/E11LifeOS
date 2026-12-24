@@ -172,6 +172,7 @@ class MailController extends ApiController
         return $this->ok([
             'more' => $more,
             'folders' => $folders,
+            'grouped' => $this->user()->mail_groups !== false,
             'groups' => MailThreads::groups($accountIds),
             'marks' => MailThreads::marks($accountIds),
             'snoozed' => MailThreads::snoozedCount($accountIds),
@@ -243,6 +244,8 @@ class MailController extends ApiController
             'group' => ($model->category ?? MailCategory::Personal)->value,
             'mark' => $model->mark?->value,
             'task_id' => $model->task_id,
+            'task_done' => (bool) $model->task?->done,
+            'task_due' => $model->task && ! $model->task->done ? $model->task->dueDate() : null,
             'group_reason' => MailSorter::reason($model->category_reason),
             'snoozed_until' => $model->snoozed_until?->toIso8601String(),
             'unsubscribe_url' => $model->unsubscribeUrl(),

@@ -5,10 +5,16 @@ namespace App\Http\Controllers\Api\V1;
 use App\Models\Household;
 use App\Models\Recipe;
 use App\Models\RecipeCategory;
+use App\Support\InstagramPostReader;
+use App\Support\RecipeAi;
+use App\Support\RecipeAiException;
+use App\Support\RecipeImporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 /**
  * Mobile API for recipes: browse the household's recipes, open one with its ingredients and
@@ -78,6 +84,32 @@ class RecipeController extends ApiController
         $recipe->load('categories:id,name');
 
         return $this->ok($this->detailData($recipe));
+    }
+
+    /**
+     * Nutrition values per serving: what the original page states, or an estimate by the AI.
+     */
+    public function nutrition(Request $request, Recipe $recipe, RecipeImporter $importer, RecipeAi $ai): JsonResponse
+    {
+        $this->authorizeRecipe($recipe);
+        $from = $request->validate(['from' => ['required', 'in:page,ai']])['from'];
+        abort_if($from === 'page' && blank($recipe->source_url), 404);
+
+        try {
+            $nutrition = $from === 'page' ? $importer->nutritionFromUrl((string) $recipe->source_url) : $ai->estimateNutrition($recipe) + ['estimated' => true];
+        } catch (RecipeAiException $exception) {
+            throw ValidationException::withMessages(['from' => $exception->getMessage()]);
+        } catch (Throwable) {
+            throw ValidationException::withMessages(['from' => __('The page could not be loaded.')]);
+        }
+
+        if ($nutrition === []) {
+            throw ValidationException::withMessages(['from' => __('The original page states no nutrition values per serving.')]);
+        }
+
+        $recipe->update(['nutrition' => $nutrition]);
+
+        return $this->ok($this->detailData($recipe->load('categories:id,name')));
     }
 
     public function destroy(Recipe $recipe): JsonResponse
@@ -160,6 +192,9 @@ class RecipeController extends ApiController
             'ingredients' => $recipe->ingredients ?? [],
             'instructions' => $recipe->instructions ?? [],
             'nutrition' => $recipe->nutrition,
+            // The original page can be asked for its values; an Instagram post has none.
+            'nutrition_source' => filled($recipe->source_url) && ($recipe->nutritionValues() === [] || data_get($recipe->nutrition, 'estimated')) && ! InstagramPostReader::shortcode((string) $recipe->source_url),
+            'nutrition_ai' => RecipeAi::isConfigured() && ($recipe->ingredients ?? []) !== [],
         ];
     }
 

@@ -8,9 +8,12 @@
         </p>
     </div>
     <div class="flex rounded-lg bg-gray-100 p-0.5 text-sm dark:bg-gray-700" role="group" aria-label="{{ __('Period') }}">
-        @foreach (['3m' => __('3 months'), '1y' => __('1 year'), 'all' => __('All')] as $key => $text)
+        @foreach (['1m' => __('30 days'), '3m' => __('3 months'), '1y' => __('1 year'), 'all' => __('All')] as $key => $text)
             <button type="button" wire:click="setRange('{{ $key }}')" aria-pressed="{{ $dashboard->range === $key ? 'true' : 'false' }}" @class(['whitespace-nowrap rounded-md px-3 py-1.5', 'bg-white font-medium text-gray-900 shadow-xs dark:bg-gray-900 dark:text-gray-100' => $dashboard->range === $key, 'text-gray-600 dark:text-gray-300' => $dashboard->range !== $key])>{{ $text }}</button>
         @endforeach
     </div>
 </div>
 <div class="mt-4"><x-line-chart :points="$points" :value-label="__('Wealth')" :height="190" /></div>
+@if ($ranges[$dashboard->range]['since'] ?? null)
+    <p class="mt-2 text-xs {{ $muted }}">{{ __('Your history starts on :date.', ['date' => $ranges[$dashboard->range]['since']]) }}</p>
+@endif

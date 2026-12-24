@@ -47,6 +47,7 @@ UI: `resources/views/livewire/finance/index.blade.php` (Tabs) + `resources/views
   Lücken-Check bleiben in `InsuranceCheck` (`provision.index`). `insurances:roll-dates` schiebt Fristen täglich weiter.
 
 ## Steuererklärung (`tax-return.index`) & Rente (`retirement.index`)
+- Eingaben teilen sich Web und App: `TaxReturnInput` (Regeln, Personendaten, eigene Zahlen) und `PlanInputs`; API: `TaxReturnController`, `RetirementController`.
 - `App\Support\Tax\*`: `TaxReturnFields` = alle Felder mit Zeile/Kennzahl (Schlüssel `n.gross`, `v.{id}.rent`, `kind.1.care`),
   `TaxReturnData` sammelt automatisch, `tax_returns.entries` enthält **nur** eigene Eingaben (überschreiben die gesammelten),
   `TaxReturnResult` schätzt, `TaxTips` = Tipps + Neuerungen, `TaxReturnPdf` = amtliche Formulare/ELSTER-Übersicht/Betrieb.

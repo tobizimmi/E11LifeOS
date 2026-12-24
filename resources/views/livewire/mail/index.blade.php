@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Concerns\InteractsWithHousehold;
+use App\Livewire\Concerns\SortsMail;
 use App\Models\Attachment;
 use App\Models\Item;
 use App\Models\MailAccount;
@@ -14,6 +15,7 @@ use App\Support\Mail\MailSender;
 use App\Support\Mail\MailSwipeActions;
 use App\Support\Mail\MailSync;
 use App\Support\Mail\MailThreads;
+use App\Support\Mail\MailTidy;
 use App\Support\Mail\MimeMessage;
 use App\Support\Paperless\PaperlessUploader;
 use App\Support\QuickCapture;
@@ -30,14 +32,12 @@ use Livewire\WithFileUploads;
 
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold, WithFileUploads;
+    use InteractsWithHousehold, SortsMail, WithFileUploads;
 
     /** Attachment types that can be archived to Paperless (documents and photos). */
     public const PAPERLESS_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'];
 
-    /** Server folders the archive / trash actions move a mail into. */
-    public const ARCHIVE_FOLDER = 'Archive';
-
+    /** Server folder the trash action moves a mail into (the archive folder depends on the server). */
     public const TRASH_FOLDER = 'Trash';
 
     /** Mails per page in the list. */
@@ -153,6 +153,10 @@ new #[Layout('layouts.app')] class extends Component
         if ($ref !== '') {
             $this->openByRef($ref);
         }
+
+        if (is_string($tab = request()->query('tidy'))) {
+            $this->openSorting($tab);
+        }
     }
 
     private function openByRef(string $messageId): void
@@ -173,6 +177,8 @@ new #[Layout('layouts.app')] class extends Component
             $this->selectedAccountId = $message->mail_account_id;
             $this->folder = $message->folder;
             $this->openId = $message->id;
+            $this->group = $message->category->value ?? 'personal';
+            $message->woken_at && $message->forceFill(['woken_at' => null])->save();
         }
     }
 
@@ -232,7 +238,7 @@ new #[Layout('layouts.app')] class extends Component
     #[Computed]
     public function messages(): array
     {
-        $list = MailThreads::list($this->shownAccountIds(), $this->isUnified ? 'INBOX' : $this->folder, $this->search, $this->shown);
+        $list = MailThreads::list($this->shownAccountIds(), $this->isUnified && $this->folder !== MailThreads::SNOOZED ? 'INBOX' : $this->folder, $this->search, $this->shown, $this->shownCategory());
 
         return $list + ['previews' => MailThreads::previews(array_values($list['rows']->map(fn (array $row): int => $row['message']->id)->all()))];
     }
@@ -327,10 +333,13 @@ new #[Layout('layouts.app')] class extends Component
     {
         $this->selectedAccountId = $accountId;
         $this->folder = $folder;
+        $this->group = 'personal';
+        $this->askAlways = null;
         $this->openId = null;
         $this->search = '';
         $this->shown = self::PAGE;
-        unset($this->selectedAccount, $this->isUnified, $this->messages, $this->openMessage);
+        unset($this->selectedAccount, $this->isUnified);
+        $this->forgetLists();
     }
 
     public function open(int $id): void
@@ -345,10 +354,11 @@ new #[Layout('layouts.app')] class extends Component
         $this->showHtml = true;
         $this->loadImages = false;
         $this->created = null;
+        $this->askAlways = null;
 
-        if (! $message->is_read) {
-            $message->forceFill(['is_read' => true])->save();
-            unset($this->messages, $this->folderTree);
+        if (! $message->is_read || $message->woken_at) {
+            $message->forceFill(['is_read' => true, 'woken_at' => null])->save();
+            $this->forgetLists();
         }
     }
 
@@ -863,7 +873,8 @@ new #[Layout('layouts.app')] class extends Component
             }
         }
 
-        unset($this->messages, $this->folderTree);
+        $this->forgetLists();
+        $this->lastMoveId = null;
         $loaded = trans_choice(':count new mail loaded.|:count new mails loaded.', $new, ['count' => $new]);
         $this->flash = $errors === [] ? $loaded : ($new > 0 ? $loaded.' ' : '').__('Sync failed: :error', ['error' => implode('; ', $errors)]);
     }
@@ -1212,7 +1223,11 @@ new #[Layout('layouts.app')] class extends Component
 
     public function archive(int $id): void
     {
-        $this->moveAway($id, self::ARCHIVE_FOLDER, __('Mail archived.'));
+        $message = $this->openMessageOwned($id);
+
+        if ($message && $account = $this->accountOf($message)) {
+            $this->moveAway($id, $account->archiveFolder(), __('Mail archived.'));
+        }
     }
 
     public function trash(int $id): void
@@ -1233,13 +1248,15 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         if ($this->onServer($message, fn (Mailbox $mailbox) => $mailbox->uidMove($message->uid, $folder))) {
+            $move = MailTidy::log($message, $folder);
             $message->delete();
 
             if ($this->openId === $id) {
                 $this->openId = null;
             }
 
-            unset($this->messages, $this->folderTree);
+            $this->forgetLists();
+            $this->lastMoveId = $message->message_id ? $move->id : null;
             $this->flash = $success;
         }
     }
@@ -1432,7 +1449,7 @@ new #[Layout('layouts.app')] class extends Component
     </div>
 
     @if ($flash)
-        <div class="mb-4 rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" wire:key="flash">{{ $flash }}</div>
+        <div class="mb-4 flex items-center gap-3 rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" wire:key="flash" role="status"><span class="min-w-0 flex-1">{{ $flash }}</span>@if ($lastMoveId)<button type="button" wire:click="undoMove({{ $lastMoveId }})" wire:loading.attr="disabled" class="min-h-9 shrink-0 px-2 font-semibold underline">{{ __('Undo') }}</button>@endif</div>
     @endif
 
     @if ($this->accounts->isEmpty())
@@ -1466,7 +1483,7 @@ new #[Layout('layouts.app')] class extends Component
                 <x-icon name="chevron-down" class="h-4 w-4 shrink-0 text-gray-400" />
             </button>
 
-            <div class="mb-3 flex flex-wrap items-center gap-2">
+            <div @class(['mb-3 flex-wrap items-center gap-2', 'hidden lg:flex' => $this->openMessage, 'flex' => ! $this->openMessage])>
                 <button type="button" wire:click="syncNow" wire:loading.attr="disabled" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">
                     <span wire:loading.remove wire:target="syncNow">⟳ {{ __('Sync now') }}</span>
                     <span wire:loading wire:target="syncNow">{{ __('Syncing …') }}</span>
@@ -1479,6 +1496,8 @@ new #[Layout('layouts.app')] class extends Component
                     <span class="text-xs text-gray-400">{{ __('Last sync') }}: {{ $this->selectedAccount->last_synced_at->diffForHumans() }}</span>
                 @endif
             </div>
+
+            @include('mail.partials.groups')
 
             @foreach ($this->selectedAccount ? [$this->selectedAccount] : $this->accounts as $account)
                 @if ($account->last_error)
@@ -1510,7 +1529,7 @@ new #[Layout('layouts.app')] class extends Component
                         @if ($msgAccount?->smtp_host)
                             <button type="button" wire:click="reply({{ $msg->id }})" class="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 dark:border-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">↩️ {{ __('Reply') }}</button>
                         @endif
-                        @if ($msg->folder !== $this::ARCHIVE_FOLDER)
+                        @if ($msg->folder !== ($msgAccount?->archiveFolder() ?? 'Archive'))
                             <button type="button" wire:click="archive({{ $msg->id }})" wire:loading.attr="disabled" wire:target="archive({{ $msg->id }})" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800">🗄️ {{ __('Archive') }}</button>
                         @endif
                         <button type="button" wire:click="trash({{ $msg->id }})" wire:loading.attr="disabled" wire:target="trash({{ $msg->id }})"
@@ -1528,6 +1547,8 @@ new #[Layout('layouts.app')] class extends Component
                             </div>
                         </div>
                     </div>
+
+                    @include('mail.partials.message-group')
 
                     @php($unsubscribeUrl = $msg->unsubscribeUrl())
                     @if ($unsubscribeUrl)
@@ -1722,7 +1743,7 @@ new #[Layout('layouts.app')] class extends Component
                 @endif
 
                 {{-- Tailwind safelist for the dynamic swipe-action backgrounds --}}
-                <span class="hidden bg-amber-500 bg-red-600 bg-indigo-500 bg-yellow-500 bg-gray-400"></span>
+                <span class="hidden bg-teal-600 bg-amber-500 bg-red-600 bg-indigo-500 bg-yellow-500 bg-gray-400"></span>
 
                 {{-- Swipe settings: pick the action for a right and a left swipe (Spark-style) --}}
                 <div class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400" x-data="{ open: false }">
@@ -1747,7 +1768,7 @@ new #[Layout('layouts.app')] class extends Component
 
                 {{-- List --}}
                 @if ($this->messages['rows']->isEmpty())
-                    <div class="rounded-xl border border-dashed border-gray-300 p-8 text-center text-gray-500 dark:border-gray-700">{{ __('No mails yet – use “Sync now”.') }}</div>
+                    <div class="rounded-xl border border-dashed border-gray-300 p-8 text-center text-gray-500 dark:border-gray-700">{{ $this->isGrouped && array_sum(array_column($this->groups, 'total')) > 0 ? __('Nothing here – all done.') : ($folder === \App\Support\Mail\MailThreads::SNOOZED ? __('No mail is put aside.') : __('No mails yet – use “Sync now”.')) }}</div>
                 @else
                     @php($sr = $this->swipe['right'])
                     @php($sl = $this->swipe['left'])
@@ -1782,6 +1803,8 @@ new #[Layout('layouts.app')] class extends Component
                                     <span class="min-w-0 flex-1">
                                         <span class="flex items-center gap-2">
                                             <span class="min-w-0 flex-1 truncate text-sm {{ $message->is_read ? 'text-gray-700 dark:text-gray-300' : 'font-semibold text-gray-900 dark:text-gray-100' }}">{{ $message->fromLabel() }}</span>
+                                            @if ($message->woken_at)<span class="shrink-0 rounded-full bg-teal-100 px-1.5 text-[11px] text-teal-800 dark:bg-teal-900/50 dark:text-teal-200">⏰ {{ __('Back again') }}</span>@endif
+                                            @if ($message->snoozed_until?->isFuture())<span class="shrink-0 rounded-full bg-teal-100 px-1.5 text-[11px] text-teal-800 dark:bg-teal-900/50 dark:text-teal-200">⏰ {{ $message->snoozed_until->isoFormat('dd D.M. LT') }}</span>@endif
                                             @if ($message->is_flagged)<span class="shrink-0 text-xs">⭐</span>@endif
                                             @if ($message->has_attachments)<span class="shrink-0 text-xs text-gray-400">📎</span>@endif
                                             @if ($message->processed_as)<span class="shrink-0 text-xs text-emerald-500" title="{{ __('Already taken over') }}">✓</span>@endif
@@ -1807,6 +1830,10 @@ new #[Layout('layouts.app')] class extends Component
             </div>{{-- /list + reader grid --}}
             </div>{{-- /list side --}}
         </div>{{-- /mailboxes + list --}}
+    @endif
+
+    @if ($sorting)
+        @include('mail.partials.sorting')
     @endif
 
     {{-- Compose dialog --}}

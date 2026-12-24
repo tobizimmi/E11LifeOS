@@ -1,0 +1,185 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Enums\MailCategory;
+use App\Models\MailAccount;
+use App\Models\MailMessage;
+use App\Models\MailMove;
+use App\Models\MailRule;
+use App\Support\Mail\MailSnooze;
+use App\Support\Mail\MailSorter;
+use App\Support\Mail\MailTidy;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+/**
+ * The self-sorting inbox for the app: groups, snoozing, archive periods, own rules and undoing moves.
+ */
+class MailSortingController extends ApiController
+{
+    public function index(): JsonResponse
+    {
+        return $this->ok([
+            'groups' => array_map(fn (MailCategory $category): array => ['key' => $category->value, 'label' => $category->label(), 'default_days' => $category->defaultDays()], MailCategory::cases()),
+            'modes' => MailTidy::MODES,
+            'snooze' => collect(MailSnooze::options())->map(fn (array $option, string $key): array => ['key' => $key, 'label' => $option['label'], 'at' => $option['at']->toIso8601String()])->values()->all(),
+            'accounts' => $this->accounts()->orderBy('label')->get()->map(fn (MailAccount $account): array => $this->accountData($account))->all(),
+            'rules' => MailRule::query()->where('user_id', $this->user()->id)->latest('id')->get()->map(fn (MailRule $rule): array => $this->ruleData($rule))->all(),
+        ]);
+    }
+
+    public function group(Request $request, int $message): JsonResponse
+    {
+        $data = $request->validate(['group' => ['required', Rule::enum(MailCategory::class)], 'always' => ['sometimes', 'boolean']]);
+        $model = $this->message($message);
+        $category = MailCategory::from($data['group']);
+        MailSorter::byHand($model, $category);
+
+        if (($data['always'] ?? false) && filled($model->from_address)) {
+            MailSorter::always($this->user(), $model, $category);
+        }
+
+        return $this->ok(['group' => $category->value]);
+    }
+
+    /**
+     * `until` is one of the offered keys or a date; empty shows the mail in the inbox again.
+     */
+    public function snooze(Request $request, int $message): JsonResponse
+    {
+        $until = (string) ($request->validate(['until' => ['nullable', 'string', 'max:40']])['until'] ?? '');
+        $model = $this->message($message);
+        $at = $until === '' ? null : (MailSnooze::parse($until) ?? throw ValidationException::withMessages(['until' => __('Please choose a time in the future.')]));
+        MailSnooze::until($model, $at);
+
+        return $this->ok(['snoozed_until' => $at?->toIso8601String()]);
+    }
+
+    public function update(Request $request, int $account): JsonResponse
+    {
+        $tidied = array_map(fn (MailCategory $category): string => $category->value, MailCategory::tidied());
+        $data = $request->validate([
+            'mode' => ['sometimes', Rule::in(MailTidy::MODES)],
+            'days' => ['sometimes', 'array:'.implode(',', $tidied)],
+            'days.*' => ['nullable', 'integer', 'between:1,365'],
+            'notify' => ['sometimes', 'array'],
+            'notify.*' => [Rule::enum(MailCategory::class)],
+        ]);
+        $model = $this->accounts()->findOrFail($account);
+        $model->update(array_filter([
+            'tidy_mode' => $data['mode'] ?? null,
+            'tidy_days' => isset($data['days']) ? $data['days'] + ($model->tidy_days ?? []) : null,
+            'notify_groups' => $data['notify'] ?? null,
+        ], fn ($value): bool => $value !== null));
+
+        return $this->ok($this->accountData($model));
+    }
+
+    public function tidy(int $account): JsonResponse
+    {
+        $model = $this->accounts()->findOrFail($account);
+
+        return $this->onServer(fn (): array => ['archived' => app(MailTidy::class)->tidy($model)]);
+    }
+
+    public function storeRule(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'field' => ['required', Rule::in(MailRule::FIELDS)],
+            'value' => ['required', 'string', 'min:2', 'max:200'],
+            'group' => ['nullable', 'required_without:actions', Rule::enum(MailCategory::class)],
+            'account_id' => ['nullable', 'integer'],
+            'actions' => ['nullable', 'array'],
+            'actions.*' => [Rule::in(MailRule::ACTIONS)],
+        ]);
+        $account = isset($data['account_id']) ? $this->accounts()->findOrFail($data['account_id']) : null;
+        $rule = MailRule::create(['user_id' => $this->user()->id, 'mail_account_id' => $account?->id, 'field' => $data['field'], 'value' => trim($data['value']), 'category' => $data['group'] ?? null, 'actions' => $data['actions'] ?? []]);
+        $this->resort();
+
+        return $this->ok($this->ruleData($rule), 201);
+    }
+
+    public function destroyRule(int $rule): JsonResponse
+    {
+        MailRule::query()->where('user_id', $this->user()->id)->findOrFail($rule)->delete();
+        $this->resort();
+
+        return $this->ok();
+    }
+
+    public function moves(): JsonResponse
+    {
+        return $this->ok(MailMove::query()->forUser($this->user(), $this->householdId())->latest('id')->limit(100)->get()->map(fn (MailMove $move): array => [
+            'id' => $move->id, 'account_id' => $move->mail_account_id, 'sender' => $move->sender, 'subject' => $move->subject, 'group' => $move->category?->value,
+            'to' => $move->to_folder, 'automatic' => $move->automatic, 'at' => $move->created_at?->toIso8601String(), 'undone' => $move->undone_at !== null, 'undoable' => $move->undone_at === null && $move->message_id !== null,
+        ])->all());
+    }
+
+    public function undo(int $move): JsonResponse
+    {
+        $model = MailMove::query()->forUser($this->user(), $this->householdId())->with('account')->findOrFail($move);
+
+        return $this->onServer(fn (): array => ['restored' => app(MailTidy::class)->undo($model->account, collect([$model]))]);
+    }
+
+    /**
+     * @param  \Closure(): array<string, int>  $action
+     */
+    private function onServer(\Closure $action): JsonResponse
+    {
+        try {
+            return $this->ok($action());
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json(['success' => false, 'error' => __('The action could not be completed on the server: :error', ['error' => mb_substr($exception->getMessage(), 0, 200)])], 502);
+        }
+    }
+
+    private function resort(): void
+    {
+        app(MailSorter::class)->resort(array_values($this->accounts()->pluck('id')->all()));
+    }
+
+    /**
+     * @return Builder<MailAccount>
+     */
+    private function accounts()
+    {
+        return MailAccount::query()->forUser($this->user(), $this->householdId());
+    }
+
+    private function householdId(): int
+    {
+        return ($this->user()->currentHousehold() ?? abort(404))->id;
+    }
+
+    private function message(int $id): MailMessage
+    {
+        return MailMessage::query()->forUser($this->user(), $this->householdId())->findOrFail($id);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function accountData(MailAccount $account): array
+    {
+        return [
+            'id' => $account->id, 'label' => $account->label, 'mode' => $account->tidy_mode, 'notify' => $account->notifyGroups(), 'due' => $account->tidy_mode === MailTidy::OFF ? 0 : MailTidy::due($account)->count(),
+            'days' => collect(MailCategory::tidied())->mapWithKeys(fn (MailCategory $category): array => [$category->value => $account->tidyDays($category)])->all(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function ruleData(MailRule $rule): array
+    {
+        return ['id' => $rule->id, 'field' => $rule->field, 'value' => $rule->value, 'group' => $rule->category?->value, 'account_id' => $rule->mail_account_id, 'actions' => $rule->actions ?? [], 'hits' => $rule->hits];
+    }
+}

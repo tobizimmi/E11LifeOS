@@ -3,6 +3,7 @@
 namespace App\Support\Mail;
 
 use App\Models\MailAccount;
+use App\Models\MailMessage;
 use Illuminate\Support\Carbon;
 use Throwable;
 
@@ -26,7 +27,10 @@ class MailSync
     /** Mails larger than this are listed but their body is not stored. */
     private const MAX_BYTES = 30 * 1024 * 1024;
 
-    public function __construct(private Mailbox $mailbox) {}
+    /** Name of the archive folder on servers that have none of their own. */
+    public const ARCHIVE = 'Archive';
+
+    public function __construct(private Mailbox $mailbox, private MailSorter $sorter, private MailRuleActions $actions) {}
 
     /**
      * Syncs all known folders of an account and returns how many new mails were stored.
@@ -37,7 +41,7 @@ class MailSync
         $total = 0;
 
         try {
-            foreach ($this->folderList() as $folder) {
+            foreach ($this->folderList($account) as $folder) {
                 try {
                     $total += $this->syncFolder($account, $folder, $limit);
                 } catch (Throwable) {
@@ -46,11 +50,13 @@ class MailSync
             }
 
             $account->forceFill(['last_synced_at' => now(), 'last_error' => null])->save();
-
-            return $total;
         } finally {
             $this->mailbox->logout();
         }
+
+        $this->actions->run($account);
+
+        return $total;
     }
 
     /**
@@ -59,7 +65,7 @@ class MailSync
      *
      * @return list<string>
      */
-    private function folderList(): array
+    private function folderList(MailAccount $account): array
     {
         try {
             $listed = $this->mailbox->listFolders();
@@ -67,9 +73,62 @@ class MailSync
             $listed = [];
         }
 
-        $folders = array_values(array_unique([...self::FOLDERS, ...$listed]));
+        $archive = self::findArchive($listed, $this->mailbox->archiveFlag);
+
+        if ($archive !== null && $archive !== $account->archive_folder) {
+            $account->forceFill(['archive_folder' => $archive])->save();
+        }
+
+        $folders = array_values(array_unique(array_filter([...self::FOLDERS, $archive, ...$listed])));
 
         return array_slice($folders, 0, self::MAX_FOLDERS);
+    }
+
+    /**
+     * The archive among the server's folders: by name first (what the member sees), then the one the
+     * server marks as such.
+     *
+     * @param  list<string>  $folders
+     */
+    public static function findArchive(array $folders, ?string $flagged = null): ?string
+    {
+        foreach ($folders as $folder) {
+            if (preg_match('/(?:^|[.\/])(?:archive|archiv|archives)$/iu', $folder)) {
+                return $folder;
+            }
+        }
+
+        return $flagged;
+    }
+
+    /**
+     * Loads the next older mails of the inbox – a new account only starts with the latest ones.
+     *
+     * @return array{stored: int, left: int}
+     */
+    public function backfill(MailAccount $account, int $limit = self::MAX_PER_RUN): array
+    {
+        $this->mailbox->open($account->imapConfig(), false);
+
+        try {
+            $this->mailbox->selectFolder('INBOX');
+            $known = $account->messages()->where('folder', 'INBOX')->pluck('uid')->flip();
+            $missing = array_values(array_filter($this->mailbox->uidSearchAll(), fn (int $uid): bool => ! $known->has($uid)));
+            $stored = 0;
+
+            foreach (array_reverse(array_slice($missing, -$limit)) as $uid) {
+                $fetched = $this->mailbox->uidFetch($uid);
+
+                if ($fetched['raw'] !== '' && $fetched['size'] <= self::MAX_BYTES) {
+                    $this->store($account, 'INBOX', $uid, $fetched);
+                    $stored++;
+                }
+            }
+
+            return ['stored' => $stored, 'left' => max(0, count($missing) - $limit)];
+        } finally {
+            $this->mailbox->logout();
+        }
     }
 
     /**
@@ -99,7 +158,13 @@ class MailSync
         }
 
         $maxStored = (int) $account->messages()->where('folder', $folder)->max('uid');
-        $new = array_slice(array_values(array_filter($this->mailbox->uidSearchAll(), fn (int $uid) => $uid > $maxStored)), -$limit);
+        $uids = $this->mailbox->uidSearchAll();
+        $new = array_slice(array_values(array_filter($uids, fn (int $uid) => $uid > $maxStored)), -$limit);
+
+        // Only when the server listed every mail it says it has, the missing ones are really gone.
+        if ($folder === 'INBOX' && $state['exists'] > 0 && count($uids) === $state['exists']) {
+            $this->followOtherDevices($account, $folder, $uids);
+        }
 
         $stored = 0;
 
@@ -121,6 +186,46 @@ class MailSync
     }
 
     /**
+     * Takes over what happened elsewhere: mails moved or deleted, stars and read marks.
+     *
+     * @param  list<int>  $uids
+     */
+    private function followOtherDevices(MailAccount $account, string $folder, array $uids): void
+    {
+        $known = $account->messages()->where('folder', $folder)->get(['id', 'uid', 'is_read', 'is_flagged']);
+
+        if ($known->isEmpty()) {
+            return;
+        }
+
+        $present = array_flip($uids);
+        $gone = $known->reject(fn (MailMessage $message): bool => isset($present[$message->uid]));
+
+        foreach ($gone->modelKeys() !== [] ? array_chunk($gone->modelKeys(), 500) : [] as $ids) {
+            $account->messages()->whereKey($ids)->delete();
+        }
+
+        try {
+            $flags = ['is_flagged' => array_flip($this->mailbox->uidSearchFlag('FLAGGED')), 'is_read' => array_flip($this->mailbox->uidSearchFlag('SEEN'))];
+        } catch (Throwable) {
+            return;
+        }
+
+        foreach ($flags as $column => $set) {
+            foreach ([true, false] as $value) {
+                $changed = $known->filter(fn (MailMessage $message): bool => isset($present[$message->uid]) && isset($set[$message->uid]) === $value && $message->{$column} !== $value);
+
+                foreach (array_chunk($changed->modelKeys(), 500) as $ids) {
+                    // Opening a mail here marks it read only in the app, so "unread" is not taken back.
+                    if ($column !== 'is_read' || $value) {
+                        $account->messages()->whereKey($ids)->update([$column => $value]);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * @param  array{seen: bool, size: int, raw: string}  $fetched
      */
     private function store(MailAccount $account, string $folder, int $uid, array $fetched): void
@@ -137,7 +242,7 @@ class MailSync
             $message->attachments,
         );
 
-        $account->messages()->updateOrCreate(
+        $stored = $account->messages()->updateOrCreate(
             ['folder' => $folder, 'uid' => $uid],
             [
                 'message_id' => $messageId,
@@ -158,6 +263,12 @@ class MailSync
                 'unsubscribe' => mb_substr(trim($message->headers['list-unsubscribe'] ?? ''), 0, 2000) ?: null,
             ],
         );
+
+        $rule = $this->sorter->sort($stored, $account);
+
+        if ($rule !== null && $folder === 'INBOX') {
+            $this->actions->remember($rule, $stored);
+        }
     }
 
     /**

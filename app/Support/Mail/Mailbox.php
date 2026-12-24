@@ -20,6 +20,9 @@ class Mailbox
 
     private int $tag = 0;
 
+    /** The folder the server marks as its archive (RFC 6154), known after {@see self::listFolders()}. */
+    public ?string $archiveFlag = null;
+
     public static function isConfigured(): bool
     {
         return MailIntake::domain() !== null && filled(config('services.inbound_mail.username')) && filled(config('services.inbound_mail.password'));
@@ -182,6 +185,7 @@ class Mailbox
     public function listFolders(): array
     {
         $folders = [];
+        $this->archiveFlag = null;
 
         foreach ($this->command('LIST "" "*"') as $response) {
             if (! preg_match('/^\* LIST \(([^)]*)\) (?:"[^"]*"|NIL|\S+) (.+)$/i', $response['line'], $match)) {
@@ -202,6 +206,10 @@ class Mailbox
 
             if ($name !== '') {
                 $folders[] = $name;
+
+                if (str_contains($flags, '\\archive') || ($this->archiveFlag === null && str_contains($flags, '\\all'))) {
+                    $this->archiveFlag = $name;
+                }
             }
         }
 
@@ -239,17 +247,7 @@ class Mailbox
      */
     public function uidSearchAll(): array
     {
-        $uids = [];
-
-        foreach ($this->command('UID SEARCH ALL') as $response) {
-            if (preg_match('/^\* SEARCH\b(.*)$/i', $response['line'], $match)) {
-                $uids = array_merge($uids, array_map('intval', preg_split('/\s+/', trim($match[1]), -1, PREG_SPLIT_NO_EMPTY) ?: []));
-            }
-        }
-
-        sort($uids);
-
-        return $uids;
+        return $this->uidSearch('ALL');
     }
 
     /**
@@ -278,6 +276,65 @@ class Mailbox
         }
 
         return ['seen' => $seen, 'size' => $size, 'raw' => $raw];
+    }
+
+    /**
+     * The flags of a mail in lower case (e.g. "\\flagged"), or null when it is no longer in the folder.
+     *
+     * @return list<string>|null
+     */
+    public function uidFlags(int $uid): ?array
+    {
+        foreach ($this->command('UID FETCH '.$uid.' (FLAGS)') as $response) {
+            if (preg_match('/^\* \d+ FETCH .*FLAGS \(([^)]*)\)/i', $response['line'], $match)) {
+                return array_values(array_filter(explode(' ', strtolower($match[1]))));
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The mails of the selected folder that carry a flag, e.g. "FLAGGED" or "SEEN".
+     *
+     * @return list<int>
+     */
+    public function uidSearchFlag(string $flag): array
+    {
+        return $this->uidSearch($flag);
+    }
+
+    /**
+     * Finds a mail in the selected folder by its Message-ID, which survives moving it.
+     *
+     * @return list<int>
+     */
+    public function uidSearchMessageId(string $messageId): array
+    {
+        return $this->uidSearch('HEADER Message-ID '.$this->quote(trim(str_replace(["\r", "\n"], '', $messageId), '<> ')));
+    }
+
+    public function createFolder(string $folder): void
+    {
+        $this->command('CREATE '.$this->quote($folder));
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function uidSearch(string $criteria): array
+    {
+        $uids = [];
+
+        foreach ($this->command('UID SEARCH '.$criteria) as $response) {
+            if (preg_match('/^\* SEARCH\b(.*)$/i', $response['line'], $match)) {
+                $uids = array_merge($uids, array_map('intval', preg_split('/\s+/', trim($match[1]), -1, PREG_SPLIT_NO_EMPTY) ?: []));
+            }
+        }
+
+        sort($uids);
+
+        return $uids;
     }
 
     /**

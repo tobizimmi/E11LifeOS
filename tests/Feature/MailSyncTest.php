@@ -244,4 +244,28 @@ class MailSyncTest extends TestCase
             }
         };
     }
+
+    public function test_flags_archive_folder_and_message_ids_are_read_from_the_server(): void
+    {
+        [$mailbox, $server] = $this->mailboxWithServer(
+            "* LIST (\\HasNoChildren) \"/\" INBOX\n* LIST (\\HasNoChildren \\All) \"/\" \"[Gmail]/Alle Nachrichten\"\nA0001 OK done\n"
+            ."* 4 FETCH (UID 9 FLAGS (\\Seen \\Flagged))\nA0002 OK done\n"
+            ."A0003 OK done\n"
+            ."* SEARCH 12\nA0004 OK done\n"
+            ."* LIST (\\Archive) \"/\" Ablage\nA0005 OK done\n"
+        );
+
+        $folders = $mailbox->listFolders();
+        $this->assertSame('[Gmail]/Alle Nachrichten', MailSync::findArchive($folders, $mailbox->archiveFlag));
+        $this->assertSame('Archiv', MailSync::findArchive([...$folders, 'Archiv'], $mailbox->archiveFlag));
+        $this->assertSame(['\\seen', '\\flagged'], $mailbox->uidFlags(9));
+        $this->assertNull($mailbox->uidFlags(10));
+        $this->assertSame([12], $mailbox->uidSearchMessageId("<a\"b@x.example>\r\nA9 LOGOUT"));
+        $mailbox->listFolders();
+        $this->assertSame('Ablage', $mailbox->archiveFlag);
+
+        $commands = (string) fread($server, 4096);
+        $this->assertStringContainsString('A0004 UID SEARCH HEADER Message-ID "', $commands);
+        $this->assertStringNotContainsString("\nA9 LOGOUT", $commands);
+    }
 }

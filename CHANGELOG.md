@@ -9,7 +9,7 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 - **Mail sortiert sich selbst** jetzt auch in der App: Gruppen, To-do, Für später, Unwichtig, Später, „Alle durchgehen“, mehrere Mails auf einmal, „Warte auf Antwort“ mit Nachfassen, eigene Regeln, Archivfristen, Abos aufräumen und Rückgängig.
 - **Steuererklärung** in der App: Zahlen prüfen und ändern, geschätzte Erstattung, Tipps und die Formulare als PDF.
 - **Rente & Vermögensaufbau** in der App: Sparwege vergleichen, Altersvorsorgedepot, Wohnung oder Fonds.
-- **Essensplan** in der App: erst Mahlzeit und Portionen, dann das Rezept; Reste planen und löschen per Wischen, mit „Rückgängig“.
+- **Essensplan** in der App: erst Mahlzeit und Portionen, dann das Rezept; Reste planen und löschen per Wischen, mit „Rückgängig“; dazu Kalorien und Eiweiß pro Person und Tag.
 - **Nährwerte** beim Rezept in der App, auch nachträglich von der Originalseite.
 
 ## [1.229.0] – 2026-12-24

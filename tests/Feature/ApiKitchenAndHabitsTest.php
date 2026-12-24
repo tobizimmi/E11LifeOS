@@ -78,7 +78,7 @@ class ApiKitchenAndHabitsTest extends TestCase
         [$user, $household] = $this->memberWithHousehold();
         $household->setAddon('recipes', true);
         $headers = $this->headersFor($user);
-        $recipe = Recipe::factory()->create(['household_id' => $household->id, 'created_by' => $user->id, 'title' => 'Pfannkuchen', 'servings' => 2]);
+        $recipe = Recipe::factory()->create(['household_id' => $household->id, 'created_by' => $user->id, 'title' => 'Pfannkuchen', 'servings' => 2, 'nutrition' => ['calories' => 450, 'protein' => 12]]);
         $monday = today()->startOfWeek()->toDateString();
         $tuesday = today()->startOfWeek()->addDay()->toDateString();
 
@@ -89,6 +89,7 @@ class ApiKitchenAndHabitsTest extends TestCase
         $this->postJson('/api/v1/meal-plan', ['date' => $monday, 'meal_type' => 'brunch', 'title' => 'X'], $headers)->assertStatus(422);
 
         $week = $this->getJson('/api/v1/meal-plan', $headers)->assertOk()->json('data');
+        $this->assertEquals([$monday => ['calories' => 450, 'protein' => 12, 'partial' => false]], $week['nutrition']);
         $this->assertSame($monday, $week['from']);
         $this->assertCount(2, $week['entries']);
         $this->assertCount(4, $week['meal_types']);

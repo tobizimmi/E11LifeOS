@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
 class FinanceOverview
 {
     /** Ranges of the net worth chart in days (0: everything). */
-    public const RANGES = ['3m' => 92, '1y' => 366, 'all' => 0];
+    public const RANGES = ['1m' => 30, '3m' => 92, '1y' => 366, 'all' => 0];
 
     /** Groups of the net worth shown as one slice each; property loans are deducted as debt. */
     private const SLICES = ['accounts', 'portfolio', 'real_estate', 'other_assets'];
@@ -22,13 +22,14 @@ class FinanceOverview
     public function __construct(private Valuation $valuation) {}
 
     /**
-     * Net worth of the scope over time and how it changed in 30 days and in a year.
+     * Net worth of the scope over time and how it changed in 30 days and in a year. `ranges` holds every
+     * range at once, so the app switches between them without asking again; `since` is set when the
+     * history is shorter than the range.
      *
-     * @return array{points: list<array{label: string, value: float}>, change_month: ?float, change_year: ?float}
+     * @return array{points: list<array{label: string, value: float}>, change_month: ?float, change_year: ?float, ranges: array<string, array{points: list<array{label: string, value: float}>, change: ?float, since: ?string}>}
      */
     public function development(User $user, FinanceScope $scope, float $net, string $range = '1y'): array
     {
-        $days = self::RANGES[$range] ?? self::RANGES['1y'];
         $history = WealthHistory::for($user, $scope);
         $before = function (Carbon $day) use ($history): ?float {
             $found = null;
@@ -45,17 +46,31 @@ class FinanceOverview
         };
         $month = $before(today()->subDays(30));
         $year = $before(today()->subYear());
-        $shown = $days > 0 ? array_values(array_filter($history, fn (array $point) => $point['date']->gte(today()->subDays($days)))) : $history;
+        $ranges = [];
 
-        // Today's value is live; the stored one may be from last night.
-        if ($shown !== []) {
-            $shown = [...array_filter($shown, fn (array $point) => $point['date']->lt(today())), ['date' => today(), 'value' => $net]];
+        foreach (self::RANGES as $key => $days) {
+            $start = $days > 0 ? today()->subDays($days) : null;
+            $shown = $start ? array_values(array_filter($history, fn (array $point) => $point['date']->gte($start))) : $history;
+
+            // Today's value is live; the stored one may be from last night.
+            if ($shown !== []) {
+                $shown = [...array_filter($shown, fn (array $point) => $point['date']->lt(today())), ['date' => today(), 'value' => $net]];
+            }
+
+            $known = $start ? $before($start) : null;
+            $first = $history[0] ?? null;
+            $ranges[$key] = [
+                'points' => WealthHistory::points($shown),
+                'change' => $first ? round($net - ($known ?? $first['value']), 2) : null,
+                'since' => $first && $known === null ? $first['date']->translatedFormat('j. M Y') : null,
+            ];
         }
 
         return [
-            'points' => WealthHistory::points($shown),
+            'points' => ($ranges[$range] ?? $ranges['1y'])['points'],
             'change_month' => $month !== null ? round($net - $month, 2) : null,
             'change_year' => $year !== null ? round($net - $year, 2) : null,
+            'ranges' => $ranges,
         ];
     }
 

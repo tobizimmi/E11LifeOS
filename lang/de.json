@@ -8742,5 +8742,7 @@
     "Load older mails": "Ältere Mails laden",
     "marks its mails in the shared inbox": "markiert die Mails im gemeinsamen Posteingang",
     "Trash": "Papierkorb",
-    "Junk": "Spam"
+    "Junk": "Spam",
+    "30 days": "30 Tage",
+    "Your history starts on :date.": "Dein Verlauf beginnt am :date."
 }

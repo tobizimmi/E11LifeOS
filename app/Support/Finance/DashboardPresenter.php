@@ -36,7 +36,7 @@ class DashboardPresenter
     private static function card(string $key, array $card): array
     {
         return match ($key) {
-            'net_worth' => ['assets' => $card['assets'], 'liabilities' => $card['liabilities'], 'net' => $card['net'], 'change_month' => $card['change_month'], 'change_year' => $card['change_year'], 'points' => $card['points']],
+            'net_worth' => ['assets' => $card['assets'], 'liabilities' => $card['liabilities'], 'net' => $card['net'], 'change_month' => $card['change_month'], 'change_year' => $card['change_year'], 'points' => $card['points'], 'ranges' => $card['ranges']],
             'composition' => ['slices' => $card['slices'], 'liabilities' => $card['liabilities']],
             'wealth_list' => ['groups' => array_values(array_map(fn (array $group): array => [
                 'icon' => $group['icon'], 'label' => $group['label'], 'liability' => $group['liability'], 'total' => $group['total'],

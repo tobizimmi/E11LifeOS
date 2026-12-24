@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.225.0] – 2026-12-24
+
+### Verbessert (Finanz-Überblick)
+- **Vermögensverlauf**: neuer Zeitraum „30 Tage“. In der App wechselt der Zeitraum sofort, statt auf das ganze Dashboard zu warten, und die Veränderung passt zum gewählten Zeitraum.
+- Reicht der Verlauf noch nicht so weit zurück wie der gewählte Zeitraum, steht dort jetzt, wann er beginnt.
+
+### Behoben (App)
+- **Mail** stürzte beim Öffnen ab, wenn auf dem Gerät noch Daten einer App-Version vom November lagen. Nach einem Fehler räumt die App alte Zwischenstände jetzt selbst weg.
+
 ## [1.224.0] – 2026-12-24
 
 ### Verbessert (Bedienung am Handy)

@@ -7,10 +7,12 @@ use App\Models\Recipe;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Support\IngredientUnits;
+use App\Support\InstagramPostReader;
 use App\Support\Pantry;
 use App\Support\ShoppingLists;
 use App\Support\RecipeAi;
 use App\Support\RecipeAiException;
+use App\Support\RecipeImporter;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -220,6 +222,32 @@ new #[Layout('layouts.app')] class extends Component
         }
     }
 
+    /**
+     * The values the original page states, for recipes imported before the app read them.
+     */
+    public function nutritionFromSource(RecipeImporter $importer): void
+    {
+        $recipe = $this->ownRecipe();
+        abort_unless(filled($recipe->source_url), 404);
+
+        try {
+            $nutrition = $importer->nutritionFromUrl((string) $recipe->source_url);
+        } catch (Throwable) {
+            $this->dispatch('toast', message: __('The page could not be loaded.'));
+
+            return;
+        }
+
+        if ($nutrition === []) {
+            $this->dispatch('toast', message: __('The original page states no nutrition values per serving.'));
+
+            return;
+        }
+
+        $recipe->update(['nutrition' => $nutrition]);
+        $this->dispatch('toast', message: __('Nutrition values taken over.'));
+    }
+
     public function createPublicLink(): void
     {
         $recipe = $this->ownRecipe();
@@ -322,6 +350,8 @@ new #[Layout('layouts.app')] class extends Component
             'otherRatings' => $recipe->ratings->where('user_id', '!=', Auth::id())->sortByDesc('updated_at')->values(),
             'photos' => $recipe->additionalImageUrls(),
             'nutritionValues' => $recipe->nutritionValues(),
+            'nutritionSource' => (int) $recipe->household_id === (int) $this->householdId && filled($recipe->source_url)
+                && ($recipe->nutritionValues() === [] || ($recipe->nutrition['estimated'] ?? false)) && ! InstagramPostReader::shortcode((string) $recipe->source_url),
             'aiAvailable' => RecipeAi::isConfigured(),
             'upcomingPlans' => MealPlan::query()->visibleTo(Auth::user(), (int) $this->householdId)
                 ->where('recipe_id', $recipe->id)
@@ -614,7 +644,7 @@ new #[Layout('layouts.app')] class extends Component
                 </section>
             </div>
 
-            @if ($nutritionValues !== [] || ($aiAvailable && collect($ingredients)->contains('isSection', false)))
+            @if ($nutritionValues !== [] || $nutritionSource || ($aiAvailable && collect($ingredients)->contains('isSection', false)))
                 <section class="rounded-lg bg-white dark:bg-gray-800 p-5 shadow-xs">
                     <div class="flex flex-wrap items-baseline justify-between gap-2">
                         <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
@@ -623,6 +653,12 @@ new #[Layout('layouts.app')] class extends Component
                                 <span class="text-sm font-normal text-gray-500">({{ __('estimated') }})</span>
                             @endif
                         </h2>
+                        @if ($nutritionSource)
+                            <button type="button" wire:click="nutritionFromSource" wire:loading.attr="disabled" class="min-h-10 text-sm text-indigo-600 underline disabled:opacity-50 dark:text-indigo-400">
+                                <span wire:loading.remove wire:target="nutritionFromSource">{{ __('Get from the original page') }}</span>
+                                <span wire:loading wire:target="nutritionFromSource">{{ __('Loading …') }}</span>
+                            </button>
+                        @endif
                         @if ($aiAvailable && ! $foreign && collect($ingredients)->contains('isSection', false))
                             <button type="button" wire:click="estimateNutrition" wire:loading.attr="disabled" class="text-sm text-indigo-600 dark:text-indigo-400 underline disabled:opacity-50">
                                 <span wire:loading.remove wire:target="estimateNutrition">✨ {{ $nutritionValues === [] ? __('Estimate with AI') : __('Estimate again') }}</span>

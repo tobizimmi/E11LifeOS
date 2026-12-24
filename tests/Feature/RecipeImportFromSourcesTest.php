@@ -52,6 +52,7 @@ class RecipeImportFromSourcesTest extends TestCase
                 'prepTime' => 'PT20M',
                 'cookTime' => 'PT1H5M',
                 'image' => ['https://rezepte.example/bilder/spaetzle.jpg'],
+                'nutrition' => ['@type' => 'NutritionInformation', 'calories' => '612 kcal', 'proteinContent' => '24,6 g', 'carbohydrateContent' => '80 g', 'fatContent' => '20 g'],
                 'recipeIngredient' => ['500 g Mehl', '1/2 TL Salz', '5 Eier', 'Muskat'],
                 'recipeInstructions' => [
                     ['@type' => 'HowToSection', 'name' => 'Teig', 'itemListElement' => [['@type' => 'HowToStep', 'text' => 'Teig rühren.']]],
@@ -76,6 +77,7 @@ class RecipeImportFromSourcesTest extends TestCase
             ->assertSet('servings', 4)
             ->assertSet('prepTime', 20)
             ->assertSet('cookTime', 65)
+            ->assertSet('nutrition', ['calories' => 612, 'protein' => 25, 'carbs' => 80, 'fat' => 20, 'fiber' => null])
             ->assertSet('steps', ['Teig rühren.', 'Spätzle schaben.'])
             ->assertSet('sourceUrl', 'https://rezepte.example/kaesespaetzle');
         $this->assertSame(
@@ -88,9 +90,22 @@ class RecipeImportFromSourcesTest extends TestCase
         $this->assertSame([$household->id, 'WEB', 4], [$recipe->household_id, $recipe->source_type, count($recipe->ingredients)]);
         $this->assertStringStartsWith('recipes/'.$household->id.'/', $recipe->image_path);
         Storage::disk('local')->assertExists($recipe->image_path);
+        $this->assertEquals(612, $recipe->nutrition['calories']);
 
         // The draft is used once only.
         Volt::test('recipes.form')->assertSet('title', '');
+    }
+
+    public function test_nutrition_can_be_fetched_later_from_the_original_page(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $recipe = Recipe::factory()->for($household)->create(['source_url' => 'https://rezepte.example/suppe', 'nutrition' => null, 'created_by' => $user->id]);
+        Http::fake(['rezepte.example/suppe' => Http::response('<html><body><h1>Suppe</h1><h2>Nährwerte pro Portion</h2><dl><dt>kcal</dt><dd>320</dd><dt>Eiweiß</dt><dd>12,5 g</dd><dt>Fett</dt><dd>9 g</dd><dt>Kohlenhydrate</dt><dd>40 g</dd></dl></body></html>')]);
+        $this->actingAs($user);
+
+        Volt::test('recipes.show', ['recipe' => $recipe->id])->assertSee('Von der Originalseite holen')->call('nutritionFromSource')->assertDontSee('Von der Originalseite holen');
+
+        $this->assertEquals(['calories' => 320, 'protein' => 12.5, 'carbs' => 40, 'fat' => 9], $recipe->fresh()->nutrition);
     }
 
     public function test_pages_without_recipe_data_are_read_by_the_ai(): void

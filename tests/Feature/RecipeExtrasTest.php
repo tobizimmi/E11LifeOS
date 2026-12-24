@@ -50,8 +50,8 @@ class RecipeExtrasTest extends TestCase
         $this->actingAs($user);
 
         $component = Volt::test('recipes.plan')
-            ->call('dropRecipe', $soup->id, '2026-09-24')
-            ->call('dropRecipe', $cake->id, '2026-09-24');
+            ->call('dropRecipe', $soup->id, '2026-09-24')->call('chooseMeal', 'dinner')
+            ->call('dropRecipe', $cake->id, '2026-09-24')->call('chooseMeal', 'snack');
 
         $entry = MealPlan::where('recipe_id', $soup->id)->firstOrFail();
         $this->assertSame(['2026-09-24', 'dinner', 4], [$entry->date->toDateString(), $entry->meal_type, $entry->servings]);

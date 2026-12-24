@@ -176,7 +176,6 @@ class RecipeFileImporter
         }
 
         $draft = $this->importer->draftFromSchema($node);
-        $draft['nutrition'] = $this->schemaNutrition($node['nutrition'] ?? null);
         $draft['categories'] = $this->strings($node['recipeCategory'] ?? null);
         $draft['tags'] = $this->strings($node['keywords'] ?? null);
 
@@ -197,6 +196,7 @@ class RecipeFileImporter
             'cookTime' => $this->minutes($node['cook_time'] ?? null),
             'ingredients' => $this->paprikaIngredients((string) ($node['ingredients'] ?? '')),
             'steps' => preg_split('/\R+/u', (string) ($node['directions'] ?? '')) ?: [],
+            'nutrition' => RecipeNutrition::fromText('Nutrition kcal: '.($node['nutritional_info'] ?? '')),
             'imageUrl' => null,
         ]);
 
@@ -259,29 +259,6 @@ class RecipeFileImporter
         } catch (Throwable) {
             return null;
         }
-    }
-
-    /**
-     * schema.org NutritionInformation → our per-serving keys.
-     *
-     * @return array<string, int|float>
-     */
-    private function schemaNutrition(mixed $nutrition): array
-    {
-        if (! is_array($nutrition)) {
-            return [];
-        }
-
-        $map = ['calories' => 'calories', 'proteinContent' => 'protein', 'carbohydrateContent' => 'carbs', 'fatContent' => 'fat', 'fiberContent' => 'fiber'];
-        $values = [];
-
-        foreach ($map as $schemaKey => $ownKey) {
-            if (isset($nutrition[$schemaKey]) && preg_match('/[\d.,]+/', (string) $nutrition[$schemaKey], $match)) {
-                $values[$ownKey] = (float) str_replace(',', '.', $match[0]);
-            }
-        }
-
-        return $values;
     }
 
     /**

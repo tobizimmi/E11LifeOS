@@ -38,6 +38,9 @@ class HouseholdAdmin
         'push_actions', 'push_subscriptions', 'api_tokens', 'shares', 'security_events', 'personal_access_tokens',
     ];
 
+    /** Personal tables of one member that only carry the household for context. */
+    private const PERSONAL_TABLES = ['tax_returns'];
+
     /** Columns that look like credentials are left out of every exported row. */
     private const SECRET_COLUMNS = '/(token|password|secret|api_key|_key$|credential|pin_hash|code_hash)/i';
 
@@ -99,7 +102,7 @@ class HouseholdAdmin
         $tables = [];
 
         foreach (Schema::getTableListing(schemaQualified: false) as $table) {
-            if (in_array($table, self::SECRET_TABLES, true) || ! Schema::hasColumn($table, 'household_id')) {
+            if (in_array($table, [...self::SECRET_TABLES, ...self::PERSONAL_TABLES], true) || ! Schema::hasColumn($table, 'household_id')) {
                 continue;
             }
 

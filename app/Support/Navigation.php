@@ -73,7 +73,9 @@ class Navigation
             'contracts' => ['money', __('Contract costs'), 'document-text', 'contracts.index', ['contracts.*', 'letters.*']],
             'insurance' => ['money', __('Insurances'), 'shield-check', 'insurance.index', ['insurance.*']],
             'financing' => ['money', __('Loans & leasing'), 'credit-card', 'financing.index', ['financing.*']],
+            'tax_return' => ['money', __('Tax return'), 'clipboard-document-check', 'tax-return.index', ['tax-return.*']],
             'business' => $user->canUseAddon(Addons::BUSINESS) ? ['money', __('Small business'), 'briefcase', 'business.index', ['business.*']] : null,
+            'retirement' => ['money_plan', __('Retirement & wealth'), 'sun', 'retirement.index', ['retirement.*']],
             'cashflow' => $finance || $portfolio || $realEstate ? ['money_plan', __('Cashflow analysis'), 'arrows-right-left', 'cashflow.index', ['cashflow.*']] : null,
             'wealth_plan' => $finance || $portfolio || $realEstate ? ['money_plan', __('Wealth plan'), 'chart-bar', 'wealth-plan.index', ['wealth-plan.*']] : null,
             'quotes' => ['money_plan', __('Quote comparisons'), 'scale', 'quotes.index', ['quotes.*']],
@@ -257,7 +259,7 @@ class Navigation
         return [
             'everything' => ['label' => __('Everything'), 'description' => __('All modules in the menu.'), 'modules' => null],
             'family' => ['label' => __('Family & household'), 'description' => __('Tasks, calendar, shopping, recipes, home, health, people, trips.'), 'modules' => ['dashboard', 'inbox', 'notes', 'tasks', 'calendar', 'journal', 'shopping', 'pantry', 'recipes', 'house', 'smart_home', 'automations', 'vehicles', 'health', 'people', 'kids', 'trips', 'places', 'splits', 'household']],
-            'money' => ['label' => __('Money focus'), 'description' => __('Finances, portfolio, contracts, net worth plus the everyday basics.'), 'modules' => ['dashboard', 'inbox', 'notes', 'tasks', 'calendar', 'shopping', 'finance_overview', 'finance', 'portfolio', 'business', 'net_worth', 'cashflow', 'wealth_plan', 'financing', 'insurance', 'contracts', 'quotes', 'wishlist', 'knowledge', 'real_estate', 'emergency', 'provision']],
+            'money' => ['label' => __('Money focus'), 'description' => __('Finances, portfolio, contracts, net worth plus the everyday basics.'), 'modules' => ['dashboard', 'inbox', 'notes', 'tasks', 'calendar', 'shopping', 'finance_overview', 'finance', 'portfolio', 'business', 'net_worth', 'cashflow', 'wealth_plan', 'retirement', 'tax_return', 'financing', 'insurance', 'contracts', 'quotes', 'wishlist', 'knowledge', 'real_estate', 'emergency', 'provision']],
             'minimal' => ['label' => __('Minimal'), 'description' => __('Just tasks, calendar, shopping list and notes.'), 'modules' => ['dashboard', 'inbox', 'notes', 'tasks', 'calendar', 'shopping']],
         ];
     }

@@ -996,6 +996,7 @@ new #[Layout('layouts.app')] class extends Component
             @elseif ($tab === 'budgets')
                 @include('finance.partials.budgets')
             @elseif ($tab === 'tax')
+                <a href="{{ route('tax-return.index', ['year' => $taxYear]) }}" wire:navigate class="flex items-center gap-3 rounded-2xl bg-indigo-50 p-4 text-indigo-950 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-100 dark:hover:bg-indigo-900/50"><x-icon name="clipboard-document-check" class="h-6 w-6 shrink-0 text-indigo-600 dark:text-indigo-300" /><span class="min-w-0 flex-1"><span class="block text-sm font-semibold">{{ __('Prepare the tax return') }}</span><span class="block text-xs text-indigo-800 dark:text-indigo-200">{{ __('All figures of the app in one place, with estimate, tips and forms as PDF.') }}</span></span><span aria-hidden="true">→</span></a>
                 @include('finance.partials.tax')
             @else
                 @include('finance.partials.import')

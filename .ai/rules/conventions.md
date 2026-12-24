@@ -62,7 +62,8 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
   String-Syntax entfernt statische Klassen nicht.
 - Navigation: `App\Support\Navigation` (Gruppen, Favoriten, ausgeblendet, `tabs()` = 2 freie Plätze der Handy-Leiste). Leiste,
   Kopfzeile und Seitenleiste in `livewire/layout/navigation`, „Alle Bereiche" + Anpassen in `livewire/navigation/settings`;
-  Änderungen melden mit `navigation-changed`. Das Handy hat keine Seitenleiste.
+  Änderungen melden mit `navigation-changed`. Am Handy ist die Seitenleiste ein Einschub hinter ☰
+  (`e11Drawer`, `sidebarOpen`), **zusätzlich** zur unteren Leiste – beides behalten.
 
 ## Dokumente (Paperless zuerst)
 - Neue Dokument-Uploads **nie direkt ablegen**, sondern `PaperlessDocuments::attach()` (Datei wartet lokal, bis Paperless sie

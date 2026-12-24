@@ -8281,5 +8281,19 @@
     "Write one down yourself or take it over from a website or photo – ingredients then go to the shopping list with one tap.": "Schreib es selbst auf oder übernimm es von einer Webseite oder einem Foto – die Zutaten kommen dann mit einem Tipp auf die Einkaufsliste.",
     "With details": "Mit Details",
     "From template": "Aus Vorlage",
-    "Shopping mode – the screen stays on.": "Einkaufsmodus – der Bildschirm bleibt an."
+    "Shopping mode – the screen stays on.": "Einkaufsmodus – der Bildschirm bleibt an.",
+    "Documents in paperless": "Dokumente in Paperless",
+    "Files on network drives": "Dateien auf Laufwerken",
+    "Not reachable at the moment.": "Gerade nicht erreichbar.",
+    "Nothing found here.": "Hier nichts gefunden.",
+    "(no subject)": "(kein Betreff)",
+    "The search will be updated in the next few minutes.": "Die Suche wird in den nächsten Minuten aktualisiert.",
+    "Also search inside documents (PDF, Word, Excel, text)": "Auch in Dokumenten suchen (PDF, Word, Excel, Text)",
+    "For this the text of the documents is stored in the database of this server, visible to you only. Without the tick only names and folders are searched.": "Dafür wird der Text der Dokumente in der Datenbank dieses Servers gespeichert, sichtbar nur für dich. Ohne Haken werden nur Namen und Ordner durchsucht.",
+    "The search will know this drive in a few minutes.": "Die Suche kennt dieses Laufwerk in wenigen Minuten.",
+    "Search: :files files known, :read with text": "Suche: :files Dateien erfasst, :read mit Text",
+    ":count still to read": "noch :count zu lesen",
+    "Update search": "Suche aktualisieren",
+    "PDFs are found by name only: the server lacks the program pdftotext (package poppler-utils).": "PDFs werden nur über den Namen gefunden: Auf dem Server fehlt das Programm pdftotext (Paket poppler-utils).",
+    "Bookmarks": "Lesezeichen"
 }

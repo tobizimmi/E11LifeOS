@@ -28,6 +28,7 @@ So findet man ein Modul schnell: `resources/views/livewire/<modul>/` + `grep -ri
 | Einkauf/Vorrat/Rezepte | `Shopping/*`, `ShoppingLists`, `Pantry`, `Recipe*`, `MealPlan*`, `IngredientUnits` | `shopping-list`, `pantry`, `recipes` |
 | Kalender | `Calendar/*`, `CalendarEvents`, `CalendarFeed`, `IcsCalendar`, `Recurrence` | `calendar` |
 | Wissen/Lernen | `Knowledge/*`, `BrainAi`, `BrainSearch`, `WeeklyInsights` | `knowledge`, `brain`, `learnings` |
+| Suche (⌘K) | `Search/DocumentSearch` (Paperless, Laufwerke, Google Drive, Mails – je Quelle eine eigene Komponente `search-documents`, damit nichts blockiert), `Drives/DriveIndexer` + `DriveFileText` (Suchindex `drive_files`, `drives:index` alle 10 min in Zeitscheiben; Inhalt je Laufwerk abschaltbar, PDF braucht `pdftotext`). MySQL: `MATCH … AGAINST`, sieht nur committete Zeilen → Test ohne Transaktion | `search-palette`, `search-documents` |
 | Dokumente/Paperless | `Paperless/*`, `Drives/*`, `Sharing` | `documents`, `drives`, `paperless-inbox` |
 | Haushalt/Personen/Kinder | `Life/*` (PocketMoney, HabitTracker, GroupTrip, TripItinerary …) | `household`, `people`, `kids`, `groups` |
 | Immobilien/Miete/Fahrzeuge | `RealEstate/*`, `PropertyDisplay` | `real-estate`, `rental`, `vehicles` |

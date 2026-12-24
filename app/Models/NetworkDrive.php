@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -27,14 +28,36 @@ use Illuminate\Support\Carbon;
  * @property ?array{access_token?: string, refresh_token?: ?string, expires_at?: int} $token
  * @property ?Carbon $last_checked_at
  * @property ?string $last_error
+ * @property bool $search_contents
+ * @property ?Carbon $index_started_at
+ * @property ?Carbon $indexed_at
  * @property-read User $user
  */
-#[Fillable(['user_id', 'name', 'type', 'url', 'username', 'password', 'token', 'last_checked_at', 'last_error'])]
+#[Fillable(['user_id', 'name', 'type', 'url', 'username', 'password', 'token', 'last_checked_at', 'last_error', 'search_contents', 'index_started_at', 'indexed_at'])]
 #[Hidden(['password', 'token'])]
 class NetworkDrive extends Model
 {
     /** @use HasFactory<NetworkDriveFactory> */
     use HasFactory;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['type' => 'webdav', 'search_contents' => true];
+
+    protected static function booted(): void
+    {
+        static::updating(function (NetworkDrive $drive): void {
+            if ($drive->isDirty('url')) {
+                // Another folder or device: the search index starts from scratch.
+                $drive->files()->delete();
+                $drive->index_started_at = null;
+                $drive->indexed_at = null;
+            } elseif ($drive->isDirty('search_contents')) {
+                $drive->files()->where('is_dir', false)->update(['content' => null, 'content_state' => null]);
+            }
+        });
+    }
 
     protected function casts(): array
     {
@@ -44,6 +67,9 @@ class NetworkDrive extends Model
             'password' => 'encrypted',
             'token' => 'encrypted:array',
             'last_checked_at' => 'datetime',
+            'search_contents' => 'boolean',
+            'index_started_at' => 'datetime',
+            'indexed_at' => 'datetime',
         ];
     }
 
@@ -53,6 +79,14 @@ class NetworkDrive extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return HasMany<DriveFile, $this>
+     */
+    public function files(): HasMany
+    {
+        return $this->hasMany(DriveFile::class);
     }
 
     public function isGoogle(): bool

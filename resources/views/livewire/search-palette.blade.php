@@ -1,21 +1,25 @@
 <?php
 
 use App\Livewire\Concerns\InteractsWithHousehold;
+use App\Models\Bookmark;
 use App\Models\Contact;
 use App\Models\Item;
-use App\Models\PaperlessInstance;
+use App\Models\Learning;
+use App\Models\LoyaltyCard;
 use App\Models\Place;
 use App\Models\Recipe;
 use App\Models\ShoppingListEntry;
 use App\Models\Tag;
+use App\Models\Transaction;
 use App\Models\Trip;
-use App\Support\Paperless\PaperlessClient;
+use App\Models\Vehicle;
 use App\Support\Addons;
 use App\Support\Modules\ModuleAccess;
 use App\Support\BrainAi;
 use App\Support\Portfolio\PortfolioLink;
+use App\Support\Search\DocumentSearch;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
-use Livewire\Attributes\Locked;
 use Livewire\Volt\Component;
 
 new class extends Component
@@ -27,46 +31,6 @@ new class extends Component
     private const RESULTS_PER_GROUP = 5;
 
     public string $query = '';
-
-    /**
-     * Full-text hits from paperless (its OCR text) for $paperlessQuery – only fetched on request,
-     * because paperless may sit behind the VPN and answer slowly.
-     *
-     * @var list<array{label: string, url: string}>|null
-     */
-    #[Locked]
-    public ?array $paperlessResults = null;
-
-    #[Locked]
-    public string $paperlessQuery = '';
-
-    #[Locked]
-    public ?string $paperlessError = null;
-
-    public function searchPaperless(): void
-    {
-        $term = trim($this->query);
-        $instance = Auth::user() ? PaperlessInstance::defaultFor(Auth::user()) : null;
-        $this->paperlessError = null;
-
-        if (! $instance || mb_strlen($term) < self::MIN_QUERY_LENGTH) {
-            return;
-        }
-
-        try {
-            $client = PaperlessClient::for($instance, Auth::user());
-            $this->paperlessResults = array_map(fn (array $document) => [
-                'label' => '📄 '.($document['title'] ?: '#'.$document['id']).($document['created'] ? ' · '.\Illuminate\Support\Carbon::parse($document['created'])->format('d.m.Y') : ''),
-                'url' => $client->documentUrl($document['id']),
-            ], $client->search($term, 8));
-        } catch (\Throwable $exception) {
-            report($exception);
-            $this->paperlessResults = [];
-            $this->paperlessError = __('paperless is not reachable.');
-        }
-
-        $this->paperlessQuery = $term;
-    }
 
     protected function requiresHousehold(): bool
     {
@@ -137,6 +101,25 @@ new class extends Component
                 ->orderBy('name')->limit(self::RESULTS_PER_GROUP)->get()
                 ->map(fn (Place $place) => ['label' => '📍 '.$place->name.($place->city ? ' · '.$place->city : ''), 'url' => route('places.index'), 'private' => $place->visibility === Item::VISIBILITY_PRIVATE])
                 ->all(),
+            __('Lessons learned') => $this->learningResults($term),
+            __('Bookmarks') => $this->containing(Bookmark::query()->visibleTo(Auth::user(), $this->householdId), $term, ['title', 'description', 'comment', 'summary', 'url'])
+                ->latest('id')->limit(self::RESULTS_PER_GROUP)->get()
+                ->map(fn (Bookmark $bookmark) => ['label' => '🔖 '.($bookmark->title ?: $bookmark->url), 'url' => route('bookmarks.index'), 'private' => $bookmark->visibility === Item::VISIBILITY_PRIVATE])
+                ->all(),
+            __('Bookings') => Auth::user()->canUseAddon(Addons::FINANCE)
+                ? $this->containing(Transaction::query()->where('household_id', $this->householdId)->where('user_id', Auth::id()), $term, ['counterparty', 'purpose'])
+                    ->orderByDesc('booked_on')->limit(self::RESULTS_PER_GROUP)->get()
+                    ->map(fn (Transaction $transaction) => ['label' => '💶 '.($transaction->counterparty ?: $transaction->purpose).' · '.number_format((float) $transaction->amount, 2, ',', '.').' € · '.$transaction->booked_on->format('d.m.Y'), 'url' => route('finance.index', ['tab' => 'transactions', 'q' => $term]), 'private' => false])
+                    ->all()
+                : [],
+            __('Loyalty cards') => $this->containing(LoyaltyCard::query()->visibleTo(Auth::user(), $this->householdId), $term, ['name'])
+                ->orderBy('name')->limit(self::RESULTS_PER_GROUP)->get()
+                ->map(fn (LoyaltyCard $card) => ['label' => '💳 '.$card->name, 'url' => route('loyalty-cards.index'), 'private' => $card->visibility === Item::VISIBILITY_PRIVATE])
+                ->all(),
+            __('Vehicles') => $this->containing(Vehicle::query()->visibleTo(Auth::user(), $this->householdId), $term, ['name', 'make_model', 'plate'])
+                ->orderBy('name')->limit(self::RESULTS_PER_GROUP)->get()
+                ->map(fn (Vehicle $vehicle) => ['label' => '🚗 '.$vehicle->name, 'url' => route('vehicles.index'), 'private' => $vehicle->visibility === Item::VISIBILITY_PRIVATE])
+                ->all(),
             __('Tags') => Tag::usedOnItemsVisibleTo(Auth::user(), $this->householdId)
                 ->where('name', 'like', '%'.mb_strtolower(ltrim($term, '#')).'%')
                 ->orderBy('name')
@@ -158,13 +141,53 @@ new class extends Component
     }
 
     /**
+     * Every word must occur in one of the columns.
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<string>  $columns
+     * @return Builder<TModel>
+     */
+    private function containing(Builder $query, string $term, array $columns): Builder
+    {
+        foreach (DocumentSearch::words($term) as $word) {
+            $query->where(function (Builder $query) use ($columns, $word) {
+                foreach ($columns as $column) {
+                    $query->orWhereRaw('LOWER('.$column.') LIKE ?', ['%'.$word.'%']);
+                }
+            });
+        }
+
+        return $query;
+    }
+
+    /**
+     * Lessons are stored encrypted, so they are compared after reading.
+     *
+     * @return array<int, array{label: string, url: string, private: bool}>
+     */
+    private function learningResults(string $term): array
+    {
+        $words = DocumentSearch::words($term);
+
+        return Learning::query()->visibleTo(Auth::user(), (int) $this->householdId)->latest('id')->limit(1000)->get()
+            ->filter(fn (Learning $learning) => collect($words)->every(fn (string $word) => str_contains(mb_strtolower($learning->title.' '.$learning->body), $word)))
+            ->take(self::RESULTS_PER_GROUP)
+            ->map(fn (Learning $learning) => ['label' => '🎓 '.$learning->title, 'url' => route('learnings.index', ['tab' => 'library', 'q' => $term]), 'private' => $learning->isPrivate()])
+            ->values()->all();
+    }
+
+    /**
      * @param  callable(Item): string  $url
      * @return array<int, array{label: string, url: string, private: bool}>
      */
     private function itemResults(string $type, string $term, callable $url): array
     {
         return $this->visibleItems($type)
-            ->matching($term)
+            ->where(fn (Builder $query) => $query->matching($term)->when($type === Item::TYPE_ENTRY && preg_match('/\p{L}{2}/u', $term) === 1,
+                // Entries also by the texts in their fields.
+                fn (Builder $query) => $query->orWhereRaw('LOWER(items.properties) LIKE ?', ['%'.mb_strtolower($term).'%'])))
             ->latest('updated_at')
             ->limit(self::RESULTS_PER_GROUP)
             ->get()
@@ -383,7 +406,7 @@ new class extends Component
             'groups' => $this->results(),
             'searched' => mb_strlen(trim($this->query)) >= self::MIN_QUERY_LENGTH,
             'canAsk' => $this->householdId !== null && BrainAi::isConfigured(),
-            'hasPaperless' => Auth::user() !== null && PaperlessInstance::defaultFor(Auth::user()) !== null,
+            'sources' => Auth::user() !== null && $this->householdId !== null ? DocumentSearch::sources(Auth::user()) : [],
         ];
     }
 }; ?>
@@ -395,10 +418,11 @@ new class extends Component
         show(mode = 'search') {
             this.mode = mode;
             this.open = true;
-            this.$nextTick(() => this.$refs.input.focus());
+            this.$nextTick(() => { this.$refs.input.focus(); this.$refs.input.select(); });
         },
         results() {
-            return [...this.$refs.results.querySelectorAll('[data-search-result]')];
+            return [...this.$refs.results.querySelectorAll('[data-search-result]')].filter((entry) => entry.offsetParent !== null)
+                .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
         },
         move(step) {
             const results = this.results();
@@ -433,10 +457,11 @@ new class extends Component
                 placeholder="{{ __('Search, jump to or create …') }}"
                 x-bind:placeholder="mode === 'create' ? @js(__('What would you like to create?')) : @js(__('Search, jump to or create …'))"
                 class="w-full border-0 border-b border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 px-4 py-3 focus:ring-0"
+                x-on:input="$dispatch('search-typing', $event.target.value.trim())"
                 x-on:keydown.enter.prevent="results()[0]?.click()"
             />
 
-            <div x-ref="results" class="max-h-[60vh] overflow-y-auto">
+            <div x-ref="results" class="flex max-h-[60vh] flex-col overflow-y-auto *:shrink-0">
                 @if ($typed === '')
                     {{-- Quick-create menu, shown when the palette is opened via the "+" (create) button. --}}
                     <div class="py-2" x-show="mode === 'create'" x-cloak>
@@ -471,7 +496,8 @@ new class extends Component
                     </div>
                 @endif
                 @if ($typed !== '')
-                    <div class="py-2">
+                    {{-- Searching: the hits come first; "+" opens the palette for creating, then this does. --}}
+                    <div class="py-2" x-bind:class="{ 'order-last': mode === 'search' }">
                         <h4 class="px-4 py-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Create') }}</h4>
                         @php($smart = $householdId ? \App\Support\SmartCapture::preview(auth()->user(), $householdId, $typed) : null)
                         @if ($smart && in_array($smart['kind'], ['expense', 'device', 'mode'], true))
@@ -523,27 +549,14 @@ new class extends Component
                         @endforeach
                     </div>
                 @empty
-                    @if ($searched)
+                    @if ($searched && $sources === [])
                         <p class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">{{ __('No results.') }}</p>
                     @endif
                 @endforelse
-                @if ($searched && $hasPaperless)
-                    @if ($paperlessResults !== null && $paperlessQuery === $typed)
-                        <div class="py-2">
-                            <h4 class="px-4 py-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('paperless (full text)') }}</h4>
-                            @forelse ($paperlessResults as $document)
-                                <a href="{{ $document['url'] }}" target="_blank" rel="noopener noreferrer" data-search-result class="flex items-center gap-2 px-4 py-2 text-gray-900 hover:bg-indigo-50 focus:bg-indigo-50 focus:outline-hidden dark:text-gray-100 dark:hover:bg-gray-700 dark:focus:bg-gray-700"><span class="truncate">{{ $document['label'] }}</span></a>
-                            @empty
-                                <p class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">{{ $paperlessError ?? __('No documents found.') }}</p>
-                            @endforelse
-                        </div>
-                    @else
-                        <button type="button" wire:click="searchPaperless" wire:loading.attr="disabled" wire:target="searchPaperless" data-search-result class="flex w-full items-center gap-2 px-4 py-2 text-start text-gray-700 hover:bg-indigo-50 focus:bg-indigo-50 focus:outline-hidden dark:text-gray-200 dark:hover:bg-gray-700 dark:focus:bg-gray-700">
-                            <span aria-hidden="true" wire:loading.remove wire:target="searchPaperless">📄</span><span aria-hidden="true" wire:loading wire:target="searchPaperless">⏳</span>
-                            <span class="truncate">{{ __('Search documents in paperless for “:text”', ['text' => $typed]) }}</span>
-                        </button>
-                    @endif
-                @endif
+                {{-- Documents, drives and mails answer on their own: a slow one never holds up the rest. --}}
+                @foreach ($sources as $source => $heading)
+                    <livewire:search-documents :source="$source" :heading="$heading" :key="'search-'.$source" />
+                @endforeach
                 @if ($searched && $canAsk)
                     <a
                         href="{{ route('brain.ask', ['q' => trim($query)]) }}"
@@ -555,7 +568,7 @@ new class extends Component
                 @endif
             </div>
 
-            <p class="px-4 py-2 text-xs text-gray-400 border-t border-gray-100 dark:border-gray-700">
+            <p class="hidden px-4 py-2 text-xs text-gray-400 border-t sm:block border-gray-100 dark:border-gray-700">
                 {{ __('↑↓ to navigate, Enter to open, Esc to close') }} · {{ __('? shows all shortcuts') }}
             </p>
         </div>

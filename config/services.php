@@ -175,4 +175,10 @@ return [
         'binary' => env('FFMPEG_BINARY', 'ffmpeg'),
     ],
 
+    // pdftotext reads the text of PDFs on network drives for the search. Without it PDFs are found
+    // by name only. Install it with: apt-get install -y poppler-utils
+    'pdftotext' => [
+        'binary' => env('PDFTOTEXT_BINARY', 'pdftotext'),
+    ],
+
 ];

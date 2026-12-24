@@ -3,7 +3,7 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
-## [1.219.0] – 2026-12-24
+## [1.220.0] – 2026-12-24
 
 ### Neu (App)
 - **Finanz-Überblick** in der App: eigene Dashboards mit allen Karten, Vorlagen, Zeitraum und Auswahl, was mitzählt – samt **Finanzmanager** mit seinen Hinweisen.
@@ -16,6 +16,19 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 ### Behoben
 - **Mail in der App** lädt deutlich schneller: Die Liste holt keine kompletten Mail-Inhalte mehr und kommt in Portionen.
 - Die Buchungen, Konten und Finanz-Kacheln der App zeigten auch Bankdaten anderer Haushaltsmitglieder. Jetzt sieht dort – wie im Web – jeder nur die eigenen.
+
+## [1.219.0] – 2026-12-24
+
+### Neu (Suche)
+- **Paperless in der Suche**: Dokumente erscheinen beim Tippen von selbst, mit Volltext aus der Texterkennung und der passenden Textstelle. Auch Wortanfänge werden gefunden. Ein Tipp öffnet die Vorschau in der App.
+- **Laufwerke in der Suche**: Dateien und Ordner auf NAS, Nextcloud und Co. werden nach Name, Ordner und Inhalt gefunden (PDF, Word, Excel, PowerPoint, OpenDocument, Text). Dafür liest die App die Laufwerke nach und nach ein und hält sie täglich aktuell. Je Laufwerk lässt sich abschalten, dass Inhalte gelesen werden.
+- **Google Drive in der Suche**: direkte Volltextsuche bei Google.
+- **Mails in der Suche**: Betreff, Absender und Text der neuesten 1.500 Mails.
+
+### Verbessert (Suche)
+- Die Suche findet jetzt auch Lesezeichen, Buchungen, Erkenntnisse, Kundenkarten, Fahrzeuge und Texte in den Feldern von Sammlungen.
+- Beim Suchen stehen die Treffer oben und „Anlegen“ darunter; über „+“ ist es umgekehrt.
+- Jede Quelle antwortet für sich: Ist Paperless oder das VPN langsam, erscheinen alle anderen Treffer trotzdem sofort.
 
 ## [1.218.0] – 2026-12-24
 

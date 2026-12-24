@@ -93,6 +93,30 @@ class PaperlessClient
     }
 
     /**
+     * Full-text search as you type: the best matches first with the text around the hit. Paperless
+     * itself only finds whole words; without a hit the words are searched as beginnings.
+     *
+     * @return list<array{id: int, title: string, created: ?string, snippet: string}>
+     */
+    public function searchText(string $term, int $limit = 8): array
+    {
+        $find = fn (string $query): array => $this->get('/api/documents/', ['page_size' => $limit, 'truncate_content' => 'true', 'query' => $query])->json('results') ?? [];
+        $results = $find(trim($term));
+        $words = preg_split('/[^\p{L}\p{N}]+/u', trim($term), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        if ($results === [] && $words !== []) {
+            $results = $find(implode(' ', array_map(fn (string $word) => $word.'*', $words)));
+        }
+
+        return collect($results)->map(fn (array $document) => [
+            'id' => (int) $document['id'],
+            'title' => (string) ($document['title'] ?? ''),
+            'created' => isset($document['created']) ? substr((string) $document['created'], 0, 10) : null,
+            'snippet' => str(html_entity_decode(strip_tags((string) ($document['__search_hit__']['highlights'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'))->squish()->limit(140)->toString(),
+        ])->values()->all();
+    }
+
+    /**
      * A page of documents for the archive view, with optional filters. Documents stay in paperless;
      * this only reads them through the API.
      *

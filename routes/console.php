@@ -76,3 +76,4 @@ Schedule::command('push:release-quiet')->everyFifteenMinutes()->withoutOverlappi
 Schedule::command('mail:fetch')->everyTwoMinutes()->withoutOverlapping(10);
 Schedule::command('mail:sync')->everyTwoMinutes()->withoutOverlapping(10);
 Schedule::command('paperless:flush-uploads')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('drives:index')->everyTenMinutes()->withoutOverlapping(30)->runInBackground();

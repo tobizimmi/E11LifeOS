@@ -91,6 +91,31 @@ class GoogleDriveClient implements DriveClient
         return $entries;
     }
 
+    /**
+     * Google's own full-text search over names and contents, best matches first.
+     *
+     * @return list<array{name: string, url: string, modified: ?Carbon}>
+     */
+    public function search(string $term, int $limit = 6): array
+    {
+        $escaped = str_replace(['\\', "'"], ['\\\\', "\\'"], trim($term));
+        $response = $this->request()->timeout(10)->get(self::API, [
+            'q' => "fullText contains '".$escaped."' and trashed = false",
+            'fields' => 'files(id, name, modifiedTime, webViewLink)',
+            'pageSize' => $limit,
+        ]);
+        $this->ensureOk($response);
+
+        return collect($response->json('files') ?? [])
+            // Only links into Google itself are opened.
+            ->filter(fn (array $file) => preg_match('#^https://(drive|docs)\.google\.com/#', (string) ($file['webViewLink'] ?? '')) === 1)
+            ->map(fn (array $file) => [
+                'name' => (string) $file['name'],
+                'url' => (string) $file['webViewLink'],
+                'modified' => isset($file['modifiedTime']) ? Carbon::parse($file['modifiedTime']) : null,
+            ])->values()->all();
+    }
+
     public function download(string $path): Response
     {
         $path = WebDavClient::cleanPath($path);

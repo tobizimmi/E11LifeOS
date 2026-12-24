@@ -1233,7 +1233,15 @@ new #[Layout('layouts.app')] class extends Component
     {
         $message = $this->openMessageOwned($id);
 
-        if ($message && $account = $this->accountOf($message)) {
+        if ($message && MailThreads::conversations(collect([$message]))->count() > 1) {
+            // One row of the list stands for the whole conversation.
+            $next = $this->nextAfter($id);
+            $this->archiveMany([$id]);
+
+            if ($this->openId === $id && ! $this->ownedMessage($id)) {
+                $this->goOn($next);
+            }
+        } elseif ($message && $account = $this->accountOf($message)) {
             $this->moveAway($id, $account->archiveFolder(), __('Mail archived.'));
         }
     }

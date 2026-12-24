@@ -18,18 +18,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $value
  * @property ?MailCategory $category
  * @property ?list<string> $actions
+ * @property ?string $forward_to
  * @property int $hits
  */
-#[Fillable(['user_id', 'mail_account_id', 'field', 'value', 'category', 'actions', 'hits'])]
+#[Fillable(['user_id', 'mail_account_id', 'field', 'value', 'category', 'actions', 'forward_to', 'hits'])]
 class MailRule extends Model
 {
     public const FIELDS = ['sender', 'domain', 'subject', 'attachment'];
 
-    public const ACTIONS = ['todo', 'later', 'unimportant', 'archive', 'task', 'paperless'];
+    public const ACTIONS = ['todo', 'later', 'unimportant', 'archive', 'task', 'paperless', 'forward'];
 
     protected function casts(): array
     {
-        return ['value' => 'encrypted', 'category' => MailCategory::class, 'actions' => 'array', 'hits' => 'integer'];
+        return ['value' => 'encrypted', 'forward_to' => 'encrypted', 'category' => MailCategory::class, 'actions' => 'array', 'hits' => 'integer'];
     }
 
     /**
@@ -78,6 +79,7 @@ class MailRule extends Model
             'archive' => __('Archive at once'),
             'task' => __('Create a task'),
             'paperless' => __('Attachments to Paperless'),
+            'forward' => __('Forward'),
             default => $action,
         };
     }

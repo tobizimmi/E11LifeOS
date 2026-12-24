@@ -16,6 +16,9 @@ class Navigation
     /** Modules that can't be hidden – the way back to everything else. */
     private const FIXED = ['dashboard'];
 
+    /** The two free places of the phone's tab bar (next to start, create and "more"). */
+    private const DEFAULT_TABS = ['tasks', 'shopping'];
+
     /**
      * @return array<string, string>
      */
@@ -24,9 +27,12 @@ class Navigation
         return [
             'start' => __('Start'),
             'everyday' => __('Everyday'),
-            'focus_future' => __('Focus & future'),
+            'notes' => __('Notes & knowledge'),
             'money' => __('Money'),
-            'home' => __('Home & family'),
+            'money_plan' => __('Plan & save'),
+            'home' => __('Home & technology'),
+            'family' => __('Family & me'),
+            'focus_future' => __('Focus & future'),
             'travel' => __('Travel & leisure'),
             'provisions' => __('Provisions & documents'),
             'household' => __('Household'),
@@ -47,58 +53,58 @@ class Navigation
         $modules = [
             'dashboard' => ['start', __('Dashboard'), 'home', 'dashboard', ['dashboard']],
             'inbox' => ['start', __('Inbox'), 'inbox', 'inbox.index', ['inbox.index']],
-            'brain' => ['start', __('Ask your Second Brain'), 'sparkles', 'brain.ask', ['brain.ask']],
-            'notes' => ['start', __('Notes'), 'pencil', 'notes.index', ['notes.index']],
-            'learnings' => ['start', __('Lessons learned'), 'academic-cap', 'learnings.index', ['learnings.*']],
             'tasks' => ['everyday', __('To-Do'), 'check-circle', 'tasks.index', ['tasks.index']],
             'calendar' => ['everyday', __('Calendar'), 'calendar-days', 'calendar.index', ['calendar.*']],
-            'kiosk' => ['everyday', __('Family screen'), 'squares-2x2', 'kiosk.index', ['kiosk.*']],
-            'focus_hub' => ['focus_future', __('Focus overview'), 'squares-2x2', 'focus-hub.index', ['focus-hub.*']],
-            'odyssey' => ['focus_future', __('Odyssey plan'), 'map', 'odyssey.index', ['odyssey.*']],
-            'mandala' => ['focus_future', __('Goal plan (Mandala)'), 'star', 'mandala.index', ['mandala.*']],
-            'routine' => ['focus_future', __('Daily routine'), 'sparkles', 'routine.index', ['routine.*']],
-            'focus' => ['focus_future', __('Focus & time boxing'), 'viewfinder-circle', 'focus.index', ['focus.*']],
-            'journal' => ['focus_future', __('Routines & journal'), 'face-smile', 'journal.index', ['journal.*']],
-            'reflect' => ['focus_future', __('Reflection'), 'pencil', 'reflect.index', ['reflect.*']],
-            'impulses' => ['focus_future', __('Impulses (Birkenbihl)'), 'light-bulb', 'impulses.index', ['impulses.*']],
-            'bookmarks' => ['everyday', __('Bookmarks & read later'), 'bookmark', 'bookmarks.index', ['bookmarks.*']],
             'mail' => ['everyday', __('Mail'), 'envelope', 'mail.index', ['mail.*']],
             'shopping' => ['everyday', __('Shopping List'), 'shopping-cart', 'shopping-list.index', ['shopping-list.*']],
-            'cards' => ['everyday', __('Loyalty cards'), 'credit-card', 'loyalty-cards.index', ['loyalty-cards.*']],
-            'pantry' => ['everyday', __('Pantry'), 'archive-box', 'pantry.index', ['pantry.*']],
             'meal_plan' => $user->canUseAddon(Addons::RECIPES) ? ['everyday', __('Meal plan'), 'calendar-days', 'recipes.plan', ['recipes.plan', 'recipes.planner']] : null,
             'recipes' => $user->canUseAddon(Addons::RECIPES) ? ['everyday', __('Recipes'), 'book-open', 'recipes.index', ['recipes.*']] : null,
+            'pantry' => ['everyday', __('Pantry'), 'archive-box', 'pantry.index', ['pantry.*']],
+            'cards' => ['everyday', __('Loyalty cards'), 'credit-card', 'loyalty-cards.index', ['loyalty-cards.*']],
+            'kiosk' => ['everyday', __('Family screen'), 'squares-2x2', 'kiosk.index', ['kiosk.*']],
+            'notes' => ['notes', __('Notes'), 'pencil', 'notes.index', ['notes.index']],
+            'bookmarks' => ['notes', __('Bookmarks & read later'), 'bookmark', 'bookmarks.index', ['bookmarks.*']],
+            'learnings' => ['notes', __('Lessons learned'), 'academic-cap', 'learnings.index', ['learnings.*']],
+            'brain' => ['notes', __('Ask your Second Brain'), 'sparkles', 'brain.ask', ['brain.ask']],
             'finance_overview' => ['money', __('Total finances'), 'calculator', 'finance-overview.index', ['finance-overview.*', 'finance-reports.*']],
             'finance' => $finance ? ['money', __('Finances'), 'banknotes', 'finance.index', ['finance.*']] : null,
             'portfolio' => $portfolio ? ['money', __('Portfolio'), 'arrow-trending-up', 'portfolio.index', ['portfolio.*']] : null,
-            'business' => $user->canUseAddon(Addons::BUSINESS) ? ['money', __('Small business'), 'briefcase', 'business.index', ['business.*']] : null,
             'net_worth' => $finance || $portfolio || $realEstate ? ['money', __('Net worth'), 'chart-pie', 'net-worth.index', ['net-worth.*']] : null,
-            'cashflow' => $finance || $portfolio || $realEstate ? ['money', __('Cashflow analysis'), 'arrows-right-left', 'cashflow.index', ['cashflow.*']] : null,
-            'wealth_plan' => $finance || $portfolio || $realEstate ? ['money', __('Wealth plan'), 'chart-bar', 'wealth-plan.index', ['wealth-plan.*']] : null,
-            'financing' => ['money', __('Loans & leasing'), 'credit-card', 'financing.index', ['financing.*']],
-            'insurance' => ['money', __('Insurances'), 'shield-check', 'insurance.index', ['insurance.*']],
             'contracts' => ['money', __('Contract costs'), 'document-text', 'contracts.index', ['contracts.*', 'letters.*']],
-            'quotes' => ['money', __('Quote comparisons'), 'scale', 'quotes.index', ['quotes.*']],
-            'wishlist' => ['money', __('Wishlist'), 'gift', 'wishlist.index', ['wishlist.*']],
-            'knowledge' => ['money', __('Money knowledge'), 'light-bulb', 'knowledge.index', ['knowledge.*']],
+            'insurance' => ['money', __('Insurances'), 'shield-check', 'insurance.index', ['insurance.*']],
+            'financing' => ['money', __('Loans & leasing'), 'credit-card', 'financing.index', ['financing.*']],
+            'business' => $user->canUseAddon(Addons::BUSINESS) ? ['money', __('Small business'), 'briefcase', 'business.index', ['business.*']] : null,
+            'cashflow' => $finance || $portfolio || $realEstate ? ['money_plan', __('Cashflow analysis'), 'arrows-right-left', 'cashflow.index', ['cashflow.*']] : null,
+            'wealth_plan' => $finance || $portfolio || $realEstate ? ['money_plan', __('Wealth plan'), 'chart-bar', 'wealth-plan.index', ['wealth-plan.*']] : null,
+            'quotes' => ['money_plan', __('Quote comparisons'), 'scale', 'quotes.index', ['quotes.*']],
+            'wishlist' => ['money_plan', __('Wishlist'), 'gift', 'wishlist.index', ['wishlist.*']],
+            'knowledge' => ['money_plan', __('Money knowledge'), 'light-bulb', 'knowledge.index', ['knowledge.*']],
             'house' => ['home', __('At home'), 'wrench-screwdriver', 'house.index', ['house.*']],
             'smart_home' => $user->canUseAddon(Addons::SMART_HOME) ? ['home', __('Smart home'), 'bolt', 'smart-home.index', ['smart-home.*']] : null,
             'automations' => ['home', __('Automations'), 'arrow-path', 'automations.index', ['automations.*']],
             'real_estate' => $realEstate ? ['home', __('Real estate'), 'building-office-2', 'real-estate.index', ['real-estate.*']] : null,
             'vehicles' => ['home', __('Vehicles'), 'truck', 'vehicles.index', ['vehicles.*']],
-            'health' => ['home', __('Health'), 'heart', 'health.index', ['health.*']],
-            'people' => ['home', __('People & occasions'), 'cake', 'people.index', ['people.*']],
-            'kids' => ['home', __('Kids & pocket money'), 'star', 'kids.index', ['kids.*']],
-            'work' => ['home', __('Working time & leave'), 'clock', 'work.index', ['work.*']],
-            'career' => ['home', __('Career'), 'briefcase', 'career.index', ['career.*']],
+            'people' => ['family', __('People & occasions'), 'cake', 'people.index', ['people.*']],
+            'health' => ['family', __('Health'), 'heart', 'health.index', ['health.*']],
+            'kids' => ['family', __('Kids & pocket money'), 'star', 'kids.index', ['kids.*']],
+            'work' => ['family', __('Working time & leave'), 'clock', 'work.index', ['work.*']],
+            'career' => ['family', __('Career'), 'briefcase', 'career.index', ['career.*']],
+            'focus_hub' => ['focus_future', __('Focus overview'), 'squares-2x2', 'focus-hub.index', ['focus-hub.*']],
+            'routine' => ['focus_future', __('Daily routine'), 'sparkles', 'routine.index', ['routine.*']],
+            'focus' => ['focus_future', __('Focus & time boxing'), 'viewfinder-circle', 'focus.index', ['focus.*']],
+            'journal' => ['focus_future', __('Routines & journal'), 'face-smile', 'journal.index', ['journal.*']],
+            'reflect' => ['focus_future', __('Reflection'), 'pencil', 'reflect.index', ['reflect.*']],
+            'odyssey' => ['focus_future', __('Odyssey plan'), 'map', 'odyssey.index', ['odyssey.*']],
+            'mandala' => ['focus_future', __('Goal plan (Mandala)'), 'star', 'mandala.index', ['mandala.*']],
+            'impulses' => ['focus_future', __('Impulses (Birkenbihl)'), 'light-bulb', 'impulses.index', ['impulses.*']],
             'trips' => ['travel', __('Trips'), 'paper-airplane', 'trips.index', ['trips.*']],
             'places' => ['travel', __('Places'), 'map-pin', 'places.index', ['places.*']],
             'splits' => ['travel', __('Split costs'), 'calculator', 'splits.index', ['splits.*']],
             'review' => ['travel', __('Year in review'), 'sparkles', 'review.index', ['review.*']],
+            'documents' => $user->hasPaperless() ? ['provisions', __('Documents'), 'document-duplicate', 'documents.index', ['documents.*']] : null,
+            'drives' => ['provisions', __('Network drives'), 'server-stack', 'drives.index', ['drives.*']],
             'emergency' => ['provisions', __('Emergency folder'), 'shield-check', 'emergency.index', ['emergency.*']],
             'provision' => ['provisions', __('Provision check'), 'scale', 'provision.index', ['provision.*']],
-            'drives' => ['provisions', __('Network drives'), 'server-stack', 'drives.index', ['drives.*']],
-            'documents' => $user->hasPaperless() ? ['provisions', __('Documents'), 'document-duplicate', 'documents.index', ['documents.*']] : null,
             'household' => ['household', __('Members'), 'user-group', 'household.show', ['household.show']],
             'groups' => ['household', __('Groups & sharing'), 'share', 'groups.index', ['groups.*']],
             'pdf' => ['household', __('PDF design'), 'document-text', 'pdf.editor', ['pdf.editor']],
@@ -144,6 +150,52 @@ class Navigation
             'pinned' => array_values(array_unique(array_intersect($preferences['pinned'], $known))),
             'hidden' => array_values(array_unique(array_diff(array_intersect($preferences['hidden'], $known), self::FIXED))),
         ])])->save();
+    }
+
+    /**
+     * The modules on the two free places of the phone's tab bar; unavailable ones fall back to the defaults.
+     *
+     * @return list<string>
+     */
+    public static function tabs(User $user): array
+    {
+        $available = array_diff(array_keys(self::modules($user)), self::FIXED);
+        $chosen = array_values(array_intersect(($user->nav_preferences ?? [])['tabs'] ?? [], $available));
+
+        return array_slice(array_values(array_unique([...$chosen, ...array_intersect([...self::DEFAULT_TABS, 'calendar', 'inbox'], $available)])), 0, 2);
+    }
+
+    /**
+     * Puts a module on one of the two places; if it is on the other one, both swap.
+     */
+    public static function setTab(User $user, int $place, string $key): void
+    {
+        $tabs = self::tabs($user);
+        $other = 1 - $place;
+
+        if (($tabs[$other] ?? null) === $key) {
+            $tabs[$other] = $tabs[$place] ?? $key;
+        }
+
+        $tabs[$place] = $key;
+        ksort($tabs);
+        $user->forceFill(['nav_preferences' => array_merge($user->nav_preferences ?? [], ['tabs' => array_values($tabs)])])->save();
+    }
+
+    /**
+     * Moves a pinned module to another position among the pinned ones.
+     */
+    public static function movePinned(User $user, string $key, int $position): void
+    {
+        $pinned = self::preferences($user)['pinned'];
+
+        if (! in_array($key, $pinned, true)) {
+            return;
+        }
+
+        $others = array_values(array_diff($pinned, [$key]));
+        array_splice($others, max(0, $position), 0, [$key]);
+        self::save($user, ['pinned' => $others]);
     }
 
     public static function togglePinned(User $user, string $key): void

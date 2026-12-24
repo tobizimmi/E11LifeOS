@@ -17,7 +17,7 @@ class NavigationPreferencesTest extends TestCase
         [$user] = $this->memberWithHousehold();
         $this->actingAs($user);
 
-        $this->get(route('dashboard'))->assertOk()->assertSee(route('vehicles.index'))->assertSee(__('Customize menu'));
+        $this->get(route('dashboard'))->assertOk()->assertSee(route('vehicles.index'))->assertSee(__('All areas'));
 
         Volt::test('navigation.settings')
             ->call('togglePinned', 'shopping')
@@ -25,7 +25,7 @@ class NavigationPreferencesTest extends TestCase
             ->call('toggleHidden', 'dashboard')->assertNotFound();
 
         $this->assertSame(['pinned' => ['shopping'], 'hidden' => ['vehicles']], Navigation::preferences($user->fresh()));
-        $this->get(route('dashboard'))->assertOk()->assertSee(__('Pinned'))->assertDontSee(route('vehicles.index').'"', false);
+        $this->get(route('dashboard'))->assertOk()->assertSee(__('Favourites'))->assertDontSee(route('vehicles.index').'"', false);
         // Hidden modules still open directly.
         $this->get(route('vehicles.index'))->assertOk();
 
@@ -73,5 +73,48 @@ class NavigationPreferencesTest extends TestCase
 
         $this->assertSame(['trips'], Navigation::frequent($user));
         $this->get(route('dashboard'))->assertSee(__('Often used'));
+    }
+
+    public function test_members_choose_the_two_places_of_the_phone_tab_bar(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        $this->assertSame(['tasks', 'shopping'], Navigation::tabs($user));
+
+        Volt::test('navigation.settings')->call('setTab', 0, 'calendar')->assertDispatched('navigation-changed');
+        $this->assertSame(['calendar', 'shopping'], Navigation::tabs($user->fresh()));
+
+        // Choosing the module of the other place swaps both; the rest of the menu stays as it is.
+        Volt::test('navigation.settings')->call('togglePinned', 'trips')->call('setTab', 1, 'calendar');
+        $this->assertSame(['shopping', 'calendar'], Navigation::tabs($user->fresh()));
+        $this->assertSame(['trips'], Navigation::preferences($user->fresh())['pinned']);
+
+        Volt::test('navigation.settings')->call('setTab', 2, 'mail')->assertNotFound();
+        Volt::test('navigation.settings')->call('setTab', 0, 'dashboard')->assertNotFound();
+        Volt::test('navigation.settings')->call('setTab', 0, 'unknown')->assertNotFound();
+    }
+
+    public function test_a_tab_whose_module_is_no_longer_available_falls_back_to_a_default(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        Navigation::setTab($user, 0, 'recipes');
+        $this->assertSame(['recipes', 'shopping'], Navigation::tabs($user));
+
+        $household->setAddon('recipes', false);
+        $this->assertSame(['shopping', 'tasks'], Navigation::tabs($user->fresh()));
+    }
+
+    public function test_pinned_modules_are_sorted_and_all_areas_lists_hidden_ones_too(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        Volt::test('navigation.settings')
+            ->call('togglePinned', 'trips')->call('togglePinned', 'health')->call('togglePinned', 'mail')
+            ->call('movePinned', 'mail', 0)->call('movePinned', 'work', 0)
+            ->call('toggleHidden', 'vehicles');
+
+        $this->assertSame(['mail', 'trips', 'health'], Navigation::preferences($user->fresh())['pinned']);
+        $this->get(route('navigation.settings'))->assertOk()->assertSee(__('Hidden from the menu'))->assertSee(route('vehicles.index'))->assertSee(route('pages.index'));
     }
 }

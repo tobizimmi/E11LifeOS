@@ -909,25 +909,40 @@ new #[Layout('layouts.app')] class extends Component
 @endphp
 
 <div
-    x-data
+    x-data="{ tools: false }"
     x-on:keydown.window="if ($event.key === 'n' && ! ['INPUT', 'TEXTAREA', 'SELECT'].includes($event.target.tagName) && ! $event.target.isContentEditable && ! $event.metaKey && ! $event.ctrlKey) { $event.preventDefault(); document.getElementById('new-task').focus() }"
 >
     <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('Tasks') }}</h2>
-            <div class="inline-flex overflow-hidden rounded-md border border-gray-300 text-sm dark:border-gray-600" role="group" aria-label="{{ __('View') }}">
-                <span class="bg-indigo-600 px-3 py-1.5 text-white" aria-current="page">✅ {{ __('Task list') }}</span>
-                <a href="{{ route('collections.show', ['collection' => $collection, 'view' => 'board']) }}" wire:navigate class="bg-white px-3 py-1.5 text-gray-700 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">▥ {{ __('Board') }}</a>
-                <a href="{{ route('collections.show', ['collection' => $collection, 'view' => 'table']) }}" wire:navigate class="bg-white px-3 py-1.5 text-gray-700 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">▤ {{ __('Table') }}</a>
-                <a href="{{ route('collections.show', ['collection' => $collection, 'view' => 'calendar']) }}" wire:navigate class="bg-white px-3 py-1.5 text-gray-700 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">📅 {{ __('Calendar') }}</a>
-            </div>
-        </div>
+        <x-page-header :title="__('Tasks')">
+            <x-view-switch :label="__('View')" active="list" :views="[
+                'list' => ['list-bullet', __('Task list'), route('tasks.index')],
+                'board' => ['view-columns', __('Board'), route('collections.show', ['collection' => $collection, 'view' => 'board'])],
+                'table' => ['table-cells', __('Table'), route('collections.show', ['collection' => $collection, 'view' => 'table'])],
+                'calendar' => ['calendar-days', __('Calendar'), route('collections.show', ['collection' => $collection, 'view' => 'calendar'])],
+            ]" />
+        </x-page-header>
     </x-slot>
 
     <div class="py-4 sm:py-6">
         <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 lg:flex lg:gap-6">
             {{-- Smart lists --}}
-            <nav class="lg:w-52 shrink-0 mb-4 lg:mb-0" aria-label="{{ __('Lists') }}">
+            <nav class="mb-4 shrink-0 space-y-3 lg:mb-0 lg:w-52" aria-label="{{ __('Lists') }}">
+                {{-- Private/work lens (work is behind a password re-prompt); phones open the filters and the search next to it --}}
+                <div class="flex items-center gap-2">
+                    <div class="flex min-w-0 flex-1 rounded-xl bg-gray-100 p-0.5 text-sm dark:bg-gray-800" role="group" aria-label="{{ __('Private or work') }}">
+                        @foreach (['personal' => __('Private'), 'work' => __('Work')] as $contextKey => $contextLabel)
+                            <button type="button" wire:click="switchContext('{{ $contextKey }}')" aria-pressed="{{ $taskContext === $contextKey ? 'true' : 'false' }}" @class(['flex min-h-9 flex-1 items-center justify-center gap-1 rounded-lg px-3', 'bg-white font-medium text-gray-900 shadow-xs dark:bg-gray-700 dark:text-gray-100' => $taskContext === $contextKey, 'text-gray-600 dark:text-gray-400' => $taskContext !== $contextKey])>{{ $contextLabel }}@if ($contextKey === 'work' && $taskContext !== 'work')<x-icon name="lock-closed" class="h-3.5 w-3.5" />@endif</button>
+                        @endforeach
+                    </div>
+                    @if ($taskContext === 'work')
+                        <button type="button" wire:click="lockWork" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-gray-600 shadow-xs dark:bg-gray-800 dark:text-gray-300" title="{{ __('Lock') }}" aria-label="{{ __('Lock') }}"><x-icon name="lock-closed" class="h-5 w-5" /></button>
+                    @endif
+                    <button type="button" x-on:click="tools = ! tools" x-bind:aria-expanded="tools" class="relative flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-medium text-gray-700 shadow-xs lg:hidden dark:bg-gray-800 dark:text-gray-200">
+                        <x-icon name="funnel" class="h-4 w-4" /> {{ __('Filter') }}
+                        @if ($activeFilters = (int) ($tag !== '') + (int) ($category !== '') + (int) ($space !== '') + (int) ($search !== ''))<span class="rounded-full bg-indigo-600 px-1.5 text-xs text-white">{{ $activeFilters }}</span>@endif
+                    </button>
+                </div>
+
                 <div class="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 -mx-4 px-4 lg:mx-0 lg:px-0">
                     @foreach (\App\Support\TaskLists::LISTS as $key)
                         <div class="shrink-0 rounded-lg" x-sort="$wire.dropOnList($item, '{{ $key }}')" x-sort:group="tasks" x-sort:config="{ sort: false, ghostClass: 'hidden' }">
@@ -951,8 +966,9 @@ new #[Layout('layouts.app')] class extends Component
                     @endforeach
                 </div>
 
+                <div class="max-lg:hidden" x-bind:class="{ 'max-lg:hidden': ! tools }">
                 @if ($tags->isNotEmpty())
-                    <div class="mt-3 flex lg:flex-wrap gap-1.5 overflow-x-auto -mx-4 px-4 lg:mx-0 lg:px-0">
+                    <div class="flex lg:flex-wrap gap-1.5 overflow-x-auto -mx-4 px-4 lg:mx-0 lg:px-0">
                         @foreach ($tags as $tagName)
                             <button type="button" wire:key="task-tag-{{ $tagName }}" wire:click="filterByTag(@js($tagName))" @class([
                                 'shrink-0 rounded-full px-2.5 py-0.5 text-xs',
@@ -1011,20 +1027,10 @@ new #[Layout('layouts.app')] class extends Component
                         </div>
                     @endif
                 </div>
+                </div>
             </nav>
 
             <div class="min-w-0 flex-1 space-y-4">
-                {{-- Beruflich/Privat lens (work is behind a password re-prompt) --}}
-                <div class="flex flex-wrap items-center gap-2">
-                    <div class="inline-flex rounded-lg bg-white p-0.5 text-sm ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700" role="group" aria-label="{{ __('Private or work') }}">
-                        <button type="button" wire:click="switchContext('personal')" aria-pressed="{{ $taskContext === 'personal' ? 'true' : 'false' }}" @class(['rounded-md px-3 py-1', 'bg-indigo-600 text-white' => $taskContext === 'personal', 'text-gray-600 dark:text-gray-300' => $taskContext !== 'personal'])>🏠 {{ __('Private') }}</button>
-                        <button type="button" wire:click="switchContext('work')" aria-pressed="{{ $taskContext === 'work' ? 'true' : 'false' }}" @class(['flex items-center gap-1 rounded-md px-3 py-1', 'bg-indigo-600 text-white' => $taskContext === 'work', 'text-gray-600 dark:text-gray-300' => $taskContext !== 'work'])>💼 {{ __('Work') }}@unless ($taskContext === 'work')<span aria-hidden="true">🔒</span>@endunless</button>
-                    </div>
-                    @if ($taskContext === 'work')
-                        <button type="button" wire:click="lockWork" class="text-xs text-gray-500 underline dark:text-gray-400">🔒 {{ __('Lock') }}</button>
-                    @endif
-                </div>
-
                 @if ($workUnlockOpen)
                     <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" x-data x-on:keydown.escape.window="$wire.closeWorkUnlock()" wire:key="work-unlock">
                         <div class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-800">
@@ -1045,7 +1051,9 @@ new #[Layout('layouts.app')] class extends Component
                 {{-- Quick entry --}}
                 @if ($list !== \App\Support\TaskLists::DONE)
                     <form
-                        x-data
+                        x-data="{ writing: false }"
+                        x-on:focusin="writing = true"
+                        x-on:click.outside="if (! $refs.input.value.trim()) writing = false"
                         x-on:submit.prevent="
                             const input = $refs.input;
                             if (! navigator.onLine) {
@@ -1060,8 +1068,7 @@ new #[Layout('layouts.app')] class extends Component
                         "
                         class="rounded-xl bg-white dark:bg-gray-800 p-3 shadow-xs"
                     >
-                        {{-- Phones: the field gets the full width, the buttons go below it. --}}
-                        <div class="flex flex-wrap gap-2 sm:flex-nowrap">
+                        <div class="flex gap-2">
                             <label for="new-task" class="sr-only">{{ __('New task') }}</label>
                             <input
                                 id="new-task"
@@ -1070,13 +1077,17 @@ new #[Layout('layouts.app')] class extends Component
                                 x-on:input.debounce.250ms="$wire.previewTask($event.target.value)"
                                 autocomplete="off"
                                 enterkeyhint="done"
-                                placeholder="{{ __('New task … e.g. “Call dentist tomorrow !high #health”') }}"
-                                class="min-w-0 basis-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:ring-indigo-500 sm:basis-auto sm:flex-1"
+                                placeholder="{{ __('New task …') }}"
+                                class="min-w-0 flex-1 rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:ring-indigo-500"
                             />
                             <x-voice-button for="new-task" submit />
-                            <button type="button" x-on:click="const input = $refs.input; if (! input.value.trim()) { input.focus(); return } $wire.addTaskWithDetails(input.value).then((added) => { if (added) { input.value = '' } })" class="shrink-0 rounded-lg px-3 text-sm text-gray-600 ring-1 ring-gray-300 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-600 dark:hover:bg-gray-700" title="{{ __('Add and fill in details') }}" aria-label="{{ __('Add and fill in details') }}">⤢</button>
-                            <button type="button" wire:click="openTemplates" class="shrink-0 rounded-lg px-3 text-sm text-gray-600 ring-1 ring-gray-300 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-600 dark:hover:bg-gray-700" title="{{ __('From a checklist template') }}" aria-label="{{ __('From a checklist template') }}">📋</button>
-                            <button type="submit" class="min-h-10 flex-1 shrink-0 rounded-lg bg-indigo-600 px-4 text-white text-lg leading-none hover:bg-indigo-700 sm:flex-none" aria-label="{{ __('Add task') }}">＋</button>
+                            <button type="button" x-on:click="const input = $refs.input; if (! input.value.trim()) { input.focus(); return } $wire.addTaskWithDetails(input.value).then((added) => { if (added) { input.value = '' } })" class="hidden sm:block shrink-0 rounded-lg px-3 text-sm text-gray-600 ring-1 ring-gray-300 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-600 dark:hover:bg-gray-700" title="{{ __('Add and fill in details') }}" aria-label="{{ __('Add and fill in details') }}"><x-icon name="adjustments-horizontal" class="h-5 w-5" /></button>
+                            <button type="button" wire:click="openTemplates" class="hidden sm:block shrink-0 rounded-lg px-3 text-sm text-gray-600 ring-1 ring-gray-300 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-600 dark:hover:bg-gray-700" title="{{ __('From a checklist template') }}" aria-label="{{ __('From a checklist template') }}"><x-icon name="document-duplicate" class="h-5 w-5" /></button>
+                            <button type="submit" class="flex h-10 w-11 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white hover:bg-indigo-500" aria-label="{{ __('Add task') }}"><x-icon name="plus" class="h-5 w-5" stroke-width="2" /></button>
+                        </div>
+                        <div x-show="writing" x-cloak class="mt-2 flex gap-2 sm:hidden">
+                            <button type="button" x-on:click="const input = $refs.input; if (! input.value.trim()) { input.focus(); return } $wire.addTaskWithDetails(input.value).then((added) => { if (added) { input.value = '' } })" class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm text-gray-700 ring-1 ring-gray-300 dark:text-gray-300 dark:ring-gray-600"><x-icon name="adjustments-horizontal" class="h-4 w-4" /> {{ __('With details') }}</button>
+                            <button type="button" wire:click="openTemplates" class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm text-gray-700 ring-1 ring-gray-300 dark:text-gray-300 dark:ring-gray-600"><x-icon name="document-duplicate" class="h-4 w-4" /> {{ __('From template') }}</button>
                         </div>
                         <x-input-error :messages="$errors->get('newTask')" class="mt-1" />
                         @if ($preview && $preview['tokens'] !== [])
@@ -1092,7 +1103,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @endforeach
                             </div>
                         @else
-                            <p class="mt-1.5 text-xs text-gray-400">{{ __('Understands dates and times (tomorrow 6 pm, Friday, 24.12., in 3 days), “every Monday”, !high, @name and #tags. Press N to start typing.') }}</p>
+                            <p x-show="writing" x-cloak class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{{ __('Understands dates and times (tomorrow 6 pm, Friday, 24.12., in 3 days), “every Monday”, !high, @name and #tags. Press N to start typing.') }}</p>
                         @endif
                     </form>
                 @endif
@@ -1116,7 +1127,7 @@ new #[Layout('layouts.app')] class extends Component
                 @endif
 
                 {{-- Toolbar --}}
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2 max-lg:hidden" x-bind:class="{ 'max-lg:hidden': ! tools && ! $wire.selecting }">
                     <input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('Search tasks …') }}" aria-label="{{ __('Search tasks') }}" class="min-w-0 flex-1 rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 py-1.5 text-sm" />
                     <button type="button" wire:click="toggleSelecting" @class(['rounded-lg px-3 py-1.5 text-sm ring-1', 'bg-indigo-600 text-white ring-indigo-600' => $selecting, 'ring-gray-300 dark:ring-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700' => ! $selecting])>
                         {{ $selecting ? __('Cancel') : __('Select tasks') }}

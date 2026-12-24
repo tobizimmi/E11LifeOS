@@ -9,6 +9,7 @@ use App\Models\MailMessage;
 use App\Models\MailMove;
 use App\Models\MailRule;
 use App\Models\MailWait;
+use App\Support\Mail\MailForwarder;
 use App\Support\Mail\MailHabits;
 use App\Support\Mail\MailMarks;
 use App\Support\Mail\MailSnooze;
@@ -67,7 +68,7 @@ class MailSortingController extends ApiController
         $model = $this->message($message);
         $mark = MailMark::tryFrom((string) ($data['mark'] ?? ''));
         $before = $model->mark;
-        $created = MailMarks::set($model, $mark, $this->user(), $this->householdId());
+        $undo = MailMarks::setConversation($model, $mark, $this->user(), $this->householdId());
         $times = $mark && $mark !== $before ? MailHabits::note($this->user(), $model, $mark) : null;
 
         if ($before && $before !== $mark) {
@@ -82,7 +83,50 @@ class MailSortingController extends ApiController
             MailSorter::always($this->user(), $model, $mark);
         }
 
-        return $this->ok(['mark' => $mark?->value, 'task_id' => $model->task_id, 'suggest_always' => $times !== null, 'undo' => [['id' => $model->id, 'mark' => $before?->value, 'task' => $created]]]);
+        return $this->ok(['mark' => $mark?->value, 'task_id' => $model->task_id, 'suggest_always' => $times !== null, 'undo' => $undo]);
+    }
+
+    /**
+     * Several mails at once, each with the conversation it stands for. `action` is a mark (todo, later,
+     * unimportant), `unmark`, `read`, `archive` or `trash`; `undo` takes marks back
+     * (`mail/marks/undo`), `moves` brings mails back (`mail/moves/undo`), `errors` names mailboxes that failed.
+     */
+    public function bulk(Request $request): JsonResponse
+    {
+        $marks = array_column(MailMark::cases(), 'value');
+        $data = $request->validate(['ids' => ['required', 'array', 'between:1,100'], 'ids.*' => ['integer'], 'action' => ['required', Rule::in([...$marks, 'unmark', 'read', 'archive', 'trash'])]]);
+        $messages = MailMessage::query()->forUser($this->user(), $this->householdId())->whereKey($data['ids'])->latest('date')->get()->toBase();
+        $action = $data['action'];
+
+        if ($action === 'unmark' || in_array($action, $marks, true)) {
+            $messages = $messages->where('folder', 'INBOX');
+            $target = MailMark::tryFrom($action);
+            $undo = $messages->filter(fn (MailMessage $message): bool => $message->mark !== $target)
+                ->flatMap(fn (MailMessage $message): array => MailMarks::setConversation($message, $target, $this->user(), $this->householdId()))->values()->all();
+
+            return $this->ok(['done' => $messages->count(), 'failed_accounts' => [], 'moves' => [], 'undo' => $undo, 'errors' => []]);
+        }
+
+        $messages = MailThreads::conversations($messages);
+        $accounts = $this->accounts()->whereKey($messages->pluck('mail_account_id')->unique())->get();
+        $last = (int) MailMove::query()->max('id');
+        $done = 0;
+        $failed = [];
+        $errors = [];
+
+        foreach ($accounts as $account) {
+            try {
+                $done += $action === 'read' ? app(MailTidy::class)->markRead($account, $messages->where('is_read', false)) : app(MailTidy::class)->move($account, $messages, $action === 'trash' ? 'Trash' : null);
+            } catch (Throwable $exception) {
+                report($exception);
+                $failed[] = $account->id;
+                $errors[] = $account->label.': '.mb_substr($exception->getMessage(), 0, 200);
+            }
+        }
+
+        $moves = $action === 'read' ? [] : MailMove::query()->whereIn('mail_account_id', $accounts->modelKeys())->where('id', '>', $last)->where('automatic', false)->whereNotNull('message_id')->pluck('id')->all();
+
+        return $this->ok(['done' => $done, 'failed_accounts' => $failed, 'moves' => $moves, 'undo' => [], 'errors' => $errors]);
     }
 
     /**
@@ -135,9 +179,16 @@ class MailSortingController extends ApiController
             'account_id' => ['nullable', 'integer'],
             'actions' => ['nullable', 'array'],
             'actions.*' => [Rule::in(MailRule::ACTIONS)],
+            'forward_to' => ['nullable', 'email', 'max:200'],
         ]);
+        $forwards = in_array('forward', $data['actions'] ?? [], true);
+
+        if ($forwards && ! MailForwarder::allows($this->user()->id, (string) ($data['forward_to'] ?? ''))) {
+            throw ValidationException::withMessages(['forward_to' => __('Please enter an address that is not one of your own mailboxes.')]);
+        }
+
         $account = isset($data['account_id']) ? $this->accounts()->findOrFail($data['account_id']) : null;
-        $rule = MailRule::create(['user_id' => $this->user()->id, 'mail_account_id' => $account?->id, 'field' => $data['field'], 'value' => trim($data['value']), 'category' => $data['group'] ?? null, 'actions' => $data['actions'] ?? []]);
+        $rule = MailRule::create(['user_id' => $this->user()->id, 'mail_account_id' => $account?->id, 'field' => $data['field'], 'value' => trim($data['value']), 'category' => $data['group'] ?? null, 'actions' => $data['actions'] ?? [], 'forward_to' => $forwards ? mb_strtolower(trim((string) $data['forward_to'])) : null]);
         $this->resort();
 
         return $this->ok($this->ruleData($rule), 201);
@@ -257,6 +308,6 @@ class MailSortingController extends ApiController
      */
     private function ruleData(MailRule $rule): array
     {
-        return ['id' => $rule->id, 'field' => $rule->field, 'value' => $rule->value, 'group' => $rule->category?->value, 'account_id' => $rule->mail_account_id, 'actions' => $rule->actions ?? [], 'hits' => $rule->hits];
+        return ['id' => $rule->id, 'field' => $rule->field, 'value' => $rule->value, 'group' => $rule->category?->value, 'account_id' => $rule->mail_account_id, 'actions' => $rule->actions ?? [], 'forward_to' => $rule->forward_to, 'hits' => $rule->hits];
     }
 }

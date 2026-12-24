@@ -22,48 +22,16 @@ use Illuminate\Validation\Rule;
 use Throwable;
 
 /**
- * Several mails at once for the app, always with what "Undo" needs, plus newsletters and older mails.
+ * Taking back marks and moves, finishing to-dos, newsletters and older mails for the app.
  * One mailbox that fails does not stop the others; its message is in `errors`.
  */
 class MailBatchController extends ApiController
 {
-    private const LIMIT = 100;
-
-    private const TRASH = 'Trash';
-
     /** @var list<string> */
     private array $errors = [];
 
     /**
-     * Marks, archives, deletes or reads the mails; a list row stands for its whole conversation.
-     */
-    public function store(Request $request): JsonResponse
-    {
-        $data = $request->validate([
-            'ids' => ['required', 'array', 'max:'.self::LIMIT],
-            'ids.*' => ['integer'],
-            'action' => ['required', Rule::in(['mark', 'archive', 'trash', 'read'])],
-            'mark' => ['nullable', 'required_if:action,mark', Rule::enum(MailMark::class)],
-        ]);
-        $picked = $this->messages()->whereKey($data['ids'])->latest('date')->get()->toBase();
-
-        if ($data['action'] === 'mark') {
-            return $this->mark($picked->where('folder', 'INBOX'), MailMark::from($data['mark']));
-        }
-
-        $messages = MailThreads::conversations($picked);
-
-        if ($data['action'] === 'read') {
-            $unread = $messages->where('is_read', false);
-
-            return $this->ok(['count' => $this->perAccount($unread->pluck('mail_account_id'), fn (MailAccount $account): int => app(MailTidy::class)->markRead($account, $unread)), 'errors' => $this->errors]);
-        }
-
-        return $this->moved($messages, $data['action'] === 'trash' ? self::TRASH : null);
-    }
-
-    /**
-     * Takes marks back. `items` is what `store` or marking a single mail answered under `undo`.
+     * Takes marks back. `items` is what `mail/messages/bulk` or marking a single mail answered under `undo`.
      */
     public function undoMarks(Request $request): JsonResponse
     {
@@ -75,7 +43,10 @@ class MailBatchController extends ApiController
         ])['items'];
         $messages = $this->messages()->whereKey(array_column($items, 'id'))->get()->keyBy('id');
 
-        foreach ($items as $item) {
+        // A decision about one conversation counted as a habit of the sender, several at once did not.
+        $single = $messages->unique(fn (MailMessage $message): string => $message->thread_key ?: (string) $message->id)->count() === 1;
+
+        foreach ($items as $index => $item) {
             $message = $messages->get($item['id']);
 
             if (! $message) {
@@ -84,7 +55,7 @@ class MailBatchController extends ApiController
 
             $before = MailMark::tryFrom((string) ($item['mark'] ?? ''));
 
-            if (count($items) === 1 && $message->mark && $message->mark !== $before) {
+            if ($single && $index === 0 && $message->mark && $message->mark !== $before) {
                 MailHabits::forget($this->user(), $message, $message->mark);
             }
 
@@ -117,7 +88,7 @@ class MailBatchController extends ApiController
         $messages = $this->messages()->where('folder', 'INBOX')->where('mark', MailMark::Unimportant->value)->where('is_flagged', false)
             ->when($account, fn (Builder $one) => $one->where('mail_account_id', $account))->limit(200)->get()->toBase();
 
-        return $this->moved($messages, null);
+        return $this->moved($messages);
     }
 
     /**
@@ -131,7 +102,7 @@ class MailBatchController extends ApiController
             Item::query()->forHousehold($this->householdId())->visibleTo($this->user())->find($model->task_id)?->update(['done' => true]);
         }
 
-        return $this->moved(collect([$model]), null);
+        return $this->moved(MailThreads::conversations(collect([$model])));
     }
 
     public function newsletters(): JsonResponse
@@ -144,7 +115,7 @@ class MailBatchController extends ApiController
         $hash = $request->validate(['hash' => ['required', 'string', 'max:128']])['hash'];
         $messages = $this->accounts()->pluck('id')->flatMap(fn (int $id): Collection => MailNewsletters::inInbox($id, $hash)->toBase());
 
-        return $this->moved($messages, null);
+        return $this->moved($messages);
     }
 
     /**
@@ -175,34 +146,16 @@ class MailBatchController extends ApiController
     }
 
     /**
-     * @param  Collection<int, MailMessage>  $picked
-     */
-    private function mark(Collection $picked, MailMark $target): JsonResponse
-    {
-        $undo = [];
-
-        // Each to-do is one task, so only the newest mail of a conversation becomes one.
-        foreach ($target === MailMark::Todo ? $picked : MailThreads::conversations($picked) as $message) {
-            if ($message->mark !== $target) {
-                $before = $message->mark?->value;
-                $undo[] = ['id' => $message->id, 'mark' => $before, 'task' => MailMarks::set($message, $target, $this->user(), $this->householdId())];
-            }
-        }
-
-        return $this->ok(['count' => $picked->count(), 'undo' => $undo, 'errors' => []]);
-    }
-
-    /**
      * @param  Collection<int, MailMessage>  $messages
      */
-    private function moved(Collection $messages, ?string $folder): JsonResponse
+    private function moved(Collection $messages): JsonResponse
     {
         $accountIds = $messages->pluck('mail_account_id')->unique()->values();
         $last = (int) MailMove::query()->max('id');
-        $count = $this->perAccount($accountIds, fn (MailAccount $account): int => app(MailTidy::class)->move($account, $messages, $folder));
+        $count = $this->perAccount($accountIds, fn (MailAccount $account): int => app(MailTidy::class)->move($account, $messages, null));
         $moves = MailMove::query()->whereIn('mail_account_id', $accountIds)->where('id', '>', $last)->where('automatic', false)->whereNotNull('message_id')->pluck('id')->all();
 
-        return $this->ok(['count' => $count, 'move_ids' => $moves, 'errors' => $this->errors]);
+        return $this->ok(['done' => $count, 'moves' => $moves, 'errors' => $this->errors]);
     }
 
     /**

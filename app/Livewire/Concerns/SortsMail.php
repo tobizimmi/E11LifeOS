@@ -9,6 +9,7 @@ use App\Models\MailAccount;
 use App\Models\MailMessage;
 use App\Models\MailMove;
 use App\Models\MailRule;
+use App\Support\Mail\MailForwarder;
 use App\Support\Mail\MailHabits;
 use App\Support\Mail\MailMarks;
 use App\Support\Mail\MailNewsletters;
@@ -65,8 +66,8 @@ trait SortsMail
     /** tidy, rules, lists or moves */
     public string $sortingTab = 'tidy';
 
-    /** @var array{field: string, value: string, category: string, account: string, actions: list<string>} */
-    public array $rule = ['field' => 'sender', 'value' => '', 'category' => 'newsletter', 'account' => '', 'actions' => []];
+    /** @var array{field: string, value: string, category: string, account: string, actions: list<string>, forward: string} */
+    public array $rule = ['field' => 'sender', 'value' => '', 'category' => 'newsletter', 'account' => '', 'actions' => [], 'forward' => ''];
 
     // ── Groups ───────────────────────────────────────────────────────
     /**
@@ -186,7 +187,8 @@ trait SortsMail
         $before = $message->mark;
         // A second tap on the same mark removes it, but not while going through the mails.
         $target = $before === $target && ! $this->walking ? null : $target;
-        $task = MailMarks::set($message, $target, $this->currentUser(), (int) $this->householdId);
+        $items = MailMarks::setConversation($message, $target, $this->currentUser(), (int) $this->householdId);
+        $task = $items[0]['task'];
 
         $times = $target && $target !== $before ? MailHabits::note($this->currentUser(), $message, $target) : null;
 
@@ -195,7 +197,7 @@ trait SortsMail
         }
 
         $this->lastMoveId = null;
-        $this->markUndo = $target ? ['id' => $id, 'due' => $task !== null, 'items' => [['id' => $id, 'mark' => $before?->value, 'task' => $task]]] : null;
+        $this->markUndo = $target ? ['id' => $id, 'due' => $task !== null, 'items' => $items] : null;
         $this->askAlways = $target && ($times || $target === MailMark::Unimportant) && filled($message->from_address) ? ['id' => $id, 'sender' => $message->fromLabel(), 'category' => $target->value, 'times' => $times] : null;
         $this->flash = match (true) {
             $target === null => __('Mark removed.'),
@@ -227,7 +229,8 @@ trait SortsMail
 
     public function undoMark(): void
     {
-        $items = $this->markUndo['items'] ?? [];
+        $undo = $this->markUndo;
+        $items = $undo['items'] ?? [];
         $this->markUndo = null;
         $this->askAlways = null;
 
@@ -238,7 +241,7 @@ trait SortsMail
                 continue;
             }
 
-            if (count($items) === 1 && $message->mark && $message->mark->value !== $item['mark']) {
+            if ($undo['id'] === $message->id && $message->mark && $message->mark->value !== $item['mark']) {
                 MailHabits::forget($this->currentUser(), $message, $message->mark);
             }
 
@@ -587,7 +590,15 @@ trait SortsMail
             'rule.account' => ['nullable', Rule::in(array_map('strval', $this->accounts->modelKeys()))],
             'rule.actions' => ['array'],
             'rule.actions.*' => [Rule::in(MailRule::ACTIONS)],
-        ], attributes: ['rule.value' => __('Search text')])['rule'];
+            'rule.forward' => ['nullable', 'email', 'max:200'],
+        ], attributes: ['rule.value' => __('Search text'), 'rule.forward' => __('Forward to')])['rule'];
+        $forwards = in_array('forward', $data['actions'], true);
+
+        if ($forwards && ! MailForwarder::allows($this->currentUser()->id, (string) $data['forward'])) {
+            $this->addError('rule.forward', __('Please enter an address that is not one of your own mailboxes.'));
+
+            return;
+        }
 
         if (blank($data['category']) && $data['actions'] === []) {
             $this->addError('rule.category', __('Choose a group or an action.'));
@@ -597,7 +608,7 @@ trait SortsMail
 
         MailRule::create([
             'user_id' => $this->currentUser()->id, 'mail_account_id' => $data['account'] ?: null, 'field' => $data['field'], 'value' => trim($data['value']),
-            'category' => $data['category'] ?: null, 'actions' => array_values($data['actions']),
+            'category' => $data['category'] ?: null, 'actions' => array_values($data['actions']), 'forward_to' => $forwards ? mb_strtolower(trim((string) $data['forward'])) : null,
         ]);
         $this->reset('rule');
         $this->resortInbox();

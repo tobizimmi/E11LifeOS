@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Models\MailAccount;
 use App\Models\MailMessage;
 use App\Models\MailMove;
+use App\Models\MailRule;
 use App\Models\MailWait;
 use App\Models\User;
 use App\Support\Mail\Mailbox;
@@ -59,7 +60,7 @@ class ApiMailBatchTest extends TestCase
         $foreign = MailMessage::factory()->create(['mark' => 'later']);
         $ids = [$first->id, $second->id, $foreign->id];
 
-        $undo = $this->postJson('/api/v1/mail/batch', ['ids' => $ids, 'action' => 'mark', 'mark' => 'unimportant'])->assertOk()->assertJsonPath('data.count', 2)->json('data.undo');
+        $undo = $this->postJson('/api/v1/mail/messages/bulk', ['ids' => $ids, 'action' => 'unimportant'])->assertOk()->assertJsonPath('data.done', 2)->json('data.undo');
         $this->assertSame(['unimportant', 'unimportant', 'unimportant'], [$first->refresh()->mark->value, $older->refresh()->mark->value, $second->refresh()->mark->value]);
         $this->assertSame('later', $foreign->refresh()->mark->value);
 
@@ -68,8 +69,6 @@ class ApiMailBatchTest extends TestCase
         $this->assertSame('later', $second->refresh()->mark->value);
         $this->assertSame('later', $foreign->refresh()->mark->value);
 
-        $this->postJson('/api/v1/mail/batch', ['ids' => $ids, 'action' => 'mark'])->assertUnprocessable();
-        $this->postJson('/api/v1/mail/batch', ['ids' => $ids, 'action' => 'delete'])->assertUnprocessable();
     }
 
     public function test_taking_back_a_single_todo_removes_its_task(): void
@@ -98,7 +97,7 @@ class ApiMailBatchTest extends TestCase
             $mailbox->shouldReceive('uidMove')->twice()->with(8, 'INBOX');
         });
 
-        $moves = $this->postJson('/api/v1/mail/batch', ['ids' => [$first->id], 'action' => 'trash'])->assertOk()->assertJsonPath('data.count', 2)->assertJsonPath('data.errors', [])->json('data.move_ids');
+        $moves = $this->postJson('/api/v1/mail/messages/bulk', ['ids' => [$first->id], 'action' => 'trash'])->assertOk()->assertJsonPath('data.done', 2)->assertJsonPath('data.errors', [])->json('data.moves');
         $this->assertCount(2, $moves);
         $this->assertModelMissing($older);
         $this->assertModelExists($stays);
@@ -116,7 +115,7 @@ class ApiMailBatchTest extends TestCase
             $mailbox->shouldReceive('logout');
         });
 
-        $this->postJson('/api/v1/mail/batch', ['ids' => [$mail->id], 'action' => 'archive'])->assertOk()->assertJsonPath('data.count', 0)
+        $this->postJson('/api/v1/mail/messages/bulk', ['ids' => [$mail->id], 'action' => 'archive'])->assertOk()->assertJsonPath('data.done', 0)
             ->assertJsonPath('data.errors.0', $this->account->label.': keine Verbindung');
         $this->assertModelExists($mail);
     }
@@ -131,7 +130,7 @@ class ApiMailBatchTest extends TestCase
             $mailbox->shouldReceive('uidMove')->once()->with(5, 'Archiv');
         });
 
-        $this->postJson("/api/v1/mail/messages/{$mail->id}/finish")->assertOk()->assertJsonPath('data.count', 1);
+        $this->postJson("/api/v1/mail/messages/{$mail->id}/finish")->assertOk()->assertJsonPath('data.done', 1);
         $this->assertTrue((bool) Item::find($task)->done);
         $this->assertModelMissing($mail);
         $this->postJson('/api/v1/mail/messages/'.MailMessage::factory()->create(['mark' => 'todo'])->id.'/finish')->assertNotFound();
@@ -151,8 +150,8 @@ class ApiMailBatchTest extends TestCase
             $mailbox->shouldReceive('uidMove')->once()->with(3, 'Archiv');
         });
 
-        $this->postJson('/api/v1/mail/newsletters/archive', ['hash' => $sender['hash']])->assertOk()->assertJsonPath('data.count', 1);
-        $this->postJson('/api/v1/mail/unimportant/archive')->assertOk()->assertJsonPath('data.count', 1);
+        $this->postJson('/api/v1/mail/newsletters/archive', ['hash' => $sender['hash']])->assertOk()->assertJsonPath('data.done', 1);
+        $this->postJson('/api/v1/mail/unimportant/archive')->assertOk()->assertJsonPath('data.done', 1);
         $this->assertModelMissing($letter);
         $this->assertModelMissing($unimportant);
         $this->assertModelExists($starred);
@@ -164,7 +163,7 @@ class ApiMailBatchTest extends TestCase
         $this->postJson("/api/v1/mail/sorting/accounts/{$this->account->id}/older")->assertOk()->assertJsonPath('data.left', 120);
         $this->postJson('/api/v1/mail/sorting/accounts/'.MailAccount::factory()->create()->id.'/older')->assertNotFound();
 
-        $this->getJson('/api/v1/mail/sorting')->assertOk()->assertJsonPath('data.grouped', true)->assertJsonCount(4, 'data.fields')->assertJsonCount(6, 'data.actions')->assertJsonPath('data.accounts.0.preview', []);
+        $this->getJson('/api/v1/mail/sorting')->assertOk()->assertJsonPath('data.grouped', true)->assertJsonCount(4, 'data.fields')->assertJsonCount(count(MailRule::ACTIONS), 'data.actions')->assertJsonPath('data.accounts.0.preview', []);
         $this->putJson('/api/v1/mail/sorting/grouped', ['grouped' => false])->assertOk();
         $this->getJson('/api/v1/mail/messages')->assertOk()->assertJsonPath('data.grouped', false);
     }

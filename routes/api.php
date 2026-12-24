@@ -209,6 +209,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('mail/messages/{message}/group', [MailSortingController::class, 'group'])->whereNumber('message')->name('mail.messages.group');
         Route::post('mail/messages/{message}/mark', [MailSortingController::class, 'mark'])->whereNumber('message')->name('mail.messages.mark');
         Route::post('mail/messages/{message}/snooze', [MailSortingController::class, 'snooze'])->whereNumber('message')->name('mail.messages.snooze');
+        Route::post('mail/messages/bulk', [MailSortingController::class, 'bulk'])->middleware('throttle:api-60')->name('mail.messages.bulk');
         Route::get('mail/waits', [MailSortingController::class, 'waits'])->name('mail.waits.index');
         Route::post('mail/messages/{message}/wait', [MailSortingController::class, 'storeWait'])->whereNumber('message')->name('mail.waits.store');
         Route::delete('mail/waits/{wait}', [MailSortingController::class, 'destroyWait'])->whereNumber('wait')->name('mail.waits.destroy');
@@ -219,7 +220,6 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('mail/rules/{rule}', [MailSortingController::class, 'destroyRule'])->whereNumber('rule')->name('mail.rules.destroy');
         Route::get('mail/moves', [MailSortingController::class, 'moves'])->name('mail.moves.index');
         Route::post('mail/moves/{move}/undo', [MailSortingController::class, 'undo'])->whereNumber('move')->middleware('throttle:api-20')->name('mail.moves.undo');
-        Route::post('mail/batch', [MailBatchController::class, 'store'])->middleware('throttle:api-60')->name('mail.batch');
         Route::post('mail/marks/undo', [MailBatchController::class, 'undoMarks'])->name('mail.marks.undo');
         Route::post('mail/moves/undo', [MailBatchController::class, 'undoMoves'])->middleware('throttle:api-20')->name('mail.moves.undo-many');
         Route::post('mail/unimportant/archive', [MailBatchController::class, 'archiveUnimportant'])->middleware('throttle:api-20')->name('mail.unimportant.archive');

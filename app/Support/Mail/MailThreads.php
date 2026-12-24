@@ -110,7 +110,7 @@ class MailThreads
     }
 
     /**
-     * How many mails wait under each mark.
+     * How many conversations wait under each mark.
      *
      * @param  list<int>  $accountIds
      * @return array<string, int>
@@ -118,7 +118,7 @@ class MailThreads
     public static function marks(array $accountIds): array
     {
         $counts = MailMessage::query()->whereIn('mail_account_id', $accountIds)->where('folder', 'INBOX')->whereNotNull('mark')->awake()->toBase()
-            ->selectRaw('mark, count(*) as total')->groupBy('mark')->pluck('total', 'mark');
+            ->selectRaw('mark, mail_account_id, count(distinct coalesce(thread_key, id)) as total')->groupBy('mark', 'mail_account_id')->get()->groupBy('mark')->map->sum('total');
 
         return collect(MailMark::cases())->mapWithKeys(fn (MailMark $mark): array => [$mark->value => (int) ($counts[$mark->value] ?? 0)])->all();
     }

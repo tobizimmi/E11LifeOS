@@ -3,7 +3,7 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
-## [1.230.0] – 2026-12-25
+## [1.231.0] – 2026-12-25
 
 ### Neu (App)
 - **Mail sortiert sich selbst** jetzt auch in der App: Gruppen, To-do, Für später, Unwichtig, Später, „Alle durchgehen“, mehrere Mails auf einmal, „Warte auf Antwort“ mit Nachfassen, eigene Regeln, Archivfristen, Abos aufräumen und Rückgängig.
@@ -12,7 +12,7 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 - **Essensplan** in der App: erst Mahlzeit und Portionen, dann das Rezept; Reste planen und löschen per Wischen, mit „Rückgängig“; dazu Kalorien und Eiweiß pro Person und Tag.
 - **Nährwerte** beim Rezept in der App, auch nachträglich von der Originalseite.
 
-## [1.229.0] – 2026-12-24
+## [1.230.0] – 2026-12-25
 
 ### Verbessert (Finanz-Überblick)
 - **Vermögensverlauf**: neuer Zeitraum „30 Tage“. In der App wechselt der Zeitraum sofort, statt auf das ganze Dashboard zu warten, und die Veränderung passt zum gewählten Zeitraum.
@@ -20,6 +20,20 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
 ### Behoben (App)
 - **Mail** stürzte beim Öffnen ab, wenn auf dem Gerät noch Daten einer App-Version vom November lagen. Nach einem Fehler räumt die App alte Zwischenstände jetzt selbst weg.
+
+## [1.229.1] – 2026-12-25
+
+### Verbessert
+- **Wochenplan am Handy**: Die Pfeile zum Blättern sitzen links und rechts außen, die Woche steht genau in der Mitte. Die Knöpfe darunter sind gleich breit und brauchen eine Zeile weniger.
+
+## [1.229.0] – 2026-12-24
+
+### Neu (Mail)
+- **Automatisch weiterleiten**: Eigene Regeln können neue Mails samt Anhängen an eine Adresse weiterleiten, zum Beispiel Rechnungen an die Steuerberatung. Mails, die nach Codes, Passwörtern oder Sicherheitswarnungen aussehen, werden nicht weitergeleitet, und pro Tag gehen höchstens 50 Mails hinaus.
+- Die Schnittstelle für die iPhone-App kann mehrere Mails auf einmal einordnen, archivieren, löschen und als gelesen markieren.
+
+### Verbessert
+- **Unterhaltungen bleiben zusammen**: Wer eine Mail einordnet oder archiviert, nimmt die älteren Mails derselben Unterhaltung im Posteingang gleich mit. Ein To-do bleibt dabei eine Aufgabe.
 
 ## [1.228.0] – 2026-12-24
 

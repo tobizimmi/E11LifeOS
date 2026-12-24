@@ -27,13 +27,15 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
   `MailMarks::set()` (To-do legt eine **private** Aufgabe an, `task_id`). Archiviert wird automatisch nur „Unwichtig“ (ab `marked_at`).
   Regeln können Markierungen setzen (`todo` erst nach dem Abgleich in `MailRuleActions`, sonst in `MailSorter::sort()`, nur bei neuen Mails). `MailHabits` zählt gleiche
   Entscheidungen pro Absender (`mail_habits`) und bietet beim 3. Mal eine Regel an.
-- Mehrere Mails auf einmal: Auswahl nur im Browser (Alpine `picked`), Trait `PicksMails` (`markMany`, `archiveMany`, `trashMany`, `readMany`); `MailThreads::conversations()`
+- Eine Listenzeile = eine Unterhaltung: Markieren immer über `MailMarks::setConversation()`, Archivieren nimmt ältere Mails derselben Unterhaltung mit (Löschen einzelner Mails nicht).
+- Regel-Aktion `forward` (`mail_rules.forward_to`, verschlüsselt) → `MailForwarder`: keine Codes/Sicherheitsmails (`MailSorter::isSecret()`), nie an eigene Postfächer oder den Absender, Tageslimit.
+- Mehrere Mails auf einmal (API: `POST mail/messages/bulk`): Auswahl nur im Browser (Alpine `picked`), Trait `PicksMails` (`markMany`, `archiveMany`, `trashMany`, `readMany`); `MailThreads::conversations()`
   nimmt die ganze Unterhaltung mit. „Rückgängig“: `markUndo['items']` bzw. `lastMoves`.
 - „Warte auf Antwort“: `mail_waits`, `MailWaits` (`expect()`, `check()` in `mail:sort`), Trait `WaitsForAnswers`. Antwort = `In-Reply-To`/`References` oder gleicher Betreff
   vom Empfänger; Abwesenheitsnotizen zählen nicht. `MailSender::send()` gibt dafür die Message-ID zurück.
 - `MailSnooze`: `snoozed_until` blendet nur in der App aus; `mail:sort` (alle 5 min) weckt → `woken_at` (oben in der Liste, bis geöffnet).
 - `MailSync::followOtherDevices()` entfernt nur, wenn der Server genau so viele UIDs nennt wie `EXISTS`.
-- Weitere Aktionen von Regeln (`MailRuleActions`) laufen erst **nach** dem Abgleich, da sie das Postfach selbst öffnen. UI: Trait `SortsMail` + `resources/views/mail/partials/*`. API: `MailSortingController`, für mehrere Mails, Abos und Rückgängig `MailBatchController`.
+- Weitere Aktionen von Regeln (`MailRuleActions`) laufen erst **nach** dem Abgleich, da sie das Postfach selbst öffnen. UI: Trait `SortsMail` + `resources/views/mail/partials/*`. API: `MailSortingController`, für Abos, Erledigt und Rückgängig `MailBatchController`.
 
 ## Lesefenster & Newsletter
 - HTML-Ansicht im **iframe ohne Skripte** (`sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"`, kein `allow-scripts` → XSS-sicher). Mail in `<div id="e11mail">`; die **Elternseite (Alpine `fit()`/`boot()`)** misst `contentDocument` und skaliert zu breite Mails per `transform:scale` auf die Breite, setzt die Höhe exakt (iOS-zuverlässig, weil kein In-Frame-Skript). `MailHtml::render()` strippt `<style>`/aktives HTML, blockt Remote-Bilder bis `loadImages`.

@@ -36,6 +36,29 @@ class MailMarks
     }
 
     /**
+     * Marks the mail with the older ones of its conversation in the inbox, as they share one row in the
+     * list. A to-do stays one task. Returns what to undo, the mail itself first.
+     *
+     * @return non-empty-list<array{id: int, mark: ?string, task: ?int}>
+     */
+    public static function setConversation(MailMessage $message, ?MailMark $mark, User $user, int $householdId): array
+    {
+        $before = $message->mark;
+        $items = [['id' => $message->id, 'mark' => $before?->value, 'task' => self::set($message, $mark, $user, $householdId)]];
+
+        foreach (MailThreads::conversations(collect([$message]))->slice(1) as $older) {
+            if ($older->mark === $mark || ($mark === null && $older->mark !== $before) || $older->date?->isAfter($message->date)) {
+                continue;
+            }
+
+            $items[] = ['id' => $older->id, 'mark' => $older->mark?->value, 'task' => null];
+            $older->forceFill(['mark' => $mark, 'marked_at' => $mark ? now() : null] + ($mark === MailMark::Todo && $older->task_id === null ? ['task_id' => $message->task_id] : []))->save();
+        }
+
+        return $items;
+    }
+
+    /**
      * Takes a mark back: the earlier one returns and a task made just for it disappears.
      */
     public static function undo(MailMessage $message, ?MailMark $before, ?int $createdTask, User $user, int $householdId): void

@@ -85,14 +85,16 @@
                         <label class="flex min-h-10 items-center gap-2"><input type="checkbox" wire:model="rule.actions" value="{{ $action }}" class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900"> {{ MailRule::actionLabel($action) }}</label>
                     @endforeach
                 </div>
-                @foreach (['rule.value', 'rule.category', 'rule.field', 'rule.account'] as $field)<x-input-error :messages="$errors->get($field)" />@endforeach
+                <label x-show="$wire.rule.actions.includes('forward')" x-cloak class="block">{{ __('Forward to') }}<input type="email" wire:model="rule.forward" placeholder="{{ __('e.g. shop@example.com') }}" class="{{ $select }} mt-1 w-full">
+                    <span class="{{ $quiet }} mt-1 block">{{ __('Every matching new mail then goes to this address by itself, with attachments. Mails that look like codes, passwords or security warnings stay here, and at most :count mails a day are sent.', ['count' => \App\Support\Mail\MailForwarder::PER_DAY]) }}</span></label>
+                @foreach (['rule.forward', 'rule.value', 'rule.category', 'rule.field', 'rule.account'] as $field)<x-input-error :messages="$errors->get($field)" />@endforeach
                 <x-primary-button>{{ __('Add rule') }}</x-primary-button>
             </form>
             <ul class="divide-y divide-gray-100 dark:divide-gray-700">
                 @forelse ($this->rules as $entry)
                     <li class="flex items-center gap-3 py-2.5" wire:key="rule-{{ $entry->id }}">
                         <span class="min-w-0 flex-1"><span class="block break-words">{{ MailRule::fieldLabel($entry->field) }} <strong class="font-semibold text-gray-900 dark:text-gray-100">{{ $entry->value }}</strong></span>
-                            <span class="{{ $quiet }}">→ {{ collect([$entry->category?->label(), ...array_map(fn ($action) => MailRule::actionLabel($action), $entry->actions ?? []), $entry->mail_account_id ? $this->accounts->firstWhere('id', $entry->mail_account_id)?->label : null])->filter()->implode(' · ') }}</span></span>
+                            <span class="{{ $quiet }}">→ {{ collect([$entry->category?->label(), ...array_map(fn ($action) => MailRule::actionLabel($action), $entry->actions ?? []), $entry->forward_to, $entry->mail_account_id ? $this->accounts->firstWhere('id', $entry->mail_account_id)?->label : null])->filter()->implode(' · ') }}</span></span>
                         <button type="button" wire:click="removeRule({{ $entry->id }})" class="flex h-10 w-10 shrink-0 items-center justify-center text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}"><x-icon name="trash" class="h-5 w-5" /></button>
                     </li>
                 @empty

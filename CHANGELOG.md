@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.229.0] – 2026-12-24
+
+### Neu (Mail)
+- **Automatisch weiterleiten**: Eigene Regeln können neue Mails samt Anhängen an eine Adresse weiterleiten, zum Beispiel Rechnungen an die Steuerberatung. Mails, die nach Codes, Passwörtern oder Sicherheitswarnungen aussehen, werden nicht weitergeleitet, und pro Tag gehen höchstens 50 Mails hinaus.
+- Die Schnittstelle für die iPhone-App kann mehrere Mails auf einmal einordnen, archivieren, löschen und als gelesen markieren.
+
+### Verbessert
+- **Unterhaltungen bleiben zusammen**: Wer eine Mail einordnet oder archiviert, nimmt die älteren Mails derselben Unterhaltung im Posteingang gleich mit. Ein To-do bleibt dabei eine Aufgabe.
+
 ## [1.228.0] – 2026-12-24
 
 ### Neu (Mail)

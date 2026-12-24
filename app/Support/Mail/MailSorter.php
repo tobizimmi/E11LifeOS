@@ -210,6 +210,18 @@ class MailSorter
     }
 
     /**
+     * Codes and security mails: never to be passed on automatically.
+     */
+    public static function isSecret(MailMessage $message): bool
+    {
+        $text = $message->subject."\n".mb_substr($message->body_text ?: strip_tags((string) $message->body_html), 0, 20000);
+
+        return preg_match(self::SECURITY, (string) $message->subject) === 1
+            || preg_match('/(code\b|passwor[dt]|kennwort|\botp\b|\bpin\b|\btan\b|confirm your|bestätige|verif)/iu', (string) $message->subject) === 1
+            || preg_match('/((?:bestätigungs|sicherheits|einmal|verifizierungs|zugangs|anmelde|login-?|freischalt)-?(?:code|passwort|kennwort|pin)|(?:verification|security|login|one-?time|access) (?:code|password|passcode)|(?:passwort|kennwort) (?:zurück|neu )?(?:zu)?setzen|reset (?:your|the) password|\bmagic link\b)/iu', $text) === 1;
+    }
+
+    /**
      * Why a mail is in its group, for the reader.
      */
     public static function reason(?string $reason): string

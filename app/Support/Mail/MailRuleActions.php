@@ -14,7 +14,7 @@ use App\Support\Security\VirusScanner;
 use Throwable;
 
 /**
- * What a member's rule does besides sorting (archive, task, Paperless). Collected while a mailbox is
+ * What a member's rule does besides sorting (archive, task, Paperless, forwarding). Collected while a mailbox is
  * being read and carried out afterwards, as the actions open the mailbox again.
  */
 class MailRuleActions
@@ -54,6 +54,7 @@ class MailRuleActions
                         'todo' => $message->mark === null ? MailMarks::set($message, MailMark::Todo, $user, $account->household_id) : null,
                         'task' => $this->task($message, $user, $account->household_id),
                         'paperless' => $this->paperless($message, $account, $user),
+                        'forward' => $this->forward($rule, $message, $account),
                         'archive' => $archive->push($message),
                         default => null,
                     };
@@ -86,15 +87,7 @@ class MailRuleActions
             return;
         }
 
-        $mailbox = app(Mailbox::class);
-
-        try {
-            $mailbox->open($account->imapConfig(), false);
-            $mailbox->selectFolder($message->folder);
-            $attachments = MimeMessage::parse($mailbox->uidFetch($message->uid)['raw'])->attachments;
-        } finally {
-            rescue(fn () => $mailbox->logout(), report: false);
-        }
+        $attachments = $this->attachments($message, $account);
 
         foreach ($wanted as $index => $meta) {
             $content = $attachments[$index]['content'] ?? '';
@@ -104,6 +97,33 @@ class MailRuleActions
             }
 
             app(PaperlessUploader::class)->store($instance, $user, $account->household_id, $content, mb_substr($meta['name'], 0, 255), mb_substr(pathinfo($meta['name'], PATHINFO_FILENAME) ?: (string) $message->subject, 0, 255));
+        }
+    }
+
+    private function forward(MailRule $rule, MailMessage $message, MailAccount $account): void
+    {
+        // An infected attachment is left out, the text still goes on.
+        $files = fn (): array => $message->has_attachments ? array_values(array_filter($this->attachments($message, $account), fn (array $file): bool => $file['content'] !== '' && $this->isClean($file['content']))) : [];
+
+        if (app(MailForwarder::class)->forward($rule, $message, $account, $files) && $message->processed_as === null) {
+            $message->forceFill(['processed_as' => 'forward'])->save();
+        }
+    }
+
+    /**
+     * @return list<array{name: string, mime: string, content: string}>
+     */
+    private function attachments(MailMessage $message, MailAccount $account): array
+    {
+        $mailbox = app(Mailbox::class);
+
+        try {
+            $mailbox->open($account->imapConfig(), false);
+            $mailbox->selectFolder($message->folder);
+
+            return MimeMessage::parse($mailbox->uidFetch($message->uid)['raw'])->attachments;
+        } finally {
+            rescue(fn () => $mailbox->logout(), report: false);
         }
     }
 

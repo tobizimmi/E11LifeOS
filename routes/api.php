@@ -206,6 +206,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('mail/messages/{message}/group', [MailSortingController::class, 'group'])->whereNumber('message')->name('mail.messages.group');
         Route::post('mail/messages/{message}/mark', [MailSortingController::class, 'mark'])->whereNumber('message')->name('mail.messages.mark');
         Route::post('mail/messages/{message}/snooze', [MailSortingController::class, 'snooze'])->whereNumber('message')->name('mail.messages.snooze');
+        Route::post('mail/messages/bulk', [MailSortingController::class, 'bulk'])->middleware('throttle:api-60')->name('mail.messages.bulk');
         Route::get('mail/waits', [MailSortingController::class, 'waits'])->name('mail.waits.index');
         Route::post('mail/messages/{message}/wait', [MailSortingController::class, 'storeWait'])->whereNumber('message')->name('mail.waits.store');
         Route::delete('mail/waits/{wait}', [MailSortingController::class, 'destroyWait'])->whereNumber('wait')->name('mail.waits.destroy');

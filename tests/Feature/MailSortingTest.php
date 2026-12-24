@@ -14,6 +14,7 @@ use App\Models\MailRule;
 use App\Models\User;
 use App\Support\Mail\Mailbox;
 use App\Support\Mail\MailRuleActions;
+use App\Support\Mail\MailSender;
 use App\Support\Mail\MailSnooze;
 use App\Support\Mail\MailSorter;
 use App\Support\Mail\MailSync;
@@ -560,5 +561,78 @@ class MailSortingTest extends TestCase
         $this->assertModelExists($stays);
         $page->call('undoMany')->assertSet('lastMoves', null);
         $this->assertSame(2, MailMove::whereNotNull('undone_at')->count());
+    }
+
+    public function test_a_conversation_is_marked_and_archived_as_a_whole(): void
+    {
+        $new = $this->mail('AW: Ausflug', ['thread_key' => 't', 'uid' => 11]);
+        $old = $this->mail('Ausflug', ['thread_key' => 't', 'uid' => 10, 'date' => now()->subDays(3)]);
+        $this->actingAs($this->user);
+
+        $page = Volt::test('mail.index')->call('mark', $new->id, 'todo')->assertDontSee('Ausflug');
+        $this->assertSame([$new->refresh()->task_id, 'todo'], [$old->refresh()->task_id, $old->mark->value]);
+        $this->assertSame(1, Item::query()->where('type', Item::TYPE_TODO)->count());
+        $this->assertSame(1, MailThreads::marks([$this->account->id])['todo']);
+
+        $page->call('undoMark');
+        $this->assertSame([null, null, null], [$new->refresh()->mark, $old->refresh()->mark, $old->task_id]);
+
+        $page->call('mark', $new->id, 'later')->call('mark', $new->id, 'later');
+        $this->assertNull($old->refresh()->mark);
+
+        $this->mock(Mailbox::class, function (MockInterface $mailbox) {
+            $mailbox->shouldReceive('open', 'selectFolder', 'logout');
+            $mailbox->shouldReceive('uidFlags')->andReturn([]);
+            $mailbox->shouldReceive('uidMove')->once()->with(11, 'Archiv');
+            $mailbox->shouldReceive('uidMove')->once()->with(10, 'Archiv');
+        });
+        $page->call('open', $new->id)->call('archive', $new->id)->assertSet('openId', null)->assertSee('2 Mails archiviert.');
+    }
+
+    public function test_a_rule_forwards_new_mails_but_never_codes_or_in_circles(): void
+    {
+        $this->account->update(['smtp_host' => 'smtp.example.com', 'username' => 'ich@example.com']);
+        $this->actingAs($this->user);
+        $page = Volt::test('mail.index')->call('openSorting', 'rules')->set('rule.field', 'domain')->set('rule.value', 'firma.example')->set('rule.actions', ['forward'])
+            ->set('rule.forward', 'Ich@example.com')->call('addRule')->assertHasErrors('rule.forward')
+            ->set('rule.forward', '')->call('addRule')->assertHasErrors('rule.forward')
+            ->set('rule.forward', 'Steuer@kanzlei.example')->call('addRule')->assertHasNoErrors()->assertSee('steuer@kanzlei.example');
+        $rule = MailRule::sole();
+        $this->assertStringNotContainsString('kanzlei', (string) $rule->getRawOriginal('forward_to'));
+
+        $this->mock(MailSender::class, fn (MockInterface $sender) => $sender->shouldReceive('send')->once()
+            ->withArgs(fn ($account, string $to, string $subject, string $body): bool => $to === 'steuer@kanzlei.example' && $subject === 'Fwd: Rechnung 12' && str_contains($body, 'info@firma.example')));
+        $actions = app(MailRuleActions::class);
+
+        foreach ([['Rechnung 12', []], ['123456 ist dein Bestätigungscode', []], ['Passwort zurücksetzen', []], ['Willkommen zurück', ['body_text' => 'Dein Anmeldecode lautet 4711.']], ['Rechnung 13', ['from_address' => 'steuer@kanzlei.example']]] as [$subject, $with]) {
+            $actions->remember($rule, $this->mail($subject, $with + ['date' => now()]));
+        }
+
+        $actions->run($this->account);
+        $this->assertSame(1, MailMessage::where('processed_as', 'forward')->count());
+    }
+
+    public function test_several_mails_at_once_in_the_app(): void
+    {
+        $one = $this->mail('Eins', ['uid' => 1, 'thread_key' => 'a']);
+        $two = $this->mail('Zwei', ['uid' => 2, 'thread_key' => 'b']);
+        $foreign = MailMessage::factory()->create();
+        $token = $this->postJson('/api/v1/auth/login', ['username' => $this->user->email, 'password' => 'password', 'device_name' => 'iPhone'])->json('data.token');
+        $headers = ['Authorization' => 'Bearer '.$token];
+        $ids = [$one->id, $two->id, $foreign->id];
+
+        $this->postJson('/api/v1/mail/messages/bulk', ['ids' => $ids, 'action' => 'later'], $headers)->assertOk()->assertJsonPath('data.done', 2);
+        $this->assertSame(['later', null], [$two->refresh()->mark->value, $foreign->refresh()->mark]);
+        $this->postJson('/api/v1/mail/messages/bulk', ['ids' => $ids, 'action' => 'unmark'], $headers)->assertOk();
+        $this->assertNull($two->refresh()->mark);
+        $this->postJson('/api/v1/mail/messages/bulk', ['ids' => $ids, 'action' => 'egal'], $headers)->assertUnprocessable();
+
+        $this->mock(Mailbox::class, function (MockInterface $mailbox) {
+            $mailbox->shouldReceive('open', 'selectFolder', 'logout');
+            $mailbox->shouldReceive('uidFlags')->andReturn([]);
+            $mailbox->shouldReceive('uidMove')->twice();
+        });
+        $this->postJson('/api/v1/mail/messages/bulk', ['ids' => $ids, 'action' => 'archive'], $headers)->assertOk()->assertJsonPath('data.done', 2)->assertJsonCount(2, 'data.moves');
+        $this->assertModelExists($foreign);
     }
 }

@@ -43,11 +43,9 @@ trait PicksMails
 
         $items = [];
 
-        // Each to-do is one task, so only the newest mail of a conversation becomes one.
-        foreach ($target === MailMark::Todo ? $picked : MailThreads::conversations($picked) as $message) {
+        foreach ($picked as $message) {
             if ($message->mark !== $target) {
-                $before = $message->mark?->value;
-                $items[] = ['id' => $message->id, 'mark' => $before, 'task' => MailMarks::set($message, $target, $this->currentUser(), (int) $this->householdId)];
+                array_push($items, ...MailMarks::setConversation($message, $target, $this->currentUser(), (int) $this->householdId));
             }
         }
 

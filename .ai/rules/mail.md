@@ -27,7 +27,9 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
   `MailMarks::set()` (To-do legt eine **private** Aufgabe an, `task_id`). Archiviert wird automatisch nur „Unwichtig“ (ab `marked_at`).
   Regeln können Markierungen setzen (`todo` erst nach dem Abgleich in `MailRuleActions`, sonst in `MailSorter::sort()`, nur bei neuen Mails). `MailHabits` zählt gleiche
   Entscheidungen pro Absender (`mail_habits`) und bietet beim 3. Mal eine Regel an.
-- Mehrere Mails auf einmal: Auswahl nur im Browser (Alpine `picked`), Trait `PicksMails` (`markMany`, `archiveMany`, `trashMany`, `readMany`); `MailThreads::conversations()`
+- Eine Listenzeile = eine Unterhaltung: Markieren immer über `MailMarks::setConversation()`, Archivieren nimmt ältere Mails derselben Unterhaltung mit (Löschen einzelner Mails nicht).
+- Regel-Aktion `forward` (`mail_rules.forward_to`, verschlüsselt) → `MailForwarder`: keine Codes/Sicherheitsmails (`MailSorter::isSecret()`), nie an eigene Postfächer oder den Absender, Tageslimit.
+- Mehrere Mails auf einmal (API: `POST mail/messages/bulk`): Auswahl nur im Browser (Alpine `picked`), Trait `PicksMails` (`markMany`, `archiveMany`, `trashMany`, `readMany`); `MailThreads::conversations()`
   nimmt die ganze Unterhaltung mit. „Rückgängig“: `markUndo['items']` bzw. `lastMoves`.
 - „Warte auf Antwort“: `mail_waits`, `MailWaits` (`expect()`, `check()` in `mail:sort`), Trait `WaitsForAnswers`. Antwort = `In-Reply-To`/`References` oder gleicher Betreff
   vom Empfänger; Abwesenheitsnotizen zählen nicht. `MailSender::send()` gibt dafür die Message-ID zurück.

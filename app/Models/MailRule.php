@@ -25,7 +25,7 @@ class MailRule extends Model
 {
     public const FIELDS = ['sender', 'domain', 'subject', 'attachment'];
 
-    public const ACTIONS = ['unimportant', 'archive', 'task', 'paperless'];
+    public const ACTIONS = ['todo', 'later', 'unimportant', 'archive', 'task', 'paperless'];
 
     protected function casts(): array
     {
@@ -72,6 +72,8 @@ class MailRule extends Model
     public static function actionLabel(string $action): string
     {
         return match ($action) {
+            'todo' => __('Save as a to-do'),
+            'later' => __('Save for later'),
             'unimportant' => __('Sort as unimportant'),
             'archive' => __('Archive at once'),
             'task' => __('Create a task'),

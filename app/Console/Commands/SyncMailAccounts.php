@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\MailMark;
 use App\Enums\NotificationCategory;
 use App\Models\MailAccount;
 use App\Models\User;
@@ -49,7 +50,8 @@ class SyncMailAccounts extends Command
             return;
         }
 
-        $new = $account->messages()->where('folder', 'INBOX')->where('id', '>', $sinceId)->where('is_read', false)->whereNull('mark')
+        $new = $account->messages()->where('folder', 'INBOX')->where('id', '>', $sinceId)->where('is_read', false)
+            ->where(fn (Builder $query) => $query->whereNull('mark')->orWhere('mark', MailMark::Todo->value))
             ->where(fn (Builder $query) => $query->whereNull('category')->orWhereIn('category', $account->notifyGroups()))->orderByDesc('id')->get();
         $user = $account->user;
 

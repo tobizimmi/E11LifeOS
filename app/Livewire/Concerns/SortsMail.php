@@ -9,6 +9,7 @@ use App\Models\MailAccount;
 use App\Models\MailMessage;
 use App\Models\MailMove;
 use App\Models\MailRule;
+use App\Support\Mail\MailHabits;
 use App\Support\Mail\MailMarks;
 use App\Support\Mail\MailSnooze;
 use App\Support\Mail\MailSorter;
@@ -16,6 +17,7 @@ use App\Support\Mail\MailSync;
 use App\Support\Mail\MailThreads;
 use App\Support\Mail\MailTidy;
 use Closure;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -35,20 +37,24 @@ trait SortsMail
     /**
      * After sorting a mail by hand: offer to do the same for the sender from now on.
      *
-     * @var array{id: int, sender: string, category: string}|null
+     * @var array{id: int, sender: string, category: string, times: ?int}|null
      */
     public ?array $askAlways = null;
 
     /**
      * The mark set last, for "Undo".
      *
-     * @var array{id: int, mark: ?string, task: ?int}|null
+     * @var array{id: int, mark: ?string, task: ?int, due: bool}|null
      */
     #[Locked]
     public ?array $markUndo = null;
 
     /** Going through the group mail by mail. */
     public bool $walking = false;
+
+    public int $walkTotal = 0;
+
+    public int $walked = 0;
 
     /** The move done last, for "Undo". */
     public ?int $lastMoveId = null;
@@ -138,7 +144,8 @@ trait SortsMail
         }
 
         MailSorter::byHand($message, $target);
-        $this->askAlways = filled($message->from_address) ? ['id' => $message->id, 'sender' => $message->fromLabel(), 'category' => $target->value] : null;
+        $this->askAlways = filled($message->from_address) ? ['id' => $message->id, 'sender' => $message->fromLabel(), 'category' => $target->value, 'times' => null] : null;
+        $this->markUndo = null;
         $this->forgetLists();
     }
 
@@ -152,7 +159,7 @@ trait SortsMail
         $this->askAlways = null;
         $this->markUndo = null;
 
-        if (! $message || ! $category || $category === MailMark::Todo || $category === MailMark::Later) {
+        if (! $message || ! $category || blank($message->from_address)) {
             return;
         }
 
@@ -176,14 +183,24 @@ trait SortsMail
 
         $next = $this->nextAfter($id);
         $before = $message->mark;
-        // A second tap on the same mark removes it.
-        $target = $before === $target ? null : $target;
+        // A second tap on the same mark removes it, but not while going through the mails.
+        $target = $before === $target && ! $this->walking ? null : $target;
         $task = MailMarks::set($message, $target, $this->currentUser(), (int) $this->householdId);
 
+        $times = $target && $target !== $before ? MailHabits::note($this->currentUser(), $message, $target) : null;
+
+        if ($before && $before !== $target) {
+            MailHabits::forget($this->currentUser(), $message, $before);
+        }
+
         $this->lastMoveId = null;
-        $this->markUndo = $target ? ['id' => $id, 'mark' => $before?->value, 'task' => $task] : null;
-        $this->askAlways = $target === MailMark::Unimportant && filled($message->from_address) ? ['id' => $id, 'sender' => $message->fromLabel(), 'category' => $target->value] : null;
-        $this->flash = $target ? $target->done() : __('Mark removed.');
+        $this->markUndo = $target ? ['id' => $id, 'mark' => $before?->value, 'task' => $task, 'due' => $task !== null] : null;
+        $this->askAlways = $target && ($times || $target === MailMark::Unimportant) && filled($message->from_address) ? ['id' => $id, 'sender' => $message->fromLabel(), 'category' => $target->value, 'times' => $times] : null;
+        $this->flash = match (true) {
+            $target === null => __('Mark removed.'),
+            $task !== null => __('Saved as a to-do. Until when?'),
+            default => $target->done(),
+        };
 
         if ($this->openId === $id && $target) {
             $this->goOn($next);
@@ -215,10 +232,37 @@ trait SortsMail
         $this->askAlways = null;
 
         if ($message) {
+            if ($message->mark && $message->mark->value !== $undo['mark']) {
+                MailHabits::forget($this->currentUser(), $message, $message->mark);
+            }
+
             MailMarks::undo($message, MailMark::tryFrom((string) $undo['mark']), $undo['task'], $this->currentUser(), (int) $this->householdId);
             $this->flash = __('Taken back.');
             $this->forgetLists();
         }
+    }
+
+    /**
+     * Gives the task of a to-do mail its day: today, tomorrow or next week.
+     */
+    public function setTodoDue(int $id, string $when): void
+    {
+        $message = $this->ownedMessage($id);
+        $date = $message && $message->mark === MailMark::Todo ? MailMarks::due($message, $when, $this->currentUser(), (int) $this->householdId) : null;
+
+        if (! $date) {
+            return;
+        }
+
+        $this->flash = __('The task is due on :date.', ['date' => Carbon::parse($date)->isoFormat('dd, D. MMM')]);
+
+        if ($this->markUndo && $this->markUndo['id'] === $id) {
+            $this->markUndo['due'] = false;
+        } else {
+            $this->markUndo = null;
+        }
+
+        $this->forgetLists();
     }
 
     /**
@@ -264,6 +308,8 @@ trait SortsMail
 
         if ($first) {
             $this->walking = true;
+            $this->walked = 0;
+            $this->walkTotal = $this->messages['rows']->count();
             $this->open($first['message']->id);
         }
     }
@@ -301,6 +347,8 @@ trait SortsMail
         if (! $this->walking) {
             return;
         }
+
+        $this->walked++;
 
         if ($next) {
             // The message about the last mail (with "Undo") stays on screen.
@@ -615,6 +663,7 @@ trait SortsMail
     {
         $this->lastMoveId = null;
         $this->markUndo = null;
+        $this->askAlways = null;
 
         if ($moved > 0) {
             $this->flash = trans_choice(':count mail archived.|:count mails archived.', $moved);

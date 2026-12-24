@@ -31,7 +31,7 @@
         @endif
         <span class="basis-full text-xs text-gray-500 dark:text-gray-400">{{ __('Sorted here because: :reason', ['reason' => MailSorter::reason($msg->category_reason)]) }}</span>
     </div>
-    @if ($askAlways && ! $markUndo && $askAlways['id'] === $msg->id)
+    @if ($askAlways && ! $markUndo && $askAlways['id'] === $msg->id && MailCategory::tryFrom($askAlways['category']))
         <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-indigo-50 px-4 py-2.5 text-sm text-indigo-950 dark:bg-indigo-900/40 dark:text-indigo-100" wire:key="always-{{ $msg->id }}">
             <span class="min-w-0 flex-1 basis-52">{{ __('Always sort :sender into “:group”?', ['sender' => $askAlways['sender'], 'group' => MailCategory::from($askAlways['category'])->label()]) }}</span>
             <button type="button" wire:click="alwaysLikeThis" class="min-h-9 font-semibold underline">{{ __('Yes, always') }}</button>

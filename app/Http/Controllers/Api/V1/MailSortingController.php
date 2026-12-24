@@ -8,6 +8,7 @@ use App\Models\MailAccount;
 use App\Models\MailMessage;
 use App\Models\MailMove;
 use App\Models\MailRule;
+use App\Support\Mail\MailHabits;
 use App\Support\Mail\MailMarks;
 use App\Support\Mail\MailSnooze;
 use App\Support\Mail\MailSorter;
@@ -51,20 +52,27 @@ class MailSortingController extends ApiController
     }
 
     /**
-     * To do, for later or unimportant; empty removes the mark. `always` remembers "unimportant" for the sender.
+     * To do, for later or unimportant; empty removes the mark. `due` (today, tomorrow, week) gives the task of a to-do its
+     * day, `always` remembers the choice for the sender. `suggest_always` says that the member keeps deciding like this.
      */
     public function mark(Request $request, int $message): JsonResponse
     {
-        $data = $request->validate(['mark' => ['nullable', Rule::enum(MailMark::class)], 'always' => ['sometimes', 'boolean']]);
+        $data = $request->validate(['mark' => ['nullable', Rule::enum(MailMark::class)], 'due' => ['nullable', Rule::in(array_keys(MailMarks::dueOptions()))], 'always' => ['sometimes', 'boolean']]);
         $model = $this->message($message);
         $mark = MailMark::tryFrom((string) ($data['mark'] ?? ''));
+        $before = $model->mark;
         MailMarks::set($model, $mark, $this->user(), $this->householdId());
+        $times = $mark && $mark !== $before ? MailHabits::note($this->user(), $model, $mark) : null;
 
-        if (($data['always'] ?? false) && $mark === MailMark::Unimportant && filled($model->from_address)) {
+        if ($mark === MailMark::Todo && isset($data['due'])) {
+            MailMarks::due($model, $data['due'], $this->user(), $this->householdId());
+        }
+
+        if (($data['always'] ?? false) && $mark && filled($model->from_address)) {
             MailSorter::always($this->user(), $model, $mark);
         }
 
-        return $this->ok(['mark' => $mark?->value, 'task_id' => $model->task_id]);
+        return $this->ok(['mark' => $mark?->value, 'task_id' => $model->task_id, 'suggest_always' => $times !== null]);
     }
 
     /**

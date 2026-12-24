@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\MailCategory;
+use App\Enums\MailMark;
 use App\Support\Mail\MailSync;
 use Database\Factories\MailAccountFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -137,6 +138,16 @@ class MailAccount extends Model
         $days = $this->tidy_days ?? [];
 
         return array_key_exists($category->value, $days) ? $days[$category->value] : $category->defaultDays();
+    }
+
+    /**
+     * Days until mails marked as unimportant are archived; null = they are not.
+     */
+    public function unimportantDays(): ?int
+    {
+        $days = $this->tidy_days ?? [];
+
+        return array_key_exists(MailMark::Unimportant->value, $days) ? $days[MailMark::Unimportant->value] : MailMark::UNIMPORTANT_DAYS;
     }
 
     /**

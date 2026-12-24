@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\MailCategory;
+use App\Enums\MailMark;
 use App\Models\Item;
 use App\Models\MailAccount;
 use App\Models\MailDraft;
@@ -160,16 +161,18 @@ class MailController extends ApiController
      */
     private function threadList(Request $request, array $accountIds, string $folder, array $folders): JsonResponse
     {
-        $request->validate(['limit' => ['sometimes', 'integer', 'between:1,500'], 'group' => ['sometimes', Rule::enum(MailCategory::class)]]);
+        $request->validate(['limit' => ['sometimes', 'integer', 'between:1,500'], 'group' => ['sometimes', Rule::enum(MailCategory::class)], 'mark' => ['sometimes', Rule::enum(MailMark::class)]]);
         $group = MailCategory::tryFrom((string) $request->query('group', ''));
+        $mark = MailMark::tryFrom((string) $request->query('mark', ''));
         $limit = $request->has('limit') ? $request->integer('limit') : null;
-        ['rows' => $threads, 'more' => $more] = MailThreads::list($accountIds, $folder, (string) $request->query('q', ''), $limit, $group);
+        ['rows' => $threads, 'more' => $more] = MailThreads::list($accountIds, $folder, (string) $request->query('q', ''), $limit, $group, $mark);
         $previews = MailThreads::previews($threads->take($limit ?? self::PREVIEWS)->map(fn (array $row): int => $row['message']->id)->values()->all());
 
         return $this->ok([
             'more' => $more,
             'folders' => $folders,
             'groups' => MailThreads::groups($accountIds),
+            'marks' => MailThreads::marks($accountIds),
             'snoozed' => MailThreads::snoozedCount($accountIds),
             'threads' => $threads->map(fn (array $row): array => [
                 'id' => $row['message']->id,
@@ -184,6 +187,9 @@ class MailController extends ApiController
                 'has_attachments' => (bool) $row['message']->has_attachments,
                 'processed_as' => $row['message']->processed_as,
                 'group' => ($row['message']->category ?? MailCategory::Personal)->value,
+                'mark' => $row['message']->mark?->value,
+                'task_id' => $row['message']->task_id,
+                'task_done' => (bool) $row['message']->task?->done,
                 'snoozed_until' => $row['message']->snoozed_until?->toIso8601String(),
                 'back_again' => $row['message']->woken_at !== null,
                 'count' => $row['count'],
@@ -234,6 +240,8 @@ class MailController extends ApiController
             'thread' => $siblings->map(fn (MailMessage $sibling): array => ['id' => $sibling->id, 'from' => $sibling->fromLabel(), 'subject' => $sibling->subject ?: null, 'folder' => $sibling->folder, 'date' => $sibling->date?->toIso8601String()])->values()->all(),
             'processed_as' => $model->processed_as,
             'group' => ($model->category ?? MailCategory::Personal)->value,
+            'mark' => $model->mark?->value,
+            'task_id' => $model->task_id,
             'group_reason' => MailSorter::reason($model->category_reason),
             'snoozed_until' => $model->snoozed_until?->toIso8601String(),
             'unsubscribe_url' => $model->unsubscribeUrl(),

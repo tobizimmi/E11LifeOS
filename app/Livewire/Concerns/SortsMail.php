@@ -3,10 +3,13 @@
 namespace App\Livewire\Concerns;
 
 use App\Enums\MailCategory;
+use App\Enums\MailMark;
+use App\Models\Item;
 use App\Models\MailAccount;
 use App\Models\MailMessage;
 use App\Models\MailMove;
 use App\Models\MailRule;
+use App\Support\Mail\MailMarks;
 use App\Support\Mail\MailSnooze;
 use App\Support\Mail\MailSorter;
 use App\Support\Mail\MailSync;
@@ -17,6 +20,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Throwable;
 
 /**
@@ -25,7 +29,7 @@ use Throwable;
  */
 trait SortsMail
 {
-    /** The group of the inbox on screen. */
+    /** The group or mark of the inbox on screen. */
     public string $group = 'personal';
 
     /**
@@ -34,6 +38,17 @@ trait SortsMail
      * @var array{id: int, sender: string, category: string}|null
      */
     public ?array $askAlways = null;
+
+    /**
+     * The mark set last, for "Undo".
+     *
+     * @var array{id: int, mark: ?string, task: ?int}|null
+     */
+    #[Locked]
+    public ?array $markUndo = null;
+
+    /** Going through the group mail by mail. */
+    public bool $walking = false;
 
     /** The move done last, for "Undo". */
     public ?int $lastMoveId = null;
@@ -56,9 +71,23 @@ trait SortsMail
         return $this->currentUser()->mail_groups !== false && trim($this->search) === '' && ($this->isUnified || $this->folder === 'INBOX') && $this->folder !== MailThreads::SNOOZED;
     }
 
+    private function shownMark(): ?MailMark
+    {
+        return trim($this->search) === '' && $this->folder === 'INBOX' ? MailMark::tryFrom($this->group) : null;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    #[Computed]
+    public function marks(): array
+    {
+        return MailThreads::marks($this->shownAccountIds());
+    }
+
     private function shownCategory(): ?MailCategory
     {
-        return $this->isGrouped ? (MailCategory::tryFrom($this->group) ?? MailCategory::Personal) : null;
+        return $this->isGrouped && ! $this->shownMark() ? (MailCategory::tryFrom($this->group) ?? MailCategory::Personal) : null;
     }
 
     /**
@@ -78,7 +107,8 @@ trait SortsMail
 
     public function showGroup(string $group): void
     {
-        $this->group = MailCategory::tryFrom($group)->value ?? 'personal';
+        $this->group = MailCategory::tryFrom($group)->value ?? MailMark::tryFrom($group)->value ?? 'personal';
+        $this->walking = false;
         $this->openId = null;
         $this->shown = self::PAGE;
         $this->forgetLists();
@@ -118,16 +148,169 @@ trait SortsMail
     public function alwaysLikeThis(): void
     {
         $message = $this->askAlways ? $this->ownedMessage($this->askAlways['id']) : null;
-        $category = MailCategory::tryFrom($this->askAlways['category'] ?? '');
+        $category = MailCategory::tryFrom($this->askAlways['category'] ?? '') ?? MailMark::tryFrom($this->askAlways['category'] ?? '');
         $this->askAlways = null;
+        $this->markUndo = null;
 
-        if (! $message || ! $category) {
+        if (! $message || ! $category || $category === MailMark::Todo || $category === MailMark::Later) {
             return;
         }
 
         MailSorter::always($this->currentUser(), $message, $category);
         $this->flash = __('Mails from :sender are now sorted into “:group”.', ['sender' => $message->fromLabel(), 'group' => $category->label()]);
         $this->forgetLists();
+    }
+
+    // ── Marks: to do, for later, unimportant ─────────────────────────
+    /**
+     * Sorts a mail with one tap and says what happened, with a way back.
+     */
+    public function mark(int $id, string $mark): void
+    {
+        $message = $this->ownedMessage($id);
+        $target = MailMark::tryFrom($mark);
+
+        if (! $message || ! $target || $message->folder !== 'INBOX') {
+            return;
+        }
+
+        $next = $this->nextAfter($id);
+        $before = $message->mark;
+        // A second tap on the same mark removes it.
+        $target = $before === $target ? null : $target;
+        $task = MailMarks::set($message, $target, $this->currentUser(), (int) $this->householdId);
+
+        $this->lastMoveId = null;
+        $this->markUndo = $target ? ['id' => $id, 'mark' => $before?->value, 'task' => $task] : null;
+        $this->askAlways = $target === MailMark::Unimportant && filled($message->from_address) ? ['id' => $id, 'sender' => $message->fromLabel(), 'category' => $target->value] : null;
+        $this->flash = $target ? $target->done() : __('Mark removed.');
+
+        if ($this->openId === $id && $target) {
+            $this->goOn($next);
+        }
+
+        $this->forgetLists();
+    }
+
+    public function markTodo(int $id): void
+    {
+        $this->mark($id, MailMark::Todo->value);
+    }
+
+    public function markLater(int $id): void
+    {
+        $this->mark($id, MailMark::Later->value);
+    }
+
+    public function markUnimportant(int $id): void
+    {
+        $this->mark($id, MailMark::Unimportant->value);
+    }
+
+    public function undoMark(): void
+    {
+        $undo = $this->markUndo;
+        $message = $undo ? $this->ownedMessage($undo['id']) : null;
+        $this->markUndo = null;
+        $this->askAlways = null;
+
+        if ($message) {
+            MailMarks::undo($message, MailMark::tryFrom((string) $undo['mark']), $undo['task'], $this->currentUser(), (int) $this->householdId);
+            $this->flash = __('Taken back.');
+            $this->forgetLists();
+        }
+    }
+
+    /**
+     * The to-do is done: completes its task and archives the mail.
+     */
+    public function finishTodo(int $id): void
+    {
+        $message = $this->ownedMessage($id);
+
+        if (! $message || $message->mark !== MailMark::Todo) {
+            return;
+        }
+
+        if ($message->task && ! $message->task->done) {
+            Item::query()->forHousehold((int) $this->householdId)->visibleTo($this->currentUser())->find($message->task_id)?->update(['done' => true]);
+        }
+
+        $this->archive($id);
+    }
+
+    /**
+     * Archives everything marked as unimportant right away.
+     */
+    public function archiveUnimportant(): void
+    {
+        $moved = 0;
+
+        foreach ($this->accounts->whereIn('id', $this->shownAccountIds()) as $account) {
+            $messages = MailMessage::query()->where('mail_account_id', $account->id)->where('folder', 'INBOX')->where('mark', MailMark::Unimportant->value)->where('is_flagged', false)->limit(200)->get();
+            $moved += $messages->isEmpty() ? 0 : $this->onAccount($account, fn (): int => app(MailTidy::class)->archive($account, $messages));
+        }
+
+        $this->reportMoved($moved);
+    }
+
+    // ── Going through the mails one by one ───────────────────────────
+    /**
+     * Opens the first mail of the group; after every decision the next one follows by itself.
+     */
+    public function startWalking(): void
+    {
+        $first = $this->messages['rows']->first();
+
+        if ($first) {
+            $this->walking = true;
+            $this->open($first['message']->id);
+        }
+    }
+
+    public function stopWalking(): void
+    {
+        $this->walking = false;
+        $this->close();
+    }
+
+    public function skip(int $id): void
+    {
+        $this->goOn($this->nextAfter($id));
+    }
+
+    private function nextAfter(int $id): ?int
+    {
+        if (! $this->walking) {
+            return null;
+        }
+
+        $ids = $this->messages['rows']->map(fn (array $row): int => $row['message']->id)->values();
+        $position = $ids->search($id);
+
+        return $position === false ? null : $ids->get($position + 1);
+    }
+
+    /**
+     * After a decision: the next mail, or back to the list.
+     */
+    private function goOn(?int $next): void
+    {
+        $this->openId = null;
+
+        if (! $this->walking) {
+            return;
+        }
+
+        if ($next) {
+            // The message about the last mail (with "Undo") stays on screen.
+            $always = $this->askAlways;
+            $this->open($next);
+            $this->askAlways = $always;
+        } else {
+            $this->walking = false;
+            $this->flash = trim($this->flash.' '.__('That was the last one.'));
+        }
     }
 
     // ── Snooze ───────────────────────────────────────────────────────
@@ -146,10 +329,17 @@ trait SortsMail
             return;
         }
 
+        $next = $this->nextAfter($id);
         MailSnooze::until($message, $at);
-        $this->openId = $this->openId === $id ? null : $this->openId;
         $this->lastMoveId = null;
+        $this->markUndo = null;
+        $this->askAlways = null;
         $this->flash = __('Comes back :when.', ['when' => $at->isoFormat('dd, D. MMM, LT')]);
+
+        if ($this->openId === $id) {
+            $this->goOn($next);
+        }
+
         $this->forgetLists();
     }
 
@@ -238,8 +428,8 @@ trait SortsMail
         $account = $this->accounts->firstWhere('id', $accountId);
         $group = MailCategory::tryFrom($category);
 
-        if ($account && $group && in_array($group, MailCategory::tidied(), true) && ($days === '' || (ctype_digit($days) && (int) $days >= 1 && (int) $days <= 365))) {
-            $account->update(['tidy_days' => [$group->value => $days === '' ? null : (int) $days] + ($account->tidy_days ?? [])]);
+        if ($account && ($category === MailMark::Unimportant->value || ($group && in_array($group, MailCategory::tidied(), true))) && ($days === '' || (ctype_digit($days) && (int) $days >= 1 && (int) $days <= 365))) {
+            $account->update(['tidy_days' => [$category => $days === '' ? null : (int) $days] + ($account->tidy_days ?? [])]);
             $this->forgetLists();
         }
     }
@@ -424,6 +614,7 @@ trait SortsMail
     private function reportMoved(int $moved): void
     {
         $this->lastMoveId = null;
+        $this->markUndo = null;
 
         if ($moved > 0) {
             $this->flash = trans_choice(':count mail archived.|:count mails archived.', $moved);
@@ -434,6 +625,6 @@ trait SortsMail
 
     private function forgetLists(): void
     {
-        unset($this->messages, $this->folderTree, $this->groups, $this->snoozedCount, $this->dueCounts, $this->isGrouped, $this->moves, $this->rules, $this->newsletters, $this->openMessage);
+        unset($this->messages, $this->folderTree, $this->groups, $this->marks, $this->snoozedCount, $this->dueCounts, $this->isGrouped, $this->moves, $this->rules, $this->newsletters, $this->openMessage);
     }
 }

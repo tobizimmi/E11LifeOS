@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\MailCategory;
+use App\Enums\MailMark;
 use Database\Factories\MailMessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,6 +23,10 @@ use Illuminate\Support\Str;
  * @property string $folder
  * @property ?MailCategory $category
  * @property ?string $category_reason
+ * @property ?MailMark $mark
+ * @property ?Carbon $marked_at
+ * @property ?int $task_id
+ * @property-read ?Item $task
  * @property ?string $sender_hash
  * @property ?Carbon $snoozed_until
  * @property ?Carbon $woken_at
@@ -45,7 +50,7 @@ use Illuminate\Support\Str;
  * @property ?string $unsubscribe
  * @property ?string $processed_as
  */
-#[Fillable(['mail_account_id', 'folder', 'category', 'category_reason', 'sender_hash', 'snoozed_until', 'woken_at', 'uid', 'message_id', 'in_reply_to', 'references_ids', 'thread_key', 'from_address', 'from_name', 'to_addresses', 'subject', 'body_text', 'body_html', 'date', 'size', 'is_read', 'is_flagged', 'has_attachments', 'attachments_meta', 'unsubscribe', 'processed_as'])]
+#[Fillable(['mail_account_id', 'folder', 'category', 'category_reason', 'mark', 'marked_at', 'task_id', 'sender_hash', 'snoozed_until', 'woken_at', 'uid', 'message_id', 'in_reply_to', 'references_ids', 'thread_key', 'from_address', 'from_name', 'to_addresses', 'subject', 'body_text', 'body_html', 'date', 'size', 'is_read', 'is_flagged', 'has_attachments', 'attachments_meta', 'unsubscribe', 'processed_as'])]
 class MailMessage extends Model
 {
     /** @use HasFactory<MailMessageFactory> */
@@ -56,6 +61,8 @@ class MailMessage extends Model
         return [
             'uid' => 'integer',
             'category' => MailCategory::class,
+            'mark' => MailMark::class,
+            'marked_at' => 'datetime',
             'snoozed_until' => 'datetime',
             'woken_at' => 'datetime',
             'from_address' => 'encrypted',
@@ -98,13 +105,13 @@ class MailMessage extends Model
     }
 
     /**
-     * Mails of a group; mails that are not sorted yet count as personal.
+     * Mails of a group without those the member marked; mails that are not sorted yet count as personal.
      *
      * @param  Builder<MailMessage>  $query
      */
     public function scopeInCategory(Builder $query, MailCategory $category): void
     {
-        $query->where(fn (Builder $group) => $group->where('category', $category->value)
+        $query->whereNull('mark')->where(fn (Builder $group) => $group->where('category', $category->value)
             ->when($category === MailCategory::Personal, fn (Builder $personal) => $personal->orWhereNull('category')));
     }
 
@@ -124,6 +131,16 @@ class MailMessage extends Model
     public function account(): BelongsTo
     {
         return $this->belongsTo(MailAccount::class, 'mail_account_id');
+    }
+
+    /**
+     * The task made from it with "To do".
+     *
+     * @return BelongsTo<Item, $this>
+     */
+    public function task(): BelongsTo
+    {
+        return $this->belongsTo(Item::class, 'task_id');
     }
 
     public function fromLabel(): string

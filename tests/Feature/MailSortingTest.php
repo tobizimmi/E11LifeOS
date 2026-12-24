@@ -356,4 +356,96 @@ class MailSortingTest extends TestCase
         $this->postJson("/api/v1/mail/messages/{$foreign->id}/group", ['group' => 'notice'], $headers)->assertNotFound();
         $this->putJson("/api/v1/mail/sorting/accounts/{$foreign->mail_account_id}", ['mode' => 'auto'], $headers)->assertNotFound();
     }
+
+    public function test_one_tap_marks_a_mail_and_can_be_taken_back(): void
+    {
+        $mail = $this->mail('Kaffee am Samstag?');
+        $this->actingAs($this->user);
+
+        $page = Volt::test('mail.index')->call('mark', $mail->id, 'later')->assertSee('Für später gespeichert.')->assertDontSee('Kaffee am Samstag?')
+            ->call('showGroup', 'later')->assertSee('Kaffee am Samstag?')
+            ->call('undoMark')->assertDontSee('Kaffee am Samstag?')
+            ->call('showGroup', 'personal')->assertSee('Kaffee am Samstag?');
+        $this->assertNull($mail->refresh()->mark);
+
+        $page->call('mark', $mail->id, 'unsinn');
+        $this->assertNull($mail->refresh()->mark);
+    }
+
+    public function test_a_todo_gets_one_private_task_and_finishing_it_archives_the_mail(): void
+    {
+        $mail = $this->mail('Formular ausfüllen', ['uid' => 5, 'message_id' => 'f1@x.example']);
+        $this->actingAs($this->user);
+
+        $page = Volt::test('mail.index')->call('mark', $mail->id, 'todo');
+        $task = $mail->refresh()->task;
+        $this->assertTrue($task->isPrivate());
+        $this->assertStringContainsString('f1%40x.example', $task->content['body']);
+
+        // Changing one's mind and back does not create a second task; taking it back removes it.
+        $page->call('mark', $mail->id, 'later')->call('mark', $mail->id, 'todo');
+        $this->assertSame($task->id, $mail->refresh()->task_id);
+
+        $this->mock(Mailbox::class, function (MockInterface $mailbox) {
+            $mailbox->shouldReceive('open', 'selectFolder', 'logout')->once();
+            $mailbox->shouldReceive('uidMove')->once()->with(5, 'Archiv');
+        });
+        $page->call('finishTodo', $mail->id);
+        $this->assertTrue((bool) $task->refresh()->done);
+        $this->assertModelMissing($mail);
+
+        $other = $this->mail('Noch ein Formular');
+        $page->call('mark', $other->id, 'todo');
+        $taskId = $other->refresh()->task_id;
+        $page->call('undoMark');
+        $this->assertNull(Item::find($taskId));
+        $this->assertNull($other->refresh()->task_id);
+    }
+
+    public function test_unimportant_is_remembered_for_the_sender_and_archived_after_some_days(): void
+    {
+        $first = $this->mail('Statusmeldung 1', ['from_address' => 'a@laut.example']);
+        $second = $this->mail('Statusmeldung 2', ['from_address' => 'a@laut.example']);
+        $todo = $this->mail('Alt und offen', ['unsubscribe' => '<https://x.example>', 'date' => now()->subYear(), 'mark' => 'todo']);
+        $this->actingAs($this->user);
+
+        Volt::test('mail.index')->call('mark', $first->id, 'unimportant')->assertSee('Immer bei Firma')->call('alwaysLikeThis');
+
+        $this->assertSame('unimportant', $second->refresh()->mark->value);
+        $this->assertSame('unimportant', $this->mail('Statusmeldung 3', ['from_address' => 'a@laut.example'])->refresh()->mark->value);
+        $this->assertNull($this->mail('Etwas anderes')->mark);
+        $this->assertSame(0, MailTidy::due($this->account)->count());
+
+        $this->travel(4)->days();
+        $this->assertSame(3, MailTidy::due($this->account)->count());
+        $this->assertFalse(MailTidy::due($this->account)->whereKey($todo->id)->exists());
+    }
+
+    public function test_going_through_the_mails_opens_the_next_one_after_each_decision(): void
+    {
+        [$first, $second, $third] = [$this->mail('Erste', ['date' => now()->subHours(1)]), $this->mail('Zweite', ['date' => now()->subHours(2)]), $this->mail('Dritte', ['date' => now()->subHours(3)])];
+        $this->actingAs($this->user);
+
+        Volt::test('mail.index')->call('startWalking')->assertSet('openId', $first->id)
+            ->call('mark', $first->id, 'later')->assertSet('openId', $second->id)
+            ->call('skip', $second->id)->assertSet('openId', $third->id)
+            ->call('snoozeTomorrow', $third->id)->assertSet('openId', null)->assertSet('walking', false)->assertSee('Das war die letzte.');
+        $this->assertNull($second->refresh()->mark);
+
+        // Without going through, a decision leads back to the list.
+        Volt::test('mail.index')->call('open', $second->id)->call('mark', $second->id, 'unimportant')->assertSet('openId', null);
+    }
+
+    public function test_marks_in_the_app(): void
+    {
+        $mail = $this->mail('Kaffee am Samstag?');
+        $token = $this->postJson('/api/v1/auth/login', ['username' => $this->user->email, 'password' => 'password', 'device_name' => 'iPhone'])->json('data.token');
+        $headers = ['Authorization' => 'Bearer '.$token];
+
+        $this->postJson("/api/v1/mail/messages/{$mail->id}/mark", ['mark' => 'todo'], $headers)->assertOk()->assertJsonPath('data.task_id', $mail->refresh()->task_id);
+        $this->getJson('/api/v1/mail/messages?mark=todo', $headers)->assertOk()->assertJsonCount(1, 'data.threads')->assertJsonPath('data.marks.todo', 1);
+        $this->getJson('/api/v1/mail/messages?group=personal', $headers)->assertJsonCount(0, 'data.threads');
+        $this->postJson("/api/v1/mail/messages/{$mail->id}/mark", ['mark' => null], $headers)->assertOk()->assertJsonPath('data.mark', null);
+        $this->postJson("/api/v1/mail/messages/{$mail->id}/mark", ['mark' => 'egal'], $headers)->assertUnprocessable();
+    }
 }

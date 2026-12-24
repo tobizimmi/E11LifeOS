@@ -3,6 +3,7 @@
 namespace App\Support\Mail;
 
 use App\Enums\MailCategory;
+use App\Enums\MailMark;
 use App\Models\MailAccount;
 use App\Models\MailMessage;
 use App\Models\MailMove;
@@ -14,7 +15,7 @@ use Throwable;
 /**
  * Moves mails that did their job from the inbox to the archive folder of the real mailbox – never to
  * the trash – and back again. Starred, snoozed and personal mails always
- * stay, and so do receipts that were never opened.
+ * stay, and so do receipts that were never opened and mails marked "to do" or "for later".
  */
 class MailTidy
 {
@@ -40,12 +41,17 @@ class MailTidy
             ->where('is_flagged', false)->whereNull('snoozed_until')->whereNull('woken_at')
             ->where(function (Builder $query) use ($account): void {
                 $query->whereRaw('1 = 0');
+                $unimportant = $account->unimportantDays();
+
+                if ($unimportant !== null) {
+                    $query->orWhere(fn (Builder $marked) => $marked->where('mark', MailMark::Unimportant->value)->where('marked_at', '<', now()->subDays($unimportant)));
+                }
 
                 foreach (MailCategory::tidied() as $category) {
                     $days = $account->tidyDays($category);
 
                     if ($days !== null) {
-                        $query->orWhere(fn (Builder $group) => $group->where('category', $category->value)->where('date', '<', now()->subDays($days))
+                        $query->orWhere(fn (Builder $group) => $group->whereNull('mark')->where('category', $category->value)->where('date', '<', now()->subDays($days))
                             // An invoice nobody has opened may still have to be paid.
                             ->when($category === MailCategory::Receipt, fn (Builder $receipts) => $receipts->where('is_read', true)));
                     }

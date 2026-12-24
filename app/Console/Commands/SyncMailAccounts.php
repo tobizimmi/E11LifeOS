@@ -49,7 +49,7 @@ class SyncMailAccounts extends Command
             return;
         }
 
-        $new = $account->messages()->where('folder', 'INBOX')->where('id', '>', $sinceId)->where('is_read', false)
+        $new = $account->messages()->where('folder', 'INBOX')->where('id', '>', $sinceId)->where('is_read', false)->whereNull('mark')
             ->where(fn (Builder $query) => $query->whereNull('category')->orWhereIn('category', $account->notifyGroups()))->orderByDesc('id')->get();
         $user = $account->user;
 

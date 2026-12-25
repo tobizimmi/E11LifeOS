@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.234.0] – 2026-12-25
+
+### Neu (App)
+- **Hilfe und Anleitung** auch in der App, mit Suche, PDF, Kurzanleitung, Hinweisen für neue Mitglieder, „In drei Fragen einrichten“ und Beispielen zum Üben.
+- **„Das braucht dich heute“**, **Neu einplanen** und die Anzeige, wie voll der Tag ist, stehen auf der Startseite der App.
+- **Inbox in der App**: Gedanken nach rechts wischen macht eine Aufgabe daraus, nach links löscht sie, beides mit „Rückgängig“.
+- **Benachrichtigungen in der App**: feste Zeiten für alles, was warten kann, und „Davon weniger“ in der Liste.
+
 ## [1.233.0] – 2026-12-25
 
 ### Neu (Heute, Aufgaben, Benachrichtigungen)

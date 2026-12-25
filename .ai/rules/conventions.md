@@ -69,7 +69,7 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
 
 ## Anleitung & Einstieg
 - `App\Support\Guide` (Texte: `resources/guide/de.php`, Kurzfassung `de-short.php`): „?“ im Seitenkopf kommt aus `layouts/app` (`<x-help-button>`), Karte und Hinweis für Neue aus `livewire/guide/panel`,
-  Seite `guide.index`, PDF `guide.pdf`, globale Suche und API `GET guide`. Seiten ohne `header`-Slot (Mail) setzen `<x-help-button>` selbst. Nur behaupten, was die Funktion wirklich kann.
+  Seite `guide.index`, PDF `guide.pdf`, globale Suche und API `guide*` (App). Seiten ohne `header`-Slot (Mail) setzen `<x-help-button>` selbst. Nur behaupten, was die Funktion wirklich kann.
 - `StartSetup` = drei Fragen → sichtbare Bereiche, Handy-Leiste, erste Schritte (`nav_preferences['start']`). `PracticeData` = Übungsdaten; entfernt nur, was in `practice_records` steht.
 
 ## Dokumente (Paperless zuerst)

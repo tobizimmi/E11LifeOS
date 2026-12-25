@@ -51,14 +51,17 @@ class MealSuggestions
         $rules = in_array($mealType, [null, 'dinner'], true) ? MealRules::of($householdId) : new MealRules;
         $veggieLeft = self::veggieLeft($user, $householdId, $dates, $rules);
 
-        foreach ($dates as $index => $date) {
+        // Days with a fixed pattern choose first, so Friday's pizza is not gone by Tuesday.
+        $order = collect($dates)->sortBy(fn (string $date): int => $rules->wordFor($date) === null ? 1 : 0)->values();
+
+        foreach ($order as $index => $date) {
             // A little randomness among the best ten keeps the plan varied.
             $full = in_array($date, $busy, true);
             $ranked = $full ? $candidates->map(fn (array $row): array => ['score' => $row['score'] + self::quickness($row['recipe'])] + $row)->sortByDesc('score')->values() : $candidates;
             $week = Carbon::parse($date)->format('o-W');
             $word = $rules->wordFor($date);
             $wish = $word === null ? collect() : $ranked->filter(fn (array $row): bool => MealRules::fits($row['recipe'], $word))->values();
-            $veggieDays = collect($dates)->slice($index)->filter(fn (string $other): bool => Carbon::parse($other)->format('o-W') === $week && $rules->wordFor($other) === null)->count();
+            $veggieDays = $order->slice($index)->filter(fn (string $other): bool => Carbon::parse($other)->format('o-W') === $week)->count();
             $reason = null;
 
             if ($wish->isNotEmpty()) {
@@ -82,7 +85,7 @@ class MealSuggestions
             $candidates = $candidates->reject(fn (array $row) => $row['recipe']->is($pick['recipe']))->values();
         }
 
-        return $suggestions;
+        return array_replace(array_intersect_key(array_flip($dates), $suggestions), $suggestions);
     }
 
     /**

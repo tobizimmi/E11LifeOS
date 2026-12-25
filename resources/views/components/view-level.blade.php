@@ -13,5 +13,6 @@
                 @if ($key === $current)<x-icon name="check" class="size-5 shrink-0 text-indigo-600 dark:text-indigo-400" />@endif
             </button>
         @endforeach
+        <a href="{{ \App\Support\ModuleSettings::url($area) }}" wire:navigate class="mt-1 flex min-h-11 items-center gap-3 border-t border-gray-100 px-3 text-sm text-indigo-600 dark:border-gray-700 dark:text-indigo-400">{{ __('All settings of this area') }}</a>
     </form>
 </div>

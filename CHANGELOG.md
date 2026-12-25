@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.245.0] – 2026-12-25
+
+### Neu (Einstellungen nach Bereichen)
+- **Alle Einstellungen an einem Ort**: „Profil & Einstellungen“ zeigt jetzt oben Allgemeines und darunter jeden Bereich mit seinen Einstellungen, von Mail über Rezepte bis Portfolio. Auf dem Handy als Liste, am Computer mit Seitenleiste, überall mit Suche.
+- **Direkt aus dem Bereich**: Das Reglersymbol oben auf einer Seite führt mit „Alle Einstellungen dieses Bereichs“ genau dorthin. Bei den Rezepten steht „Einstellungen“ zusätzlich im Kopf.
+- **Farben für Rezept-Kategorien**: Sie erscheinen in den Filtern und färben das Kapitel im Kochbuch.
+- **Klar beschriftet**, was für den ganzen Haushalt gilt und was nur für dich.
+
 ## [1.244.0] – 2026-12-25
 
 ### Neu (Kochbuch-Baukasten)

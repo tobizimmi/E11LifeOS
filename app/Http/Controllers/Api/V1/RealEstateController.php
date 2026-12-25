@@ -186,6 +186,8 @@ class RealEstateController extends ApiController
             'paid_on' => ['sometimes', 'nullable', 'date'],
             'budget_item_id' => ['sometimes', 'nullable', 'integer'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:3000'],
+            'net_amount' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000000'],
+            'spread_years' => ['sometimes', 'nullable', 'integer', 'between:2,5'],
         ]);
 
         if (! empty($data['budget_item_id'])) {

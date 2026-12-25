@@ -102,7 +102,7 @@ class TaxReturnInput
             $negative = str_starts_with($value, '-');
             $number = AmountInput::normalise(ltrim($value, '-'));
 
-            if (! is_numeric($number) || (float) $number > 100000000 || ($negative && ! in_array($key, self::SIGNED, true))) {
+            if (! is_numeric($number) || (float) $number > 100000000 || ($negative && ! in_array($key, self::SIGNED, true) && ! str_ends_with($key, '.utilities_settled'))) {
                 return false;
             }
 

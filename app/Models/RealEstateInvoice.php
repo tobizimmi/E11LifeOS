@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Storage;
  * @property ?Carbon $due_on
  * @property ?Carbon $paid_on
  */
-#[Fillable(['real_estate_id', 'budget_item_id', 'created_by', 'vendor', 'number', 'invoice_date', 'due_on', 'amount', 'labor_amount', 'paid_on', 'tax_treatment', 'transaction_id', 'receipt_path', 'receipt_name', 'receipt_mime', 'notes', 'helper_id', 'helper_month', 'upkeep', 'maintenance_id'])]
+#[Fillable(['real_estate_id', 'budget_item_id', 'created_by', 'vendor', 'number', 'invoice_date', 'due_on', 'amount', 'labor_amount', 'paid_on', 'tax_treatment', 'transaction_id', 'receipt_path', 'receipt_name', 'receipt_mime', 'notes', 'helper_id', 'helper_month', 'upkeep', 'maintenance_id', 'net_amount', 'spread_years'])]
 class RealEstateInvoice extends Model
 {
     /** @use HasFactory<RealEstateInvoiceFactory> */
@@ -55,6 +55,8 @@ class RealEstateInvoice extends Model
             'paid_on' => 'date',
             'amount' => 'float',
             'labor_amount' => 'float',
+            'net_amount' => 'float',
+            'spread_years' => 'integer',
         ];
     }
 

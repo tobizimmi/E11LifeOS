@@ -189,7 +189,7 @@ class EstateOutlook
     {
         $rental = $realEstate->rentalShare() > 0 ? RealEstateTax::forYear($realEstate, (int) today()->year)['rental'] : null;
 
-        return ($rental['depreciation_base'] ?? 0.0) * RealEstateTax::depreciationRate($realEstate->construction_year) / 100;
+        return ($rental['depreciation_base'] ?? 0.0) * BuildingDepreciation::rate($realEstate) / 100;
     }
 
     // ── Since the purchase ───────────────────────────────────────────────

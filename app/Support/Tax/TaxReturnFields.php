@@ -3,6 +3,7 @@
 namespace App\Support\Tax;
 
 use App\Models\TaxReturn;
+use App\Support\RealEstate\AnnexV;
 
 /**
  * The fields of the prepared tax return in the order of the official annexes. `line` and `code` are the
@@ -97,15 +98,9 @@ class TaxReturnFields
         }
 
         foreach ($properties as $property) {
-            $prefix = 'v.'.$property['id'].'.';
-            $add($prefix.'rent', __('Rent without utilities'), '15', '01', 'rent', group: $property['name']);
-            $add($prefix.'utilities', __('Utilities paid by tenants'), '20', '04', 'utilities', group: $property['name']);
-            $add($prefix.'afa', __('Depreciation of the building'), '35', '30', 'afa', group: $property['name']);
-            $add($prefix.'interest', __('Loan interest'), '48', '33', 'interest', group: $property['name']);
-            $add($prefix.'maintenance', __('Maintenance deducted in full'), '55', '36', 'maintenance', group: $property['name']);
-            $add($prefix.'shared', __('Running costs passed on to tenants'), '75', '52', 'shared', group: $property['name'], hint: __('Property tax, water, insurance, heating …'));
-            $add($prefix.'unshared', __('Costs not passed on'), '78', '48', 'unshared', group: $property['name'], hint: __('Administration, bank fees'));
-            $add($prefix.'other', __('Other costs'), '82', '49', 'other', group: $property['name'], hint: __('Trips to the property, adverts, tax advice for it'));
+            foreach (AnnexV::lines($return->year) as $key => $line) {
+                $add('v.'.$property['id'].'.'.$key, $line['label'], $line['line'], $line['code'], $key, $line['type'], $property['name'], $line['hint']);
+            }
         }
 
         foreach ($energy as $property) {

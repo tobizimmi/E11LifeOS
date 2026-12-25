@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
     'living_area', 'plot_area', 'construction_year', 'equity', 'monthly_rent', 'monthly_costs', 'tax_rate', 'notes',
     'applicant_token', 'applicant_intro', 'applicant_rent', 'landlord_name', 'landlord_address', 'landlord_iban',
     'clock_token', 'clock_registration', 'clock_ranking', 'tight_market', 'savings_rate', 'liquid_funds',
+    'depreciation_method', 'depreciation_rate', 'special_depreciation_base',
 ])]
 #[Hidden(['applicant_token', 'applicant_token_encrypted', 'clock_token', 'clock_token_encrypted'])]
 class RealEstate extends Model
@@ -52,6 +53,7 @@ class RealEstate extends Model
 
     protected $attributes = [
         'visibility' => Item::VISIBILITY_SHARED,
+        'depreciation_method' => 'linear',
     ];
 
     protected static function booted(): void
@@ -89,6 +91,8 @@ class RealEstate extends Model
             'tight_market' => 'boolean',
             'savings_rate' => 'float',
             'liquid_funds' => 'float',
+            'depreciation_rate' => 'float',
+            'special_depreciation_base' => 'float',
         ];
     }
 
@@ -351,5 +355,21 @@ class RealEstate extends Model
     protected function shareTokenAttributes(): array
     {
         return ['applicant_token', 'clock_token'];
+    }
+
+    /**
+     * @return HasMany<RealEstateAsset, $this>
+     */
+    public function assets(): HasMany
+    {
+        return $this->hasMany(RealEstateAsset::class)->orderByDesc('acquired_on');
+    }
+
+    /**
+     * @return HasMany<RealEstateTaxYear, $this>
+     */
+    public function taxYears(): HasMany
+    {
+        return $this->hasMany(RealEstateTaxYear::class);
     }
 }

@@ -2,8 +2,9 @@
 
 namespace App\Support\Tax;
 
+use App\Models\RealEstateAsset;
 use App\Models\TaxReturn;
-use App\Support\RealEstate\RealEstateTax;
+use App\Support\RealEstate\BuildingDepreciation;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Support\Carbon;
@@ -248,7 +249,8 @@ class TaxReturnPdf
         $property = $this->data->properties[$id];
         $sum = $this->result['rental'][$id] ?? ['income' => 0.0, 'costs' => 0.0, 'result' => 0.0];
         $value = fn (string $key): string => $this->money($this->value('v.'.$id.'.'.$key));
-        $rate = RealEstateTax::depreciationRate($property->construction_year);
+        $rate = BuildingDepreciation::rate($property);
+        $items = $property->assets->where('kind', RealEstateAsset::ITEM)->filter(fn (RealEstateAsset $asset): bool => $asset->depreciationIn($this->return->year) > 0);
 
         $this->form('v', $this->header() + $this->amounts('v.'.$id.'.') + array_filter([
             'index' => (string) $number, 'street' => (string) $property->street, 'zip' => (string) $property->postal_code, 'city' => (string) $property->city,
@@ -258,9 +260,11 @@ class TaxReturnPdf
             'own_area' => $property->living_area && $property->rentalShare() < 100 ? $this->number($property->living_area * (1 - $property->rentalShare() / 100)) : '',
             'unit' => 'Wohnung', 'unit_area' => $property->living_area ? $this->number($property->living_area * $property->rentalShare() / 100) : '',
             'rent_1' => $value('rent'), 'income' => $this->money($sum['income'], true),
-            'afa_kind' => $value('afa') !== '' ? '1' : '', 'afa_rate' => $value('afa') !== '' ? number_format($rate, 1, ',', '') : '', 'afa_1' => $value('afa'),
+            'afa_kind' => $value('afa') !== '' ? ($property->depreciation_method === 'degressive' ? '2' : '1') : '', 'afa_rate' => $value('afa') !== '' ? number_format($rate, 1, ',', '') : '', 'afa_1' => $value('afa'),
             'bank' => $value('interest') !== '' ? (string) $property->loans->pluck('lender')->filter()->unique()->take(2)->implode(', ') : '', 'interest_1' => $value('interest'),
             'shared_1' => $value('shared'), 'unshared_1' => $value('unshared'), 'other_1' => $value('other'),
+            'afa_items_name' => $value('afa_items') !== '' ? $items->map(fn (RealEstateAsset $asset): string => $asset->label.' '.$asset->acquired_on->format('m/Y'))->implode(', ') : '',
+            'spread_part' => $value('spread_0'), ...collect(['grants', 'afa_special', 'afa_monument', 'afa_items', 'financing', 'annuities', 'spread_0', 'spread_1', 'spread_2', 'spread_3', 'spread_4'])->mapWithKeys(fn (string $key): array => [$key.'_in' => $value($key)])->all(),
             'costs' => $this->money($sum['costs'], true), 'result' => $this->money($sum['result'], true), 'result_a' => $this->money($sum['result'], true),
         ], filled(...)));
     }
@@ -307,6 +311,7 @@ class TaxReturnPdf
         return match ($field['type']) {
             'cents' => number_format($field['value'], 2, ',', '.'),
             'days', 'km' => $this->number(floor($field['value'])),
+            'percent' => $this->number(round($field['value'])),
             default => $this->money($field['value']),
         };
     }

@@ -2,20 +2,25 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Models\Collection as TaskCollection;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\ShoppingListEntry;
 use App\Support\Addons;
 use App\Support\Finance\Budgets;
+use App\Support\QuickCapture;
 use App\Support\Security\ApiTaskLens;
 use App\Support\SmartCapture;
 use App\Support\SmartHome\EnergyRecorder;
+use App\Support\Today\DayLoad;
 use App\Support\Today\Decisions;
 use App\Support\Today\Replan;
 use App\Support\TodayView;
 use App\Support\Weather;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Mobile API for the start screen and the home screen widgets: "my day", the one input for
@@ -41,6 +46,7 @@ class TodayController extends ApiController
             'events' => array_map(fn (array $event) => $this->event($event) + ['past' => $event['past']], $today['events']),
             'tomorrow' => array_map(fn (array $event) => $this->event($event), $today['tomorrow']),
             'decisions' => Decisions::for($user, $this->household()->id),
+            'day_minutes' => DayLoad::minutes($user),
             'weather' => $this->weather(),
             'next_steps' => GrowthController::nextSteps($user),
             'budgets' => $this->tightBudgets(),
@@ -53,6 +59,11 @@ class TodayController extends ApiController
     public function decide(Request $request): JsonResponse
     {
         $data = $request->validate(['key' => ['required', 'string', 'max:40', 'regex:/^[a-z]+(:\\d+)?$/'], 'action' => ['required', 'in:done,tomorrow,approve,later,accept,back']]);
+
+        if (preg_match('/^(?:task|given):(\\d+)$/', $data['key'], $match) && $task = $this->tasks([(int) $match[1]])->first()) {
+            ApiTaskLens::guard($task);
+        }
+
         $result = Decisions::decide($this->user(), $this->household()->id, $data['key'], $data['action']);
         abort_if($result === null, 404, __('This entry no longer exists.'));
 
@@ -64,7 +75,7 @@ class TodayController extends ApiController
      */
     public function plan(): JsonResponse
     {
-        return $this->ok(Replan::suggest($this->user(), $this->household()->id)->map(fn (array $row): array => ['task_id' => $row['task']->id, 'title' => $row['task']->title] + array_diff_key($row, ['task' => true]))->all());
+        return $this->ok(Replan::suggest($this->user(), $this->household()->id)->map(fn (array $row): array => ['task_id' => $row['task']->id, 'title' => $row['task']->title, 'private' => $row['task']->isPrivate()] + array_diff_key($row, ['task' => true]))->all());
     }
 
     /**
@@ -73,7 +84,8 @@ class TodayController extends ApiController
     public function replan(Request $request): JsonResponse
     {
         $data = $request->validate(['tasks' => ['required', 'array', 'max:50'], 'tasks.*.id' => ['required', 'integer'], 'tasks.*.date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today']]);
-        $items = Item::query()->forHousehold($this->household()->id)->ofType(Item::TYPE_TODO)->visibleTo($this->user())->with('collection.properties')->findMany(array_column($data['tasks'], 'id'))->keyBy('id');
+        $items = $this->tasks(array_column($data['tasks'], 'id'));
+        $items->each(ApiTaskLens::guard(...));
         $undo = [];
 
         foreach ($data['tasks'] as $row) {
@@ -83,6 +95,60 @@ class TodayController extends ApiController
         }
 
         return $this->ok(['moved' => count($undo), 'undo' => $undo]);
+    }
+
+    /**
+     * Takes moves back; `tasks` is what `today/plan` or `today/decide` answered under `undo`.
+     */
+    public function undoMoves(Request $request): JsonResponse
+    {
+        $moves = $request->validate([
+            'tasks' => ['required', 'array', 'max:50'],
+            'tasks.*.id' => ['required', 'integer'],
+            'tasks.*.due' => ['nullable', 'date_format:Y-m-d'],
+            'tasks.*.time' => ['nullable', 'date_format:H:i'],
+            'tasks.*.postponed' => ['required', 'integer', 'between:0,999'],
+        ])['tasks'];
+        $items = $this->tasks(array_column($moves, 'id'));
+        $items->each(ApiTaskLens::guard(...));
+
+        foreach ($moves as $move) {
+            if ($task = $items->get($move['id'])) {
+                Replan::back($task, ['id' => $task->id, 'due' => $move['due'] ?? null, 'time' => $move['time'] ?? null, 'postponed' => (int) $move['postponed']]);
+            }
+        }
+
+        return $this->ok(['restored' => $items->count()]);
+    }
+
+    /**
+     * Gives a task that keeps being postponed to somebody else in the household.
+     */
+    public function handOver(Request $request): JsonResponse
+    {
+        $data = $request->validate(['task' => ['required', 'integer'], 'member' => ['required', 'integer']]);
+        $task = $this->tasks([$data['task']])->first() ?? abort(404, __('This entry no longer exists.'));
+        ApiTaskLens::guard($task);
+        $collection = $task->collection;
+        $property = $collection instanceof TaskCollection ? $collection->systemProperty('assignee') : null;
+        abort_if($property === null || $task->isPrivate() || ! isset(QuickCapture::members($this->household()->id)[$data['member']]), 422);
+
+        $task->setPropertyValue($property, (int) $data['member']);
+        $task->setPostponed(0);
+        $task->save();
+
+        return $this->ok();
+    }
+
+    /**
+     * How much time the member has for tasks on a day.
+     */
+    public function dayMinutes(Request $request): JsonResponse
+    {
+        $data = $request->validate(['kind' => ['required', 'in:weekday,weekend'], 'minutes' => ['required', Rule::in(DayLoad::CHOICES)]]);
+        DayLoad::save($this->user(), $data['kind'], (int) $data['minutes']);
+
+        return $this->ok(DayLoad::minutes($this->user()->refresh()));
     }
 
     /**
@@ -169,6 +235,15 @@ class TodayController extends ApiController
         $tight = array_filter(Budgets::status($this->user(), $this->household()->id), fn (array $row) => $row['percent'] >= 80 || $row['remaining'] < 0);
 
         return array_map(fn (array $row) => ['label' => $row['label'], 'icon' => $row['icon'], 'percent' => $row['percent'], 'remaining' => $row['remaining']], array_slice(array_values($tight), 0, 3));
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return Collection<int, Item>
+     */
+    private function tasks(array $ids): Collection
+    {
+        return Item::query()->forHousehold($this->household()->id)->ofType(Item::TYPE_TODO)->visibleTo($this->user())->with('collection.properties')->findMany($ids)->keyBy('id');
     }
 
     private function household(): Household

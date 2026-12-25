@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\NotificationCategory;
 use App\Models\ApiToken;
 use App\Models\BankAccount;
 use App\Models\Collection;
@@ -22,6 +23,7 @@ use App\Support\Finance\FinanceOverview;
 use App\Support\Finance\FinanceScope;
 use App\Support\Finance\NetWorth;
 use App\Support\InAppNotifications;
+use App\Support\NotificationTopics;
 use App\Support\QuickCapture;
 use App\Support\Security\ApiTaskLens;
 use App\Support\ShoppingLists;
@@ -212,6 +214,8 @@ class LifeController extends ApiController
 
         return $this->ok([
             'unread' => InAppNotifications::unreadCount($user),
+            // Nobody was asked yet whether what can wait may arrive bundled.
+            'offer_calm' => ! ($user->notification_prefs['times_asked'] ?? false),
             'items' => $user->notifications()->latest()->limit(50)->get()->map(fn (DatabaseNotification $notification) => [
                 'id' => $notification->id,
                 'title' => $notification->data['title'] ?? '',
@@ -219,6 +223,8 @@ class LifeController extends ApiController
                 'url' => $notification->data['url'] ?? null,
                 'read' => $notification->read_at !== null,
                 'created_at' => $notification->created_at?->toIso8601String(),
+                'topic' => $topic = NotificationTopics::fromUrl($notification->data['url'] ?? null, NotificationCategory::fromValue($notification->data['category'] ?? null)),
+                'level' => NotificationTopics::level($user, $topic),
             ]),
         ]);
     }

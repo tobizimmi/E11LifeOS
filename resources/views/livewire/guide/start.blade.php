@@ -86,10 +86,7 @@ new #[Layout('layouts.app')] class extends Component
         return [
             'questions' => StartSetup::questions(),
             'areas' => $this->step === 4 ? array_intersect_key(Navigation::modules($user), array_flip(StartSetup::areas($user, $this->answers()))) : [],
-            'next' => $this->step === 5 ? collect(Onboarding::steps($user))->where('done', false)->where('key', '!=', 'menu')
-                // Something that helps today first, settings after that.
-                ->sortBy(fn (array $step): int => in_array($step['key'], ['two_factor', 'push', 'briefing'], true) ? 1 : 0)
-                ->reject(fn (array $step): bool => $step['key'] === 'household' && $this->who === 'alone')->take(3) : collect(),
+            'next' => collect($this->step === 5 ? Onboarding::next($user, $this->who) : []),
         ];
     }
 }; ?>

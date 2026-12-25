@@ -9,17 +9,6 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 - **„KI fragen“ bei einer einzelnen Mail**: Verstehst du eine Mail nicht, tippst du unter „Mehr“ auf „KI fragen“. Du bekommst eine kurze Erklärung, einen Vorschlag zum Einsortieren und gefundene Termine. Übernommen wird nur, was du antippst.
 - **Nur auf deinen Wunsch**: Gesendet wird immer nur diese eine Mail, ohne Anhänge. Von allein geht keine Mail an die KI, und Mails mit Codes oder Passwörtern gar nicht. Der Administrator kann die Funktion in den Einstellungen unter KI abschalten.
 
-## [1.242.0] – 2026-12-25
-
-### Neu (Rückgängig überall & Stufen für den Alltag)
-- **Löschen mit „Rückgängig“**: In fast allen Listen wird sofort gelöscht, ohne Rückfrage. Zehn Minuten lang holst du es mit einem Tipp zurück, samt Kommentaren, Schlagwörtern und Verknüpfungen. Das gilt für Aufgaben, Seiten, Notizen, Lesezeichen, Reisen, Gewohnheiten, Einkaufslisten, Verträge und vieles mehr.
-- **Rückfrage nur noch, wenn es nötig ist**: Hängen Dateien an einem Eintrag, fragt die App weiterhin nach, denn die wären endgültig weg.
-- **Nach links wischen löscht** jetzt auch bei Notizen, Lesezeichen, Erkenntnissen, Rückblicken, Gesundheit, Wartungen, Taschengeld und Arbeitszeiten.
-- **Einfach, Normal oder Alles** gibt es jetzt auch für Aufgaben, Kalender, Rezepte, Wochenplan und Einkaufsliste. Felder, die du ausgefüllt hast, bleiben immer sichtbar. Für dich ändert sich nichts, solange du nichts umstellst.
-
-### Verbessert
-- **Kopfzeile auf dem Handy**: Bei Aufgaben und Rezepten liegen weitere Ansichten und Seiten hinter einem Knopf, der Titel hat wieder Platz.
-
 ### Neu (App)
 - **Rezepte und Wochenplan**: eigene Notizen, Vorschläge für offene Tage, feste Muster und „Rückgängig“ beim Verschieben.
 - **Familie**: Zuständigkeiten und die Wochenabsprache Schritt für Schritt.
@@ -32,6 +21,17 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
 ### Behoben (Notizen)
 - **Aufräumhilfe**: „Alle löschen“ bei leeren Seiten funktioniert wieder.
+
+## [1.242.0] – 2026-12-25
+
+### Neu (Rückgängig überall & Stufen für den Alltag)
+- **Löschen mit „Rückgängig“**: In fast allen Listen wird sofort gelöscht, ohne Rückfrage. Zehn Minuten lang holst du es mit einem Tipp zurück, samt Kommentaren, Schlagwörtern und Verknüpfungen. Das gilt für Aufgaben, Seiten, Notizen, Lesezeichen, Reisen, Gewohnheiten, Einkaufslisten, Verträge und vieles mehr.
+- **Rückfrage nur noch, wenn es nötig ist**: Hängen Dateien an einem Eintrag, fragt die App weiterhin nach, denn die wären endgültig weg.
+- **Nach links wischen löscht** jetzt auch bei Notizen, Lesezeichen, Erkenntnissen, Rückblicken, Gesundheit, Wartungen, Taschengeld und Arbeitszeiten.
+- **Einfach, Normal oder Alles** gibt es jetzt auch für Aufgaben, Kalender, Rezepte, Wochenplan und Einkaufsliste. Felder, die du ausgefüllt hast, bleiben immer sichtbar. Für dich ändert sich nichts, solange du nichts umstellst.
+
+### Verbessert
+- **Kopfzeile auf dem Handy**: Bei Aufgaben und Rezepten liegen weitere Ansichten und Seiten hinter einem Knopf, der Titel hat wieder Platz.
 
 ## [1.241.0] – 2026-12-25
 

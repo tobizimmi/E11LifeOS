@@ -97,9 +97,20 @@ class LifeController extends ApiController
             'text' => ['required', 'string', 'max:500'],
             'due' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'priority' => ['sometimes', 'nullable', 'in:high,medium,low'],
+            'lens' => ['sometimes', 'in:'.implode(',', Space::CONTEXTS)],
         ]);
-        $task = QuickCapture::task($this->user(), $this->household()->id, $data['text']);
+        $space = null;
+
+        // A work task belongs to the first work area of the member, behind the same password.
+        if (($data['lens'] ?? null) === Space::CONTEXT_WORK) {
+            ApiTaskLens::requireUnlocked();
+            $space = Space::query()->visibleTo($this->user(), $this->household()->id)->where('context', Space::CONTEXT_WORK)->orderBy('id')->firstOrFail();
+        }
+
+        $task = QuickCapture::task($this->user(), $this->household()->id, $data['text'], private: $space?->visibility === Item::VISIBILITY_PRIVATE);
         abort_if($task === null, 422, __('Please enter a title.'));
+
+        $space && $task->update(['space_id' => $space->id]);
 
         $collection = Collection::tasksFor($task->household_id);
         $dueProperty = $collection->systemProperty('due');
@@ -177,9 +188,8 @@ class LifeController extends ApiController
         $item = Item::query()->forHousehold($household->id)->visibleTo($this->user())
             ->where('collection_id', Collection::tasksFor($household->id)->id)->findOrFail($task);
         ApiTaskLens::guard($item);
-        $item->delete();
 
-        return $this->ok();
+        return $this->deleted($item);
     }
 
     /**
@@ -486,10 +496,10 @@ class LifeController extends ApiController
     }
 
     /**
-     * @return array{id: int, label: string, quantity: ?string, aisle: ?string, checked: bool}
+     * @return array{id: int, label: string, quantity: ?string, note: ?string, aisle: ?string, checked: bool}
      */
     private function entryData(ShoppingListEntry $entry): array
     {
-        return ['id' => $entry->id, 'label' => $entry->label, 'quantity' => $entry->quantity, 'aisle' => $entry->aisle, 'checked' => (bool) $entry->checked];
+        return ['id' => $entry->id, 'label' => $entry->label, 'quantity' => $entry->quantity, 'note' => $entry->note, 'aisle' => $entry->aisle, 'checked' => (bool) $entry->checked];
     }
 }

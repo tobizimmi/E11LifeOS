@@ -73,9 +73,8 @@ class TaskDetailsController extends ApiController
     public function destroyTemplate(int $template): JsonResponse
     {
         $household = $this->household();
-        ChecklistTemplate::query()->visibleTo($this->user(), $household->id)->findOrFail($template)->delete();
 
-        return $this->ok();
+        return $this->deleted(ChecklistTemplate::query()->visibleTo($this->user(), $household->id)->findOrFail($template));
     }
 
     public function saveAsTemplate(Request $request, int $task): JsonResponse

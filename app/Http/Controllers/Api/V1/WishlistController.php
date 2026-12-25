@@ -76,9 +76,7 @@ class WishlistController extends ApiController
 
     public function destroy(int $wish): JsonResponse
     {
-        $this->find($wish)->delete();
-
-        return $this->ok();
+        return $this->deleted($this->find($wish));
     }
 
     /**

@@ -103,9 +103,8 @@ class CollectionController extends ApiController
     public function destroyItem(Item $item): JsonResponse
     {
         $this->authorizeItem($item);
-        $item->delete();
 
-        return $this->ok(['id' => $item->id]);
+        return $this->deleted($item, ['id' => $item->id]);
     }
 
     /**
@@ -134,11 +133,14 @@ class CollectionController extends ApiController
         }
 
         $properties = $collection->properties()->get()->keyBy('id');
+        $members = $this->household()->members()->pluck('user_id')->map(fn (mixed $id): int => (int) $id)->all();
 
         foreach ($values as $propertyId => $value) {
             $property = $properties->get((int) $propertyId);
-            if ($property instanceof CollectionProperty) {
-                $item->setPropertyValue($property, $value === '' ? null : $value);
+
+            // Computed fields have no value of their own, files are attached in the web version.
+            if ($property instanceof CollectionProperty && ! $property->isComputed() && ! $property->isFiles()) {
+                $item->setPropertyValue($property, $property->normalizeValue($value, $members));
             }
         }
 

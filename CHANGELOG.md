@@ -11,6 +11,18 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 - **Farben für Rezept-Kategorien**: Sie erscheinen in den Filtern und färben das Kapitel im Kochbuch.
 - **Klar beschriftet**, was für den ganzen Haushalt gilt und was nur für dich.
 
+### Neu (App)
+- **Mehrere Einkaufslisten**: Listen anlegen, teilen und aufräumen, Menge, Notiz und Abteilung ändern, oft Gekauftes antippen und Barcodes scannen.
+- **„Rückgängig“ nach dem Löschen**, überall in der App.
+- **Rezepte**: Favoriten, Bewertungen, „Gekocht“ mit Vorrat, Zutaten auswählen, Link zum Teilen, Kopie, Archiv und das Kochbuch.
+- **Seiten**: Favoriten, Schlagwörter, Unterseiten, Aufgaben zur Seite, frühere Fassungen und Link zum Teilen.
+- **Sammlungen**: aus Vorlagen anlegen, Felder einrichten und jeden Eintrag vollständig ausfüllen.
+- **Rechnungen**: per Mail senden, erinnern, Zahlungen vom Konto zuordnen, stornieren, Gutschrift, Angebot zur Rechnung machen und Entwürfe ändern.
+- **Mail und Arbeit**: „KI fragen“ bei einer einzelnen Mail und neue Aufgaben für die Arbeit.
+
+### Behoben (Rechnungen)
+- **Kopieren, Stornieren und Gutschrift** klappen jetzt auch bei Rechnungen, deren Link du schon geteilt hast.
+
 ## [1.244.0] – 2026-12-25
 
 ### Neu (Kochbuch-Baukasten)

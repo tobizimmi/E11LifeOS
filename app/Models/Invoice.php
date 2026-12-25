@@ -68,6 +68,9 @@ class Invoice extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<Customer, $this>
+     */
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
@@ -277,7 +280,7 @@ class Invoice extends Model
      */
     public function copyAs(string $type, bool $negate = false): self
     {
-        $copy = $this->replicate(['number', 'status', 'issued_on', 'due_on', 'valid_until', 'paid_on', 'paid_total', 'net_total', 'vat_total', 'gross_total']);
+        $copy = $this->replicate(['number', 'status', 'issued_on', 'due_on', 'valid_until', 'paid_on', 'paid_total', 'net_total', 'vat_total', 'gross_total', 'public_token', 'public_token_encrypted', 'sent_at', 'reminder_level', 'last_reminder_at']);
         $copy->forceFill(['type' => $type, 'status' => self::DRAFT, 'related_invoice_id' => $this->id, 'paid_total' => 0])->save();
 
         foreach ($this->items as $item) {

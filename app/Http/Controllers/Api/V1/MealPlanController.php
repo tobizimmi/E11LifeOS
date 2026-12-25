@@ -102,9 +102,7 @@ class MealPlanController extends ApiController
 
     public function destroy(int $entry): JsonResponse
     {
-        $this->find($entry)->delete();
-
-        return $this->ok();
+        return $this->deleted($this->find($entry));
     }
 
     /**

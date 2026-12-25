@@ -44,9 +44,7 @@ class ChecklistTemplateController extends ApiController
 
     public function destroy(int $template): JsonResponse
     {
-        $this->find($template)->delete();
-
-        return $this->ok(['id' => $template]);
+        return $this->deleted($this->find($template), ['id' => $template]);
     }
 
     private function find(int $id): ChecklistTemplate

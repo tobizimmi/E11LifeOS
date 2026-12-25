@@ -9,6 +9,7 @@ use App\Models\ExpenseShare;
 use App\Models\Household;
 use App\Models\Item;
 use App\Support\Life\ExpenseSplitter;
+use App\Support\UndoDelete;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -146,9 +147,9 @@ class SplitController extends ApiController
     public function destroyExpense(int $group, int $expense): JsonResponse
     {
         $model = $this->find($group);
-        $model->expenses()->findOrFail($expense)->delete();
+        $undo = UndoDelete::delete($this->user(), $model->expenses()->findOrFail($expense));
 
-        return $this->ok($this->groupData($model->id));
+        return $this->ok($this->groupData($model->id) + ['undo' => $undo]);
     }
 
     /**

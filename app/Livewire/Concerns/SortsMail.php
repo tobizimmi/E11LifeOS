@@ -9,6 +9,8 @@ use App\Models\MailAccount;
 use App\Models\MailMessage;
 use App\Models\MailMove;
 use App\Models\MailRule;
+use App\Support\AiException;
+use App\Support\Mail\MailAdvisor;
 use App\Support\Mail\MailForwarder;
 use App\Support\Mail\MailHabits;
 use App\Support\Mail\MailMarks;
@@ -149,6 +151,48 @@ trait SortsMail
         $this->askAlways = filled($message->from_address) ? ['id' => $message->id, 'sender' => $message->fromLabel(), 'category' => $target->value, 'times' => null] : null;
         $this->markUndo = null;
         $this->forgetLists();
+    }
+
+    /**
+     * Has the AI look at this one mail, only ever on the member's tap.
+     */
+    public function askAi(int $id): void
+    {
+        $message = $this->ownedMessage($id);
+
+        if (! $message || ! MailAdvisor::canAsk($message)) {
+            return;
+        }
+
+        try {
+            app(MailAdvisor::class)->advise($message);
+        } catch (AiException $exception) {
+            $this->dispatch('toast', message: $exception->getMessage());
+        }
+    }
+
+    /**
+     * Puts the mail where the AI suggested; the member decides, nothing happens by itself.
+     */
+    public function followAdvice(int $id): void
+    {
+        $message = $this->ownedMessage($id);
+        $target = $message ? MailAdvisor::known($message)['target'] ?? null : null;
+
+        if ($message && $target && MailMark::tryFrom($target)) {
+            if ($message->mark?->value !== $target) {
+                $this->mark($id, $target);
+            }
+        } elseif ($message && $target) {
+            $this->moveToGroup($id, $target);
+        }
+    }
+
+    public function dismissAdvice(int $id): void
+    {
+        if ($message = $this->ownedMessage($id)) {
+            MailAdvisor::forget($message);
+        }
     }
 
     /**

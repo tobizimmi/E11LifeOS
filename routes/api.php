@@ -212,6 +212,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('mail/messages/{message}/flag', [MailController::class, 'toggleFlag'])->whereNumber('message')->middleware('throttle:api-60')->name('mail.messages.flag');
         Route::post('mail/messages/{message}/archive', [MailController::class, 'archive'])->whereNumber('message')->middleware('throttle:api-60')->name('mail.messages.archive');
         Route::post('mail/messages/{message}/trash', [MailController::class, 'trash'])->whereNumber('message')->middleware('throttle:api-60')->name('mail.messages.trash');
+        Route::post('mail/messages/{message}/ask', [MailController::class, 'ask'])->whereNumber('message')->middleware('throttle:api-20')->name('mail.messages.ask');
         Route::get('mail/messages/{message}/dates', [MailController::class, 'dates'])->whereNumber('message')->name('mail.messages.dates');
         Route::post('mail/messages/{message}/dates/{key}', [MailController::class, 'takeDate'])->whereNumber('message')->where('key', '[0-9a-f]{12}')->name('mail.messages.dates.take');
         Route::post('mail/messages/{message}/note', [MailController::class, 'toNote'])->whereNumber('message')->name('mail.messages.note');

@@ -58,3 +58,4 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
 - Dynamische Swipe-Hintergrundfarben brauchen ein verstecktes Safelist-`<span class="hidden bg-… ">` im Blade.
 
 - **Termine aus Mails**: `Mail/MailDates::in()` findet Daten/Fristen per Regex (ohne KI, nicht in Newslettern), `take()` legt die Aufgabe mit Fälligkeit an und teilt sie über `HouseholdAreas` zu.
+- **KI nur auf Tipp**: `Mail/MailAdvisor` (Schalter `AiFeatures::MAIL`) bekommt genau die eine geöffnete Mail (`askAi`, API `mail/messages/{id}/ask`), nie aus Sync, Regeln, Befehlen oder für mehrere Mails. `isSecret()` ist ausgeschlossen. Antwort 1 Tag im Cache (`known()`), Termine daraus laufen über `MailDates::in()`; nichts wird automatisch übernommen.

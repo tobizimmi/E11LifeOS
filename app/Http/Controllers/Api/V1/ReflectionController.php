@@ -51,9 +51,7 @@ class ReflectionController extends ApiController
 
     public function destroy(int $reflection): JsonResponse
     {
-        ReflectionEntry::query()->forUser($this->user())->whereIn('kind', self::KINDS)->findOrFail($reflection)->delete();
-
-        return $this->ok(['id' => $reflection]);
+        return $this->deleted(ReflectionEntry::query()->forUser($this->user())->whereIn('kind', self::KINDS)->findOrFail($reflection), ['id' => $reflection]);
     }
 
     public function mandalas(): JsonResponse
@@ -79,9 +77,7 @@ class ReflectionController extends ApiController
 
     public function destroyMandala(int $mandala): JsonResponse
     {
-        $this->mandalaQuery()->findOrFail($mandala)->delete();
-
-        return $this->ok(['id' => $mandala]);
+        return $this->deleted($this->mandalaQuery()->findOrFail($mandala), ['id' => $mandala]);
     }
 
     /**

@@ -35,9 +35,7 @@ class ShoppingNotesController extends ApiController
 
     public function destroy(int $note): JsonResponse
     {
-        $this->find($note)->delete();
-
-        return $this->ok();
+        return $this->deleted($this->find($note));
     }
 
     private function list(): ShoppingList

@@ -100,9 +100,7 @@ class HabitController extends ApiController
 
     public function destroy(int $habit): JsonResponse
     {
-        $this->find($habit)->delete();
-
-        return $this->ok();
+        return $this->deleted($this->find($habit));
     }
 
     private function day(Request $request): Carbon

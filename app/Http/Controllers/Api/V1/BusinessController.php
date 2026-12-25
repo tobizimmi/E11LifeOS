@@ -6,8 +6,6 @@ use App\Models\BusinessProfile;
 use App\Models\Customer;
 use App\Models\Household;
 use App\Models\Invoice;
-use App\Models\InvoiceItem;
-use App\Models\InvoicePayment;
 use App\Models\TimeEntry;
 use App\Support\Business\DocumentPdf;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,6 +21,8 @@ use Illuminate\Validation\Rule;
  */
 class BusinessController extends ApiController
 {
+    use Concerns\ServesInvoices;
+
     public function index(Request $request): JsonResponse
     {
         $profile = $this->profile();
@@ -294,16 +294,6 @@ class BusinessController extends ApiController
         return $this->customerQuery()->find($id) ?? abort(404);
     }
 
-    private function invoice(int $id): Invoice
-    {
-        return Invoice::where('user_id', $this->user()->id)->find($id) ?? abort(404);
-    }
-
-    private function date(mixed $value): ?string
-    {
-        return $value !== null ? Carbon::parse((string) $value)->toDateString() : null;
-    }
-
     /**
      * @return array<string, mixed>
      */
@@ -329,56 +319,6 @@ class BusinessController extends ApiController
             'minutes' => $entry->minutes,
             'hourly_rate' => $entry->hourly_rate,
             'billed' => $entry->invoice_id !== null,
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function invoiceCard(Invoice $invoice): array
-    {
-        return [
-            'id' => $invoice->id,
-            'type' => $invoice->type,
-            'number' => $invoice->number,
-            'status' => $invoice->displayStatus(),
-            'recipient' => $invoice->recipient,
-            'subject' => $invoice->subject,
-            'issued_on' => $this->date($invoice->issued_on),
-            'due_on' => $this->date($invoice->due_on),
-            'gross_total' => (float) $invoice->gross_total,
-            'outstanding' => $invoice->outstanding(),
-            'draft' => $invoice->isDraft(),
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function invoiceDetail(Invoice $invoice): array
-    {
-        $items = [];
-
-        foreach (InvoiceItem::where('invoice_id', $invoice->id)->orderBy('position')->get() as $item) {
-            $items[] = ['id' => $item->id, 'description' => $item->description, 'quantity' => (float) $item->quantity, 'unit' => $item->unit, 'unit_price' => (float) $item->unit_price, 'discount_percent' => (float) $item->discount_percent, 'vat_rate' => (float) $item->vat_rate];
-        }
-
-        $payments = [];
-
-        foreach (InvoicePayment::where('invoice_id', $invoice->id)->orderBy('paid_on')->get() as $payment) {
-            $payments[] = ['id' => $payment->id, 'paid_on' => $this->date($payment->paid_on), 'amount' => (float) $payment->amount, 'method' => $payment->method];
-        }
-
-        return $this->invoiceCard($invoice) + [
-            'service_period' => $invoice->service_period,
-            'intro' => $invoice->intro,
-            'closing' => $invoice->closing,
-            'net_total' => (float) $invoice->net_total,
-            'vat_total' => (float) $invoice->vat_total,
-            'paid_total' => (float) $invoice->paid_total,
-            'payable' => $invoice->isPayable(),
-            'items' => $items,
-            'payments' => $payments,
         ];
     }
 }

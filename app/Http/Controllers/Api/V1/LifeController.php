@@ -177,9 +177,8 @@ class LifeController extends ApiController
         $item = Item::query()->forHousehold($household->id)->visibleTo($this->user())
             ->where('collection_id', Collection::tasksFor($household->id)->id)->findOrFail($task);
         ApiTaskLens::guard($item);
-        $item->delete();
 
-        return $this->ok();
+        return $this->deleted($item);
     }
 
     /**

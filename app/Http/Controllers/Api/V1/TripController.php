@@ -70,9 +70,8 @@ class TripController extends ApiController
     public function destroyStop(TripStop $stop): JsonResponse
     {
         $this->authorizeTripId((int) $stop->trip_id);
-        $stop->delete();
 
-        return $this->ok(['id' => $stop->id]);
+        return $this->deleted($stop, ['id' => $stop->id]);
     }
 
     // --- Packing list --------------------------------------------------------
@@ -103,9 +102,8 @@ class TripController extends ApiController
     public function destroyPacking(TripPackingItem $packingItem): JsonResponse
     {
         $this->authorizePacking($packingItem);
-        $packingItem->delete();
 
-        return $this->ok(['id' => $packingItem->id]);
+        return $this->deleted($packingItem, ['id' => $packingItem->id]);
     }
 
     /**
@@ -157,9 +155,8 @@ class TripController extends ApiController
     public function destroyBooking(TripBooking $booking): JsonResponse
     {
         $this->authorizeTripId((int) $booking->trip_id);
-        $booking->delete();
 
-        return $this->ok(['id' => $booking->id]);
+        return $this->deleted($booking, ['id' => $booking->id]);
     }
 
     // --- Validation ----------------------------------------------------------

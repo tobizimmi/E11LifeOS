@@ -95,9 +95,7 @@ class PantryController extends ApiController
 
     public function destroy(int $item): JsonResponse
     {
-        $this->find($item)->delete();
-
-        return $this->ok();
+        return $this->deleted($this->find($item));
     }
 
     private function find(int $itemId): Item

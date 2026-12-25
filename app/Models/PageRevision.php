@@ -22,6 +22,9 @@ class PageRevision extends Model
     /** @use HasFactory<PageRevisionFactory> */
     use HasFactory;
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

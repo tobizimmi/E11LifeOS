@@ -106,9 +106,7 @@ class KidController extends ApiController
 
     public function destroyChore(int $chore): JsonResponse
     {
-        $this->findChore($chore)->delete();
-
-        return $this->ok();
+        return $this->deleted($this->findChore($chore));
     }
 
     /**

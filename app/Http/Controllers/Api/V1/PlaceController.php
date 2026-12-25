@@ -91,9 +91,8 @@ class PlaceController extends ApiController
     {
         $model = $this->find($place);
         abort_unless($model->household_id === $this->household()->id, 403);
-        $model->delete();
 
-        return $this->ok();
+        return $this->deleted($model);
     }
 
     /**

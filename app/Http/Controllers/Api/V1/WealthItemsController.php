@@ -56,9 +56,7 @@ class WealthItemsController extends ApiController
 
     public function destroyGoal(int $goal): JsonResponse
     {
-        SavingsGoal::where('user_id', $this->user()->id)->findOrFail($goal)->delete();
-
-        return $this->ok();
+        return $this->deleted(SavingsGoal::where('user_id', $this->user()->id)->findOrFail($goal));
     }
 
     /**

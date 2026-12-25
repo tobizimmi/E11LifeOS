@@ -88,9 +88,7 @@ class HouseController extends ApiController
 
     public function destroyTask(int $task): JsonResponse
     {
-        $this->findTask($task)->delete();
-
-        return $this->ok();
+        return $this->deleted($this->findTask($task));
     }
 
     public function storeMeter(Request $request): JsonResponse
@@ -110,9 +108,7 @@ class HouseController extends ApiController
 
     public function destroyMeter(int $meter): JsonResponse
     {
-        $this->findMeter($meter)->delete();
-
-        return $this->ok();
+        return $this->deleted($this->findMeter($meter));
     }
 
     public function storeReading(Request $request, int $meter): JsonResponse

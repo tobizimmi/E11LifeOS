@@ -9317,5 +9317,17 @@
     "Rollup (from relations)": "Rollup (aus Verknüpfungen)",
     "Files / attachments": "Dateien / Anhänge",
     "Choose files …": "Dateien auswählen …",
-    "Remove this file?": "Diese Datei entfernen?"
+    "Remove this file?": "Diese Datei entfernen?",
+    "Mails with codes and passwords are never sent to the AI.": "Mails mit Codes und Passwörtern gehen nie an die KI.",
+    "Explain a single mail": "Eine einzelne Mail erklären",
+    "Only when a member taps “Ask the AI” in an open mail: sends the text of that one mail, without attachments.": "Nur wenn jemand in einer geöffneten Mail auf „KI fragen“ tippt: sendet den Text dieser einen Mail, ohne Anhänge.",
+    "Ask the AI": "KI fragen",
+    "Sends only this mail": "Sendet nur diese Mail",
+    "The AI is reading this mail …": "Die KI liest diese Mail …",
+    "What the AI says": "Was die KI sagt",
+    "Sort into “:group”": "In „:group“ einsortieren",
+    "Reason: :reason": "Grund: :reason",
+    "Only this mail was sent to the AI. It can be wrong.": "Nur diese Mail wurde an die KI gesendet. Sie kann sich irren.",
+    "This mail cannot be sent to the AI.": "Diese Mail kann nicht an die KI gesendet werden.",
+    "The password field is required.": "Das Passwort wird benötigt."
 }

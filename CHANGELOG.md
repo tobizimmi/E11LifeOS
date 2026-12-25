@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.243.0] – 2026-12-25
+
+### Neu (KI für unklare Mails)
+- **„KI fragen“ bei einer einzelnen Mail**: Verstehst du eine Mail nicht, tippst du unter „Mehr“ auf „KI fragen“. Du bekommst eine kurze Erklärung, einen Vorschlag zum Einsortieren und gefundene Termine. Übernommen wird nur, was du antippst.
+- **Nur auf deinen Wunsch**: Gesendet wird immer nur diese eine Mail, ohne Anhänge. Von allein geht keine Mail an die KI, und Mails mit Codes oder Passwörtern gar nicht. Der Administrator kann die Funktion in den Einstellungen unter KI abschalten.
+
 ## [1.242.0] – 2026-12-25
 
 ### Neu (Rückgängig überall & Stufen für den Alltag)

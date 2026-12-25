@@ -68,10 +68,10 @@ return [
             ['Geh deine Mails mit „Alle durchgehen“ der Reihe nach durch: To-do, Für später, Unwichtig, Archiv oder Löschen.'],
             ['Lege fest, wann Erledigtes ins Archiv wandert.', 'mail.index', 'Archiv einstellen', ['tidy' => 'tidy']],
         ],
-        'tips' => ['Nennt eine Mail einen Termin oder eine Frist, kommt beides mit einem Tipp in den Kalender.', 'Tippe auf das runde Bild einer Mail, um mehrere auszuwählen.', '„Erinnern, wenn niemand antwortet“ meldet sich, falls auf deine Mail keine Antwort kommt.', '„Wiedervorlage“ blendet eine Mail aus und bringt sie zur gewünschten Zeit zurück.', 'Sortierst du einen Absender dreimal gleich ein, bietet die App an, das künftig selbst zu tun.'],
+        'tips' => ['Nennt eine Mail einen Termin oder eine Frist, kommt beides mit einem Tipp in den Kalender.', 'Unklare Mail? „Mehr“, dann „KI fragen“ erklärt sie und schlägt vor, wohin damit.', 'Tippe auf das runde Bild einer Mail, um mehrere auszuwählen.', '„Erinnern, wenn niemand antwortet“ meldet sich, falls auf deine Mail keine Antwort kommt.', '„Wiedervorlage“ blendet eine Mail aus und bringt sie zur gewünschten Zeit zurück.', 'Sortierst du einen Absender dreimal gleich ein, bietet die App an, das künftig selbst zu tun.'],
         'with' => ['tasks', 'documents', 'shopping'],
-        'faq' => ['Wo sind archivierte Mails?' => 'Im Archivordner deines echten Postfachs, also auch auf allen anderen Geräten. Unter „Sortieren & Archiv“, „Verschoben“ holst du sie 90 Tage lang mit einem Tipp zurück.', 'Löscht die App von selbst Mails?' => 'Nein. Sie archiviert höchstens, und das erst, wenn du es einschaltest.', 'Kann der Haushalt meine Mails lesen?' => 'Nein, deine Postfächer siehst nur du.'],
-        'words' => 'email e-mail postfach newsletter abbestellen spam archiv imap',
+        'faq' => ['Wo sind archivierte Mails?' => 'Im Archivordner deines echten Postfachs, also auch auf allen anderen Geräten. Unter „Sortieren & Archiv“, „Verschoben“ holst du sie 90 Tage lang mit einem Tipp zurück.', 'Löscht die App von selbst Mails?' => 'Nein. Sie archiviert höchstens, und das erst, wenn du es einschaltest.', 'Liest eine KI meine Mails mit?' => 'Nein. Nur wenn du in einer Mail auf „KI fragen“ tippst, geht der Text dieser einen Mail an die KI, ohne Anhänge. Mails mit Codes oder Passwörtern sind ausgeschlossen.', 'Kann der Haushalt meine Mails lesen?' => 'Nein, deine Postfächer siehst nur du.'],
+        'words' => 'email e-mail postfach newsletter abbestellen spam archiv imap ki erklären',
     ],
     'shopping' => [
         'why' => 'Die gemeinsame Einkaufsliste, sortiert nach dem Weg durch deinen Laden.',

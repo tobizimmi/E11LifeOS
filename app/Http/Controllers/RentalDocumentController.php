@@ -7,6 +7,7 @@ use App\Models\RealEstateApplicant;
 use App\Models\RealEstateHandover;
 use App\Models\RealEstateTenant;
 use App\Models\RealEstateUtilityStatement;
+use App\Support\RealEstate\HelperTime;
 use App\Support\RealEstate\RentalPdf;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -39,6 +40,24 @@ class RentalDocumentController extends Controller
         $this->authorizeFor($request, $applicant->real_estate_id);
 
         return $this->pdf(RentalPdf::selfDisclosure($applicant->realEstate, $applicant), 'selbstauskunft-'.Str::slug($applicant->name).'.pdf');
+    }
+
+    /**
+     * Notice with the QR code of the time clock, to be put up on site.
+     */
+    public function clockPoster(Request $request, RealEstate $realEstate): Response
+    {
+        $this->authorizeFor($request, $realEstate->id);
+
+        return $this->pdf(RentalPdf::clockPoster($realEstate), 'stempeluhr-'.Str::slug($realEstate->name).'.pdf');
+    }
+
+    public function timesCsv(Request $request, RealEstate $realEstate): Response
+    {
+        $this->authorizeFor($request, $realEstate->id);
+        $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->query('month')) ? (string) $request->query('month') : null;
+
+        return response(HelperTime::csv($realEstate, $month), 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="zeiten-'.Str::slug($realEstate->name).($month ? '-'.$month : '').'.csv"']);
     }
 
     public function blankSelfDisclosure(Request $request, RealEstate $realEstate): Response

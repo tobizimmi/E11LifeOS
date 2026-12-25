@@ -465,10 +465,10 @@ return [
             ['Prüfe vor einem Kauf, ob es sich rechnet.', 'real-estate.analysis', 'Wirtschaftlichkeit prüfen'],
             ['Trage Mieter und Miete ein und hake Zahlungen je Monat ab.'],
         ],
-        'tips' => ['Der erste Satz einer Immobilie sagt, ob die Finanzierung reicht.', 'Übergabeprotokolle entstehen als PDF zum Unterschreiben, mit Fotos und Zählerständen.', 'Bewerber füllen die Selbstauskunft über einen Link selbst aus.', 'Die Miete fließt in deine Steuererklärung ein, wenn die Nutzung auf „Vermietet“ steht.'],
+        'tips' => ['Der erste Satz einer Immobilie sagt, ob die Finanzierung reicht.', 'Übergabeprotokolle entstehen als PDF zum Unterschreiben, mit Fotos und Zählerständen.', 'Bewerber füllen die Selbstauskunft über einen Link selbst aus.', 'Helfer auf der Baustelle stempeln unter „Helferzeiten“ mit QR-Code und PIN. Freigegebene Stunden landen im Budget.', 'Die Miete fließt in deine Steuererklärung ein, wenn die Nutzung auf „Vermietet“ steht.'],
         'with' => ['financing', 'tax_return', 'quotes'],
         'faq' => [],
-        'words' => 'haus wohnung miete mieter nebenkosten renovierung kauf',
+        'words' => 'haus wohnung miete mieter nebenkosten renovierung kauf helfer stempeluhr stundenlohn',
     ],
     'vehicles' => [
         'why' => 'Auto und Co. mit Terminen, Kosten und Fahrtenbuch.',

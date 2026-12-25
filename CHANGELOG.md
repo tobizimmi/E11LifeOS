@@ -3,6 +3,16 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.246.0] – 2026-12-25
+
+### Neu (Helferzeiten bei Immobilien)
+- **Stempeluhr für die Baustelle**: Helfer scannen einen QR-Code, geben ihre PIN ein und stempeln ein und aus, ohne eigenes Konto. Vorher sind keine Namen zu sehen. Den Aushang gibt es als PDF.
+- **Zeiten prüfen**: Du gibst jede Zeit frei, änderst sie oder lehnst sie ab. Ungewöhnlich lange Zeiten sind markiert, und du kannst Zeiten auch selbst eintragen.
+- **Kosten im Budget**: Freigegebene Stunden werden pro Helfer, Monat und Gewerk zu einer Rechnung. Ist sie bezahlt, bleiben die Stunden dahinter fest.
+- **Zeit spenden**: Gespendete Stunden kosten nichts, ihr Wert steht extra da. Auf Wunsch zeigt die Stempeluhr den Helfer des Monats.
+- **Erinnerung**, wenn jemand das Ausstempeln vergessen hat oder Zeiten auf dich warten.
+- **In der App** unter Immobilien, „Helferzeiten“.
+
 ## [1.245.0] – 2026-12-25
 
 ### Neu (Einstellungen nach Bereichen)

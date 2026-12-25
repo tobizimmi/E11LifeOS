@@ -6,7 +6,6 @@ use App\Models\RealEstate;
 use App\Models\RealEstateRentChange;
 use App\Models\RealEstateRentPayment;
 use App\Models\RealEstateTenant;
-use App\Models\RealEstateUnit;
 use App\Models\RealEstateUtilityStatement;
 use App\Models\Transaction;
 use App\Models\User;
@@ -198,73 +197,12 @@ class RentalAccounting
     }
 
     /**
-     * The utility statement per tenant: share of every cost line by its key (weighted by the
-     * days lived there), the advance payments of the period and the balance (positive = the
-     * tenant pays extra, negative = refund).
+     * The utility statement per tenant ({@see UtilityStatements::calculate()}).
      *
-     * @return array{period_days: int, total: float, tenants: list<array{tenant: RealEstateTenant, days: int, lines: list<array{label: string, key: string, total: float, share: float, amount: float}>, costs: float, advances: float, balance: float}>, landlord: float}
+     * @return array{period_days: int, total: float, landlord: float, co2: ?array<string, mixed>, warnings: list<string>, tenants: list<array{tenant: RealEstateTenant, days: int, lines: list<array<string, mixed>>, costs: float, advances: float, balance: float, labor: array{service: float, craftsman: float}, labor_lines: list<array{label: string, kind: string, total: float, amount: float}>, co2: ?float, suggested_advance: ?float}>}
      */
     public static function utilityStatement(RealEstateUtilityStatement $statement, ?Collection $tenants = null): array
     {
-        $start = $statement->period_start;
-        $end = $statement->period_end;
-        $periodDays = (int) $start->diffInDays($end) + 1;
-        $tenants = ($tenants ?? $statement->realEstate->tenants()->get())
-            ->filter(fn (RealEstateTenant $tenant) => $tenant->daysIn($start, $end) > 0)->values();
-        // Empty flats count too. A statement that has been sent keeps the numbers it was sent with.
-        $units = $statement->sent_on === null ? $statement->realEstate->units()->where('kind', '!=', RealEstateUnit::PARKING)->get() : new Collection;
-        $unitArea = $units->isNotEmpty() && $units->every(fn (RealEstateUnit $unit) => (float) $unit->area > 0) ? (float) $units->sum('area') : 0;
-        $totalArea = (float) ($statement->total_area ?: $statement->realEstate->living_area ?: $unitArea ?: $tenants->sum('area'));
-        $totalUnits = max(1, (int) ($statement->total_units ?: $units->count() ?: $tenants->pluck('unit')->filter()->unique()->count() ?: 1));
-        $personDays = (float) $tenants->sum(fn (RealEstateTenant $tenant) => $tenant->persons * $tenant->daysIn($start, $end));
-        $rows = [];
-
-        foreach ($tenants as $tenant) {
-            $days = $tenant->daysIn($start, $end);
-            $time = $days / $periodDays;
-            $area = (float) ($tenant->area ?: ($totalArea / $totalUnits));
-            $shares = [
-                'area' => $totalArea > 0 ? $area / $totalArea * $time : 0,
-                'persons' => $personDays > 0 ? $tenant->persons * $days / $personDays : 0,
-                'units' => $time / $totalUnits,
-            ];
-            $lines = collect($statement->costs ?? [])->map(function (array $cost) use ($shares) {
-                $key = in_array($cost['key'] ?? '', RealEstateUtilityStatement::KEYS, true) ? $cost['key'] : 'area';
-                $total = round((float) ($cost['amount'] ?? 0), 2);
-
-                return ['label' => (string) ($cost['label'] ?? ''), 'key' => $key, 'total' => $total, 'share' => round($shares[$key] * 100, 2), 'amount' => round($total * $shares[$key], 2)];
-            })->values()->all();
-            $costs = round((float) collect($lines)->sum('amount'), 2);
-            $advances = self::advancesIn($tenant, $start, $end);
-
-            $rows[] = ['tenant' => $tenant, 'days' => $days, 'lines' => $lines, 'costs' => $costs, 'advances' => $advances, 'balance' => round($costs - $advances, 2)];
-        }
-
-        $total = $statement->totalCosts();
-
-        return [
-            'period_days' => $periodDays,
-            'total' => $total,
-            'tenants' => $rows,
-            // Vacancy and not allocated parts stay with the landlord.
-            'landlord' => round($total - collect($rows)->sum('costs'), 2),
-        ];
-    }
-
-    /**
-     * Advance payments for utilities owed in the period (pro rata for partial months).
-     */
-    private static function advancesIn(RealEstateTenant $tenant, Carbon $start, Carbon $end): float
-    {
-        $sum = 0.0;
-
-        for ($month = $start->copy()->startOfMonth(); $month->lte($end); $month->addMonth()) {
-            $from = $month->copy()->max($start);
-            $to = $month->copy()->endOfMonth()->min($end);
-            $days = $tenant->daysIn($from, $to);
-            $sum += $tenant->rentOn($from)['advance'] * $days / $month->daysInMonth;
-        }
-
-        return round($sum, 2);
+        return UtilityStatements::calculate($statement, $tenants);
     }
 }

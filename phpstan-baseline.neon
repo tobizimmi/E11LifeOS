@@ -799,12 +799,6 @@ parameters:
 			path: app/Models/RealEstateLoan.php
 
 		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,string\>\:\:sum\(\) expects \(callable\(string, 0\)\: float\)\|string\|null, Closure\(array\)\: float given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Models/RealEstateUtilityStatement.php
-
-		-
 			message: '#^Call to function is_array\(\) with string will always evaluate to false\.$#'
 			identifier: function.impossibleType
 			count: 2
@@ -2411,12 +2405,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: app/Support/RealEstate/RealEstateTax.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,string\>\:\:map\(\) expects callable\(string, 0\)\: array\{label\: string, key\: ''area''\|''persons''\|''units'', total\: float, share\: float, amount\: float\}, Closure\(array\)\: array\{label\: string, key\: ''area''\|''persons''\|''units'', total\: float, share\: float, amount\: float\} given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/RealEstate/RentalAccounting.php
 
 		-
 			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:getAttribute\(\)\.$#'

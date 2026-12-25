@@ -56,6 +56,14 @@ class RentalDocumentController extends Controller
         return $this->pdf(RentalPdf::housingConfirmation($tenant), 'wohnungsgeberbestaetigung-'.Str::slug($tenant->name).'.pdf');
     }
 
+    public function laborCertificate(Request $request, RealEstateUtilityStatement $statement, RealEstateTenant $tenant): Response
+    {
+        $this->authorizeFor($request, $statement->real_estate_id);
+        abort_unless($tenant->real_estate_id === $statement->real_estate_id, 404);
+
+        return $this->pdf(RentalPdf::laborCertificate($statement, $tenant), 'bescheinigung-35a-'.$statement->year.'-'.Str::slug($tenant->name).'.pdf');
+    }
+
     public function utilityStatement(Request $request, RealEstateUtilityStatement $statement, RealEstateTenant $tenant): Response
     {
         $this->authorizeFor($request, $statement->real_estate_id);

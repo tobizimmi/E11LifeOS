@@ -4,16 +4,17 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Household;
 use App\Models\RealEstate;
+use App\Models\RealEstateMeter;
 use App\Models\RealEstateTenant;
 use App\Models\RealEstateUtilityStatement;
 use App\Support\RealEstate\RentalAccounting;
 use App\Support\RealEstate\RentalPdf;
+use App\Support\RealEstate\UtilityStatements;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
 /**
  * Mobile API for letting, part two: the yearly utility statement (Nebenkostenabrechnung), index rent,
@@ -31,32 +32,10 @@ class RealEstateLettingController extends ApiController
     public function saveUtility(Request $request, int $estate): JsonResponse
     {
         $property = $this->find($estate);
-        $types = RealEstateUtilityStatement::costTypes();
-        $data = $request->validate([
-            'year' => ['required', 'integer', 'min:2000', 'max:2100'],
-            'period_start' => ['required', 'date'],
-            'period_end' => ['required', 'date', 'after:period_start'],
-            'total_area' => ['nullable', 'numeric', 'gt:0', 'max:1000000'],
-            'total_units' => ['nullable', 'integer', 'min:1', 'max:1000'],
-            'notes' => ['nullable', 'string', 'max:5000'],
-            'costs' => ['present', 'array', 'max:40'],
-            'costs.*.type' => ['required', Rule::in(array_keys($types))],
-            'costs.*.label' => ['required', 'string', 'max:255'],
-            'costs.*.amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
-            'costs.*.key' => ['required', Rule::in(RealEstateUtilityStatement::KEYS)],
-        ]);
+        $data = $request->validate(['year' => ['required', 'integer', 'min:2000', 'max:2100']] + UtilityStatements::rules());
         // § 556 BGB: the billing period may be at most twelve months.
         abort_if(Carbon::parse($data['period_start'])->diffInDays(Carbon::parse($data['period_end'])) > 366, 422, __('The period may be at most twelve months (§ 556 BGB).'));
-
-        $costs = array_map(fn (array $cost) => ['type' => $cost['type'], 'label' => trim($cost['label']), 'amount' => round((float) $cost['amount'], 2), 'key' => $cost['key']], $data['costs']);
-        RealEstateUtilityStatement::updateOrCreate(['real_estate_id' => $property->id, 'year' => $data['year']], [
-            'period_start' => $data['period_start'],
-            'period_end' => $data['period_end'],
-            'total_area' => $data['total_area'] ?? null,
-            'total_units' => $data['total_units'] ?? null,
-            'notes' => ($data['notes'] ?? '') ?: null,
-            'costs' => $costs,
-        ]);
+        UtilityStatements::save($property, (int) $data['year'], $data);
 
         return $this->ok($this->utilityPayload($property, (int) $data['year']));
     }
@@ -65,7 +44,7 @@ class RealEstateLettingController extends ApiController
     {
         $property = $this->find($estate);
         $statement = RealEstateUtilityStatement::where('real_estate_id', $property->id)->where('year', $year)->first() ?? abort(404);
-        $statement->update(['sent_on' => $statement->sent_on ? null : today()]);
+        UtilityStatements::toggleSent($statement);
 
         return $this->ok($this->utilityPayload($property, $year));
     }
@@ -77,6 +56,18 @@ class RealEstateLettingController extends ApiController
         $model = $this->tenant($property, $tenant);
 
         return $this->pdf(RentalPdf::utilityStatement($statement, $model), 'nebenkostenabrechnung-'.$year.'-'.Str::slug($model->name).'.pdf');
+    }
+
+    /**
+     * The tenant's part of the labour costs for the tax return (§ 35a EStG).
+     */
+    public function laborPdf(int $estate, int $year, int $tenant): Response
+    {
+        $property = $this->find($estate);
+        $statement = RealEstateUtilityStatement::where('real_estate_id', $property->id)->where('year', $year)->first() ?? abort(404);
+        $model = $this->tenant($property, $tenant);
+
+        return $this->pdf(RentalPdf::laborCertificate($statement, $model), 'bescheinigung-35a-'.$year.'-'.Str::slug($model->name).'.pdf');
     }
 
     public function leasePdf(int $estate, int $tenant): Response
@@ -187,21 +178,11 @@ class RealEstateLettingController extends ApiController
     {
         $types = RealEstateUtilityStatement::costTypes();
         $statement = RealEstateUtilityStatement::where('real_estate_id', $property->id)->where('year', $year)->first();
-        $costs = [];
-
-        if ($statement !== null) {
-            $stored = $statement->getAttribute('costs');
-
-            foreach (is_array($stored) ? $stored : [] as $cost) {
-                if (is_array($cost)) {
-                    $costs[] = ['type' => (string) ($cost['type'] ?? 'other'), 'label' => (string) ($cost['label'] ?? ''), 'amount' => (float) ($cost['amount'] ?? 0), 'key' => (string) ($cost['key'] ?? 'area')];
-                }
-            }
-        } else {
-            foreach (['property_tax', 'water', 'street_cleaning', 'insurance'] as $type) {
-                $costs[] = ['type' => $type, 'label' => $types[$type]['label'], 'amount' => 0.0, 'key' => $types[$type]['key']];
-            }
-        }
+        $costs = array_map(fn (array $cost) => [
+            'type' => (string) ($cost['type'] ?? 'other'), 'label' => (string) ($cost['label'] ?? ''), 'amount' => (float) ($cost['amount'] ?? 0), 'key' => (string) ($cost['key'] ?? 'area'),
+            'labor' => isset($cost['labor']) ? (float) $cost['labor'] : null,
+        ] + array_filter(['meter' => $cost['meter'] ?? null, 'consumption_share' => $cost['consumption_share'] ?? null, 'labor_kind' => $cost['labor_kind'] ?? null]) + RealEstateUtilityStatement::rowDefaults((string) ($cost['type'] ?? 'other')),
+            $statement !== null ? ($statement->costs ?? []) : UtilityStatements::startRows($property, $year));
 
         $result = null;
 
@@ -219,10 +200,14 @@ class RealEstateLettingController extends ApiController
                     'costs' => $row['costs'],
                     'advances' => $row['advances'],
                     'balance' => $row['balance'],
+                    'labor' => $row['labor'],
+                    'co2' => $row['co2'],
+                    'advance' => $row['tenant']->utilities_advance,
+                    'suggested_advance' => $row['suggested_advance'],
                 ];
             }
 
-            $result = ['period_days' => $calculation['period_days'], 'total' => $calculation['total'], 'landlord' => $calculation['landlord'], 'tenants' => $rows];
+            $result = ['period_days' => $calculation['period_days'], 'total' => $calculation['total'], 'landlord' => $calculation['landlord'], 'tenants' => $rows, 'co2' => $calculation['co2'], 'warnings' => $calculation['warnings']];
         }
 
         return [
@@ -236,8 +221,12 @@ class RealEstateLettingController extends ApiController
             'sent_on' => $statement !== null && $statement->sent_on !== null ? Carbon::parse((string) $statement->sent_on)->toDateString() : null,
             'costs' => $costs,
             'total' => round(array_sum(array_column($costs, 'amount')), 2),
-            'cost_types' => array_map(fn (array $type, string $key) => ['type' => $key, 'label' => $type['label'], 'key' => $type['key']], $types, array_keys($types)),
+            'cost_types' => array_map(fn (array $type, string $key) => ['type' => $key, 'label' => $type['label'], 'key' => $type['key']] + RealEstateUtilityStatement::rowDefaults($key), $types, array_keys($types)),
             'keys' => RealEstateUtilityStatement::keyLabels(),
+            'co2' => $statement?->co2,
+            'meters' => array_map(fn (array $kind) => $kind['label'], RealEstateMeter::kindLabels()),
+            'labor_kinds' => RealEstateUtilityStatement::laborLabels(),
+            'running_costs' => UtilityStatements::fromRunningCosts($property, $statement->period_start ?? Carbon::create($year, 1, 1), $statement->period_end ?? Carbon::create($year, 12, 31)),
             'result' => $result,
         ];
     }

@@ -70,7 +70,7 @@
 
     <section class="overflow-hidden rounded-2xl bg-white shadow-xs dark:bg-gray-800" aria-label="{{ __('Invoices') }}">
         <p class="border-b border-gray-100 px-5 py-3 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300">
-            {{ trans_choice(':count invoice|:count invoices', $model->invoices->count()) }} · {{ __(':paid paid, :open open', ['paid' => $euro($summary['paid_total'], 2), 'open' => $euro($summary['invoiced_total'] - $summary['paid_total'], 2)]) }}
+            {{ trans_choice(':count invoice|:count invoices', $model->invoices->count()) }} · {{ __(':paid paid, :open open', ['paid' => $euro($model->invoices->filter->isPaid()->sum('amount'), 2), 'open' => $euro($model->invoices->reject->isPaid()->sum('amount'), 2)]) }}
         </p>
         @if ($model->invoices->isEmpty())
             <p class="p-5 text-sm text-gray-500 dark:text-gray-400">{{ __('No invoices yet.') }}</p>
@@ -83,6 +83,7 @@
                             <p class="text-xs text-gray-500 dark:text-gray-400">
                                 {{ $row->invoice_date->format('d.m.Y') }}
                                 @if ($row->budgetItem) · {{ $row->budgetItem->title }}@endif
+                                @if ($row->upkeep) · {{ $row->upkeep === 'repair' ? __('Repair') : __('Maintenance') }}@if ($row->notes && $row->notes !== $row->vendor): {{ $row->notes }}@endif @endif
                                 · {{ \App\Models\RealEstateInvoice::taxTreatmentLabels()[\App\Support\RealEstate\RealEstateTax::treatment($row)] }}
                                 @if ($row->labor_amount > 0) · {{ __('labour :amount', ['amount' => $euro($row->labor_amount, 2)]) }}@endif
                             </p>

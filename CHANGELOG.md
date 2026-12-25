@@ -3,6 +3,24 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.248.0] – 2026-12-25
+
+### Neu (Kosten, Reparaturen, Wartung und Zähler bei Immobilien)
+- **Laufende Kosten**: Unter „Kosten“ trägst du Grundsteuer, Versicherung oder Verwaltung einmal ein, mit Rhythmus, Beginn und Ende. Du siehst, was du selbst zahlst und was die Mieter tragen. Steuerschätzung und Rentabilität rechnen damit.
+- **Wer zahlt ab der Vermietung?** Sobald der erste Mietvertrag feststeht, fragt die App einmal für jeden Posten nach.
+- **Reparaturen**: Schaden melden, Handwerker notieren, als behoben abhaken. Der Betrag wird zur Rechnung und zählt in der Steuer, aber nicht im Budget der Renovierung.
+- **Wartung**: Heizung, Rauchmelder oder Dachrinne mit festem Abstand. Die App erinnert dich, und alle Termine bleiben als Nachweis stehen.
+- **Zähler**: Stände für Wasser, Wärme, Gas und Strom je Wohnung, auch nach einem Zählertausch.
+- **Nebenkosten nach Verbrauch**: Wasser und Heizung werden nach den Zählern verteilt, auch wenn Mieter im Jahr wechseln. Fehlt ein Stand, sagt dir die App welcher.
+- **CO₂-Kosten der Heizung**: Die App berechnet deinen Anteil nach dem gesetzlichen Stufenmodell und zieht ihn bei den Mietern ab.
+- **Bescheinigung § 35a**: Mieter bekommen ihren Anteil an den Arbeitskosten als PDF für die Steuererklärung.
+- **Neue Vorauszahlung**: Nach der Abrechnung schlägt die App einen passenden Betrag vor.
+- **In der App** unter Immobilien, „Kosten, Reparaturen & Zähler“.
+
+### Geändert
+- **Monatliche Kosten der Immobilie**: Sobald du einzelne Kosten einträgst, gelten diese statt des bisherigen Pauschalbetrags. Du kannst ihn mit einem Klick übernehmen.
+- **Verschickte Nebenkostenabrechnungen bleiben, wie sie sind**, auch wenn sich später Zählerstände oder Mieter ändern.
+
 ## [1.247.0] – 2026-12-25
 
 ### Neu (Wohnungen, Mieter und Verträge bei Immobilien)

@@ -42,6 +42,13 @@ new #[Layout('layouts.app')] class extends Component
         $this->resolveHousehold();
         $this->tenantId = $tenant;
         $this->tenant();
+        $advance = request()->query('advance');
+
+        // From the utility statement: a new advance payment.
+        if (is_numeric($advance) && $advance > 0 && $advance <= 100000) {
+            $this->newIncrease();
+            $this->increase = ['kind' => RealEstateRentChange::ADVANCE, 'advance' => number_format((float) $advance, 2, ',', '')] + ($this->increase ?? []);
+        }
     }
 
     private function tenant(): RealEstateTenant

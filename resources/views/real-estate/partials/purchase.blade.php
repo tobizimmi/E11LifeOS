@@ -60,7 +60,7 @@
             @if ($details['usage'] !== 'owner')
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Cold rent per month (€)') }}<input type="number" step="10" min="0" wire:model="details.monthly_rent" class="{{ $input }}"></label>
             @endif
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Non-recoverable costs per month (€)') }}<input type="number" step="10" min="0" wire:model="details.monthly_costs" class="{{ $input }}"></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Non-recoverable costs per month (€)') }}<input type="number" step="10" min="0" wire:model="details.monthly_costs" class="{{ $input }}">@if ($model->costs()->exists())<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{ __('Not used: your single costs under “Costs” count.') }}</span>@endif</label>
             <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Personal tax rate (%)') }}<input type="number" step="1" min="0" max="60" wire:model="details.tax_rate" class="{{ $input }}"></label>
             <label class="text-sm text-gray-700 sm:col-span-2 lg:col-span-3 dark:text-gray-300">{{ __('Notes') }}<textarea wire:model="details.notes" rows="3" class="{{ $input }}"></textarea></label>
         </div>

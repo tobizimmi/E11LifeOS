@@ -5,6 +5,7 @@ namespace App\Support\RealEstate;
 use App\Models\RealEstate;
 use App\Models\RealEstateBudgetItem;
 use App\Models\RealEstateInvoice;
+use App\Models\RealEstateMaintenance;
 use App\Models\RealEstateRentChange;
 use App\Models\RealEstateSubsidy;
 use App\Models\RealEstateTenant;
@@ -47,7 +48,7 @@ class RealEstateLink
     {
         $events = [];
 
-        foreach (self::properties($user, $householdId)->load(['invoices', 'subsidies', 'budgetItems', 'tenants.rentChanges', 'tenants.depositSettlement']) as $realEstate) {
+        foreach (self::properties($user, $householdId)->load(['invoices', 'subsidies', 'budgetItems', 'maintenances', 'tenants.rentChanges', 'tenants.depositSettlement']) as $realEstate) {
             $url = route('real-estate.show', $realEstate);
 
             foreach ($realEstate->invoices->reject(fn (RealEstateInvoice $invoice) => $invoice->isPaid())->filter(fn (RealEstateInvoice $invoice) => $invoice->due_on?->between($from, $until)) as $invoice) {
@@ -60,6 +61,10 @@ class RealEstateLink
 
             foreach ($realEstate->budgetItems->where('status', '!=', 'done')->filter(fn (RealEstateBudgetItem $item) => $item->start_on?->between($from, $until)) as $item) {
                 $events[] = ['date' => $item->start_on->toDateString(), 'kind' => 'trade', 'title' => '🧱 '.__('Start: :trade', ['trade' => $item->title]).' · '.$realEstate->name, 'url' => $url.'?tab=budget', 'uid' => 're-trade-'.$item->id, 'overdue' => false, 'end' => $item->end_on?->toDateString()];
+            }
+
+            foreach ($realEstate->maintenances->filter(fn (RealEstateMaintenance $maintenance) => $maintenance->due_on->between($from, $until)) as $maintenance) {
+                $events[] = ['date' => $maintenance->due_on->toDateString(), 'kind' => 'maintenance', 'title' => '🔧 '.__('Due: :title', ['title' => $maintenance->title]).' · '.$realEstate->name, 'url' => $url.'?tab=costs&section=maintenance', 'uid' => 're-maintenance-'.$maintenance->id, 'overdue' => $maintenance->due_on->lt(today())];
             }
 
             foreach ($realEstate->tenants as $tenant) {

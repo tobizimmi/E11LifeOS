@@ -39,7 +39,7 @@ class RealEstateTax
      */
     public static function forYear(RealEstate $realEstate, int $year): array
     {
-        $realEstate->loadMissing(['invoices.budgetItem', 'loans', 'subsidies']);
+        $realEstate->loadMissing(['invoices.budgetItem', 'loans', 'subsidies', 'costs']);
         $share = $realEstate->rentalShare() / 100;
         $warnings = [];
         $purchase = RealEstatePlan::purchase($realEstate);
@@ -62,7 +62,11 @@ class RealEstateTax
             // Rent actually received from tenants, otherwise the planned monthly rent.
             $received = $realEstate->exists ? RentalAccounting::receivedIn($realEstate, $year) : 0.0;
             $rent = $received > 0 ? $received : (float) $realEstate->monthly_rent * $months;
-            $costs = (float) $realEstate->monthly_costs * $months;
+            // Single costs count when they are paid. What the tenants pay back is part of the rent received,
+            // so it is a cost here as well; the planned rent is cold and leaves both out.
+            $running = $realEstate->costs->isNotEmpty() ? RunningCosts::paidIn($realEstate, $year) : ['own' => (float) $realEstate->monthly_costs * $months, 'recoverable' => 0.0];
+            $recoverable = $received > 0 ? $running['recoverable'] : 0.0;
+            $costs = $running['own'] + $recoverable;
             $expenses = ($depreciation + $interest + $maintenance + $costs) * $share;
             $result = $rent - $expenses;
 
@@ -73,6 +77,7 @@ class RealEstateTax
                 'interest' => round($interest * $share, 2),
                 'maintenance' => round($maintenance * $share, 2),
                 'costs' => round($costs * $share, 2),
+                'costs_recoverable' => round($recoverable * $share, 2),
                 'result' => round($result, 2),
                 // A loss lowers the tax, a surplus raises it.
                 'effect' => round(-$result * $realEstate->tax_rate / 100, 2),
@@ -150,7 +155,8 @@ class RealEstateTax
         }
 
         // 15 % rule: renovation within three years after the purchase, compared without VAT.
-        $withinThreeYears = $maintenance->filter(fn (RealEstateInvoice $invoice) => $realEstate->purchase_date
+        // Work that comes back every year does not count (Satz 2).
+        $withinThreeYears = $maintenance->filter(fn (RealEstateInvoice $invoice) => $realEstate->purchase_date && ! self::isYearly($invoice)
             && $invoice->invoice_date->between($realEstate->purchase_date, $realEstate->purchase_date->copy()->addYears(3)));
         $capitalized = $buildingCost > 0 && $withinThreeYears->sum('amount') / 1.19 > $buildingCost * 0.15;
 
@@ -166,6 +172,11 @@ class RealEstateTax
             'capitalized_amount' => round((float) $acquisition->sum('amount') + ($capitalized ? (float) $withinThreeYears->unique('id')->sum('amount') : 0), 2),
             'subsidised' => $subsidised,
         ];
+    }
+
+    private static function isYearly(RealEstateInvoice $invoice): bool
+    {
+        return $invoice->upkeep === RealEstateInvoice::MAINTENANCE && ($invoice->maintenance === null || $invoice->maintenance->interval_months <= 12);
     }
 
     /**

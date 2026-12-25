@@ -27,6 +27,9 @@ class RecipeRating extends Model
         return $this->belongsTo(Recipe::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

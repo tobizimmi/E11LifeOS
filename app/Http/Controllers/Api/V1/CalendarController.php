@@ -71,9 +71,8 @@ class CalendarController extends ApiController
     {
         // Only the owner may remove a feed – a shared one stays for the others.
         abort_unless($subscription->user_id === $this->user()->id, 404);
-        $subscription->delete();
 
-        return $this->ok();
+        return $this->deleted($subscription);
     }
 
     private function household(): Household

@@ -76,9 +76,7 @@ class BookmarksController extends ApiController
 
     public function destroy(int $bookmark): JsonResponse
     {
-        $this->find($this->household(), $bookmark)->delete();
-
-        return $this->ok();
+        return $this->deleted($this->find($this->household(), $bookmark));
     }
 
     public function toggleRead(int $bookmark): JsonResponse

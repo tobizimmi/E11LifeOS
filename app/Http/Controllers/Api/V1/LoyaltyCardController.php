@@ -62,6 +62,7 @@ class LoyaltyCardController extends ApiController
 
     public function destroy(int $card): JsonResponse
     {
+        // Its photos are gone with it, so there is no way back.
         $this->find($card)->delete();
 
         return $this->ok();

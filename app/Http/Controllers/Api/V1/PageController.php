@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Household;
 use App\Models\Item;
+use App\Support\PageBookmarks;
+use App\Support\PageRevisions;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,9 +18,11 @@ class PageController extends ApiController
 {
     public function index(): JsonResponse
     {
+        $favorites = PageBookmarks::favoriteIds($this->user());
+
         return $this->ok(
-            $this->notes()->orderByDesc('updated_at')->get()
-                ->map(fn (Item $page) => $this->listData($page))->all()
+            $this->notes()->with('tags:id,name')->orderByDesc('updated_at')->get()
+                ->map(fn (Item $page) => $this->listData($page) + ['favorite' => in_array($page->id, $favorites, true), 'tags' => $page->tags->pluck('name')->all(), 'space_id' => $page->space_id])->all()
         );
     }
 
@@ -33,14 +37,17 @@ class PageController extends ApiController
     {
         $household = $this->household();
         $data = $this->validatePage($request);
+        // A subpage belongs to a page the member can see and is as private as that one.
+        $parent = isset($data['parent_id']) ? $this->notes()->findOrFail($data['parent_id']) : null;
 
         $page = Item::create([
             'household_id' => $household->id,
             'type' => Item::TYPE_NOTE,
-            'visibility' => Item::VISIBILITY_SHARED,
+            'visibility' => $parent?->isPrivate() ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED,
             'title' => $data['title'],
             'icon' => $data['icon'] ?? null,
-            'parent_id' => $data['parent_id'] ?? null,
+            'parent_id' => $parent?->id,
+            'space_id' => $parent?->space_id,
             'content' => ['body' => $data['body'] ?? ''],
             'created_by' => $this->user()->id,
             'position' => (int) Item::where('household_id', $household->id)->ofType(Item::TYPE_NOTE)->max('position') + 1,
@@ -53,6 +60,7 @@ class PageController extends ApiController
     {
         $this->authorizePage($page);
         $data = $this->validatePage($request, required: false);
+        PageRevisions::record($page, $this->user(), (string) ($data['title'] ?? $page->title), array_key_exists('body', $data) ? (string) $data['body'] : $page->body());
 
         if (array_key_exists('title', $data)) {
             $page->title = $data['title'];
@@ -73,9 +81,8 @@ class PageController extends ApiController
     {
         $this->authorizePage($page);
         abort_if($this->notes()->where('parent_id', $page->id)->exists(), 422, __('Please move or delete the sub-pages first.'));
-        $page->delete();
 
-        return $this->ok(['id' => $page->id]);
+        return $this->deleted($page, ['id' => $page->id]);
     }
 
     /**

@@ -85,9 +85,7 @@ class SpacesController extends ApiController
      */
     public function destroy(int $space): JsonResponse
     {
-        $this->find($this->household(), $space)->delete();
-
-        return $this->ok();
+        return $this->deleted($this->find($this->household(), $space));
     }
 
     /**

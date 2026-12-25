@@ -51,9 +51,7 @@ class CareerController extends ApiController
 
     public function destroy(int $entry): JsonResponse
     {
-        $this->entries()->findOrFail($entry)->delete();
-
-        return $this->ok();
+        return $this->deleted($this->entries()->findOrFail($entry));
     }
 
     public function status(Request $request, int $entry): JsonResponse

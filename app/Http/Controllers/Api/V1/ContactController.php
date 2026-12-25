@@ -104,9 +104,7 @@ class ContactController extends ApiController
 
     public function destroyGift(int $gift): JsonResponse
     {
-        $this->findGift($gift)->delete();
-
-        return $this->ok();
+        return $this->deleted($this->findGift($gift));
     }
 
     /**

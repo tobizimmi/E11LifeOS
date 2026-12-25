@@ -30,10 +30,11 @@ class RecipeController extends ApiController
         $recipes = Recipe::query()
             ->visibleTo($this->user(), $this->household()->id)
             ->whereNull('archived_at')
-            ->with('categories:id,name')
+            ->with(['categories:id,name', 'favoritedBy' => fn ($query) => $query->whereKey($this->user()->id)->select('users.id')])
+            ->withAvg('ratings', 'rating')
             ->orderBy('title')
             ->get()
-            ->map(fn (Recipe $recipe): array => $this->listData($recipe))
+            ->map(fn (Recipe $recipe): array => $this->listData($recipe) + ['favorite' => $recipe->favoritedBy->isNotEmpty(), 'average' => $recipe->getAttribute('ratings_avg_rating') !== null ? round((float) $recipe->getAttribute('ratings_avg_rating'), 1) : null])
             ->all();
 
         return $this->ok($recipes);
@@ -134,9 +135,8 @@ class RecipeController extends ApiController
     public function destroyNote(Recipe $recipe, RecipeNote $note): JsonResponse
     {
         $this->authorizeNote($recipe, $note);
-        $note->delete();
 
-        return $this->ok();
+        return $this->deleted($note);
     }
 
     /**
@@ -159,6 +159,7 @@ class RecipeController extends ApiController
     public function destroy(Recipe $recipe): JsonResponse
     {
         $this->authorizeRecipe($recipe);
+        // Its photo is gone with it, so there is no way back.
         $recipe->delete();
 
         return $this->ok();

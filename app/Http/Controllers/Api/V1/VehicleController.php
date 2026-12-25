@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Models\Vehicle;
 use App\Models\VehicleLog;
 use App\Support\Life\VehicleStats;
+use App\Support\UndoDelete;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -131,9 +132,9 @@ class VehicleController extends ApiController
     public function destroyLog(int $vehicle, int $log): JsonResponse
     {
         $model = $this->find($vehicle);
-        $model->logs()->findOrFail($log)->delete();
+        $undo = UndoDelete::delete($this->user(), $model->logs()->findOrFail($log));
 
-        return $this->ok($this->vehicleData($model->load('logs'), true));
+        return $this->ok($this->vehicleData($model->load('logs'), true) + ['undo' => $undo]);
     }
 
     private function find(int $id): Vehicle

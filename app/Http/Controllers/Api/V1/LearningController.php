@@ -86,9 +86,7 @@ class LearningController extends ApiController
 
     public function destroy(int $lesson): JsonResponse
     {
-        $this->find($lesson)->delete();
-
-        return $this->ok();
+        return $this->deleted($this->find($lesson));
     }
 
     /**

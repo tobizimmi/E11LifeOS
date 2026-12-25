@@ -61,9 +61,7 @@ class InvestingController extends ApiController
 
     public function destroyAlert(int $alert): JsonResponse
     {
-        (PriceAlert::where('user_id', $this->user()->id)->find($alert) ?? abort(404))->delete();
-
-        return $this->ok();
+        return $this->deleted(PriceAlert::where('user_id', $this->user()->id)->find($alert) ?? abort(404));
     }
 
     public function savingsPlans(): JsonResponse
@@ -109,9 +107,7 @@ class InvestingController extends ApiController
 
     public function destroySavingsPlan(int $plan): JsonResponse
     {
-        ($this->plans()->find($plan) ?? abort(404))->delete();
-
-        return $this->ok();
+        return $this->deleted($this->plans()->find($plan) ?? abort(404));
     }
 
     /**

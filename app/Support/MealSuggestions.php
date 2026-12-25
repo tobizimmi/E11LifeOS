@@ -21,9 +21,10 @@ class MealSuggestions
      *
      * @param  array<int, string>  $dates
      * @param  array<int, int>  $exclude
+     * @param  ?string  $mealType  only recipes that suit this meal (see {@see RecipeMeals})
      * @return array<string, array{recipe: Recipe, reasons: list<string>}>
      */
-    public static function forDates(User $user, int $householdId, array $dates, array $exclude = []): array
+    public static function forDates(User $user, int $householdId, array $dates, array $exclude = [], ?string $mealType = null): array
     {
         $pantry = self::pantry($user, $householdId);
         $recentlyPlanned = MealPlan::query()->visibleTo($user, $householdId)->whereNotNull('recipe_id')
@@ -31,9 +32,10 @@ class MealSuggestions
 
         $candidates = Recipe::query()->visibleTo($user, $householdId)->cookbook()->whereNull('archived_at')
             ->whereNotIn('id', $exclude)
-            ->with(['favoritedBy' => fn ($query) => $query->whereKey($user->id)])
+            ->with(['categories', 'favoritedBy' => fn ($query) => $query->whereKey($user->id)])
             ->withAvg('ratings', 'rating')
             ->get()
+            ->filter(fn (Recipe $recipe): bool => $mealType === null ? RecipeMeals::of($recipe) !== [RecipeMeals::SIDE] : RecipeMeals::suits($recipe, $mealType))
             ->map(fn (Recipe $recipe) => ['recipe' => $recipe] + self::score($recipe, $pantry, $recentlyPlanned))
             ->sortByDesc('score')
             ->values();

@@ -957,3 +957,10 @@ nav.\-mx-4.overflow-x-auto {
 nav.\-mx-4.overflow-x-auto::-webkit-scrollbar {
     display: none;
 }
+
+/* A row held with the finger lifts off before it is moved (see E11LongPressSort). */
+.e11-lifted {
+    box-shadow: 0 10px 25px rgb(0 0 0 / 0.25);
+    outline: 2px solid var(--color-indigo-500);
+    outline-offset: -2px;
+}

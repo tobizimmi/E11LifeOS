@@ -50,6 +50,8 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
 
 ## UI-Feedback (Toast, Feier, Haptik)
 - Kurzbestätigung: `$this->dispatch('toast', message: …, action: [...])` (Layout rendert es, optional „Undo"-Button).
+- Sortieren per Finger auf Zeilen, die auch wischen: `x-sort:config="E11LongPressSort"` und `x-on:row-picked-up="pickedUp()"` (gedrückt halten hebt an).
+- dompdf bricht Tabellenzeilen nie um: lange Inhalte nicht nebeneinander in eine Tabelle setzen (siehe `recipes/partials/pdf-recipe`).
 - Aufgaben verschieben immer über `App\Support\Today\Replan::move()` (zählt Verschiebungen, liefert Undo-Daten); Undo im Toast
   über das Browser-Event `task-move-undo`. Das Blatt „Neu einplanen“ (`tasks/replan`) liegt im Layout: `$dispatch('open-replan', {task?})`.
 - Kleine Erfolge feiern: `$this->dispatch('celebrate')` → `app.js` (`window.Livewire.on('celebrate')`) löst `window.E11Celebrate()` aus (Konfetti + `E11Haptic`), respektiert `prefers-reduced-motion`. Nur für echte Mini-Erfolge (Aufgabe erledigt, erfasst), nicht inflationär.

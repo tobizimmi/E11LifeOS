@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.253.0] – 2026-12-26
+
+### Neu (Immobilien)
+- **Belege suchen**: Finde Rechnungen und Dokumente über alle Objekte und Jahre, nach Firma, Nummer, Gewerk, Datum oder Betrag. Bei Tippfehlern zeigt die Suche ähnlich Geschriebenes. Du findest sie oben auf der Seite „Immobilien“.
+- **Belege und Dokumente**: Jedes Objekt hat einen eigenen Bereich mit allem, was dazu gehört: Rechnungen, Verträge, Reparaturen und Mieterunterlagen. Rechnungen ohne Beleg lassen sich herausfiltern.
+- **Objektkonto**: Alle Einnahmen und Ausgaben eines Jahres in einer Liste, dazu Plan und Wirklichkeit im Vergleich.
+- **Für die Steuerberatung**: Jahresbericht als PDF, Bewegungen als Tabelle und alle Belege eines Jahres als ZIP mit Übersicht.
+- **Dokumente an laufenden Kosten**: Bescheide und Verträge kannst du jetzt direkt an die Kosten hängen.
+
 ## [1.252.0] – 2026-12-26
 
 ### Neu (Immobilien)

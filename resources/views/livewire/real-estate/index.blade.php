@@ -74,7 +74,8 @@ new #[Layout('layouts.app')] class extends Component
     <div class="py-6">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
             {{-- Kept inside the component: the header slot is rendered outside of it, where wire:click does not reach --}}
-            <div class="flex justify-end">
+            <div class="flex flex-wrap items-center justify-end gap-2">
+                @if ($realEstates->isNotEmpty())<a href="{{ route('real-estate.receipts') }}" wire:navigate class="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-gray-700 ring-1 ring-gray-300 hover:bg-white dark:text-gray-200 dark:ring-gray-600 dark:hover:bg-gray-800">🔍 {{ __('Search receipts') }}</a>@endif
                 <x-primary-button type="button" wire:click="$toggle('creating')">+ {{ __('New real estate') }}</x-primary-button>
             </div>
 

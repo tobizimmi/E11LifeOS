@@ -26,6 +26,11 @@ class RealEstateCost extends Model
 
     protected $attributes = ['frequency' => 'yearly', 'recoverable' => false];
 
+    protected static function booted(): void
+    {
+        static::deleted(fn (RealEstateCost $cost) => ExternalLink::where('linkable_type', 'real_estate_cost')->where('linkable_id', $cost->id)->get()->each->delete());
+    }
+
     protected function casts(): array
     {
         return [

@@ -548,6 +548,9 @@ new class extends Component
                     @if ($costId)<button type="button" wire:click="deleteCost" class="{{ $remove }}">{{ __('Delete') }}</button>@endif
                 </div>
             </form>
+            @if ($costId)
+                <section class="{{ $card }} p-5"><livewire:documents-panel type="real_estate_cost" :id="$costId" :wire:key="'documents-cost-'.$costId" /></section>
+            @endif
         @endif
 
         @foreach ([[__('You pay'), $costs->reject->isRecoverableOn(today())], [__('The tenants pay'), $costs->filter->isRecoverableOn(today())]] as [$heading, $rows])

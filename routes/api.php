@@ -88,6 +88,7 @@ use App\Http\Controllers\Api\V1\RealEstateCostsController;
 use App\Http\Controllers\Api\V1\RealEstateFinanceController;
 use App\Http\Controllers\Api\V1\RealEstateFinancingController;
 use App\Http\Controllers\Api\V1\RealEstateHandoverController;
+use App\Http\Controllers\Api\V1\RealEstateLedgerController;
 use App\Http\Controllers\Api\V1\RealEstateLettingController;
 use App\Http\Controllers\Api\V1\RealEstateRentalController;
 use App\Http\Controllers\Api\V1\RealEstateTaxController;
@@ -127,6 +128,7 @@ use App\Http\Controllers\Api\V1\WealthItemsController;
 use App\Http\Controllers\Api\V1\WealthPlanController;
 use App\Http\Controllers\Api\V1\WishlistController;
 use App\Http\Controllers\Api\V1\WorkController;
+use App\Http\Controllers\RealEstateYearController;
 use App\Http\Controllers\SmartHomeWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -738,6 +740,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('real-estate/{estate}/invoices/{invoice}', [RealEstateController::class, 'updateInvoice'])->whereNumber(['estate', 'invoice'])->name('real-estate.invoices.update');
         Route::post('real-estate/{estate}/invoices/{invoice}/paid', [RealEstateController::class, 'togglePaid'])->whereNumber(['estate', 'invoice'])->name('real-estate.invoices.paid');
         Route::delete('real-estate/{estate}/invoices/{invoice}', [RealEstateController::class, 'destroyInvoice'])->whereNumber(['estate', 'invoice'])->name('real-estate.invoices.destroy');
+        Route::get('real-estate/receipts', [RealEstateLedgerController::class, 'receipts'])->name('real-estate.receipts.index');
+        Route::get('real-estate/{estate}/invoices/{invoice}/receipt', [RealEstateLedgerController::class, 'receipt'])->whereNumber(['estate', 'invoice'])->middleware('throttle:api-60')->name('real-estate.invoices.receipt');
+        Route::get('real-estate/{estate}/account', [RealEstateLedgerController::class, 'account'])->whereNumber('estate')->name('real-estate.account');
+        Route::get('real-estate/{realEstate}/report/{year}', [RealEstateYearController::class, 'report'])->whereNumber(['realEstate', 'year'])->middleware('throttle:api-30')->name('real-estate.year-report.api');
+        Route::get('real-estate/{realEstate}/ledger/{year}', [RealEstateYearController::class, 'csv'])->whereNumber(['realEstate', 'year'])->middleware('throttle:api-30')->name('real-estate.ledger-csv.api');
+        Route::get('real-estate/{realEstate}/receipts/{year}', [RealEstateYearController::class, 'zip'])->whereNumber(['realEstate', 'year'])->middleware('throttle:api-20')->name('real-estate.receipts-zip.api');
         Route::post('real-estate/{estate}/tasks/snooze', [RealEstateController::class, 'snooze'])->whereNumber('estate')->name('real-estate.tasks.snooze');
         Route::get('real-estate/{estate}/tax', [RealEstateTaxController::class, 'show'])->whereNumber('estate')->name('real-estate.tax.show');
         Route::put('real-estate/{estate}/tax/entries', [RealEstateTaxController::class, 'setEntry'])->whereNumber('estate')->name('real-estate.tax.entries');

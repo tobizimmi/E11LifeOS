@@ -63,6 +63,7 @@ class RealEstate extends Model
             $realEstate->invoices()->get()->each->delete();
             $realEstate->repairs()->get()->each->delete();
             $realEstate->maintenances()->get()->each->delete();
+            $realEstate->costs()->get()->each->delete();
             ExternalLink::where('linkable_type', 'real_estate')->where('linkable_id', $realEstate->id)->get()->each->delete();
         });
     }

@@ -95,14 +95,14 @@ class RealEstateOverviewTest extends TestCase
     {
         $house = $this->house();
         $tenant = $this->tenant($house, ['move_in_on' => '2022-01-01', 'deposit' => 2000, 'deposit_paid_on' => null]);
-        $house->invoices()->create(['vendor' => 'Dach AG', 'invoice_date' => '2026-05-20', 'due_on' => '2026-06-10', 'amount' => 500, 'labor_amount' => 0]);
+        $invoice = $house->invoices()->create(['vendor' => 'Dach AG', 'invoice_date' => '2026-05-20', 'due_on' => '2026-06-10', 'amount' => 500, 'labor_amount' => 0]);
         $house->invoices()->create(['vendor' => 'Später GmbH', 'invoice_date' => '2024-05-20', 'due_on' => '2026-08-10', 'amount' => 500, 'labor_amount' => 0]);
-        $house->maintenances()->create(['title' => 'Heizung', 'interval_months' => 12, 'due_on' => '2026-07-01']);
-        $house->repairs()->create(['title' => 'Wasserhahn', 'status' => 'reported', 'reported_on' => '2026-06-14']);
+        $maintenance = $house->maintenances()->create(['title' => 'Heizung', 'interval_months' => 12, 'due_on' => '2026-07-01']);
+        $repair = $house->repairs()->create(['title' => 'Wasserhahn', 'status' => 'reported', 'reported_on' => '2026-06-14']);
 
-        $this->assertEqualsCanonicalizing(['invoice-1', 'repair-1'], $this->keys('now'));
+        $this->assertEqualsCanonicalizing(['invoice-'.$invoice->id, 'repair-'.$repair->id], $this->keys('now'));
         // Nothing entered yet: a question instead of a claim.
-        $this->assertEqualsCanonicalizing(['receipts', 'maintenance-1', 'payments-'.$tenant->id, 'deposit-in-'.$tenant->id, 'rent-'.$tenant->id, 'utilities-2025'], $this->keys('soon'));
+        $this->assertEqualsCanonicalizing(['receipts', 'maintenance-'.$maintenance->id, 'payments-'.$tenant->id, 'deposit-in-'.$tenant->id, 'rent-'.$tenant->id, 'utilities-2025'], $this->keys('soon'));
 
         RealEstateRentPayment::create(['tenant_id' => $tenant->id, 'month' => '2026-06-01', 'amount' => 1200, 'paid_on' => '2026-06-02']);
         $this->assertContains('arrears-'.$tenant->id, $this->keys('now'));
@@ -113,22 +113,22 @@ class RealEstateOverviewTest extends TestCase
     public function test_a_task_can_be_put_off_until_it_is_urgent(): void
     {
         $house = $this->house();
-        $house->maintenances()->create(['title' => 'Heizung', 'interval_months' => 12, 'due_on' => '2026-06-20']);
+        $key = 'maintenance-'.$house->maintenances()->create(['title' => 'Heizung', 'interval_months' => 12, 'due_on' => '2026-06-20'])->id;
         $this->actingAs($this->user);
 
-        Volt::test('real-estate.tasks')->assertSee('Heizung')->call('snooze', $house->id, 'maintenance-1', 30)->assertSee('1 aufgeschoben');
-        $this->assertSame([[], ['maintenance-1']], [$this->keys('soon'), $this->keys('snoozed')]);
+        Volt::test('real-estate.tasks')->assertSee('Heizung')->call('snooze', $house->id, $key, 30)->assertSee('1 aufgeschoben');
+        $this->assertSame([[], [$key]], [$this->keys('soon'), $this->keys('snoozed')]);
         $this->travelTo(Carbon::parse('2026-06-21'));
-        $this->assertSame(['maintenance-1'], $this->keys('now'));
+        $this->assertSame([$key], $this->keys('now'));
 
-        Volt::test('real-estate.tasks')->call('snooze', $house->id, 'maintenance-1', 7);
-        $this->assertSame(['maintenance-1'], $this->keys('snoozed'));
-        Volt::test('real-estate.tasks')->call('snooze', $house->id, 'maintenance-1', 0);
-        $this->assertSame([['maintenance-1'], 0], [$this->keys('now'), RealEstateSnooze::count()]);
+        Volt::test('real-estate.tasks')->call('snooze', $house->id, $key, 7);
+        $this->assertSame([$key], $this->keys('snoozed'));
+        Volt::test('real-estate.tasks')->call('snooze', $house->id, $key, 0);
+        $this->assertSame([[$key], 0], [$this->keys('now'), RealEstateSnooze::count()]);
 
         [$stranger] = $this->memberWithHousehold();
         $this->actingAs($stranger);
-        Volt::test('real-estate.tasks')->call('snooze', $house->id, 'maintenance-1', 7)->assertStatus(404);
+        Volt::test('real-estate.tasks')->call('snooze', $house->id, $key, 7)->assertStatus(404);
     }
 
     public function test_key_figures_of_a_let_property(): void

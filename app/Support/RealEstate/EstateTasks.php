@@ -106,7 +106,7 @@ class EstateTasks
         $count = $without->whereNotIn('id', $linked)->count();
 
         if ($count > 0) {
-            $tasks[] = self::task($realEstate, 'receipts', '📎', trans_choice(':count invoice without a receipt|:count invoices without a receipt', $count), __('The tax office may ask for them. Photograph them while they are at hand.'), false, null, ['tab' => 'invoices'], __('Add receipts'), 'estate');
+            $tasks[] = self::task($realEstate, 'receipts', '📎', trans_choice(':count invoice without a receipt|:count invoices without a receipt', $count), __('The tax office may ask for them. Photograph them while they are at hand.'), false, null, ['tab' => 'documents', 'show' => 'missing'], __('Add receipts'), 'receipts');
         }
 
         $pending = $realEstate->timeEntries()->where('status', RealEstateTimeEntry::PENDING)->count();
@@ -272,7 +272,7 @@ class EstateTasks
 
     /**
      * @param  array<string, int|string>|null  $query  of the property page; null for the page of the tenant
-     * @param  string  $screen  where the mobile app goes: estate, rental, tenant, utility, costs, finance, time, tax or web
+     * @param  string  $screen  where the mobile app goes: estate, rental, tenant, utility, costs, finance, time, tax, receipts or web
      * @return array{key: string, icon: string, title: string, text: string, urgent: bool, date: ?string, url: string, action: string, screen: string, tenant_id: ?int}
      */
     private static function task(RealEstate $realEstate, string $key, string $icon, string $title, string $text, bool $urgent, ?Carbon $date, ?array $query, string $action, string $screen, ?RealEstateTenant $tenant = null): array

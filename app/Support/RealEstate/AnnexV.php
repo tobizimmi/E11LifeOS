@@ -124,7 +124,7 @@ class AnnexV
     /**
      * The part of the received rent that is advance payment for utilities.
      */
-    private static function utilities(RealEstate $realEstate, int $year): float
+    public static function utilities(RealEstate $realEstate, int $year): float
     {
         $sum = 0.0;
 

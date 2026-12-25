@@ -7,9 +7,13 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * FinTS access to a bank or broker of one user.
+ *
+ * @property Carbon|null $last_synced_at
+ * @property Carbon|null $pending_until
  */
 #[Fillable(['user_id', 'household_id', 'bank', 'bank_name', 'fints_url', 'blz', 'login_name', 'pin', 'tan_mode', 'portfolio_id', 'accounts', 'auto_sync', 'last_synced_at', 'sync_status', 'sync_message', 'pending_state', 'pending_until'])]
 #[Hidden(['pin', 'pending_state'])]

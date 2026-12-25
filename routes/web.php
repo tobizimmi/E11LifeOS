@@ -207,6 +207,7 @@ Route::middleware(['auth'])->group(function () {
     })->name('todos.index');
     Volt::route('tasks', 'tasks.index')->name('tasks.index');
     Volt::route('finance', 'finance.index')->name('finance.index')->middleware('addon:finance');
+    Volt::route('finance/closing', 'finance.closing')->name('finance.closing')->middleware('addon:finance');
     Route::get('finance/tax/{year}.csv', FinanceTaxExportController::class)->whereNumber('year')->name('finance.tax-export')->middleware('addon:finance');
     Route::get('finance/report.pdf', FinanceReportPdfController::class)->name('finance.report')->middleware('addon:finance');
     Route::get('paperless/{instance}/documents/{document}/{variant}', [ExternalDocumentController::class, 'paperless'])->whereNumber(['instance', 'document'])->whereIn('variant', ['thumb', 'preview', 'download'])->name('paperless.document')->middleware('throttle:120,1');

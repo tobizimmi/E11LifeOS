@@ -463,12 +463,6 @@ parameters:
 			path: app/Models/BankAccount.php
 
 		-
-			message: '#^Cannot call method isFuture\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: app/Models/BankConnection.php
-
-		-
 			message: '#^Offset ''balance'' on string\|null on left side of \?\? does not exist\.$#'
 			identifier: nullCoalesce.offset
 			count: 1

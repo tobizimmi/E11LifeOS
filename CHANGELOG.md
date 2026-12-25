@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.236.0] – 2026-12-25
+
+### Neu (Geld)
+- **Monatsabschluss in zwei Minuten**: Unklare Buchungen kommen nacheinander. Nach rechts wischen übernimmt den Vorschlag, und die App merkt sich den Empfänger. Danach fragt sie nach Umbuchungen und Doppeltem und zeigt, was übrig blieb und was anders war als sonst.
+- **Frei bis zum nächsten Gehalt**: Kontostand minus alle Abbuchungen, die vorher noch kommen, mit Betrag pro Tag. Steht unter „Prognose“ und als Karte für den Finanz-Überblick.
+- **Bankstatus**: Jede Bankverbindung zeigt, ob sie läuft, wann zuletzt abgerufen wurde und wann der Zugang endet. Eine Woche vorher kommt eine Erinnerung, damit keine Lücke entsteht.
+- **Lohnsteuerbescheinigung per Foto**: Die App liest die Werte aus, du prüfst sie und übernimmst sie in die Steuererklärung.
+- Bankverbindungen und Monatsabschluss erscheinen auf der Startseite, wenn sie etwas von dir brauchen.
+
 ## [1.235.0] – 2026-12-25
 
 ### Neu (Suche)

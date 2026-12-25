@@ -8,6 +8,9 @@ use App\Models\KidChoreCompletion;
 use App\Models\MailMessage;
 use App\Models\MailWait;
 use App\Models\User;
+use App\Support\Addons;
+use App\Support\Banking\BankStatus;
+use App\Support\Finance\MonthClosing;
 use App\Support\Life\PocketMoney;
 use App\Support\Navigation;
 use App\Support\TaskContext;
@@ -58,6 +61,20 @@ class Decisions
                 'hint' => implode(' · ', array_filter([$task->start_time ?? $task->due_time, $task->estimateLabel(), $often ? trans_choice('postponed :count time|postponed :count times', $task->postponed()) : null])) ?: null,
                 'actions' => [['do' => 'done', 'label' => __('Done')], $often ? ['do' => 'rethink', 'label' => __('What now?')] : ['do' => 'tomorrow', 'label' => __('Tomorrow')]],
             ];
+        }
+
+        if (isset($modules['finance']) && $user->canUseAddon(Addons::FINANCE)) {
+            foreach (array_slice(array_filter(BankStatus::for($user), fn (array $row): bool => in_array($row['state'], [BankStatus::ACTION, BankStatus::SOON], true)), 0, 2) as $bank) {
+                $entries[] = ['key' => $bank['key'], 'icon' => 'banknotes', 'title' => $bank['name'], 'hint' => $bank['text'], 'url' => route('portfolio.banking'), 'task_id' => null, 'actions' => [['do' => 'open', 'label' => (string) $bank['action'], 'url' => route('portfolio.banking')], $later]];
+            }
+
+            $closing = new MonthClosing($user, $householdId);
+
+            if ($month = $closing->due()) {
+                $unclear = $closing->unclear($month)->count();
+                $url = route('finance.closing', ['month' => $month->format('Y-m')]);
+                $entries[] = ['key' => 'closing', 'icon' => 'banknotes', 'title' => __('Close :month', ['month' => $month->translatedFormat('F')]), 'hint' => $unclear > 0 ? trans_choice(':count booking to sort|:count bookings to sort', $unclear) : __('Everything is sorted, just a look at the result'), 'url' => $url, 'task_id' => null, 'actions' => [['do' => 'open', 'label' => __('Begin now'), 'url' => $url], $later]];
+            }
         }
 
         if (isset($modules['mail'])) {

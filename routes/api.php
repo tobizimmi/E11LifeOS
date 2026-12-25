@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\DrivesController;
 use App\Http\Controllers\Api\V1\EmergencyController;
 use App\Http\Controllers\Api\V1\EmergencyPeopleController;
 use App\Http\Controllers\Api\V1\FinanceBooksController;
+use App\Http\Controllers\Api\V1\FinanceClosingController;
 use App\Http\Controllers\Api\V1\FinanceController;
 use App\Http\Controllers\Api\V1\FinanceDashboardsController;
 use App\Http\Controllers\Api\V1\FinanceExtrasController;
@@ -300,6 +301,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('finance-reports/{report}/pause', [FinanceReportsController::class, 'pause'])->whereNumber('report')->name('finance-reports.pause');
         Route::post('finance-reports/{report}/run', [FinanceReportsController::class, 'run'])->whereNumber('report')->middleware('throttle:api-20')->name('finance-reports.run');
         Route::get('finances', [LifeController::class, 'finances'])->name('finances');
+        Route::get('finance/closing', [FinanceClosingController::class, 'show'])->name('finance.closing.api');
+        Route::post('finance/closing/assign', [FinanceClosingController::class, 'assign'])->name('finance.closing.assign');
+        Route::post('finance/closing/undo', [FinanceClosingController::class, 'undo'])->name('finance.closing.undo');
+        Route::post('finance/closing/close', [FinanceClosingController::class, 'close'])->name('finance.closing.close');
+        Route::get('finance/until-salary', [FinanceClosingController::class, 'untilSalary'])->name('finance.until-salary');
+        Route::get('finance/banks', [FinanceClosingController::class, 'banks'])->name('finance.banks');
         Route::get('finance/categories', [FinanceController::class, 'categories'])->name('finance.categories');
         Route::get('finance/bookings', [FinanceExtrasController::class, 'bookings'])->name('finance.bookings.index');
         Route::post('finance/bookings', [FinanceExtrasController::class, 'store'])->name('finance.bookings.store');
@@ -601,6 +608,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::put('person', [TaxReturnController::class, 'savePerson'])->name('tax-return.person');
             Route::post('children/import', [TaxReturnController::class, 'takeKids'])->name('tax-return.children.import');
             Route::delete('children/{index}', [TaxReturnController::class, 'removeChild'])->whereNumber('index')->name('tax-return.children.destroy');
+            Route::post('certificate', [TaxReturnController::class, 'readCertificate'])->middleware('throttle:api-20')->name('tax-return.certificate');
             Route::put('entries', [TaxReturnController::class, 'setEntry'])->name('tax-return.entries');
             Route::put('filed', [TaxReturnController::class, 'setFiled'])->name('tax-return.filed');
             Route::get('pdf/{kind}', [TaxReturnController::class, 'pdf'])->whereIn('kind', ['forms', 'overview', 'business'])->middleware('throttle:api-20')->name('tax-return.pdf.api');

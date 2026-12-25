@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.255.0] – 2026-12-26
+
+### Neu (Immobilien)
+- **Exposé als PDF**: Mit deinen Texten, Bildern und den Zahlen des Objekts, zum Vermieten, zum Verkaufen oder für die Bank. Die App sagt dir, was noch fehlt, zum Beispiel die Energiewerte.
+- **Unterlagen für die Bank**: Alle Objekte, Darlehen und Mieten auf wenigen Seiten, auf Wunsch mit deinem übrigen Vermögen. Dazu eine Liste, was die Bank sonst noch sehen will.
+- **Wert aus der Miete**: Unter „Wertentwicklung“ schätzt du mit Miete, Bodenrichtwert und Baujahr, was dein Haus wert ist. Jeder Schritt der Rechnung ist sichtbar.
+
 ## [1.254.0] – 2026-12-26
 
 ### Neu (Immobilien)

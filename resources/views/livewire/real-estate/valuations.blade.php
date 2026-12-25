@@ -8,6 +8,7 @@ use App\Models\RealEstateValuation;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Volt\Component;
 
 /**
@@ -41,6 +42,12 @@ new class extends Component
     private function resetValuation(): void
     {
         $this->valuation = ['valued_on' => today()->toDateString(), 'value' => '', 'source' => 'estimate', 'notes' => ''];
+    }
+
+    #[On('valuation-added')]
+    public function refresh(): void
+    {
+        // Renders again.
     }
 
     public function addValuation(): void

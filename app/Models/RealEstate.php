@@ -18,6 +18,8 @@ use Illuminate\Support\Carbon;
  * invoices, subsidies and tax (addon "real_estate"). Shared with the household unless private.
  *
  * @property ?Carbon $purchase_date
+ * @property ?array<string, mixed> $earnings_inputs
+ * @property ?array<string, array<string, mixed>> $expose
  */
 #[Fillable([
     'household_id', 'created_by', 'visibility', 'name', 'street', 'postal_code', 'city', 'state', 'usage', 'rental_share', 'status',
@@ -25,7 +27,7 @@ use Illuminate\Support\Carbon;
     'living_area', 'plot_area', 'construction_year', 'equity', 'monthly_rent', 'monthly_costs', 'tax_rate', 'notes',
     'applicant_token', 'applicant_intro', 'applicant_rent', 'landlord_name', 'landlord_address', 'landlord_iban',
     'clock_token', 'clock_registration', 'clock_ranking', 'tight_market', 'savings_rate', 'liquid_funds',
-    'depreciation_method', 'depreciation_rate', 'special_depreciation_base',
+    'depreciation_method', 'depreciation_rate', 'special_depreciation_base', 'earnings_inputs', 'expose',
 ])]
 #[Hidden(['applicant_token', 'applicant_token_encrypted', 'clock_token', 'clock_token_encrypted'])]
 class RealEstate extends Model
@@ -96,6 +98,8 @@ class RealEstate extends Model
             'liquid_funds' => 'float',
             'depreciation_rate' => 'float',
             'special_depreciation_base' => 'float',
+            'earnings_inputs' => 'array',
+            'expose' => 'array',
         ];
     }
 

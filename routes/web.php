@@ -37,6 +37,7 @@ use App\Http\Controllers\PublicRecipeController;
 use App\Http\Controllers\PublicWikiController;
 use App\Http\Controllers\PushActionController;
 use App\Http\Controllers\PushController;
+use App\Http\Controllers\RealEstateExposeController;
 use App\Http\Controllers\RealEstatePhotoController;
 use App\Http\Controllers\RealEstateReceiptController;
 use App\Http\Controllers\RealEstateYearController;
@@ -227,6 +228,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('report/{year}', 'report')->name('real-estate.year-report');
         Route::get('ledger/{year}.csv', 'csv')->name('real-estate.ledger-csv');
         Route::get('receipts/{year}.zip', 'zip')->name('real-estate.receipts-zip');
+    });
+    Volt::route('real-estate/bank', 'real-estate.bank')->name('real-estate.bank')->middleware('addon:real_estate');
+    Route::controller(RealEstateExposeController::class)->middleware(['addon:real_estate', 'throttle:30,1'])->group(function () {
+        Route::get('real-estate/bank/pdf', 'bank')->name('real-estate.bank-pdf');
+        Route::get('real-estate/{realEstate}/expose/{purpose}', 'expose')->whereNumber('realEstate')->name('real-estate.expose-pdf');
     });
     Route::controller(RealEstatePhotoController::class)->prefix('real-estate/{realEstate}/photos')->whereNumber(['realEstate', 'photo'])->middleware('addon:real_estate')->group(function () {
         Route::get('zip', 'zip')->middleware('throttle:30,1')->name('real-estate.photos-zip');

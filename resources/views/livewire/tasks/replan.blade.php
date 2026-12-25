@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Item;
 use App\Support\QuickCapture;
@@ -16,7 +17,7 @@ use Livewire\Volt\Component;
  */
 new class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     public bool $open = false;
 
@@ -123,7 +124,7 @@ new class extends Component
 
     public function remove(int $id): void
     {
-        $this->find($id)?->delete();
+        $this->deleteWithUndo($this->find($id));
         $this->drop($id);
     }
 
@@ -237,7 +238,7 @@ new class extends Component
                                             <select x-on:change="if ($event.target.value) $wire.handOver({{ $task->id }}, Number($event.target.value))" class="{{ $select }} py-1" aria-label="{{ __('Hand over') }}"><option value="">{{ __('Hand over to …') }}</option>@foreach ($members as $memberId => $name)<option value="{{ $memberId }}">{{ $name }}</option>@endforeach</select>
                                         @endif
                                         <button type="button" wire:click="someday({{ $task->id }})" class="min-h-9 underline">{{ __('Someday') }}</button>
-                                        <button type="button" wire:click="remove({{ $task->id }})" wire:confirm="{{ __('Delete this task?') }}" class="min-h-9 underline">{{ __('Drop it') }}</button>
+                                        <button type="button" wire:click="remove({{ $task->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question($task, __('Delete this task?'))) wire:confirm="{{ $undoQuestion }}" @endif class="min-h-9 underline">{{ __('Drop it') }}</button>
                                     </div>
                                 </div>
                             @endif

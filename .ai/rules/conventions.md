@@ -50,6 +50,10 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
 
 ## UI-Feedback (Toast, Feier, Haptik)
 - Kurzbestätigung: `$this->dispatch('toast', message: …, action: [...])` (Layout rendert es, optional „Undo"-Button).
+- Löschen ohne Rückfrage: Trait `DeletesWithUndo` → `$this->deleteWithUndo($model, message, leaving: Seitenwechsel)`; `App\Support\UndoDelete` merkt sich Zeile,
+  Kaskaden, Verweise und Verknüpfungen 10 Minuten (Cache, verschlüsselt), `layout/undo` stellt wieder her. `wire:confirm` nur über `UndoDelete::question()` (Dateien wären
+  weg) oder bei wirklich Endgültigem (Konten, Verbindungen). Models mit eigener Datei-Spalte (Belege, Karten, Rezepte) NICHT darüber löschen, solange `hasFiles()` sie nicht kennt.
+- Listenzeile zum Wegwischen: `<x-swipe-delete call="delete(1)" inner="bg-… p-…">` (`call` null bei Dateien; für Listen `UndoDelete::withFiles($records)` einmal vorab).
 - Zuweisen von Aufgaben: `ItemObserver` ordnet neue gemeinsame Aufgaben ohne Person über `Life/HouseholdAreas` zu und merkt sich in
   `content['assigned_by']`, von wem sie kommt; Antworten (annehmen, zurückgeben …) nur über `Today/TaskHandover` (signierte Links `push.task`).
 - Marktreihenfolge: `Shopping/StoreRoute` lernt aus dem Abhaken und ändert die Reihenfolge nur zwischen zwei Einkäufen.
@@ -65,7 +69,7 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
 - Seitenkopf: `<x-page-header title action|action-href>`; EINE Hauptaktion oben rechts, Nebenaktionen als `<x-header-link>` im Slot.
   Der Kopf liegt außerhalb der Komponente → Knopf sendet `page-primary`, die Seite hört mit `x-on:page-primary.window`.
 - Filter: `<x-filter-panel count>` (am Handy eingeklappt). Leere Listen: `<x-empty-state icon title text>` mit nächstem Schritt.
-  Ansichten umschalten: `<x-view-switch>`; Unterbereiche: `<x-section-nav>`. Linien-Icons (`<x-icon>`) statt Emojis in Knöpfen.
+  Mehrere Nebenseiten: `<x-header-more :links>` (Handy: ein Knopf). Ansichten umschalten: `<x-view-switch>`; Unterbereiche: `<x-section-nav>`. Linien-Icons (`<x-icon>`) statt Emojis in Knöpfen.
 - Klassen, die auch statisch gesetzt sind, in Alpine nur mit Objekt-Syntax umschalten (`{ 'max-lg:hidden': ! open }`) –
   String-Syntax entfernt statische Klassen nicht.
 - Navigation: `App\Support\Navigation` (Gruppen, Favoriten, ausgeblendet, `tabs()` = 2 freie Plätze der Handy-Leiste). Leiste,

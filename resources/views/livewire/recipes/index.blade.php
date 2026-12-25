@@ -168,9 +168,11 @@ new #[Layout('layouts.app')] class extends Component
 <div>
     <x-slot name="header">
         <x-page-header :title="__('Recipes')" :action="__('New recipe')" :action-href="route('recipes.create')">
-            <x-header-link :href="route('recipes.plan')" icon="calendar-days" :label="__('Meal plan')" />
-            <x-header-link :href="route('recipes.planner')" icon="sparkles" :label="__('AI planner')" />
-            <x-header-link :href="route('recipes.import')" icon="link" :label="__('Import')" />
+            <x-header-more :links="[
+                [route('recipes.plan'), 'calendar-days', __('Meal plan'), null],
+                [route('recipes.planner'), 'sparkles', __('AI planner'), 'normal'],
+                [route('recipes.import'), 'link', __('Import'), 'normal'],
+            ]" />
         </x-page-header>
     </x-slot>
 
@@ -225,7 +227,7 @@ new #[Layout('layouts.app')] class extends Component
             @endif
 
             @if ($forgotten->isNotEmpty())
-                <section aria-labelledby="forgotten-heading">
+                <section data-level="normal" aria-labelledby="forgotten-heading">
                     <h3 id="forgotten-heading" class="mb-2 flex items-baseline justify-between gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                         <span>💭 {{ __('Long time no see') }}</span>
                         <button type="button" wire:click="$set('sort', 'forgotten')" class="text-xs font-normal text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Show all') }}</button>

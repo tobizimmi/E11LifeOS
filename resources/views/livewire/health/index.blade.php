@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Models\HealthEntry;
 use App\Models\HealthProfile;
 use App\Support\Life\HealthPlan;
@@ -16,6 +17,8 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
+    use DeletesWithUndo;
+
     #[Url(as: 'profile')]
     public ?int $profileId = null;
 
@@ -228,7 +231,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteEntry(int $id): void
     {
-        $this->findEntry($id)->delete();
+        $this->deleteWithUndo($this->findEntry($id));
     }
 
     private function findEntry(int $id): HealthEntry
@@ -358,8 +361,11 @@ new #[Layout('layouts.app')] class extends Component
 
                     <section class="overflow-hidden rounded-2xl bg-white shadow-xs dark:bg-gray-800">
                         <ul class="divide-y divide-gray-100 dark:divide-gray-700">
+                            @php
+                                $withFiles = \App\Support\UndoDelete::withFiles($shown);
+                            @endphp
                             @forelse ($shown as $item)
-                                <li wire:key="health-entry-{{ $item->id }}" @class(['flex flex-wrap items-center gap-3 px-5 py-3', 'opacity-60' => $item->kind === 'medication' && ! $item->active])>
+                                <x-swipe-delete tag="li" :call="in_array($item->id, $withFiles, true) ? null : 'deleteEntry('.$item->id.')'" :class="$item->kind === 'medication' && ! $item->active ? 'opacity-60' : ''" inner="flex flex-wrap items-center gap-3 bg-white px-5 py-3 dark:bg-gray-800" wire:key="health-entry-{{ $item->id }}">
                                     @if ($item->kind === 'medication')
                                         <button type="button" wire:click="toggleActive({{ $item->id }})" class="text-xl" title="{{ $item->active ? __('Pause') : __('Resume') }}">{{ $item->active ? '💊' : '⏸️' }}</button>
                                     @else
@@ -379,9 +385,9 @@ new #[Layout('layouts.app')] class extends Component
                                     @if ($item->next_due_on)
                                         <span @class(['shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums', 'bg-red-50 text-red-800 dark:bg-red-900/40 dark:text-red-200' => $item->isOverdue(), 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => ! $item->isOverdue()])>{{ $item->next_due_on->format('d.m.Y') }}</span>
                                     @endif
-                                    <button type="button" wire:click="deleteEntry({{ $item->id }})" wire:confirm="{{ __('Delete this entry?') }}" class="text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                    <button type="button" wire:click="deleteEntry({{ $item->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question($item, __('Delete this entry?'))) wire:confirm="{{ $undoQuestion }}" @endif class="text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                                     <x-documents type="health_entry" :id="$item->id" />
-                                </li>
+                                </x-swipe-delete>
                             @empty
                                 <li class="px-5 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{{ __('Nothing entered yet.') }}</li>
                             @endforelse

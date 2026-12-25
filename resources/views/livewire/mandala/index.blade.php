@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\ReflectionEntry;
 use Livewire\Attributes\Layout;
@@ -12,7 +13,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     public bool $editing = false;
 
@@ -95,13 +96,12 @@ new #[Layout('layouts.app')] class extends Component
 
     public function delete(int $id): void
     {
-        $this->ownEntry($id)->delete();
+        $this->deleteWithUndo($this->ownEntry($id), __('Goal plan deleted.'));
 
         if ($this->editingId === $id) {
             $this->cancel();
         }
 
-        $this->dispatch('toast', message: __('Goal plan deleted.'));
     }
 
     private function ownEntry(int $id): ReflectionEntry
@@ -143,7 +143,7 @@ new #[Layout('layouts.app')] class extends Component
                         <p class="min-w-0 flex-1 truncate font-medium text-gray-900 dark:text-gray-100">🎯 {{ $chart->title }}</p>
                         <div class="flex shrink-0 items-center gap-1">
                             <button type="button" wire:click="edit({{ $chart->id }})" class="rounded-lg px-3 py-1.5 text-sm text-indigo-600 ring-1 ring-indigo-300 hover:bg-indigo-50 dark:text-indigo-300 dark:ring-indigo-700 dark:hover:bg-indigo-900/30">{{ __('Edit') }}</button>
-                            <button type="button" wire:click="delete({{ $chart->id }})" wire:confirm="{{ __('Delete this goal plan?') }}" class="rounded-lg px-2 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30" aria-label="{{ __('Delete this goal plan?') }}">✕</button>
+                            <button type="button" wire:click="delete({{ $chart->id }})" class="rounded-lg px-2 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30" aria-label="{{ __('Delete this goal plan?') }}">✕</button>
                         </div>
                     </div>
                     <div class="mt-1.5 flex flex-wrap gap-1.5">

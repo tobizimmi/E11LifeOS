@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Livewire\Concerns\SuggestsTags;
 use App\Models\Collection;
@@ -31,7 +32,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
     use SuggestsTags;
 
     private const MAX_SUBTASKS = 100;
@@ -371,7 +372,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteTemplate(int $templateId): void
     {
-        ChecklistTemplate::query()->visibleTo($this->currentUser(), (int) $this->householdId)->findOrFail($templateId)->delete();
+        $this->deleteWithUndo(ChecklistTemplate::query()->visibleTo($this->currentUser(), (int) $this->householdId)->findOrFail($templateId));
         $this->reset('templateKey');
     }
 
@@ -773,11 +774,11 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteTask(int $taskId): void
     {
-        Item::query()
+        $this->deleteWithUndo(Item::query()
             ->forHousehold((int) $this->householdId)
             ->visibleTo($this->currentUser())
             ->where('collection_id', $this->collection()->id)
-            ->find($taskId)?->delete();
+            ->find($taskId));
 
         if ((int) $this->openTaskId === $taskId) {
             $this->closeTask();
@@ -986,7 +987,7 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
                 @endif
 
-                <div class="mt-4">
+                <div data-level="normal" class="mt-4">
                     <div class="flex items-center justify-between px-1">
                         <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ __('Categories') }}</h3>
                         <button type="button" wire:click="$toggle('managingCategories')" class="text-xs text-gray-500 underline dark:text-gray-400">{{ $managingCategories ? __('Done') : __('Edit') }}</button>
@@ -1017,7 +1018,7 @@ new #[Layout('layouts.app')] class extends Component
                     @endif
                 </div>
 
-                <div class="mt-4">
+                <div data-level="normal" class="mt-4">
                     <div class="flex items-center justify-between px-1">
                         <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ __('Spaces') }}</h3>
                         <a href="{{ route('spaces.index') }}" wire:navigate class="text-xs text-gray-500 underline dark:text-gray-400">{{ $spaces->isEmpty() ? '+ '.__('New') : __('Manage') }}</a>
@@ -1117,7 +1118,7 @@ new #[Layout('layouts.app')] class extends Component
 
                 {{-- Weekly review --}}
                 @if ($review)
-                    <div class="grid grid-cols-3 gap-2 text-center">
+                    <div data-level="normal" class="grid grid-cols-3 gap-2 text-center">
                         <div class="rounded-xl bg-white dark:bg-gray-800 p-3 shadow-xs">
                             <p class="text-2xl font-semibold text-green-600 dark:text-green-400">{{ $review['thisWeek'] }}</p>
                             <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Done this week') }}</p>
@@ -1143,7 +1144,7 @@ new #[Layout('layouts.app')] class extends Component
 
                 {{-- Nudge: tasks still missing a duration or a date --}}
                 @if ($list !== \App\Support\TaskLists::DONE && $needsInfo->isNotEmpty())
-                    <section class="rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-900/20 dark:ring-amber-800" wire:key="needs-info">
+                    <section data-level="normal" class="rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-900/20 dark:ring-amber-800" wire:key="needs-info">
                         <h3 class="mb-2 text-sm font-semibold text-amber-900 dark:text-amber-100">⚠️ {{ trans_choice(':count task still needs a duration or date|:count tasks still need a duration or date', $needsInfo->count()) }}</h3>
                         <ul class="space-y-0.5">
                             @foreach ($needsInfo->take(8) as $needsTask)
@@ -1381,7 +1382,7 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
 
                     {{-- Planning: a rough duration OR an exact time frame (which shows in the calendar) --}}
-                    <div>
+                    <div @if ($openTask->needsSchedulingInfo()) data-level="normal" @endif>
                         <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">⏳ {{ __('Planning') }}</h4>
                         @if ($openTask->needsSchedulingInfo())
                             <p class="-mt-0.5 mb-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">⚠️ {{ __('No duration or date yet – add one so this task can be planned.') }}</p>
@@ -1469,7 +1470,7 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
 
                     {{-- Pages --}}
-                    <div>
+                    <div @if ($linkedPages->isEmpty()) data-level="all" @endif>
                         <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">📄 {{ __('Pages') }}</h4>
                         @if ($linkedPages->isNotEmpty())
                             <ul class="mb-2 space-y-1">
@@ -1564,7 +1565,7 @@ new #[Layout('layouts.app')] class extends Component
                     </label>
 
                     {{-- Tags --}}
-                    <div>
+                    <div @if ($openTask->tags->isEmpty()) data-level="normal" @endif>
                         <label for="task-tags" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400"># {{ __('Tags') }}</label>
                         <div class="flex gap-1.5">
                             <input id="task-tags" type="text" value="{{ $openTask->tags->sortBy('name')->pluck('name')->implode(', ') }}" wire:key="task-tags-{{ $openTask->id }}-{{ md5($openTask->tags->sortBy('name')->pluck('name')->implode(',')) }}" wire:change="updateTags({{ $openTask->id }}, $event.target.value)" placeholder="{{ __('e.g. garden, urgent') }}" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 text-sm" />
@@ -1594,7 +1595,7 @@ new #[Layout('layouts.app')] class extends Component
                     {{ $openTask->done ? '✓ '.__('Done') : '✓ '.__('Mark as done') }}
                 </button>
                 <x-secondary-button type="button" wire:click="closeTask">{{ __('Close') }}</x-secondary-button>
-                <button type="button" wire:click="deleteTask({{ $openTask->id }})" wire:confirm="{{ __('Delete this task?') }}" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30">🗑 {{ __('Delete') }}</button>
+                <button type="button" wire:click="deleteTask({{ $openTask->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question($openTask, __('Delete this task?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30">🗑 {{ __('Delete') }}</button>
             </x-slot:footer>
         </x-sheet>
     @endif
@@ -1617,7 +1618,7 @@ new #[Layout('layouts.app')] class extends Component
                                 </span>
                             </button>
                             @if ($template['own'])
-                                <button type="button" wire:click="deleteTemplate({{ (int) substr($key, 4) }})" wire:confirm="{{ __('Delete this template?') }}" class="rounded-lg p-2 text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
+                                <button type="button" wire:click="deleteTemplate({{ (int) substr($key, 4) }})" class="rounded-lg p-2 text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
                             @endif
                         </li>
                     @endforeach

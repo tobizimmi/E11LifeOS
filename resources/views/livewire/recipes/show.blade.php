@@ -648,7 +648,7 @@ new #[Layout('layouts.app')] class extends Component
             </div>
 
             @if ($nutritionValues !== [] || $nutritionSource || ($aiAvailable && collect($ingredients)->contains('isSection', false)))
-                <section class="rounded-lg bg-white dark:bg-gray-800 p-5 shadow-xs">
+                <section data-level="normal" class="rounded-lg bg-white dark:bg-gray-800 p-5 shadow-xs">
                     <div class="flex flex-wrap items-baseline justify-between gap-2">
                         <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
                             {{ __('Nutrition per serving') }}
@@ -718,7 +718,7 @@ new #[Layout('layouts.app')] class extends Component
             @endif
 
             @unless ($foreign)
-                <div class="rounded-lg bg-white dark:bg-gray-800 p-5 shadow-xs">
+                <div data-level="all" class="rounded-lg bg-white dark:bg-gray-800 p-5 shadow-xs">
                     <livewire:links-panel type="recipe" :id="$recipe->id" :wire:key="'links-recipe-'.$recipe->id" />
                 </div>
             @endunless

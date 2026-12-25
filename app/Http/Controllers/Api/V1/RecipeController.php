@@ -5,13 +5,16 @@ namespace App\Http\Controllers\Api\V1;
 use App\Models\Household;
 use App\Models\Recipe;
 use App\Models\RecipeCategory;
+use App\Models\RecipeNote;
 use App\Support\InstagramPostReader;
 use App\Support\RecipeAi;
 use App\Support\RecipeAiException;
 use App\Support\RecipeImporter;
+use App\Support\RecipeMeals;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -112,6 +115,47 @@ class RecipeController extends ApiController
         return $this->ok($this->detailData($recipe->load('categories:id,name')));
     }
 
+    public function addNote(Request $request, Recipe $recipe): JsonResponse
+    {
+        $this->authorizeRecipe($recipe);
+        $body = $request->validate(['body' => ['required', 'string', 'max:5000']])['body'];
+
+        return $this->ok($this->noteData($recipe->notes()->create(['user_id' => $this->user()->id, 'body' => trim($body)])), 201);
+    }
+
+    public function updateNote(Request $request, Recipe $recipe, RecipeNote $note): JsonResponse
+    {
+        $this->authorizeNote($recipe, $note);
+        $note->update(['body' => trim($request->validate(['body' => ['required', 'string', 'max:5000']])['body'])]);
+
+        return $this->ok($this->noteData($note));
+    }
+
+    public function destroyNote(Recipe $recipe, RecipeNote $note): JsonResponse
+    {
+        $this->authorizeNote($recipe, $note);
+        $note->delete();
+
+        return $this->ok();
+    }
+
+    /**
+     * Notes of others do not exist for this member.
+     */
+    private function authorizeNote(Recipe $recipe, RecipeNote $note): void
+    {
+        $this->authorizeRecipe($recipe);
+        abort_unless($note->recipe_id === $recipe->id && $note->user_id === $this->user()->id, 404);
+    }
+
+    /**
+     * @return array{id: int, body: string, created_at: ?string}
+     */
+    private function noteData(RecipeNote $note): array
+    {
+        return ['id' => $note->id, 'body' => $note->body, 'created_at' => $note->created_at?->toIso8601String()];
+    }
+
     public function destroy(Recipe $recipe): JsonResponse
     {
         $this->authorizeRecipe($recipe);
@@ -160,6 +204,8 @@ class RecipeController extends ApiController
             'ingredients.*' => ['string', 'max:500'],
             'instructions' => ['sometimes', 'nullable', 'array'],
             'instructions.*' => ['string', 'max:5000'],
+            'meal_types' => ['sometimes', 'nullable', 'array'],
+            'meal_types.*' => [Rule::in(RecipeMeals::TYPES)],
             'category_ids' => ['sometimes', 'nullable', 'array'],
             'category_ids.*' => ['integer'],
         ]);
@@ -192,6 +238,8 @@ class RecipeController extends ApiController
             'ingredients' => $recipe->ingredients ?? [],
             'instructions' => $recipe->instructions ?? [],
             'nutrition' => $recipe->nutrition,
+            // Private: only the member's own notes.
+            'notes' => $recipe->notes()->where('user_id', $this->user()->id)->latest('id')->get()->map($this->noteData(...))->all(),
             // The original page can be asked for its values; an Instagram post has none.
             'nutrition_source' => filled($recipe->source_url) && ($recipe->nutritionValues() === [] || data_get($recipe->nutrition, 'estimated')) && ! InstagramPostReader::shortcode((string) $recipe->source_url),
             'nutrition_ai' => RecipeAi::isConfigured() && ($recipe->ingredients ?? []) !== [],
@@ -214,6 +262,9 @@ class RecipeController extends ApiController
             'total_time' => $recipe->totalTime(),
             'servings' => $recipe->servings,
             'difficulty' => $recipe->difficulty,
+            // What the member chose (null = nothing) and what the app goes by.
+            'meal_types' => $recipe->meal_types,
+            'suits' => array_map(fn (string $type): array => ['key' => $type, 'label' => RecipeMeals::label($type)], RecipeMeals::of($recipe)),
             'cooked_count' => (int) $recipe->cooked_count,
             'categories' => $recipe->categories->pluck('name')->all(),
             'category_ids' => $recipe->categories->pluck('id')->map(fn ($id): int => (int) $id)->all(),

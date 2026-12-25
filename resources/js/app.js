@@ -1452,6 +1452,30 @@ document.addEventListener('alpine:init', () => {
 });
 
 /** A short tap of the vibration motor where the device supports it (Android; ignored elsewhere). */
+/**
+ * x-sort:config for rows that also swipe or open on tap: the mouse drags at once, a finger holds
+ * the row for a moment until it lifts, so scrolling, tapping and swiping keep working.
+ */
+window.E11LongPressSort = {
+    animation: 150,
+    delay: 300,
+    delayOnTouchOnly: true,
+    touchStartThreshold: 6,
+    chosenClass: 'e11-lifted',
+    scroll: true,
+    scrollSensitivity: 90,
+    scrollSpeed: 14,
+    bubbleScroll: true,
+    onChoose(event) {
+        if (window.matchMedia('(hover: hover)').matches) {
+            return;
+        }
+
+        window.E11Haptic?.(15);
+        event.item.dispatchEvent(new CustomEvent('row-picked-up'));
+    },
+};
+
 window.E11Haptic = (duration = 8) => {
     try {
         navigator.vibrate?.(duration);
@@ -1595,6 +1619,13 @@ document.addEventListener('alpine:init', () => {
             }
 
             this.$refs.content.style.transform = value === 0 ? '' : `translate3d(${value}px, 0, 0)`;
+        },
+
+        // A long press picked the row up for moving: from here on the finger drags, it does not swipe.
+        pickedUp() {
+            this.gesture = null;
+            this.swiping = false;
+            this.render(0);
         },
 
         start(event) {

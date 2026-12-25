@@ -2,10 +2,12 @@
 
 namespace App\Support;
 
+use App\Models\Item;
 use App\Models\MealPlan;
 use App\Models\Recipe;
 use App\Models\ShoppingList;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 
 /**
@@ -15,6 +17,9 @@ use Illuminate\Support\Carbon;
  */
 class MealPlanBuilder
 {
+    /** Own recipes handed to the AI at most. */
+    private const COOKBOOK_LIMIT = 60;
+
     /**
      * Creates a recipe per entry of the result.
      *
@@ -30,9 +35,17 @@ class MealPlanBuilder
     public static function createRecipes(User $user, int $householdId, array $result, ?Carbon $expiresAt = null, array $keepIndexes = [], array $skipIndexes = []): array
     {
         $recipes = [];
+        $own = self::cookbookRecipes($user, $householdId, $result);
 
         foreach (self::recipes($result) as $index => $data) {
             if (in_array($index, $skipIndexes, true)) {
+                continue;
+            }
+
+            // A dish from the own cookbook is linked, not created again.
+            if ($recipe = $own->get((int) ($data['cookbook_id'] ?? 0))) {
+                $recipes[$index] = $recipe;
+
                 continue;
             }
 
@@ -41,6 +54,52 @@ class MealPlanBuilder
         }
 
         return $recipes;
+    }
+
+    /**
+     * The own recipes for the planner: short enough for the AI, each with the meals it suits.
+     *
+     * @param  list<string>  $meals  the meals to plan
+     * @return list<array{id: int, title: string, meals: list<string>, servings: ?int, ingredients: list<string>}>
+     */
+    public static function cookbookFor(User $user, int $householdId, array $meals): array
+    {
+        return Recipe::query()->visibleTo($user, $householdId)->cookbook()->whereNull('archived_at')
+            ->with('categories')->withAvg('ratings', 'rating')
+            ->orderByDesc('ratings_avg_rating')->orderByDesc('cooked_count')->orderBy('id')->limit(200)->get()
+            ->filter(fn (Recipe $recipe): bool => array_intersect(RecipeMeals::of($recipe), [...$meals, RecipeMeals::SIDE]) !== [])
+            ->take(self::COOKBOOK_LIMIT)
+            ->map(fn (Recipe $recipe): array => [
+                'id' => $recipe->id,
+                'title' => $recipe->title,
+                'meals' => RecipeMeals::of($recipe),
+                'servings' => $recipe->servings,
+                'ingredients' => collect($recipe->scaledIngredients())->reject(fn (array $row): bool => $row['isSection'])->take(20)
+                    ->map(fn (array $row): string => mb_substr(trim(preg_replace('/\s+/', ' ', $row['amount'].' '.$row['unit'].' '.$row['name']) ?? ''), 0, 60))->values()->all(),
+            ])->values()->all();
+    }
+
+    /**
+     * How many of the linked recipes were newly saved to the cookbook.
+     *
+     * @param  array<int, Recipe>  $recipes  from {@see self::createRecipes()}
+     */
+    public static function keptCount(array $recipes): int
+    {
+        return count(array_filter($recipes, fn (Recipe $recipe): bool => $recipe->wasRecentlyCreated && ! $recipe->isTemporary()));
+    }
+
+    /**
+     * Recipes of the result that come from the cookbook; only ones the member may see.
+     *
+     * @param  array<string, mixed>  $result
+     * @return Collection<int, Recipe>
+     */
+    private static function cookbookRecipes(User $user, int $householdId, array $result): Collection
+    {
+        $ids = array_filter(array_map(fn (array $data): int => (int) ($data['cookbook_id'] ?? 0), self::recipes($result)));
+
+        return $ids === [] ? new Collection : Recipe::query()->visibleTo($user, $householdId)->cookbook()->whereKey($ids)->get()->keyBy('id');
     }
 
     /**
@@ -109,6 +168,7 @@ class MealPlanBuilder
             MealPlan::create([
                 'household_id' => $householdId,
                 'created_by' => $user->id,
+                'visibility' => $recipe?->isPrivate() ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED,
                 'date' => $weekStart->copy()->addDays($day - 1)->toDateString(),
                 'meal_type' => $mealType,
                 'recipe_id' => $recipe?->id,
@@ -184,6 +244,7 @@ class MealPlanBuilder
             'cook_time' => isset($data['cook_time']) ? (int) $data['cook_time'] : null,
             'difficulty' => $difficulty,
             'nutrition' => isset($data['calories']) && $data['calories'] ? ['calories' => (int) $data['calories']] : null,
+            'meal_types' => RecipeMeals::clean([$data['meal_type'] ?? '']) ?: null,
             'source_type' => 'ai',
             'expires_at' => $expiresAt,
         ];

@@ -34,7 +34,7 @@
 </table>
 
 @if ($facts !== [])
-    <table class="facts">
+    <table @class(['facts', 'joined' => $layout['nutrition'] && $nutrition !== []])>
         <tr>
             @foreach ($facts as [$label, $value])
                 <td><span class="fact-label">{{ $label }}</span><span class="fact-value">{{ $value }}</span></td>
@@ -43,91 +43,100 @@
     </table>
 @endif
 
-@php
-    $ingredientRows = function (array $list) {
-        $rows = '';
-        $count = count($list);
-        foreach (array_values($list) as $index => $ingredient) {
-            $last = $index === $count - 1 ? ' class="last"' : '';
-            $rows .= $ingredient['isSection']
-                ? '<tr><td colspan="2" class="group">'.e($ingredient['name']).'</td></tr>'
-                : '<tr'.$last.'><td class="amount">'.e(trim($ingredient['amount'].' '.$ingredient['unit'])).'</td><td>'.e($ingredient['name']).'</td></tr>';
-        }
+@if ($layout['nutrition'] && $nutrition !== [])
+    {{-- Up here, so the values never end up alone on a second page. --}}
+    <table @class(['facts', 'below' => $facts !== []])>
+        <tr>
+            @foreach ($nutrition as $key => $value)
+                <td style="width: {{ round(100 / count($nutrition), 2) }}%;"><span class="fact-label">{{ \App\Models\Recipe::nutritionLabel($key)[0] }}</span><span class="fact-value">{{ str_replace('.', ',', (string) $value) }} {{ \App\Models\Recipe::nutritionLabel($key)[1] }}</span></td>
+            @endforeach
+        </tr>
+        <tr><td colspan="{{ count($nutrition) }}" class="facts-note">{{ __('Nutrition per serving') }}</td></tr>
+    </table>
+@endif
 
-        return $rows;
+@php
+    // The step number as a small picture: only there the renderer centers the figure exactly.
+    $badge = function (int $number) use ($theme): string {
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="'.$theme['accent'].'"/>'
+            .'<text x="32" y="'.($number > 9 ? 42 : 43.5).'" font-family="Helvetica" font-weight="bold" font-size="'.($number > 9 ? 28 : 32).'" fill="#ffffff" text-anchor="middle">'.$number.'</text></svg>';
+
+        return 'data:image/svg+xml;base64,'.base64_encode($svg);
     };
+    $amount = fn (array $ingredient): string => e(trim($ingredient['amount'].' '.$ingredient['unit']));
+    $ingredients = array_values($ingredients);
+    $half = (int) ceil(count($ingredients) / 2);
+    $columns = $layout['layout'] === 'columns' && $ingredients !== [] && \App\Support\RecipePdfLayout::ingredientsFitBesideSteps($recipe, $ingredients, $layout, (bool) $image);
 @endphp
 
-@if ($layout['layout'] === 'columns')
-    <table class="layout">
-        <tr>
-            @if ($ingredients !== [])
-                <td class="ingredients-cell">
-                    <h2>{{ __('Ingredients') }}</h2>
-                    <div class="card"><table class="ingredients">{!! $ingredientRows($ingredients) !!}</table></div>
-                </td>
-            @endif
-            <td>
-                <h2>{{ __('Preparation') }}</h2>
-                @foreach ($steps as $number => $step)
-                    <table class="step"><tr><td class="step-number"><div class="badge">{{ $number + 1 }}</div></td><td>{!! nl2br(e($step)) !!}</td></tr></table>
-                @endforeach
-            </td>
-        </tr>
-    </table>
-@else
-    @if ($ingredients !== [])
+@if ($columns)
+    {{-- Beside the steps, but not as a table: a table row never breaks across pages and would move to page two as a whole. --}}
+    <div class="columns">
+    <div class="aside">
         <h2>{{ __('Ingredients') }}</h2>
         <div class="card">
-            @php($half = (int) ceil(count($ingredients) / 2))
-            @if ($plainIngredients > 6)
-                <table class="split"><tr>
-                    <td style="padding-right: 12pt;"><table class="ingredients">{!! $ingredientRows(array_slice($ingredients, 0, $half)) !!}</table></td>
-                    <td><table class="ingredients">{!! $ingredientRows(array_slice($ingredients, $half)) !!}</table></td>
-                </tr></table>
-            @else
-                <table class="ingredients">{!! $ingredientRows($ingredients) !!}</table>
-            @endif
+            <table class="ingredients">
+                @foreach ($ingredients as $ingredient)
+                    @if ($ingredient['isSection'])
+                        <tr><td colspan="2" class="group">{{ $ingredient['name'] }}</td></tr>
+                    @else
+                        <tr @class(['last' => $loop->last])><td class="amount">{!! $amount($ingredient) !!}</td><td>{{ $ingredient['name'] }}</td></tr>
+                    @endif
+                @endforeach
+            </table>
         </div>
-    @endif
-    <div class="section">
-        <h2>{{ __('Preparation') }}</h2>
-        @foreach ($steps as $number => $step)
-            <table class="step"><tr><td class="step-number"><div class="badge">{{ $number + 1 }}</div></td><td>{!! nl2br(e($step)) !!}</td></tr></table>
-        @endforeach
+    </div>
+@elseif ($ingredients !== [])
+    <h2>{{ __('Ingredients') }}</h2>
+    <div class="card">
+        @if ($plainIngredients > 6)
+            <table class="ingredients pairs">
+                @for ($row = 0; $row < $half; $row++)
+                    <tr @class(['last' => $row === $half - 1])>
+                        @foreach ([$ingredients[$row], $ingredients[$row + $half] ?? null] as $ingredient)
+                            @if ($ingredient === null)
+                                <td colspan="2" class="empty"></td>
+                            @elseif ($ingredient['isSection'])
+                                <td colspan="2" class="group">{{ $ingredient['name'] }}</td>
+                            @else
+                                <td class="amount">{!! $amount($ingredient) !!}</td><td class="name">{{ $ingredient['name'] }}</td>
+                            @endif
+                        @endforeach
+                    </tr>
+                @endfor
+            </table>
+        @else
+            <table class="ingredients">
+                @foreach ($ingredients as $ingredient)
+                    @if ($ingredient['isSection'])
+                        <tr><td colspan="2" class="group">{{ $ingredient['name'] }}</td></tr>
+                    @else
+                        <tr @class(['last' => $loop->last])><td class="amount">{!! $amount($ingredient) !!}</td><td>{{ $ingredient['name'] }}</td></tr>
+                    @endif
+                @endforeach
+            </table>
+        @endif
     </div>
 @endif
 
-@if ($layout['nutrition'] && $nutrition !== [])
-    <div class="section">
-        <h2>{{ __('Nutrition per serving') }}</h2>
-        <table class="nutrition">
-            <tr>
-                @foreach ($nutrition as $key => $value)
-                    <td><span class="nutrition-value">{{ str_replace('.', ',', (string) $value) }} {{ \App\Models\Recipe::nutritionLabel($key)[1] }}</span><span class="nutrition-label">{{ \App\Models\Recipe::nutritionLabel($key)[0] }}</span></td>
-                @endforeach
-            </tr>
-        </table>
-    </div>
-@endif
+<div class="{{ $columns ? 'beside' : 'section' }}" @if ($columns) style="min-height: {{ \App\Support\RecipePdfLayout::listHeight($ingredients, $small) * ($layout['fit'] ?? 1) }}pt;" @endif>
+    @foreach ($steps as $number => $step)
+        {{-- The heading stays with the first step. --}}
+        <div class="keep">
+            @if ($loop->first)<h2>{{ __('Preparation') }}</h2>@endif
+            <table class="step"><tr><td class="step-number"><img src="{{ $badge($number + 1) }}" alt="{{ $number + 1 }}" class="badge"></td><td>{!! nl2br(e($step)) !!}</td></tr></table>
+            @includeWhen($loop->last, 'recipes.partials.pdf-meta')
+        </div>
+    @endforeach
+</div>
+@if ($columns)</div>@endif
+@includeWhen($steps === [], 'recipes.partials.pdf-meta')
 
 @if ($layout['notes'])
-    <div class="section">
+    <div class="section keep">
         <h2>{{ __('Notes') }}</h2>
         @for ($line = 0; $line < ($small ? 4 : 6); $line++)
             <div class="notes-line"></div>
         @endfor
     </div>
-@endif
-
-@php($tags = $layout['tags'] ? $recipe->tags->pluck('name') : collect())
-@if (($layout['source'] && $recipe->source_url) || $tags->isNotEmpty())
-    <p class="meta">
-        @if ($tags->isNotEmpty())
-            <span class="tag">{{ $tags->map(fn ($tag) => '#'.$tag)->implode('  ') }}</span>@if ($layout['source'] && $recipe->source_url) &nbsp;·&nbsp; @endif
-        @endif
-        @if ($layout['source'] && $recipe->source_url)
-            {{ __('Source') }}: {{ \Illuminate\Support\Str::limit($recipe->source_url, 90) }}
-        @endif
-    </p>
 @endif

@@ -917,6 +917,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('recipes/{recipe}/image', [RecipeController::class, 'image'])->whereNumber('recipe')->name('recipes.image.api');
             Route::post('recipes/{recipe}/nutrition', [RecipeController::class, 'nutrition'])->whereNumber('recipe')->middleware('throttle:api-20')->name('recipes.nutrition');
             Route::put('recipes/{recipe}', [RecipeController::class, 'update'])->whereNumber('recipe')->name('recipes.update');
+            Route::post('recipes/{recipe}/notes', [RecipeController::class, 'addNote'])->whereNumber('recipe')->name('recipes.notes.store');
+            Route::put('recipes/{recipe}/notes/{note}', [RecipeController::class, 'updateNote'])->whereNumber(['recipe', 'note'])->name('recipes.notes.update');
+            Route::delete('recipes/{recipe}/notes/{note}', [RecipeController::class, 'destroyNote'])->whereNumber(['recipe', 'note'])->name('recipes.notes.destroy');
             Route::delete('recipes/{recipe}', [RecipeController::class, 'destroy'])->whereNumber('recipe')->name('recipes.destroy');
 
             Route::get('meal-plan', [MealPlanController::class, 'index'])->name('meal-plan.index');

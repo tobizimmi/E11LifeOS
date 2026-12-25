@@ -262,6 +262,7 @@ Route::middleware(['auth', 'addon:recipes'])->group(function () {
     Volt::route('recipes/{recipe}', 'recipes.show')->whereNumber('recipe')->name('recipes.show');
     Volt::route('recipes/{recipe}/edit', 'recipes.form')->whereNumber('recipe')->name('recipes.edit');
     Volt::route('recipes/{recipe}/cook', 'recipes.cook')->whereNumber('recipe')->name('recipes.cook');
+    Volt::route('recipes/cookbook', 'recipes.cookbook')->name('recipes.cookbook.plan');
     Route::get('recipes/cookbook.pdf', RecipeCookbookController::class)->name('recipes.cookbook');
     Route::get('recipes/archive.zip', RecipeArchiveController::class)->name('recipes.archive');
     Route::get('recipes/{recipe}/pdf', RecipePdfController::class)->whereNumber('recipe')->name('recipes.pdf');

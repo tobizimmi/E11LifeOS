@@ -14,12 +14,6 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 ### Behoben
 - **Große Kochbücher sind vollständig**: Bisher fehlten im PDF alle Rezepte nach dem sechzigsten. Jetzt gibt es dafür weitere Teile.
 
-## [1.243.0] – 2026-12-25
-
-### Neu (KI für unklare Mails)
-- **„KI fragen“ bei einer einzelnen Mail**: Verstehst du eine Mail nicht, tippst du unter „Mehr“ auf „KI fragen“. Du bekommst eine kurze Erklärung, einen Vorschlag zum Einsortieren und gefundene Termine. Übernommen wird nur, was du antippst.
-- **Nur auf deinen Wunsch**: Gesendet wird immer nur diese eine Mail, ohne Anhänge. Von allein geht keine Mail an die KI, und Mails mit Codes oder Passwörtern gar nicht. Der Administrator kann die Funktion in den Einstellungen unter KI abschalten.
-
 ### Neu (App)
 - **Rezepte und Wochenplan**: eigene Notizen, Vorschläge für offene Tage, feste Muster und „Rückgängig“ beim Verschieben.
 - **Familie**: Zuständigkeiten und die Wochenabsprache Schritt für Schritt.
@@ -32,6 +26,12 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
 ### Behoben (Notizen)
 - **Aufräumhilfe**: „Alle löschen“ bei leeren Seiten funktioniert wieder.
+
+## [1.243.0] – 2026-12-25
+
+### Neu (KI für unklare Mails)
+- **„KI fragen“ bei einer einzelnen Mail**: Verstehst du eine Mail nicht, tippst du unter „Mehr“ auf „KI fragen“. Du bekommst eine kurze Erklärung, einen Vorschlag zum Einsortieren und gefundene Termine. Übernommen wird nur, was du antippst.
+- **Nur auf deinen Wunsch**: Gesendet wird immer nur diese eine Mail, ohne Anhänge. Von allein geht keine Mail an die KI, und Mails mit Codes oder Passwörtern gar nicht. Der Administrator kann die Funktion in den Einstellungen unter KI abschalten.
 
 ## [1.242.0] – 2026-12-25
 

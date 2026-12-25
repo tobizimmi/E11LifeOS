@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Household;
+use App\Models\Item;
 use App\Models\ShoppingListEntry;
 use App\Support\Addons;
 use App\Support\Finance\Budgets;
 use App\Support\Security\ApiTaskLens;
 use App\Support\SmartCapture;
 use App\Support\SmartHome\EnergyRecorder;
+use App\Support\Today\Decisions;
+use App\Support\Today\Replan;
 use App\Support\TodayView;
 use App\Support\Weather;
 use Illuminate\Http\JsonResponse;
@@ -37,10 +40,49 @@ class TodayController extends ApiController
             'done' => $today['done'],
             'events' => array_map(fn (array $event) => $this->event($event) + ['past' => $event['past']], $today['events']),
             'tomorrow' => array_map(fn (array $event) => $this->event($event), $today['tomorrow']),
+            'decisions' => Decisions::for($user, $this->household()->id),
             'weather' => $this->weather(),
             'next_steps' => GrowthController::nextSteps($user),
             'budgets' => $this->tightBudgets(),
         ]);
+    }
+
+    /**
+     * Carries out the ready-made action of a decision ("done", "tomorrow", "approve", "later").
+     */
+    public function decide(Request $request): JsonResponse
+    {
+        $data = $request->validate(['key' => ['required', 'string', 'max:40', 'regex:/^[a-z]+(:\\d+)?$/'], 'action' => ['required', 'in:done,tomorrow,approve,later']]);
+        $result = Decisions::decide($this->user(), $this->household()->id, $data['key'], $data['action']);
+        abort_if($result === null, 404, __('This entry no longer exists.'));
+
+        return $this->ok($result);
+    }
+
+    /**
+     * The suggestion for everything that needs a new day.
+     */
+    public function plan(): JsonResponse
+    {
+        return $this->ok(Replan::suggest($this->user(), $this->household()->id)->map(fn (array $row): array => ['task_id' => $row['task']->id, 'title' => $row['task']->title] + array_diff_key($row, ['task' => true]))->all());
+    }
+
+    /**
+     * Moves tasks to new days (date null: none); returns what "undo" needs.
+     */
+    public function replan(Request $request): JsonResponse
+    {
+        $data = $request->validate(['tasks' => ['required', 'array', 'max:50'], 'tasks.*.id' => ['required', 'integer'], 'tasks.*.date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today']]);
+        $items = Item::query()->forHousehold($this->household()->id)->ofType(Item::TYPE_TODO)->visibleTo($this->user())->with('collection.properties')->findMany(array_column($data['tasks'], 'id'))->keyBy('id');
+        $undo = [];
+
+        foreach ($data['tasks'] as $row) {
+            if ($task = $items->get($row['id'])) {
+                $undo[] = Replan::move($task, $row['date'] ?? null);
+            }
+        }
+
+        return $this->ok(['moved' => count($undo), 'undo' => $undo]);
     }
 
     /**

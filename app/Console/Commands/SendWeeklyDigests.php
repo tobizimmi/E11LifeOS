@@ -58,7 +58,7 @@ class SendWeeklyDigests extends Command
 
         if (in_array($channel, ['push', 'both'], true)) {
             $lines = collect($digest['sections'])->map(fn (array $section) => $section['icon'].' '.($section['lines'][0] ?? $section['title']));
-            $webPush->send($user, __('Your week').' · '.$digest['week'], $lines->take(5)->implode("\n") ?: __('A quiet week – nothing due.'), route('dashboard'));
+            $webPush->send($user, __('Your week').' · '.$digest['week'], $lines->take(5)->implode("\n") ?: __('A quiet week – nothing due.'), route('dashboard'), onTime: true);
         }
 
         $user->forceFill(['weekly_digest_sent_at' => now()])->save();

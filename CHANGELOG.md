@@ -3,6 +3,20 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.233.0] – 2026-12-25
+
+### Neu (Heute, Aufgaben, Benachrichtigungen)
+- **„Das braucht dich heute“** auf der Startseite: Fällige Aufgaben, Aufgaben der Kinder zur Freigabe, wartende Antworten, persönliche Mails und offene Gedanken in einer Liste, jeweils mit fertigen Knöpfen.
+- **Neu einplanen**: Überfälliges steht als eine Zeile da. Ein Tipp zeigt einen Vorschlag für die Woche mit höchstens drei Aufgaben pro Tag, passend zu Dauer und Terminen.
+- **Wie voll ist der Tag?** Die Startseite zeigt geplante und freie Zeit. Wie viel Zeit du pro Tag für Aufgaben hast, stellst du selbst ein.
+- **Oft verschoben?** Ab dem dritten Mal fragt die App nach: kleiner machen, irgendwann, abgeben oder streichen.
+- **Weniger Unterbrechungen**: Auf Wunsch kommt alles, was warten kann, gesammelt um 8, 13 und 18 Uhr oder zu eigenen Zeiten. Medikamente, Erinnerungen mit Uhrzeit und Kursalarme kommen weiterhin sofort.
+- **„Davon weniger“** direkt in der Benachrichtigung und in der Liste. Pro Thema wählst du: Push, immer sofort, nur in der App oder aus.
+- **Rückgängig** auch beim Verschieben und Einplanen von Aufgaben und in der Inbox. Dort wischst du nun nach rechts für eine Aufgabe und nach links zum Löschen.
+
+### Verbessert
+- Überfälliges ist nicht mehr als rote Warnung hervorgehoben.
+
 ## [1.232.0] – 2026-12-25
 
 ### Neu (Anleitung & Einstieg)

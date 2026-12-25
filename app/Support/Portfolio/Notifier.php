@@ -16,7 +16,7 @@ class Notifier
 
     public function send(User $user, string $title, string $body, ?string $url = null, bool $important = false, ?string $category = null): void
     {
-        $this->webPush->send($user, $title, $body, $url, pushover: false, category: $category);
+        $this->webPush->send($user, $title, $body, $url, pushover: false, category: $category, onTime: $important);
         $this->pushover->send($user, $title, $body, $url, $important);
     }
 }

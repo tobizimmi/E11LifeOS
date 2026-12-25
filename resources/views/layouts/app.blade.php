@@ -37,6 +37,7 @@
             {{-- Tasks and inbox entries open in place from any page: links with data-open-task / data-open-inbox="id" (app.js) --}}
             <livewire:tasks.quick-sheet />
             <livewire:inbox.quick-sheet />
+            <livewire:tasks.replan />
 
             {{-- Shown while the device is offline (the shopping list stays readable from the cache). --}}
             <div

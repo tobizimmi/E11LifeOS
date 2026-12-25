@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\PushAction;
+use App\Models\User;
 use App\Support\Automation\AutomationEngine;
+use App\Support\NotificationTopics;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +26,17 @@ class PushActionController extends Controller
             ->orderBy('id')->get();
 
         return view('push-actions.show', ['action' => $action, 'choices' => $choices, 'token' => $token]);
+    }
+
+    /**
+     * "Less of this" from the notification itself: this topic only appears in the app's list from now on.
+     */
+    public function less(User $user, string $topic): JsonResponse
+    {
+        abort_unless(array_key_exists($topic, NotificationTopics::topics()), 404);
+        NotificationTopics::less($user, $topic);
+
+        return response()->json(['message' => __('No more pushes about “:topic”. You find them in the app under notifications.', ['topic' => NotificationTopics::topics()[$topic]['label']])]);
     }
 
     public function answer(Request $request, string $token, AutomationEngine $engine): JsonResponse|RedirectResponse

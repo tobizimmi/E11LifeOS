@@ -11,6 +11,8 @@ use App\Support\DashboardWidgets;
 use App\Support\Dashboards;
 use App\Support\Portfolio\PortfolioLink;
 use App\Support\TaskContext;
+use App\Support\Today\Decisions;
+use App\Support\Today\Replan;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
@@ -263,12 +265,30 @@ new #[Layout('layouts.app')] class extends Component
     public function postponeTodo(int $id): void
     {
         $todo = $this->findVisibleItem(Item::TYPE_TODO, $id);
-        $property = Collection::tasksFor($this->householdId)->systemProperty('due');
+        $undo = Replan::move($todo, today()->addDay()->toDateString());
+        $this->dispatch('toast', message: __('Moved to tomorrow'), action: ['label' => __('Undo'), 'event' => 'task-move-undo', 'params' => ['undo' => $undo]]);
+    }
 
-        if ($property) {
-            $todo->setPropertyValue($property, now()->addDay()->toDateString());
-            $todo->save();
-            $this->dispatch('toast', message: __('Moved to tomorrow'));
+    /**
+     * The ready-made action of an entry under "This needs you today".
+     */
+    public function decide(string $key, string $action): void
+    {
+        $result = Decisions::decide($this->currentUser(), (int) $this->householdId, $key, $action);
+
+        if ($result === null) {
+            return;
+        }
+
+        $taskId = $action === 'done' && str_starts_with($key, 'task:') ? (int) substr($key, 5) : null;
+        $this->dispatch('toast', message: $result['message'], action: match (true) {
+            $result['undo'] !== null => ['label' => __('Undo'), 'event' => 'task-move-undo', 'params' => ['undo' => $result['undo']]],
+            $taskId !== null => ['label' => __('Undo'), 'event' => 'dashboard-task-undo', 'params' => ['taskId' => $taskId]],
+            default => null,
+        });
+
+        if ($taskId !== null) {
+            $this->dispatch('celebrate');
         }
     }
 
@@ -338,13 +358,13 @@ new #[Layout('layouts.app')] class extends Component
         return $data + [
             'impulse' => \App\Support\Birkenbihl::impulseFor(now()),
             'today' => $this->widgetsLoaded ? \App\Support\TodayView::for($this->currentUser(), $this->householdId) : null,
+            'decisions' => $this->widgetsLoaded ? Decisions::for($this->currentUser(), (int) $this->householdId, TaskContext::active()) : null,
             'onboarding' => \App\Support\Onboarding::isVisible($this->currentUser()) ? \App\Support\Onboarding::steps($this->currentUser()) : null,
             'tasksCollection' => $tasks,
             'dueProperty' => $dueProperty,
             'assigneeProperty' => $assigneeProperty,
             'openTodoCount' => $openTodos->count(),
             'overdueCount' => $dueProperty ? $openTodos->filter(fn (Item $todo) => ($todo->propertyValue($dueProperty) ?? '9999') < now()->toDateString())->count() : 0,
-            'overdueTodos' => $dueProperty ? $openTodos->filter(fn (Item $todo) => ($todo->propertyValue($dueProperty) ?? '9999') < now()->toDateString())->take(self::LIST_LIMIT)->values() : collect(),
             'odysseyNextSteps' => $this->widgetsLoaded
                 ? \App\Models\OdysseyPlan::where('user_id', $this->currentUser()->id)->get()
                     ->filter(fn ($plan) => trim((string) $plan->next_step) !== '')
@@ -556,6 +576,10 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                 @endif
 
+                @if ($decisions)
+                    @include('today.decisions')
+                @endif
+
                 <section class="rounded-2xl bg-white p-5 shadow-xs sm:p-6 dark:bg-gray-800" aria-labelledby="today-heading" @if (! $widgetsLoaded) wire:init="loadWidgets" @endif>
                     @if (! $today)
                         <div class="animate-pulse space-y-3" aria-busy="true">
@@ -579,20 +603,19 @@ new #[Layout('layouts.app')] class extends Component
                             @if ($weather)
                                 <span class="rounded-full bg-sky-50 px-2.5 py-1 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">{{ $weather['icon'] }} {{ $weather['min'] }}–{{ $weather['max'] }} °C · {{ __('rain :percent %', ['percent' => $weather['rain']]) }}</span>
                             @endif
-                            @if ($today['overdue'] > 0)
-                                <a href="{{ route('tasks.index') }}" wire:navigate class="rounded-full bg-red-50 px-2.5 py-1 text-red-800 hover:underline dark:bg-red-900/40 dark:text-red-200">⚠ {{ trans_choice(':count task overdue|:count tasks overdue', $today['overdue']) }}</a>
-                            @endif
                             @if ($today['done'] > 0)
                                 <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">✓ {{ trans_choice(':count done today|:count done today', $today['done']) }}</span>
                             @endif
                         </div>
+                        {{-- What is to be decided stands above; here are the appointments and what has a time. --}}
+                        @php($today['events'] = array_values(array_filter($today['events'], fn (array $event): bool => $event['time'] !== null || ! in_array($event['task_id'], array_filter(array_column($decisions['entries'], 'task_id')), true))))
                         @if ($today['events'] === [])
-                            <p class="mt-3 text-sm text-gray-600 dark:text-gray-400">{{ __('Nothing planned for today – enjoy it.') }}</p>
+                            <p class="mt-3 text-sm text-gray-600 dark:text-gray-400">{{ __('No appointments today.') }}</p>
                         @else
                             <ol class="mt-3 divide-y divide-gray-100 dark:divide-gray-700">
                                 @foreach ($today['events'] as $index => $event)
                                     <li wire:key="today-{{ $index }}-{{ md5($event['title']) }}" @class(['flex items-center gap-3 py-2', 'opacity-50' => $event['past']])>
-                                        <span class="w-14 shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-400">{{ $event['time'] ?? __('All day') }}</span>
+                                        <span class="w-16 shrink-0 whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-gray-400">{{ $event['time'] ?? __('All day') }}</span>
                                         @if ($event['task_id'])
                                             <input type="checkbox" wire:click="toggleTodo({{ $event['task_id'] }})" class="size-5 shrink-0 rounded-full border-gray-300 text-emerald-600" aria-label="{{ __('Mark :title as done', ['title' => $event['title']]) }}">
                                         @else
@@ -616,24 +639,6 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
                     @endif
                 </section>
-
-                @if ($overdueTodos->isNotEmpty())
-                    <section class="rounded-2xl bg-red-50 p-5 shadow-xs sm:p-6 dark:bg-red-900/20" aria-labelledby="overdue-heading">
-                        <h3 id="overdue-heading" class="font-semibold text-red-700 dark:text-red-300">🔴 {{ trans_choice(':count task is overdue|:count tasks are overdue', $overdueCount) }}</h3>
-                        <ul class="mt-3 space-y-2">
-                            @foreach ($overdueTodos as $todo)
-                                <li wire:key="overdue-{{ $todo->id }}" class="flex items-center gap-3">
-                                    <input type="checkbox" wire:click="toggleTodo({{ $todo->id }})" aria-label="{{ __('Mark as done') }}" class="rounded-sm border-gray-300 dark:border-gray-600 text-emerald-600 shadow-xs focus:ring-emerald-500">
-                                    <a href="{{ route('tasks.index', ['task' => $todo->id]) }}" data-open-task="{{ $todo->id }}" class="min-w-0 flex-1 truncate text-gray-900 dark:text-gray-100 hover:underline">{{ $todo->title }}</a>
-                                    @if ($dueProperty && ($due = $todo->propertyValue($dueProperty)))
-                                        <span class="shrink-0 rounded-sm bg-red-100 px-1.5 py-0.5 text-xs text-red-700 dark:bg-red-900/40 dark:text-red-300">{{ \Illuminate\Support\Carbon::parse($due)->translatedFormat('j. M') }}</span>
-                                    @endif
-                                    <button type="button" wire:click="postponeTodo({{ $todo->id }})" class="shrink-0 text-xs font-medium text-amber-700 hover:underline dark:text-amber-400">{{ __('Tomorrow') }} →</button>
-                                </li>
-                            @endforeach
-                        </ul>
-                    </section>
-                @endif
 
                 @if ($odysseyNextSteps->isNotEmpty())
                     <section class="rounded-2xl bg-white p-5 shadow-xs sm:p-6 dark:bg-gray-800" aria-labelledby="odyssey-heading">
@@ -705,7 +710,7 @@ new #[Layout('layouts.app')] class extends Component
                     <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Open tasks')" :count="$openTodoCount" :href="route('tasks.index')" />
                         @if ($overdueCount > 0)
-                            <p class="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{{ trans_choice(':count task is overdue|:count tasks are overdue', $overdueCount) }}</p>
+                            <button type="button" x-data x-on:click="$dispatch('open-replan')" class="mt-1 min-h-8 text-xs font-medium text-indigo-600 underline dark:text-indigo-300">{{ trans_choice('Give :count thing a new day|Give :count things a new day', $overdueCount) }}</button>
                         @endif
                         <ul class="mt-3 space-y-1">
                             @forelse ($openTodos as $todo)

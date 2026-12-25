@@ -158,6 +158,12 @@ new #[Layout('layouts.app')] class extends Component
 
         $this->showWaits = request()->boolean('waits');
 
+        if (request()->boolean('walk')) {
+            $this->startWalking();
+        } elseif (is_numeric($follow = request()->query('follow'))) {
+            $this->followUp((int) $follow);
+        }
+
         if (is_string($tab = request()->query('tidy'))) {
             $this->openSorting($tab);
         }

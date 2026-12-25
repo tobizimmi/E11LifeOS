@@ -342,6 +342,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('cashflow/{cashflowEntry}', [FinanceController::class, 'updateCashflow'])->whereNumber('cashflowEntry')->name('cashflow.update');
         Route::delete('cashflow/{cashflowEntry}', [FinanceController::class, 'destroyCashflow'])->whereNumber('cashflowEntry')->name('cashflow.destroy');
         Route::get('today', [TodayController::class, 'today'])->name('today');
+        Route::post('today/decide', [TodayController::class, 'decide'])->middleware('throttle:api-60')->name('today.decide');
+        Route::get('today/plan', [TodayController::class, 'plan'])->name('today.plan');
+        Route::post('today/plan', [TodayController::class, 'replan'])->middleware('throttle:api-60')->name('today.replan');
         Route::get('widgets', [TodayController::class, 'widgets'])->name('widgets');
         Route::post('capture', [TodayController::class, 'capture'])->name('capture');
         Route::post('capture/preview', [TodayController::class, 'capturePreview'])->name('capture.preview');

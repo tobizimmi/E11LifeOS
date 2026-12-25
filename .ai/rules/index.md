@@ -18,4 +18,6 @@ lesen, deren Glob den Pfad trifft. Für die Modul-Landkarte (wo liegt was) → `
 | `app/Support/Mail/**`, `resources/views/livewire/mail/**`, `app/Models/Mail*` | `mail.md` | Mail-Modul: Sync, Senden, Swipe, Anhänge, Benachrichtigungen |
 | `app/Support/WebPush.php`, `app/Enums/NotificationCategory.php`, `app/Support/InAppNotifications.php`, `app/Support/Portfolio/Notifier.php`, `public/service-worker.js` | `notifications.md` | Web-Push, Pushover, In-App-Glocke, Kategorien/Spuren |
 
+> **Anleitung:** Jeder Bereich hat eine Karte in `resources/guide/de.php` (Schlüssel = `Navigation`). Neue oder geänderte Funktion → Karte im selben Commit anpassen; `GuideTest` prüft, dass keine fehlt.
+
 Trifft kein spezifischer Glob: `conventions.md` + `map.md` reichen zur Orientierung, dann gezielt greppen.

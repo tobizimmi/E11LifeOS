@@ -87,7 +87,7 @@ new #[Layout('layouts.app')] class extends Component
                         </div>
                     @endforeach
                 </div>
-                <div class="mt-1 flex gap-1 text-center text-[10px] text-gray-500 dark:text-gray-400">
+                <div class="mt-1 flex gap-1 text-center text-[0.625rem] text-gray-500 dark:text-gray-400">
                     @foreach ($report['by_month'] as $month)
                         <span class="flex-1 truncate">{{ $loop->index % 3 === 0 ? $month['label'] : '' }}</span>
                     @endforeach

@@ -147,15 +147,15 @@ class AutomationEngine
         foreach ($automation->conditions ?? [] as $condition) {
             if (! $this->conditionHolds($automation, $condition, $now)) {
                 if (! $manual) {
-                    return $automation->runs()->create(['reason' => mb_substr($reason, 0, 255), 'status' => 'skipped', 'log' => [...$checked, ['ok' => true, 'message' => __('Condition not met: :condition', ['condition' => AutomationCatalog::describe($condition)])]]]);
+                    return $automation->runs()->create(['reason' => mb_substr($reason, 0, 255), 'status' => 'skipped', 'log' => [...$checked, ['ok' => true, 'check' => false, 'message' => __('Condition not met: :condition', ['condition' => AutomationCatalog::describe($condition)])]]]);
                 }
 
-                $checked[] = ['ok' => true, 'message' => __('Condition not met: :condition', ['condition' => AutomationCatalog::describe($condition)]).' – '.__('ignored when started by hand')];
+                $checked[] = ['ok' => true, 'check' => false, 'message' => __('Condition not met: :condition', ['condition' => AutomationCatalog::describe($condition)]).' – '.__('ignored when started by hand')];
 
                 continue;
             }
 
-            $checked[] = ['ok' => true, 'message' => __('Condition met: :condition', ['condition' => AutomationCatalog::describe($condition)])];
+            $checked[] = ['ok' => true, 'check' => true, 'message' => __('Condition met: :condition', ['condition' => AutomationCatalog::describe($condition)])];
         }
 
         return $this->performAll($automation, $automation->actions ?? [], $reason, $depth, $checked);
@@ -207,7 +207,7 @@ class AutomationEngine
      * that wait, so they keep the original reason).
      *
      * @param  list<array<string, mixed>>  $actions
-     * @param  list<array{ok: bool, message: string}>  $log  checked conditions
+     * @param  list<array{ok: bool, check: bool, message: string}>  $log  checked conditions
      */
     private function performAll(Automation $automation, array $actions, string $reason, int $depth, array $log = []): AutomationRun
     {

@@ -8,6 +8,7 @@ use App\Models\FinanceRule;
 use App\Models\Portfolio;
 use App\Models\Transaction;
 use App\Support\AiException;
+use App\Support\Banking\BankStatus;
 use App\Support\Finance\BalanceForecast;
 use App\Support\Finance\BankCsvImporter;
 use App\Support\Finance\Budgets;
@@ -18,6 +19,7 @@ use App\Support\Finance\FinancePeriod;
 use App\Support\Finance\FinanceReceiptAi;
 use App\Support\Finance\FinanceReport;
 use App\Support\Finance\TransactionReview;
+use App\Support\Finance\UntilSalary;
 use App\Support\Finance\TaxCategories;
 use App\Support\Finance\TaxSuggestions;
 use App\Support\Finance\TaxYear;
@@ -862,6 +864,7 @@ new #[Layout('layouts.app')] class extends Component
         if ($this->tab === 'forecast') {
             $this->forecastDays = in_array($this->forecastDays, BalanceForecast::HORIZONS, true) ? $this->forecastDays : 60;
             $data['forecast'] = BalanceForecast::for($accounts, $this->forecastDays);
+            $data['until'] = UntilSalary::for($this->currentUser(), (int) $this->householdId);
         }
 
         if ($this->tab === 'accounts') {
@@ -871,6 +874,7 @@ new #[Layout('layouts.app')] class extends Component
                 'bookings' => (int) ($account->transactions_count ?? 0),
             ])->values();
             $data['accountRows'] = $accountRows;
+            $data['bankStatus'] = BankStatus::for($this->currentUser());
             $data['accountsTotal'] = round((float) $accountRows->sum(fn (array $row) => (float) ($row['balance'] ?? 0)), 2);
             $data['accountsMissing'] = $accountRows->filter(fn (array $row) => $row['balance'] === null)->count();
 
@@ -924,7 +928,7 @@ new #[Layout('layouts.app')] class extends Component
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('Finances') }}</h2>
-            <span class="text-xs text-gray-500 dark:text-gray-400">🔒 {{ __('Only you can see your bank data.') }}</span>
+            <span class="flex flex-wrap items-center gap-x-4 text-xs text-gray-500 dark:text-gray-400"><a href="{{ route('finance.closing') }}" wire:navigate class="inline-flex min-h-9 items-center text-sm font-medium text-indigo-700 underline dark:text-indigo-300">{{ __('Month closing') }}</a> 🔒 {{ __('Only you can see your bank data.') }}</span>
         </div>
     </x-slot>
 
@@ -932,7 +936,7 @@ new #[Layout('layouts.app')] class extends Component
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
             {{-- Tabs + filters --}}
             <div class="flex flex-wrap items-center gap-3">
-                <x-section-nav class="w-full md:w-auto" :label="__('Finances')" :active="$tab" :groups="[
+                <x-section-nav area="finance" class="w-full md:w-auto" :label="__('Finances')" :active="$tab" :groups="[
                     __('Overview') => ['report' => ['📊', __('Report')], 'accounts' => ['🏦', __('Accounts')], 'forecast' => ['🔮', __('Forecast')], 'budgets' => ['🎯', __('Budgets')]],
                     __('Data') => ['transactions' => ['📄', __('Bookings')], 'tax' => ['🏛', __('Tax')], 'import' => ['⬆', __('Import')]],
                 ]" />

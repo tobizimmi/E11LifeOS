@@ -47,7 +47,7 @@ class SendMorningBriefings extends Command
         }
 
         if (in_array($channel, ['push', 'both'], true)) {
-            $webPush->send($user, __('Good morning').' · '.$briefing['date'], MorningBriefing::pushBody($briefing), route('dashboard'));
+            $webPush->send($user, __('Good morning').' · '.$briefing['date'], MorningBriefing::pushBody($briefing), route('dashboard'), onTime: true);
         }
 
         $user->forceFill(['morning_briefing_sent_on' => today()])->save();

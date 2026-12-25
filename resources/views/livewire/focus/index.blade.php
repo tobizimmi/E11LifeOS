@@ -281,6 +281,7 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-6 sm:py-8">
         <div class="mx-auto max-w-5xl space-y-5 px-4 sm:px-6 lg:px-8">
+            <x-focus-way module="focus" />
             {{-- Day navigation --}}
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" wire:click="changeDay(-1)" class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200" aria-label="{{ __('Previous day') }}">&larr;</button>
@@ -316,7 +317,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <span class="min-w-0 flex-1 text-sm text-gray-900 dark:text-gray-100">{{ $entry->title }}@if ($entry->item_id)<span class="ms-1 text-xs text-indigo-500" title="{{ __('Linked to-do') }}">🔗</span>@endif</span>
                                 <span class="flex items-center gap-1">
                                     @foreach ($quadrantMeta as $q => $meta)
-                                        <button type="button" wire:click="setQuadrant({{ $entry->id }}, '{{ $q }}')" class="rounded px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-gray-300 hover:bg-white dark:ring-gray-600 dark:hover:bg-gray-700" title="{{ $meta['label'] }} · {{ $meta['hint'] }}">{{ strtoupper($q) }}</button>
+                                        <button type="button" wire:click="setQuadrant({{ $entry->id }}, '{{ $q }}')" class="rounded px-1.5 py-0.5 text-[0.6875rem] font-medium ring-1 ring-gray-300 hover:bg-white dark:ring-gray-600 dark:hover:bg-gray-700" title="{{ $meta['label'] }} · {{ $meta['hint'] }}">{{ strtoupper($q) }}</button>
                                     @endforeach
                                     <button type="button" wire:click="removeEntry({{ $entry->id }})" class="ms-1 text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                                 </span>

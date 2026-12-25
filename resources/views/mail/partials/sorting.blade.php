@@ -11,7 +11,7 @@
 <x-sheet close="closeSorting" :label="__('Sorting & archive')" size="lg" wire:key="mail-sorting">
     <x-slot:header><strong class="text-base text-gray-900 dark:text-gray-100">{{ __('Sorting & archive') }}</strong></x-slot:header>
     <div class="space-y-5 text-sm text-gray-700 dark:text-gray-300">
-        <x-section-nav :label="__('Sorting & archive')" :active="$sortingTab" tabProperty="sortingTab" :groups="['' => ['tidy' => ['🗄', __('Archive')], 'rules' => ['⚙️', __('Rules')], 'lists' => ['📰', __('Newsletters')], 'moves' => ['↩️', __('Moved')]]]" />
+        <x-section-nav area="mail" :label="__('Sorting & archive')" :active="$sortingTab" tabProperty="sortingTab" :groups="['' => ['tidy' => ['🗄', __('Archive')], 'rules' => ['⚙️', __('Rules')], 'lists' => ['📰', __('Newsletters')], 'moves' => ['↩️', __('Moved')]]]" />
         @if ($flash)<p class="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100" role="status">{{ $flash }}</p>@endif
 
         @if ($sortingTab === 'tidy')

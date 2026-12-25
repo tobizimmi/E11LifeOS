@@ -839,7 +839,7 @@ new #[Layout('layouts.app')] class extends Component
                                     @endif
                                 </p>
                             </div>
-                            <div class="flex gap-3 shrink-0 text-sm">
+                            <div class="flex flex-wrap gap-x-3 gap-y-2 text-sm sm:shrink-0">
                                 @php($isFavorite = in_array($selectedPage->id, $favoriteIds, true))
                                 <button type="button" wire:click="toggleFavorite({{ $selectedPage->id }})" class="{{ $isFavorite ? 'text-amber-500' : 'text-gray-500 dark:text-gray-400' }} underline" aria-pressed="{{ $isFavorite ? 'true' : 'false' }}" title="{{ $isFavorite ? __('Remove from favourites') : __('Add to favourites') }}">{{ $isFavorite ? '★' : '☆' }} {{ __('Favourite') }}</button>
                                 <button type="button" wire:click="edit({{ $selectedPage->id }})" class="text-indigo-600 dark:text-indigo-400 underline">{{ __('Edit') }}</button>
@@ -937,10 +937,12 @@ new #[Layout('layouts.app')] class extends Component
                             @endif
                         </section>
 
+                        <livewire:notes.related :note-id="$selectedPage->id" lazy :wire:key="'related-page-'.$selectedPage->id" />
+
                         <div class="space-y-4 border-t border-gray-100 dark:border-gray-700 pt-4">
                             <livewire:sharing.panel type="page" :id="$selectedPage->id" :wire:key="'share-page-'.$selectedPage->id" />
 
-                            <div class="rounded-md bg-emerald-50 p-3 text-sm dark:bg-emerald-900/30">
+                            <div data-level="all" class="rounded-md bg-emerald-50 p-3 text-sm dark:bg-emerald-900/30">
                                 @if ($selectedPage->public_token)
                                     <p class="text-gray-700 dark:text-gray-300">🌐 {{ __('Anyone with this link can read this page and its shared subpages (read-only, no private subpages).') }}</p>
                                     <div class="mt-2 flex flex-wrap items-center gap-2" x-data="{ copied: false }">

@@ -3,6 +3,7 @@
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Kid;
 use App\Models\TaxReturn;
+use App\Support\AiException;
 use App\Support\Tax\BusinessTax;
 use App\Support\Tax\TaxParameters;
 use App\Support\Tax\TaxReturnData;
@@ -11,9 +12,12 @@ use App\Support\Tax\TaxReturnInput;
 use App\Support\Tax\TaxReturnPdf;
 use App\Support\Tax\TaxReturnResult;
 use App\Support\Tax\TaxTips;
+use App\Support\Tax\WageCertificateAi;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
+use Livewire\WithFileUploads;
 
 /**
  * Prepares the income tax return: collects the figures from the whole app, lets the member correct
@@ -22,6 +26,7 @@ use Livewire\Volt\Component;
 new #[Layout('layouts.app')] class extends Component
 {
     use InteractsWithHousehold;
+    use WithFileUploads;
 
     /** form, result, tips or export */
     #[Url(except: 'form')]
@@ -34,6 +39,21 @@ new #[Layout('layouts.app')] class extends Component
      * @var array<string, mixed>
      */
     public array $person = [];
+
+    /** Photo or PDF of the wage tax certificate; read once, never stored. */
+    public $certificate = null;
+
+    /** @var array<string, float> values read from it, waiting for a yes */
+    #[Locked]
+    public array $certificateValues = [];
+
+    #[Locked]
+    public ?int $certificateYear = null;
+
+    public ?string $certificateMessage = null;
+
+    /** "a" for the member, "b" for the partner on a joint return. */
+    public string $certificateFor = 'a';
 
     public function mount(): void
     {
@@ -55,6 +75,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function updatedYear(): void
     {
+        $this->dropCertificate();
         $this->mount();
     }
 
@@ -112,6 +133,57 @@ new #[Layout('layouts.app')] class extends Component
         if (! TaxReturnInput::setEntry($return, $key, $value)) {
             $this->addError('entry.'.$key, __('Please enter an amount.'));
         }
+    }
+
+    /**
+     * Reads the photo or PDF of the certificate; the values are shown first and saved on request.
+     */
+    public function readCertificate(WageCertificateAi $ai): void
+    {
+        $this->reset('certificateValues', 'certificateYear', 'certificateMessage');
+        $this->validate(['certificate' => ['required', 'file', 'max:10240']]);
+        $type = (string) $this->certificate->getMimeType();
+
+        if (! in_array($type, WageCertificateAi::MEDIA_TYPES, true)) {
+            $this->certificateMessage = __('Please choose a photo or a PDF.');
+
+            return;
+        }
+
+        try {
+            $result = $ai->read((string) file_get_contents($this->certificate->getRealPath()), $type);
+        } catch (AiException $exception) {
+            $this->certificateMessage = $exception->getMessage();
+
+            return;
+        }
+
+        if ($result['values'] === []) {
+            $this->certificateMessage = __('No values found. A sharp photo from straight above works best.');
+
+            return;
+        }
+
+        $this->certificateYear = $result['year'];
+        $this->certificateValues = $result['values'];
+    }
+
+    public function takeCertificate(): void
+    {
+        $return = $this->taxReturn();
+        $suffix = $this->certificateFor === 'b' && $return->isJoint() ? '_b' : '';
+
+        foreach (array_intersect_key($this->certificateValues, WageCertificateAi::NUMBERS) as $key => $value) {
+            TaxReturnInput::setEntry($return, $key.$suffix, number_format((float) $value, 2, ',', ''));
+        }
+
+        $this->dispatch('toast', message: trans_choice(':count figure taken over.|:count figures taken over.', count($this->certificateValues)));
+        $this->dropCertificate();
+    }
+
+    public function dropCertificate(): void
+    {
+        $this->reset('certificate', 'certificateValues', 'certificateYear', 'certificateMessage', 'certificateFor');
     }
 
     public function toggleFiled(): void
@@ -187,9 +259,37 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
             </section>
 
-            <x-section-nav :label="__('Tax return')" :active="$tab" :groups="['' => ['form' => ['✏️', __('Figures')], 'result' => ['🧮', __('Result')], 'tips' => ['💡', __('Tips')], 'export' => ['📄', __('Export')]]]" />
+            <x-section-nav area="tax_return" :label="__('Tax return')" :active="$tab" :groups="['' => ['form' => ['✏️', __('Figures')], 'result' => ['🧮', __('Result')], 'tips' => ['💡', __('Tips')], 'export' => ['📄', __('Export')]]]" />
 
             @if ($tab === 'form')
+                @if (\App\Support\Tax\WageCertificateAi::isConfigured())
+                    <section class="{{ $card }}" wire:key="certificate-{{ $year }}">
+                        <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Wage tax certificate by photo') }}</h3>
+                        @if ($certificateValues === [])
+                            <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ __('Photograph the certificate or choose the PDF. You check the values before they are taken over.') }}</p>
+                            <form wire:submit="readCertificate" class="mt-3 flex flex-wrap items-center gap-3">
+                                <input type="file" wire:model="certificate" accept="image/*,application/pdf" aria-label="{{ __('Wage tax certificate') }}" class="block min-w-0 max-w-full text-sm text-gray-600 file:mr-3 file:min-h-10 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:text-indigo-700 dark:text-gray-300">
+                                <x-secondary-button type="submit" wire:loading.attr="disabled" wire:target="certificate, readCertificate">{{ __('Read values') }}</x-secondary-button>
+                                <span wire:loading wire:target="certificate, readCertificate" class="text-sm text-gray-500 dark:text-gray-400">{{ __('Reading …') }}</span>
+                            </form>
+                            <x-input-error :messages="$errors->get('certificate')" class="mt-1" />
+                            @if ($certificateMessage)<p class="mt-2 text-sm text-amber-700 dark:text-amber-300" role="status">{{ $certificateMessage }}</p>@endif
+                            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('For reading, the picture is sent to the AI service of this server. It is not stored.') }}</p>
+                        @else
+                            @if ($certificateYear !== null && $certificateYear !== $year)<p class="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{{ __('The certificate is for :found, but the tax year :year is open.', ['found' => $certificateYear, 'year' => $year]) }}</p>@endif
+                            <dl class="mt-3 divide-y divide-gray-100 text-sm dark:divide-gray-700">
+                                @foreach ($certificateValues as $key => $value)
+                                    <div class="flex justify-between gap-3 py-2"><dt class="text-gray-700 dark:text-gray-300">{{ $sections[strtok($key, '.')]['fields'][$key]['label'] ?? $key }} <span class="text-xs text-gray-500 dark:text-gray-400">{{ __('No. :number', ['number' => \App\Support\Tax\WageCertificateAi::NUMBERS[$key]]) }}</span></dt><dd class="shrink-0 font-medium tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($value, 2) }}</dd></div>
+                                @endforeach
+                            </dl>
+                            @if ($return->isJoint())
+                                <div class="mt-3 flex gap-4 text-sm text-gray-700 dark:text-gray-300">@foreach (['a' => __('You'), 'b' => __('Partner')] as $who => $text)<label class="flex min-h-10 items-center gap-2"><input type="radio" wire:model="certificateFor" value="{{ $who }}" class="border-gray-300 text-indigo-600"> {{ $text }}</label>@endforeach</div>
+                            @endif
+                            <div class="mt-3 flex flex-wrap gap-2"><x-primary-button type="button" wire:click="takeCertificate">{{ __('Correct, take over') }}</x-primary-button><x-secondary-button type="button" wire:click="dropCertificate">{{ __('Discard') }}</x-secondary-button></div>
+                        @endif
+                    </section>
+                @endif
+
                 <details class="{{ $card }} group" wire:key="person-{{ $year }}" @if ($personMissing > 3) open @endif>
                     <summary class="flex min-h-10 cursor-pointer items-center gap-3">
                         <x-icon name="user-circle" class="h-6 w-6 text-indigo-600 dark:text-indigo-400" />

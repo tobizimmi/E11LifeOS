@@ -319,7 +319,7 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
             </section>
 
-            <x-section-nav :label="__('Working time & leave')" :active="$tab" :groups="['' => ['week' => ['📅', __('Week')], 'month' => ['🗓️', __('Month')], 'leave' => ['🏖️', __('Leave')], 'settings' => ['⚙️', __('Settings')]]]" />
+            <x-section-nav area="work" :label="__('Working time & leave')" :active="$tab" :groups="['' => ['week' => ['📅', __('Week')], 'month' => ['🗓️', __('Month')], 'leave' => ['🏖️', __('Leave')], 'settings' => ['⚙️', __('Settings')]]]" />
 
             @if ($tab === 'week' || $tab === 'month')
                 @php($data = $tab === 'week' ? $weekData : $monthData)

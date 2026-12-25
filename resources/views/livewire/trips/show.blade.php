@@ -1231,7 +1231,7 @@ new #[Layout('layouts.app')] class extends Component
                 <x-input-error :messages="$errors->get('cover')" class="px-5 pb-3 text-white" />
             </section>
 
-            <x-section-nav sticky :label="__('Trip')" :active="$tab" :groups="[
+            <x-section-nav area="trips" sticky :label="__('Trip')" :active="$tab" :groups="[
                 __('Plan') => ['overview' => ['🧭', __('Overview')], 'plan' => ['🗓️', __('Itinerary')], 'map' => ['🗺️', __('Map')], 'discover' => ['🔎', __('Discover')]],
                 __('Organise') => ['bookings' => ['🎫', __('Bookings')], 'costs' => ['💶', __('Costs')], 'packing' => ['🧳', __('Packing list')], 'group' => ['👥', __('Group'), route('trips.group', $trip)]],
             ]" />
@@ -1555,7 +1555,7 @@ new #[Layout('layouts.app')] class extends Component
                                             <span class="block truncate text-xs text-gray-500 dark:text-gray-400">📍 {{ $entry->location }}</span>
                                         @endif
                                     </button>
-                                    <span @class(['shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300' => $entry->day, 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200' => ! $entry->day])>{{ $entry->day ? $entry->day->translatedFormat('D, j. M') : '💡 '.__('Idea') }}</span>
+                                    <span @class(['shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium', 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300' => $entry->day, 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200' => ! $entry->day])>{{ $entry->day ? $entry->day->translatedFormat('D, j. M') : '💡 '.__('Idea') }}</span>
                                     @if ($entry->mapsUrl())
                                         <a href="{{ $entry->mapsUrl() }}" target="_blank" rel="noopener noreferrer" class="text-gray-400 hover:text-indigo-600" aria-label="{{ __('Show :title on map', ['title' => $entry->title]) }}">🗺️</a>
                                     @endif
@@ -1582,7 +1582,7 @@ new #[Layout('layouts.app')] class extends Component
                     <section class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800" wire:key="day-{{ $day['date']->toDateString() }}">
                         <div class="flex items-center gap-3">
                             <span @class(['flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl text-white', 'ring-2 ring-offset-2 ring-indigo-400 dark:ring-offset-gray-800' => $day['date']->isToday()]) style="background-image: linear-gradient(135deg, {{ $scheme['from'] }}, {{ $scheme['to'] }})">
-                                <span class="text-[10px] uppercase leading-none opacity-90">{{ __('Day') }}</span>
+                                <span class="text-[0.625rem] uppercase leading-none opacity-90">{{ __('Day') }}</span>
                                 <span class="text-base font-bold leading-none">{{ $day['number'] }}</span>
                             </span>
                             <div class="min-w-0 flex-1">
@@ -1615,7 +1615,7 @@ new #[Layout('layouts.app')] class extends Component
                                                 <span class="block truncate font-medium text-gray-900 dark:text-gray-100">{{ $event['label'] }}</span>
                                                 <span class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ collect([$event['label'] !== $event['booking']->title ? $event['booking']->title : null, $event['booking']->provider])->filter()->implode(' · ') ?: ($kinds[$event['booking']->kind]['label'] ?? '') }}</span>
                                             </span>
-                                            <span class="rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-gray-800 dark:text-indigo-300">🎫 {{ __('Booking') }}</span>
+                                            <span class="rounded-full bg-white px-2 py-0.5 text-[0.625rem] font-medium text-indigo-700 dark:bg-gray-800 dark:text-indigo-300">🎫 {{ __('Booking') }}</span>
                                         </button>
                                     </li>
                                 @endforeach
@@ -1732,7 +1732,7 @@ new #[Layout('layouts.app')] class extends Component
                                                     <span class="block truncate font-medium text-gray-900 dark:text-gray-100" x-text="place.name"></span>
                                                     <span class="block truncate text-xs text-gray-500 dark:text-gray-400" x-text="place.address"></span>
                                                 </span>
-                                                <span x-show="place.kind === 'plan'" class="shrink-0 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">{{ __('In the plan') }}</span>
+                                                <span x-show="place.kind === 'plan'" class="shrink-0 rounded-full bg-indigo-100 px-2 py-0.5 text-[0.625rem] font-medium text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">{{ __('In the plan') }}</span>
                                             </button>
                                         </li>
                                     </template>

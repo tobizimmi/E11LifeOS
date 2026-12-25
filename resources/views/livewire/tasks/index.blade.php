@@ -18,6 +18,7 @@ use App\Support\Recurrence;
 use App\Support\TaskContext;
 use App\Support\TaskInput;
 use App\Support\TaskLists;
+use App\Support\Today\Replan;
 use App\Support\TaskPages;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -455,6 +456,12 @@ new #[Layout('layouts.app')] class extends Component
         }
     }
 
+    /**
+     * Something changed in the window for a new plan: render again.
+     */
+    #[On('task-updated')]
+    public function refreshAfterTaskChange(): void {}
+
     #[On('task-undo')]
     public function undoDone(int $taskId): void
     {
@@ -568,8 +575,8 @@ new #[Layout('layouts.app')] class extends Component
      */
     public function postpone(int $taskId): void
     {
-        $this->setDue($taskId, 'tomorrow');
-        $this->dispatch('toast', message: __('Moved to tomorrow'));
+        $undo = Replan::move($this->findTask($taskId), today()->addDay()->toDateString());
+        $this->dispatch('toast', message: __('Moved to tomorrow'), action: ['label' => __('Undo'), 'event' => 'task-move-undo', 'params' => ['undo' => $undo]]);
     }
 
     /**
@@ -890,7 +897,7 @@ new #[Layout('layouts.app')] class extends Component
         'low' => 'text-blue-500',
     ];
     $toneClass = [
-        'danger' => 'text-red-600 dark:text-red-400',
+        'danger' => 'text-amber-700 dark:text-amber-300',
         'accent' => 'text-indigo-600 dark:text-indigo-400',
         'normal' => 'text-gray-700 dark:text-gray-300',
         'muted' => 'text-gray-500 dark:text-gray-400',
@@ -1120,7 +1127,7 @@ new #[Layout('layouts.app')] class extends Component
                             <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Last week') }}</p>
                         </div>
                         <button type="button" wire:click="showList('{{ \App\Support\TaskLists::TODAY }}')" class="rounded-xl bg-white dark:bg-gray-800 p-3 shadow-xs hover:ring-1 hover:ring-red-300">
-                            <p @class(['text-2xl font-semibold', 'text-red-600 dark:text-red-400' => $review['overdue'] > 0, 'text-gray-700 dark:text-gray-200' => $review['overdue'] === 0])>{{ $review['overdue'] }}</p>
+                            <p @class(['text-2xl font-semibold', 'text-amber-700 dark:text-amber-300' => $review['overdue'] > 0, 'text-gray-700 dark:text-gray-200' => $review['overdue'] === 0])>{{ $review['overdue'] }}</p>
                             <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Still overdue') }}</p>
                         </button>
                     </div>
@@ -1156,6 +1163,9 @@ new #[Layout('layouts.app')] class extends Component
                     <section wire:key="group-{{ $group['key'] }}" class="space-y-1.5">
                         <div class="flex items-center justify-between px-1">
                             <h3 class="text-sm font-semibold {{ $toneClass[$group['tone']] }}">{{ $group['label'] }} <span class="font-normal text-gray-400">{{ count($group['tasks']) }}</span></h3>
+                            @if (! $selecting && $group['key'] === 'overdue')
+                                <button type="button" x-on:click="$dispatch('open-replan')" class="min-h-9 text-sm font-medium text-indigo-600 underline dark:text-indigo-300">{{ __('Plan anew') }}</button>
+                            @endif
                             @if ($selecting)
                                 <button type="button" wire:click="selectTasks(@js(array_values(array_unique([...$selected, ...array_map(fn ($task) => $task->id, $group['tasks'])]))))" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">{{ __('Select all') }}</button>
                             @endif
@@ -1260,7 +1270,7 @@ new #[Layout('layouts.app')] class extends Component
                                         </button>
 
                                         @if ($assigneeId && isset($members[$assigneeId]))
-                                            <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900 text-[10px] font-semibold text-indigo-700 dark:text-indigo-200" title="{{ $members[$assigneeId] }}">{{ $initials($members[$assigneeId]) }}</span>
+                                            <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900 text-[0.625rem] font-semibold text-indigo-700 dark:text-indigo-200" title="{{ $members[$assigneeId] }}">{{ $initials($members[$assigneeId]) }}</span>
                                         @endif
                                     </div>
                                 </li>

@@ -21,6 +21,7 @@ use App\Http\Controllers\FinancialReportDownloadController;
 use App\Http\Controllers\GoogleCalendarController;
 use App\Http\Controllers\GoogleDriveController;
 use App\Http\Controllers\GroupTripController;
+use App\Http\Controllers\GuidePdfController;
 use App\Http\Controllers\HealthPdfController;
 use App\Http\Controllers\InstagramPushController;
 use App\Http\Controllers\InvoicePdfController;
@@ -43,12 +44,14 @@ use App\Http\Controllers\RecipeExportController;
 use App\Http\Controllers\RecipeImageController;
 use App\Http\Controllers\RecipePdfController;
 use App\Http\Controllers\RentalDocumentController;
+use App\Http\Controllers\SearchSourceController;
 use App\Http\Controllers\SmartHomeCameraController;
 use App\Http\Controllers\SupportFileController;
 use App\Http\Controllers\TaxReturnPdfController;
 use App\Http\Controllers\TripCoverController;
 use App\Http\Controllers\TripExportController;
 use App\Http\Controllers\TripPlaceImageController;
+use App\Http\Controllers\ViewLevelController;
 use App\Http\Controllers\XRechnungController;
 use App\Models\Collection;
 use App\Support\Security\Security;
@@ -87,6 +90,7 @@ Route::middleware(['auth'])->controller(GoogleCalendarController::class)->group(
 
 Route::middleware(['auth'])->group(function () {
     Volt::route('household', 'household.show')->name('household.show');
+    Volt::route('household/week', 'household.week')->name('household.week');
     Volt::route('inbox', 'inbox.index')->name('inbox.index');
     Volt::route('scan', 'scan.index')->name('scan.index');
     Volt::route('mail', 'mail.index')->name('mail.index');
@@ -117,6 +121,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('bookmarks/{bookmark}/image', BookmarkImageController::class)->whereNumber('bookmark')->name('bookmarks.image');
     Route::get('cards/{card}/image/{side}', LoyaltyCardImageController::class)->whereNumber('card')->whereIn('side', ['front', 'back'])->name('loyalty-cards.image');
     Volt::route('pantry', 'pantry.index')->name('pantry.index');
+    Volt::route('search', 'search.index')->name('search.index');
+    Route::get('search/source/{source}', SearchSourceController::class)->whereIn('source', ['paperless', 'drives', 'google', 'mail'])->middleware('throttle:api-240')->name('search.source');
+    Volt::route('guide', 'guide.index')->name('guide.index');
+    Volt::route('guide/start', 'guide.start')->name('guide.start');
+    Route::get('guide.pdf', GuidePdfController::class)->middleware('throttle:20,1')->name('guide.pdf');
     Volt::route('changelog', 'changelog.index')->name('changelog');
     Volt::route('menu', 'navigation.settings')->name('navigation.settings');
     Volt::route('knowledge', 'knowledge.index')->name('knowledge.index');
@@ -124,6 +133,7 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('vehicles', 'vehicles.index')->name('vehicles.index');
     Volt::route('house', 'house.index')->name('house.index');
     Volt::route('smart-home', 'smart-home.index')->name('smart-home.index')->middleware('addon:smart_home');
+    Volt::route('smart-home/simple', 'smart-home.simple')->name('smart-home.simple')->middleware('addon:smart_home');
     Volt::route('smart-home/wall/{dashboard}', 'smart-home.wall')->whereNumber('dashboard')->name('smart-home.wall')->middleware('addon:smart_home');
     Route::get('smart-home/camera/{entity}', SmartHomeCameraController::class)->whereNumber('entity')->name('smart-home.camera')->middleware(['addon:smart_home', 'throttle:120,1']);
     Volt::route('automations', 'automations.index')->name('automations.index');
@@ -180,6 +190,8 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('pages/{item?}', 'pages.index')->whereNumber('item')->name('pages.index');
     // Quick notes area; legacy deep links (/notes?note=ID) are redirected to the page by the component.
     Volt::route('notes', 'notes.index')->name('notes.index');
+    Route::post('view-level', ViewLevelController::class)->name('view-level');
+    Volt::route('notes/cleanup', 'notes.cleanup')->name('notes.cleanup');
     Route::get('items/{item}', ItemLinkController::class)->whereNumber('item')->name('items.show');
     Route::post('push/subscriptions', [PushController::class, 'store'])->name('push.subscribe');
     Route::delete('push/subscriptions', [PushController::class, 'destroy'])->name('push.unsubscribe');
@@ -200,6 +212,7 @@ Route::middleware(['auth'])->group(function () {
     })->name('todos.index');
     Volt::route('tasks', 'tasks.index')->name('tasks.index');
     Volt::route('finance', 'finance.index')->name('finance.index')->middleware('addon:finance');
+    Volt::route('finance/closing', 'finance.closing')->name('finance.closing')->middleware('addon:finance');
     Route::get('finance/tax/{year}.csv', FinanceTaxExportController::class)->whereNumber('year')->name('finance.tax-export')->middleware('addon:finance');
     Route::get('finance/report.pdf', FinanceReportPdfController::class)->name('finance.report')->middleware('addon:finance');
     Route::get('paperless/{instance}/documents/{document}/{variant}', [ExternalDocumentController::class, 'paperless'])->whereNumber(['instance', 'document'])->whereIn('variant', ['thumb', 'preview', 'download'])->name('paperless.document')->middleware('throttle:120,1');
@@ -319,6 +332,8 @@ Route::middleware('throttle:60,1')->group(function () {
 });
 
 // Buttons in push notifications: the secret link is the authorisation (works once, for a few hours).
+Route::post('push-less/{user}/{topic}', [PushActionController::class, 'less'])->middleware(['signed', 'throttle:30,1'])->name('push.less');
+Route::post('push-task/{user}/{task}/{action}', [PushActionController::class, 'task'])->whereNumber('task')->whereIn('action', ['accept', 'back', 'done', 'tomorrow'])->middleware(['signed', 'throttle:30,1'])->name('push.task');
 Route::get('push-actions/{token}', [PushActionController::class, 'show'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:30,1')->name('push-actions.show');
 Route::post('push-actions/{token}', [PushActionController::class, 'answer'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:30,1')->name('push-actions.answer');
 Volt::route('admin/overview', 'admin.overview')->middleware(['auth', 'can:admin'])->name('admin.overview');

@@ -1,25 +1,14 @@
 <?php
 
 use App\Livewire\Concerns\InteractsWithHousehold;
-use App\Models\Bookmark;
-use App\Models\Contact;
-use App\Models\Item;
-use App\Models\Learning;
-use App\Models\LoyaltyCard;
-use App\Models\Place;
-use App\Models\Recipe;
-use App\Models\ShoppingListEntry;
-use App\Models\Tag;
-use App\Models\Transaction;
-use App\Models\Trip;
-use App\Models\Vehicle;
 use App\Support\Addons;
 use App\Support\Modules\ModuleAccess;
 use App\Support\BrainAi;
-use App\Support\Portfolio\PortfolioLink;
 use App\Support\Search\DocumentSearch;
-use Illuminate\Database\Eloquent\Builder;
+use App\Support\Search\EntrySearch;
+use App\Support\Search\SearchTerm;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
 use Livewire\Volt\Component;
 
 new class extends Component
@@ -48,155 +37,30 @@ new class extends Component
     }
 
     /**
-     * Search results grouped by module, each entry with a label and a target URL.
+     * The text the shown hits belong to: while another one is typed they are out of date.
+     */
+    #[Locked]
+    public string $served = '';
+
+    /**
+     * Search results by heading.
      *
-     * @return array<string, array<int, array{label: string, url: string, private: bool}>>
+     * @return array<string, list<array{label: string, detail: string, url: string, private: bool, date: ?string}>>
      */
     private function results(): array
     {
-        $term = trim($this->query);
-
-        if ($this->householdId === null || mb_strlen($term) < self::MIN_QUERY_LENGTH) {
+        if ($this->householdId === null) {
             return [];
         }
 
-        $entryUrl = fn (Item $item) => route('collections.show', ['collection' => $item->collection_id, 'entry' => $item->id]);
+        $areas = EntrySearch::areas();
+        $groups = [];
 
-        $groups = [
-            __('Pages') => $this->itemResults(Item::TYPE_NOTE, $term, fn (Item $item) => route('pages.index', ['item' => $item->id])),
-            __('To-Do') => $this->itemResults(Item::TYPE_TODO, $term, $entryUrl),
-            __('Collections') => $this->itemResults(Item::TYPE_ENTRY, $term, $entryUrl),
-            __('Inbox') => $this->itemResults(Item::TYPE_INBOX, $term, fn () => route('inbox.index')),
-            __('Recipes') => Auth::user()->canUseAddon(Addons::RECIPES)
-                ? Recipe::query()->visibleTo(Auth::user(), $this->householdId)->matching($term)->orderBy('title')->limit(self::RESULTS_PER_GROUP)->get()
-                    ->map(fn (Recipe $recipe) => ['label' => '🍳 '.$recipe->title, 'url' => route('recipes.show', $recipe), 'private' => $recipe->isPrivate()])
-                    ->all()
-                : [],
-            __('Portfolio') => Auth::user()->canUseAddon(Addons::PORTFOLIO)
-                ? PortfolioLink::search(Auth::user(), $term, self::RESULTS_PER_GROUP)
-                : [],
-            __('Real estate') => \App\Support\RealEstate\RealEstateLink::search(Auth::user(), $this->householdId, $term, self::RESULTS_PER_GROUP),
-            __('Shopping List') => ShoppingListEntry::where('household_id', $this->householdId)
-                ->whereRaw('LOWER(label) LIKE ?', ['%'.mb_strtolower($term).'%'])
-                ->orderBy('checked')
-                ->limit(self::RESULTS_PER_GROUP)
-                ->get()
-                ->map(fn (ShoppingListEntry $entry) => [
-                    'label' => $entry->label,
-                    'url' => route('shopping-list.index'),
-                    'private' => false,
-                ])
-                ->all(),
-            __('Trips') => Trip::query()->visibleTo(Auth::user(), $this->householdId)
-                ->where(fn ($query) => $query->whereRaw('LOWER(title) LIKE ?', ['%'.mb_strtolower($term).'%'])->orWhereRaw('LOWER(destination) LIKE ?', ['%'.mb_strtolower($term).'%']))
-                ->orderByDesc('starts_on')->limit(self::RESULTS_PER_GROUP)->get()
-                ->map(fn (Trip $trip) => ['label' => '🧳 '.$trip->title.' · '.$trip->starts_on->format('m/Y'), 'url' => route('trips.show', $trip), 'private' => $trip->visibility === Item::VISIBILITY_PRIVATE])
-                ->all(),
-            __('People') => Contact::query()->visibleTo(Auth::user(), $this->householdId)
-                ->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($term).'%'])->orderBy('name')->limit(self::RESULTS_PER_GROUP)->get()
-                ->map(fn (Contact $contact) => ['label' => '👤 '.$contact->name, 'url' => route('people.index', ['person' => $contact->id]), 'private' => $contact->visibility === Item::VISIBILITY_PRIVATE])
-                ->all(),
-            __('Places') => Place::query()->visibleTo(Auth::user(), $this->householdId)
-                ->where(fn ($query) => $query->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($term).'%'])->orWhereRaw('LOWER(city) LIKE ?', ['%'.mb_strtolower($term).'%']))
-                ->orderBy('name')->limit(self::RESULTS_PER_GROUP)->get()
-                ->map(fn (Place $place) => ['label' => '📍 '.$place->name.($place->city ? ' · '.$place->city : ''), 'url' => route('places.index'), 'private' => $place->visibility === Item::VISIBILITY_PRIVATE])
-                ->all(),
-            __('Lessons learned') => $this->learningResults($term),
-            __('Bookmarks') => $this->containing(Bookmark::query()->visibleTo(Auth::user(), $this->householdId), $term, ['title', 'description', 'comment', 'summary', 'url'])
-                ->latest('id')->limit(self::RESULTS_PER_GROUP)->get()
-                ->map(fn (Bookmark $bookmark) => ['label' => '🔖 '.($bookmark->title ?: $bookmark->url), 'url' => route('bookmarks.index'), 'private' => $bookmark->visibility === Item::VISIBILITY_PRIVATE])
-                ->all(),
-            __('Bookings') => Auth::user()->canUseAddon(Addons::FINANCE)
-                ? $this->containing(Transaction::query()->where('household_id', $this->householdId)->where('user_id', Auth::id()), $term, ['counterparty', 'purpose'])
-                    ->orderByDesc('booked_on')->limit(self::RESULTS_PER_GROUP)->get()
-                    ->map(fn (Transaction $transaction) => ['label' => '💶 '.($transaction->counterparty ?: $transaction->purpose).' · '.number_format((float) $transaction->amount, 2, ',', '.').' € · '.$transaction->booked_on->format('d.m.Y'), 'url' => route('finance.index', ['tab' => 'transactions', 'q' => $term]), 'private' => false])
-                    ->all()
-                : [],
-            __('Loyalty cards') => $this->containing(LoyaltyCard::query()->visibleTo(Auth::user(), $this->householdId), $term, ['name'])
-                ->orderBy('name')->limit(self::RESULTS_PER_GROUP)->get()
-                ->map(fn (LoyaltyCard $card) => ['label' => '💳 '.$card->name, 'url' => route('loyalty-cards.index'), 'private' => $card->visibility === Item::VISIBILITY_PRIVATE])
-                ->all(),
-            __('Vehicles') => $this->containing(Vehicle::query()->visibleTo(Auth::user(), $this->householdId), $term, ['name', 'make_model', 'plate'])
-                ->orderBy('name')->limit(self::RESULTS_PER_GROUP)->get()
-                ->map(fn (Vehicle $vehicle) => ['label' => '🚗 '.$vehicle->name, 'url' => route('vehicles.index'), 'private' => $vehicle->visibility === Item::VISIBILITY_PRIVATE])
-                ->all(),
-            __('Tags') => Tag::usedOnItemsVisibleTo(Auth::user(), $this->householdId)
-                ->where('name', 'like', '%'.mb_strtolower(ltrim($term, '#')).'%')
-                ->orderBy('name')
-                ->limit(self::RESULTS_PER_GROUP)
-                ->get()
-                ->map(fn (Tag $tag) => [
-                    'label' => '#'.$tag->name,
-                    'url' => route('pages.index', ['tag' => $tag->name]),
-                    'private' => false,
-                ])
-                ->all(),
-        ];
-
-        // Hits from areas locked for the member (or not licensed) stay hidden.
-        $user = Auth::user();
-        $groups = array_map(fn (array $entries) => array_values(array_filter($entries, fn (array $entry) => ! isset($entry['url']) || ModuleAccess::allowsUrl($user, (string) $entry['url']))), $groups);
-
-        return array_filter($groups);
-    }
-
-    /**
-     * Every word must occur in one of the columns.
-     *
-     * @template TModel of \Illuminate\Database\Eloquent\Model
-     *
-     * @param  Builder<TModel>  $query
-     * @param  list<string>  $columns
-     * @return Builder<TModel>
-     */
-    private function containing(Builder $query, string $term, array $columns): Builder
-    {
-        foreach (DocumentSearch::words($term) as $word) {
-            $query->where(function (Builder $query) use ($columns, $word) {
-                foreach ($columns as $column) {
-                    $query->orWhereRaw('LOWER('.$column.') LIKE ?', ['%'.$word.'%']);
-                }
-            });
+        foreach ((new EntrySearch(Auth::user(), $this->householdId, SearchTerm::parse($this->query)))->all(self::RESULTS_PER_GROUP) as $area => $hits) {
+            $groups[$areas[$area]] = $hits;
         }
 
-        return $query;
-    }
-
-    /**
-     * Lessons are stored encrypted, so they are compared after reading.
-     *
-     * @return array<int, array{label: string, url: string, private: bool}>
-     */
-    private function learningResults(string $term): array
-    {
-        $words = DocumentSearch::words($term);
-
-        return Learning::query()->visibleTo(Auth::user(), (int) $this->householdId)->latest('id')->limit(1000)->get()
-            ->filter(fn (Learning $learning) => collect($words)->every(fn (string $word) => str_contains(mb_strtolower($learning->title.' '.$learning->body), $word)))
-            ->take(self::RESULTS_PER_GROUP)
-            ->map(fn (Learning $learning) => ['label' => '🎓 '.$learning->title, 'url' => route('learnings.index', ['tab' => 'library', 'q' => $term]), 'private' => $learning->isPrivate()])
-            ->values()->all();
-    }
-
-    /**
-     * @param  callable(Item): string  $url
-     * @return array<int, array{label: string, url: string, private: bool}>
-     */
-    private function itemResults(string $type, string $term, callable $url): array
-    {
-        return $this->visibleItems($type)
-            ->where(fn (Builder $query) => $query->matching($term)->when($type === Item::TYPE_ENTRY && preg_match('/\p{L}{2}/u', $term) === 1,
-                // Entries also by the texts in their fields.
-                fn (Builder $query) => $query->orWhereRaw('LOWER(items.properties) LIKE ?', ['%'.mb_strtolower($term).'%'])))
-            ->latest('updated_at')
-            ->limit(self::RESULTS_PER_GROUP)
-            ->get()
-            ->map(fn (Item $item) => [
-                'label' => $item->title,
-                'url' => $url($item),
-                'private' => $item->isPrivate(),
-            ])
-            ->all();
+        return $groups;
     }
 
     /**
@@ -254,6 +118,7 @@ new class extends Component
             ['✅ '.__('To-Do'), route('tasks.index'), 'tasks aufgaben todo'],
             ['📥 '.__('Inbox'), route('inbox.index'), 'inbox eingang'],
             ['📅 '.__('Calendar'), route('calendar.index'), 'kalender termine calendar monat woche'],
+            ['❔ '.__('Guide'), route('guide.index'), 'anleitung hilfe handbuch hilfeseite guide help'],
             ['🔔 '.__('Notifications'), route('notifications.index'), 'benachrichtigungen glocke notifications'],
             ['💎 '.__('Net worth'), route('net-worth.index'), 'vermögen nettovermögen net worth schulden'],
             ['📑 '.__('Contract costs'), route('contracts.index'), 'verträge kosten kündigung fristen contracts'],
@@ -401,6 +266,8 @@ new class extends Component
 
     public function with(): array
     {
+        $this->served = trim($this->query);
+
         return [
             'commands' => $this->commands(),
             'destinations' => $this->householdId !== null ? $this->destinations() : [],
@@ -417,10 +284,40 @@ new class extends Component
     x-data="{
         open: false,
         mode: 'search',
+        term: '',
+        init() {
+            this.$watch('$wire.query', (value) => this.typed(value));
+        },
         show(mode = 'search') {
             this.mode = mode;
             this.open = true;
+            this.typed(this.$refs.input.value);
             this.$nextTick(() => { this.$refs.input.focus(); this.$refs.input.select(); });
+        },
+        typed(value) {
+            this.term = value.trim();
+            this.$dispatch('search-typing', this.term);
+        },
+        // The hits on the screen still belong to what was typed before.
+        get stale() {
+            return this.term !== this.$wire.served;
+        },
+        // Typing on narrows the same word: its hits may stay, dimmed. Another word: they go at once.
+        get related() {
+            const [now, before] = [this.term.toLowerCase(), this.$wire.served.toLowerCase()];
+            return before.length > 1 && now.length > 1 && (now.startsWith(before) || before.startsWith(now));
+        },
+        enter() {
+            if (this.mode === 'create' || this.term.length < 2) {
+                this.stale || this.results()[0]?.click();
+                return;
+            }
+            this.all();
+        },
+        // Every hit with filters, on a page of its own.
+        all() {
+            this.open = false;
+            Livewire.navigate(@js(route('search.index')) + '?' + new URLSearchParams({ q: this.term }));
         },
         results() {
             return [...this.$refs.results.querySelectorAll('[data-search-result]')].filter((entry) => entry.offsetParent !== null)
@@ -459,11 +356,14 @@ new class extends Component
                 placeholder="{{ __('Search, jump to or create …') }}"
                 x-bind:placeholder="mode === 'create' ? @js(__('What would you like to create?')) : @js(__('Search, jump to or create …'))"
                 class="w-full border-0 border-b border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 px-4 py-3 focus:ring-0"
-                x-on:input="$dispatch('search-typing', $event.target.value.trim())"
-                x-on:keydown.enter.prevent="results()[0]?.click()"
+                enterkeyhint="search"
+                x-on:input="typed($event.target.value)"
+                x-on:keydown.enter.prevent="enter()"
             />
 
             <div x-ref="results" class="flex max-h-[60vh] flex-col overflow-y-auto *:shrink-0">
+                <p x-show="stale && ! related" x-cloak class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400" role="status">{{ __('Searching …') }}</p>
+                <div x-show="! stale || related" x-bind:class="{ 'pointer-events-none opacity-50': stale }" class="flex flex-col transition-opacity *:shrink-0">
                 @if ($typed === '')
                     {{-- Quick-create menu, shown when the palette is opened via the "+" (create) button. --}}
                     <div class="py-2" x-show="mode === 'create'" x-cloak>
@@ -555,9 +455,15 @@ new class extends Component
                         <p class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">{{ __('No results.') }}</p>
                     @endif
                 @endforelse
+                </div>
                 {{-- Documents, drives and mails answer on their own: a slow one never holds up the rest. --}}
                 @foreach ($sources as $source => $heading)
-                    <livewire:search-documents :source="$source" :heading="$heading" :key="'search-'.$source" />
+                    <div wire:key="source-{{ $source }}" wire:ignore x-data="e11SourceSearch(@js(route('search.source', $source)))" x-on:search-typing.window="look({ q: $event.detail })" x-on:close-search.window="stop()" x-show="state !== 'idle'" x-cloak class="py-2">
+                        <h4 class="px-4 py-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $heading }}</h4>
+                        <p x-show="state === 'loading'" class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400" role="status">{{ __('Searching …') }}</p>
+                        <p x-show="state === 'failed'" class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">{{ __('Not reachable at the moment.') }}</p>
+                        <div x-html="html"></div>
+                    </div>
                 @endforeach
                 @if ($searched && $canAsk)
                     <a
@@ -570,8 +476,11 @@ new class extends Component
                 @endif
             </div>
 
+            <button type="button" x-show="mode === 'search' && term.length > 1" x-cloak x-on:click="all()" class="flex min-h-12 w-full items-center gap-2 border-t border-gray-100 px-4 text-start font-medium text-indigo-700 hover:bg-indigo-50 dark:border-gray-700 dark:text-indigo-300 dark:hover:bg-gray-700">
+                <x-icon name="magnifying-glass" class="h-5 w-5 shrink-0" /> <span class="truncate">{{ __('Show and filter all results') }}</span>
+            </button>
             <p class="hidden px-4 py-2 text-xs text-gray-400 border-t sm:block border-gray-100 dark:border-gray-700">
-                {{ __('↑↓ to navigate, Enter to open, Esc to close') }} · {{ __('? shows all shortcuts') }}
+                {{ __('↑↓ to choose, Enter for all results, Esc to close') }} · {{ __('? shows all shortcuts') }}
             </p>
         </div>
     </div>

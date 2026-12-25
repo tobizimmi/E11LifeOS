@@ -72,13 +72,13 @@
                     </div>
                 </template>
             </div>
-            <div class="flex w-16 shrink-0 flex-col justify-between text-end text-[10px] tabular-nums text-gray-500 dark:text-gray-400" style="height: {{ $height }}px" aria-hidden="true">
+            <div class="flex w-16 shrink-0 flex-col justify-between text-end text-[0.625rem] tabular-nums text-gray-500 dark:text-gray-400" style="height: {{ $height }}px" aria-hidden="true">
                 @foreach ($ticks->reverse() as $tick)
                     <span>{{ number_format($tick, abs($high - $low) < 20 ? 2 : 0, ',', '.') }}{{ $suffix }}</span>
                 @endforeach
             </div>
         </div>
-        <div class="mt-1 flex justify-between pe-[4.5rem] text-[10px] text-gray-500 dark:text-gray-400" aria-hidden="true">
+        <div class="mt-1 flex justify-between pe-[4.5rem] text-[0.625rem] text-gray-500 dark:text-gray-400" aria-hidden="true">
             <span>{{ $points[0]['label'] }}</span>
             <span>{{ $points[intdiv($count, 2)]['label'] }}</span>
             <span>{{ $points[$count - 1]['label'] }}</span>

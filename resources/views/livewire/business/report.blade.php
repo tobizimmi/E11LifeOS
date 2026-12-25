@@ -175,7 +175,7 @@ new #[Layout('layouts.app')] class extends Component
                                 </div>
                             @endforeach
                         </div>
-                        <div class="mt-1 flex gap-1 text-center text-[10px] text-gray-500 dark:text-gray-400">
+                        <div class="mt-1 flex gap-1 text-center text-[0.625rem] text-gray-500 dark:text-gray-400">
                             @foreach ($report['monthly'] as $month)
                                 <span class="flex-1">{{ mb_substr($month['label'], 0, 1) }}</span>
                             @endforeach

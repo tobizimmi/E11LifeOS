@@ -178,6 +178,7 @@ new #[Layout('layouts.app')] class extends Component
             'email' => $validated['newUserEmail'],
             'password' => Hash::make(Str::random(40)),
         ]);
+        \App\Support\ViewLevel::set($user, \App\Support\ViewLevel::SIMPLE); // Begins with the essentials.
 
         // The first account an administrator adds to a household becomes its owner.
         $role = $household->members()->where('role', 'owner')->exists() ? 'member' : 'owner';

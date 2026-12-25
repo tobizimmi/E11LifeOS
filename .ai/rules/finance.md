@@ -32,6 +32,14 @@ UI: `resources/views/livewire/finance/index.blade.php` (Tabs) + `resources/views
   gegenläufiger Beträge zwischen eigenen Konten). Bulk-Bestätigung `confirmAllTransfers()` in `index.blade.php`
   setzt beide Seiten auf `category='transfer'`.
 
+## Monatsabschluss, Bankstatus, frei bis zum Gehalt
+- `MonthClosing` (Seite `finance.closing`, API `finance/closing*`): offene Buchungen = Kategorie leer/`other`/`other_income` und nicht gesperrt.
+  `assign()` lernt je `payeeKey` (alle offenen Buchungen + `FinanceRule`) und liefert Undo-Daten. Abgeschlossener Monat steht in
+  `nav_preferences['finance_closed']` (`Y-m`).
+- `BankStatus::for($user)` fasst `BankLink` (Zugang 90 Tage) und `BankConnection` (FinTS) zusammen; Erinnerung 7 Tage vorher in `banking:sync-links`.
+- `UntilSalary` baut auf `BalanceForecast` auf und zählt nur Konten mit regelmäßigen Abbuchungen bzw. Gehaltseingang.
+- `WageCertificateAi` liest nur aus; gespeichert wird erst nach Bestätigung über `TaxReturnInput::setEntry`.
+
 ## Hinweise
 - Kontostände/Netto: Finance-Konten (BankAccount) speisen `net-worth`/`wealth-plan`. Bank-synchronisierte Konten
   aktualisieren `balance` automatisch (siehe `app/Support/Banking/BankSync::storeBalances`).

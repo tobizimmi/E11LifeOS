@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api\V1;
 use App\Models\Household;
 use App\Models\MealPlan;
 use App\Models\MealPlanPreference;
-use App\Models\Recipe;
 use App\Support\AiException;
 use App\Support\MealPlanAi;
 use App\Support\MealPlanBuilder;
@@ -54,7 +53,7 @@ class MealPlannerController extends ApiController
 
     public function generate(Request $request, MealPlanAi $ai): JsonResponse
     {
-        $this->household();
+        $household = $this->household();
         $validated = $request->validate([
             ...$this->preferenceRules(),
             'offers' => ['nullable', 'string', 'max:5000'],
@@ -65,7 +64,7 @@ class MealPlannerController extends ApiController
         $preference->save();
 
         try {
-            $result = $ai->generate($this->preferenceData($preference), ($validated['offers'] ?? '') !== '' ? (string) $validated['offers'] : null);
+            $result = $ai->generate($this->preferenceData($preference) + ['cookbook' => $preference->use_cookbook !== false ? MealPlanBuilder::cookbookFor($this->user(), $household->id, $preference->meals ?: ['dinner']) : [], 'busy_days' => MealPlanBuilder::busyDays($this->user(), $household->id, now()->startOfWeek())], ($validated['offers'] ?? '') !== '' ? (string) $validated['offers'] : null);
         } catch (AiException $exception) {
             throw ValidationException::withMessages(['ai' => $exception->getMessage()]);
         }
@@ -119,7 +118,7 @@ class MealPlannerController extends ApiController
         $keep = $keepAll ? [] : array_map('intval', (array) ($validated['keep'] ?? []));
         $saved = MealPlanBuilder::createRecipes($this->user(), $household->id, $result, $expiresAt, $keep, $skip);
         $count = MealPlanBuilder::addToPlan($this->user(), $household->id, $week, $result, $saved, $skip);
-        $kept = count($saved) - count(array_filter($saved, fn (Recipe $recipe): bool => $recipe->isTemporary()));
+        $kept = MealPlanBuilder::keptCount($saved);
 
         return $this->ok(['added' => $count, 'kept' => $kept, 'duplicates' => []]);
     }
@@ -167,6 +166,7 @@ class MealPlannerController extends ApiController
             'notes' => $result['notes'] ?? null,
             'recipes' => collect(MealPlanBuilder::plannedRecipes($result))->map(fn (array $recipe, int $index): array => [
                 'index' => $index,
+                'cookbook_id' => $recipe['cookbook_id'] ?? null,
                 'day' => $recipe['day'] ?? null,
                 'meal_type' => $recipe['meal_type'] ?? 'dinner',
                 'title' => (string) ($recipe['title'] ?? ''),
@@ -193,6 +193,7 @@ class MealPlannerController extends ApiController
             'postal_code' => $preference->postal_code,
             'diet' => $preference->diet,
             'meal_prep' => (bool) $preference->meal_prep,
+            'use_cookbook' => $preference->use_cookbook !== false,
             'meals' => $preference->meals ?: ['dinner'],
             'dish_types' => $preference->dish_types ?: [],
             'allergens' => $preference->allergens ?: [],
@@ -215,6 +216,7 @@ class MealPlannerController extends ApiController
             'postal_code' => ['sometimes', 'nullable', 'string', 'max:12'],
             'diet' => ['sometimes', 'nullable', 'string', 'max:40'],
             'meal_prep' => ['sometimes', 'boolean'],
+            'use_cookbook' => ['sometimes', 'boolean'],
             'meals' => ['sometimes', 'array', 'min:1'],
             'meals.*' => ['in:'.implode(',', MealPlan::MEAL_TYPES)],
             'dish_types' => ['sometimes', 'array'],

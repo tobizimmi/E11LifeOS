@@ -17,7 +17,7 @@
                         <span class="w-3 rounded-t" style="height: {{ max(1, $month['income'] / $peak * 100) }}%; background: var(--flow-in)"></span>
                         <span class="w-3 rounded-t" style="height: {{ max(1, $month['expenses'] / $peak * 100) }}%; background: var(--flow-out)"></span>
                     </div>
-                    <span class="mt-1 whitespace-nowrap text-center text-[11px] {{ $muted }}">{{ $month['label'] }}</span>
+                    <span class="mt-1 whitespace-nowrap text-center text-[0.6875rem] {{ $muted }}">{{ $month['label'] }}</span>
                 </div>
             @endforeach
         </div>

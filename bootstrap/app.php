@@ -45,7 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Uploads are checked for viruses after the session started, so errors reach the form.
         // Answers from push notifications come from the service worker without a form token.
-        $middleware->validateCsrfTokens(except: ['push-actions/*']);
+        $middleware->validateCsrfTokens(except: ['push-actions/*', 'push-less/*', 'push-task/*']);
         $middleware->web(append: [RequireTwoFactor::class, EnsureModuleAllowed::class, ScanUploads::class, ApplyUrlPrefix::class, RecordSlowRequests::class]);
         $middleware->api(append: [ScanUploads::class]);
         $middleware->append(SecurityHeaders::class);

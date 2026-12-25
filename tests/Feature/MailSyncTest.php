@@ -236,7 +236,7 @@ class MailSyncTest extends TestCase
             /** @var list<array{title: string, body: string}> */
             public array $sent = [];
 
-            public function send(User $user, string $title, string $body, ?string $url = null, bool $urgent = false, bool $pushover = true, array $actions = [], ?string $category = null): int
+            public function send(User $user, string $title, string $body, ?string $url = null, bool $urgent = false, bool $pushover = true, array $actions = [], ?string $category = null, bool $onTime = false): int
             {
                 $this->sent[] = ['title' => $title, 'body' => $body, 'category' => $category];
 

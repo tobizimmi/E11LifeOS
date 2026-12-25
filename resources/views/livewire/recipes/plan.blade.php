@@ -7,6 +7,7 @@ use App\Models\Recipe;
 use App\Models\ShoppingList;
 use App\Support\ShoppingLists;
 use App\Support\MealSuggestions;
+use App\Support\RecipeMeals;
 use App\Support\ShoppingIngredients;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -57,6 +58,14 @@ new #[Layout('layouts.app')] class extends Component
      */
     #[Locked]
     public ?array $removedEntry = null;
+
+    /**
+     * The entry moved last, for "Undo".
+     *
+     * @var array{id: int, date: string}|null
+     */
+    #[Locked]
+    public ?array $movedEntry = null;
 
     /** Which course the week-suggestion fills (breakfast, lunch, dinner, snack). */
     public string $suggestMealType = 'dinner';
@@ -270,9 +279,27 @@ new #[Layout('layouts.app')] class extends Component
         $entry = MealPlan::query()->visibleTo(Auth::user(), (int) $this->householdId)->findOrFail($id);
 
         try {
-            $entry->update(['date' => Carbon::createFromFormat('!Y-m-d', $date)]);
+            $day = Carbon::createFromFormat('!Y-m-d', $date);
         } catch (Throwable) {
             // Ignore malformed dates from the client.
+            return;
+        }
+
+        if ($entry->date->isSameDay($day)) {
+            return;
+        }
+
+        $this->movedEntry = ['id' => $entry->id, 'date' => $entry->date->toDateString()];
+        $entry->update(['date' => $day]);
+        $this->dispatch('toast', message: __('Moved to :day.', ['day' => $day->translatedFormat('l')]), action: ['label' => __('Undo'), 'event' => 'meal-move-undo']);
+    }
+
+    #[On('meal-move-undo')]
+    public function undoMove(): void
+    {
+        if ($this->movedEntry) {
+            MealPlan::query()->visibleTo(Auth::user(), (int) $this->householdId)->findOrFail($this->movedEntry['id'])->update(['date' => $this->movedEntry['date']]);
+            $this->movedEntry = null;
         }
     }
 
@@ -363,20 +390,31 @@ new #[Layout('layouts.app')] class extends Component
             ->filter(fn (string $date) => $date >= today()->toDateString() && ! in_array($date, $planned, true))
             ->values()->all();
 
-        $this->suggestions = $this->toSuggestionState(MealSuggestions::forDates(Auth::user(), (int) $this->householdId, $dates));
+        $this->suggestions = $this->toSuggestionState(MealSuggestions::forDates(Auth::user(), (int) $this->householdId, $dates, mealType: $this->suggestMealType, busy: $this->busy($dates)));
 
         if ($this->suggestions === []) {
             $this->dispatch('toast', message: $dates === []
                 ? __('Every day of this week already has a :meal.', ['meal' => MealPlan::mealTypeLabel($this->suggestMealType)])
-                : __('Add some recipes first.'));
+                : __('No recipe suits this meal yet. You choose the meal when editing a recipe.'));
         }
+    }
+
+    /**
+     * Full evenings only matter for dinner.
+     *
+     * @param  list<string>  $dates
+     * @return list<string>
+     */
+    private function busy(array $dates): array
+    {
+        return $this->suggestMealType === 'dinner' ? MealSuggestions::busyEvenings(Auth::user(), (int) $this->householdId, $dates) : [];
     }
 
     public function rerollSuggestion(string $date): void
     {
         abort_unless(array_key_exists($date, $this->suggestions), 404);
 
-        $other = MealSuggestions::forDates(Auth::user(), (int) $this->householdId, [$date], array_column($this->suggestions, 'id'));
+        $other = MealSuggestions::forDates(Auth::user(), (int) $this->householdId, [$date], array_column($this->suggestions, 'id'), $this->suggestMealType, $this->busy([$date]));
 
         if ($other !== []) {
             $this->suggestions[$date] = $this->toSuggestionState($other)[$date];
@@ -495,8 +533,12 @@ new #[Layout('layouts.app')] class extends Component
                 ->when(trim($this->recipeSearch) !== '', fn ($query) => $query->matching($this->recipeSearch))
                 ->orderByDesc('cooked_count')
                 ->orderBy('title')
-                ->limit(8)
+                ->limit(80)
+                ->with('categories')
                 ->get()
+                // What suits the meal first, then sides that go with it.
+                ->sortByDesc(fn (Recipe $recipe): int => RecipeMeals::suits($recipe, $this->addingMealType) ? 2 : (RecipeMeals::suits($recipe, RecipeMeals::SIDE) ? 1 : 0))
+                ->take(8)
             : collect();
 
         return [
@@ -643,7 +685,7 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
             @endif
 
-            <p class="text-xs text-gray-500 lg:hidden dark:text-gray-400">{{ __('Tap: edit · Swipe right: leftovers for tomorrow · Swipe left: delete') }}</p>
+            <p class="text-xs text-gray-500 lg:hidden dark:text-gray-400">{{ __('Tap: edit · Hold: move to another day · Swipe right: leftovers for tomorrow · Swipe left: delete') }}</p>
 
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
                 @foreach ($days as $day)
@@ -665,7 +707,7 @@ new #[Layout('layouts.app')] class extends Component
                             x-data
                             x-sort="$wire.moveEntry($item, @js($day['date']->toDateString()))"
                             x-sort:group="meal-plan"
-                            x-sort:config="{ animation: 150, handle: window.matchMedia('(hover: hover)').matches ? null : '.no-drag-on-touch' }"
+                            x-sort:config="E11LongPressSort"
                         >
                             @foreach ($day['entries'] as $entry)
                                 <li
@@ -676,7 +718,8 @@ new #[Layout('layouts.app')] class extends Component
                                         onLeft: () => $wire.removeEntry({{ $entry->id }}),
                                         leaveOnLeft: true,
                                     })"
-                                    class="relative overflow-hidden rounded-xl"
+                                    x-on:row-picked-up="pickedUp()"
+                                    class="relative overflow-hidden rounded-xl [-webkit-touch-callout:none]"
                                 >
                                     <div class="absolute inset-0 flex items-center justify-between px-4 text-sm font-medium text-white" aria-hidden="true" :class="dx > 0 ? 'bg-amber-600' : (dx < 0 ? 'bg-red-600' : '')">
                                         <span x-show="dx > 0" x-cloak>🥡 {{ __('Leftovers tomorrow') }}</span>

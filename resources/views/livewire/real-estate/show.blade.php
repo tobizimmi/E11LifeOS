@@ -729,18 +729,13 @@ new #[Layout('layouts.app')] class extends Component
 
 <div>
     <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="min-w-0">
-                <a href="{{ route('real-estate.index') }}" wire:navigate class="text-sm text-gray-500 hover:underline dark:text-gray-400">← {{ __('Real estate') }}</a>
-                <h2 class="truncate font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ $model->name }} @if ($model->isPrivate())<span title="{{ __('Only for me') }}">🔒</span>@endif</h2>
-            </div>
-            <span class="rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">{{ \App\Models\RealEstate::statusLabels()[$model->status] ?? $model->status }} · {{ \App\Models\RealEstate::usageLabels()[$model->usage] }}</span>
-        </div>
+        <x-page-header :title="$model->name" :back="[route('real-estate.index'), __('Real estate')]"
+            :subtitle="collect([\App\Models\RealEstate::statusLabels()[$model->status] ?? $model->status, \App\Models\RealEstate::usageLabels()[$model->usage] ?? null, $model->isPrivate() ? __('Only for me') : null])->filter()->implode(' · ')" />
     </x-slot>
 
     <div class="py-6">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-            <x-section-nav :label="__('Sections')" :active="$tab" :groups="[
+            <x-section-nav area="real_estate" :label="__('Sections')" :active="$tab" :groups="[
                 __('Purchase') => ['overview' => ['📊', __('Overview'), null], 'purchase' => ['🏷', __('Purchase & financing'), null], 'budget' => ['🧱', __('Budget & trades'), null], 'controlling' => ['🏦', __('Controlling'), null], 'invoices' => ['🧾', __('Invoices'), null], 'subsidies' => ['🎁', __('Subsidies'), null]],
                 __('Ownership') => ['rental' => ['🔑', __('Letting'), null], 'value' => ['📈', __('Value development'), null], 'tax' => ['🏛', __('Tax'), null]],
             ]" />

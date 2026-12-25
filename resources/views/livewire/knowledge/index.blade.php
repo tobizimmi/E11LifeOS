@@ -135,7 +135,7 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-6">
         <div class="mx-auto max-w-4xl space-y-5 px-4 sm:px-6 lg:px-8">
-            <x-section-nav :label="__('Knowledge')" :active="$tab" :groups="['' => ['tips' => ['💡', __('Tips')], 'news' => ['📰', __('What\'s new')], 'theses' => ['📝', __('My theses'), null, (string) $theses->count()], 'favorites' => ['⭐', __('Favourites'), null, (string) $favorites->count()]]]" />
+            <x-section-nav area="knowledge" :label="__('Knowledge')" :active="$tab" :groups="['' => ['tips' => ['💡', __('Tips')], 'news' => ['📰', __('What\'s new')], 'theses' => ['📝', __('My theses'), null, (string) $theses->count()], 'favorites' => ['⭐', __('Favourites'), null, (string) $favorites->count()]]]" />
 
             @if ($tab === 'theses')
                 <p class="text-sm text-gray-600 dark:text-gray-400">{{ __('Your investment theses – why you own a security and when you would sell. Write them on the page of each security.') }}</p>

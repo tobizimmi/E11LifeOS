@@ -404,6 +404,9 @@ new #[Layout('layouts.app')] class extends Component
                                 @if ($recipe->isArchived())
                                     <span class="rounded-full bg-gray-200 dark:bg-gray-700 px-2 py-0.5 text-xs text-gray-700 dark:text-gray-300">{{ __('Archived') }}</span>
                                 @endif
+                                @foreach (\App\Support\RecipeMeals::of($recipe) as $mealType)
+                                    <span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{{ \App\Support\RecipeMeals::label($mealType) }}</span>
+                                @endforeach
                                 @foreach ($recipe->categories as $recipeCategory)
                                     <a href="{{ route('recipes.index', ['category' => $recipeCategory->id]) }}" wire:navigate class="rounded-full bg-indigo-50 dark:bg-indigo-900/40 px-2 py-0.5 text-xs text-indigo-700 dark:text-indigo-200">{{ $recipeCategory->icon }} {{ $recipeCategory->name }}</a>
                                 @endforeach
@@ -720,6 +723,8 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
             @endunless
 
+            <livewire:recipes.notes :recipe-id="$recipe->id" :key="'notes-'.$recipe->id" />
+
             {{-- Ratings --}}
             <section id="ratings" class="rounded-lg bg-white dark:bg-gray-800 p-5 shadow-xs space-y-4">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -737,7 +742,7 @@ new #[Layout('layouts.app')] class extends Component
                         @endfor
                     </div>
                     <x-input-error :messages="$errors->get('myRating')" />
-                    <textarea wire:model="myComment" rows="2" class="block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 shadow-xs text-sm" placeholder="{{ __('Note for next time (optional)') }}" aria-label="{{ __('Comment') }}"></textarea>
+                    <textarea wire:model="myComment" rows="2" class="block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 shadow-xs text-sm" placeholder="{{ __('Comment for everyone (optional)') }}" aria-label="{{ __('Comment') }}"></textarea>
                     <div class="flex items-center gap-3">
                         <x-secondary-button type="submit">{{ __('Save rating') }}</x-secondary-button>
                         @if ($recipe->ratings->contains('user_id', auth()->id()))

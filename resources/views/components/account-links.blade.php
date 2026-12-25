@@ -5,6 +5,7 @@
 @if (collect(\App\Support\Modules\ModuleAccess::plans())->isNotEmpty())
     <x-sidebar-link :href="route('modules.index')" icon="key" :active="$currentRoute === 'modules.index'" wire:navigate>{{ __('Modules & subscription') }}</x-sidebar-link>
 @endif
+<x-sidebar-link :href="route('guide.index')" icon="question-mark-circle" :active="str_starts_with($currentRoute, 'guide.')" wire:navigate>{{ __('Guide') }}</x-sidebar-link>
 <x-sidebar-link :href="route('support.index', ['from' => request()->path()])" icon="lifebuoy" :badge="$supportUnread ?: null" :active="str_starts_with($currentRoute, 'support.')" wire:navigate>{{ __('Help & support') }}</x-sidebar-link>
 <x-sidebar-link :href="route('changelog')" icon="megaphone" :active="$currentRoute === 'changelog'" wire:navigate>{{ __('What\'s new') }}</x-sidebar-link>
 @can('admin')

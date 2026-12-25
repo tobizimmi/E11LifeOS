@@ -72,9 +72,22 @@ class Habit extends Model
     }
 
     /**
-     * Whether the habit is planned for a day (habits "x times a week" can be done any day).
+     * Whether the habit is due on a day: planned, and the member does not pause (ill, holiday).
      */
     public function isDueOn(Carbon $date): bool
+    {
+        return $this->isPlannedOn($date) && ! $this->isPausedOn($date);
+    }
+
+    public function isPausedOn(Carbon $date): bool
+    {
+        return HabitBreak::covering($this->user_id, $date) !== null;
+    }
+
+    /**
+     * Whether the schedule names the day (habits "x times a week" can be done any day).
+     */
+    public function isPlannedOn(Carbon $date): bool
     {
         return match ($this->schedule) {
             self::WEEKDAYS => in_array($date->dayOfWeekIso, array_map('intval', $this->days ?? []), true),

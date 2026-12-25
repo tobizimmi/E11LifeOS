@@ -381,6 +381,7 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-6">
         <div class="mx-auto max-w-4xl space-y-5 px-4 sm:px-6 lg:px-8">
+            <x-focus-way module="odyssey" />
             @if ($readonly)
                 <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">
                     <span>👁️ {{ __("You are viewing :name's plans (read-only).", ['name' => $viewingName]) }}</span>
@@ -388,7 +389,7 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
             @endif
 
-            <x-section-nav :label="__('Odyssey plan')" :active="$tab" :groups="['' => array_merge(
+            <x-section-nav area="odyssey" :label="__('Odyssey plan')" :active="$tab" :groups="['' => array_merge(
                 ['overview' => ['🧭', __('Overview'), null, null, 'switchTo(\'overview\')']],
                 collect($variants)->map(fn ($variant, $key) => [$variant['icon'], $variant['label'], null, null, 'switchTo(\''.$key.'\')'])->all(),
                 ['history' => ['🕰️', __('History'), null, null, 'switchTo(\'history\')']],

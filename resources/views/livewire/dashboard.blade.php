@@ -11,6 +11,8 @@ use App\Support\DashboardWidgets;
 use App\Support\Dashboards;
 use App\Support\Portfolio\PortfolioLink;
 use App\Support\TaskContext;
+use App\Support\Today\Decisions;
+use App\Support\Today\Replan;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
@@ -263,12 +265,30 @@ new #[Layout('layouts.app')] class extends Component
     public function postponeTodo(int $id): void
     {
         $todo = $this->findVisibleItem(Item::TYPE_TODO, $id);
-        $property = Collection::tasksFor($this->householdId)->systemProperty('due');
+        $undo = Replan::move($todo, today()->addDay()->toDateString());
+        $this->dispatch('toast', message: __('Moved to tomorrow'), action: ['label' => __('Undo'), 'event' => 'task-move-undo', 'params' => ['undo' => $undo]]);
+    }
 
-        if ($property) {
-            $todo->setPropertyValue($property, now()->addDay()->toDateString());
-            $todo->save();
-            $this->dispatch('toast', message: __('Moved to tomorrow'));
+    /**
+     * The ready-made action of an entry under "This needs you today".
+     */
+    public function decide(string $key, string $action): void
+    {
+        $result = Decisions::decide($this->currentUser(), (int) $this->householdId, $key, $action);
+
+        if ($result === null) {
+            return;
+        }
+
+        $taskId = $action === 'done' && str_starts_with($key, 'task:') ? (int) substr($key, 5) : null;
+        $this->dispatch('toast', message: $result['message'], action: match (true) {
+            $result['undo'] !== null => ['label' => __('Undo'), 'event' => 'task-move-undo', 'params' => ['undo' => $result['undo']]],
+            $taskId !== null => ['label' => __('Undo'), 'event' => 'dashboard-task-undo', 'params' => ['taskId' => $taskId]],
+            default => null,
+        });
+
+        if ($taskId !== null) {
+            $this->dispatch('celebrate');
         }
     }
 
@@ -338,13 +358,13 @@ new #[Layout('layouts.app')] class extends Component
         return $data + [
             'impulse' => \App\Support\Birkenbihl::impulseFor(now()),
             'today' => $this->widgetsLoaded ? \App\Support\TodayView::for($this->currentUser(), $this->householdId) : null,
+            'decisions' => $this->widgetsLoaded ? Decisions::for($this->currentUser(), (int) $this->householdId, TaskContext::active()) : null,
             'onboarding' => \App\Support\Onboarding::isVisible($this->currentUser()) ? \App\Support\Onboarding::steps($this->currentUser()) : null,
             'tasksCollection' => $tasks,
             'dueProperty' => $dueProperty,
             'assigneeProperty' => $assigneeProperty,
             'openTodoCount' => $openTodos->count(),
             'overdueCount' => $dueProperty ? $openTodos->filter(fn (Item $todo) => ($todo->propertyValue($dueProperty) ?? '9999') < now()->toDateString())->count() : 0,
-            'overdueTodos' => $dueProperty ? $openTodos->filter(fn (Item $todo) => ($todo->propertyValue($dueProperty) ?? '9999') < now()->toDateString())->take(self::LIST_LIMIT)->values() : collect(),
             'odysseyNextSteps' => $this->widgetsLoaded
                 ? \App\Models\OdysseyPlan::where('user_id', $this->currentUser()->id)->get()
                     ->filter(fn ($plan) => trim((string) $plan->next_step) !== '')
@@ -392,9 +412,9 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
-     * The habits due today with what was done and the current streak.
+     * The habits due today with what was done and the share of the last 30 days.
      *
-     * @return list<array{habit: \App\Models\Habit, value: int, done: bool, streak: int}>
+     * @return list<array{habit: \App\Models\Habit, value: int, done: bool, rate: ?int}>
      */
     private function todayHabits(): array
     {
@@ -405,7 +425,7 @@ new #[Layout('layouts.app')] class extends Component
             'habit' => $habit,
             'value' => $logs[$habit->id][today()->toDateString()] ?? 0,
             'done' => $habit->isFulfilledBy($logs[$habit->id][today()->toDateString()] ?? 0),
-            'streak' => \App\Support\Life\HabitTracker::stats($habit, $logs[$habit->id])['streak'],
+            'rate' => ($stats = \App\Support\Life\HabitTracker::stats($habit, $logs[$habit->id]))['planned'] > 0 ? $stats['rate'] : null,
         ])->values()->all();
     }
 
@@ -556,6 +576,10 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                 @endif
 
+                @if ($decisions)
+                    @include('today.decisions')
+                @endif
+
                 <section class="rounded-2xl bg-white p-5 shadow-xs sm:p-6 dark:bg-gray-800" aria-labelledby="today-heading" @if (! $widgetsLoaded) wire:init="loadWidgets" @endif>
                     @if (! $today)
                         <div class="animate-pulse space-y-3" aria-busy="true">
@@ -579,20 +603,19 @@ new #[Layout('layouts.app')] class extends Component
                             @if ($weather)
                                 <span class="rounded-full bg-sky-50 px-2.5 py-1 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">{{ $weather['icon'] }} {{ $weather['min'] }}–{{ $weather['max'] }} °C · {{ __('rain :percent %', ['percent' => $weather['rain']]) }}</span>
                             @endif
-                            @if ($today['overdue'] > 0)
-                                <a href="{{ route('tasks.index') }}" wire:navigate class="rounded-full bg-red-50 px-2.5 py-1 text-red-800 hover:underline dark:bg-red-900/40 dark:text-red-200">⚠ {{ trans_choice(':count task overdue|:count tasks overdue', $today['overdue']) }}</a>
-                            @endif
                             @if ($today['done'] > 0)
                                 <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">✓ {{ trans_choice(':count done today|:count done today', $today['done']) }}</span>
                             @endif
                         </div>
+                        {{-- What is to be decided stands above; here are the appointments and what has a time. --}}
+                        @php($today['events'] = array_values(array_filter($today['events'], fn (array $event): bool => $event['time'] !== null || ! in_array($event['task_id'], array_filter(array_column($decisions['entries'], 'task_id')), true))))
                         @if ($today['events'] === [])
-                            <p class="mt-3 text-sm text-gray-600 dark:text-gray-400">{{ __('Nothing planned for today – enjoy it.') }}</p>
+                            <p class="mt-3 text-sm text-gray-600 dark:text-gray-400">{{ __('No appointments today.') }}</p>
                         @else
                             <ol class="mt-3 divide-y divide-gray-100 dark:divide-gray-700">
                                 @foreach ($today['events'] as $index => $event)
                                     <li wire:key="today-{{ $index }}-{{ md5($event['title']) }}" @class(['flex items-center gap-3 py-2', 'opacity-50' => $event['past']])>
-                                        <span class="w-14 shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-400">{{ $event['time'] ?? __('All day') }}</span>
+                                        <span class="w-16 shrink-0 whitespace-nowrap text-xs tabular-nums text-gray-500 dark:text-gray-400">{{ $event['time'] ?? __('All day') }}</span>
                                         @if ($event['task_id'])
                                             <input type="checkbox" wire:click="toggleTodo({{ $event['task_id'] }})" class="size-5 shrink-0 rounded-full border-gray-300 text-emerald-600" aria-label="{{ __('Mark :title as done', ['title' => $event['title']]) }}">
                                         @else
@@ -616,24 +639,6 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
                     @endif
                 </section>
-
-                @if ($overdueTodos->isNotEmpty())
-                    <section class="rounded-2xl bg-red-50 p-5 shadow-xs sm:p-6 dark:bg-red-900/20" aria-labelledby="overdue-heading">
-                        <h3 id="overdue-heading" class="font-semibold text-red-700 dark:text-red-300">🔴 {{ trans_choice(':count task is overdue|:count tasks are overdue', $overdueCount) }}</h3>
-                        <ul class="mt-3 space-y-2">
-                            @foreach ($overdueTodos as $todo)
-                                <li wire:key="overdue-{{ $todo->id }}" class="flex items-center gap-3">
-                                    <input type="checkbox" wire:click="toggleTodo({{ $todo->id }})" aria-label="{{ __('Mark as done') }}" class="rounded-sm border-gray-300 dark:border-gray-600 text-emerald-600 shadow-xs focus:ring-emerald-500">
-                                    <a href="{{ route('tasks.index', ['task' => $todo->id]) }}" data-open-task="{{ $todo->id }}" class="min-w-0 flex-1 truncate text-gray-900 dark:text-gray-100 hover:underline">{{ $todo->title }}</a>
-                                    @if ($dueProperty && ($due = $todo->propertyValue($dueProperty)))
-                                        <span class="shrink-0 rounded-sm bg-red-100 px-1.5 py-0.5 text-xs text-red-700 dark:bg-red-900/40 dark:text-red-300">{{ \Illuminate\Support\Carbon::parse($due)->translatedFormat('j. M') }}</span>
-                                    @endif
-                                    <button type="button" wire:click="postponeTodo({{ $todo->id }})" class="shrink-0 text-xs font-medium text-amber-700 hover:underline dark:text-amber-400">{{ __('Tomorrow') }} →</button>
-                                </li>
-                            @endforeach
-                        </ul>
-                    </section>
-                @endif
 
                 @if ($odysseyNextSteps->isNotEmpty())
                     <section class="rounded-2xl bg-white p-5 shadow-xs sm:p-6 dark:bg-gray-800" aria-labelledby="odyssey-heading">
@@ -705,7 +710,7 @@ new #[Layout('layouts.app')] class extends Component
                     <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Open tasks')" :count="$openTodoCount" :href="route('tasks.index')" />
                         @if ($overdueCount > 0)
-                            <p class="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{{ trans_choice(':count task is overdue|:count tasks are overdue', $overdueCount) }}</p>
+                            <button type="button" x-data x-on:click="$dispatch('open-replan')" class="mt-1 min-h-8 text-xs font-medium text-indigo-600 underline dark:text-indigo-300">{{ trans_choice('Give :count thing a new day|Give :count things a new day', $overdueCount) }}</button>
                         @endif
                         <ul class="mt-3 space-y-1">
                             @forelse ($openTodos as $todo)
@@ -815,7 +820,9 @@ new #[Layout('layouts.app')] class extends Component
                             @case('habits')
                     <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-5">
                         <x-dashboard-card-header :title="__('Habits today')" :count="count($todayHabits) ? collect($todayHabits)->where('done', true)->count().' / '.count($todayHabits) : null" :href="route('journal.index')" />
-                        @if ($todayHabits === [])
+                        @if ($todayHabits === [] && ($habitBreak = \App\Models\HabitBreak::covering((int) auth()->id(), today())))
+                            <p class="mt-3 text-sm text-gray-600 dark:text-gray-300">{{ $habitBreak->label() }} · {{ __('Your habits pause today.') }}</p>
+                        @elseif ($todayHabits === [])
                             <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">{{ __('No habits for today yet.') }} <a href="{{ route('journal.index', ['tab' => 'habits']) }}" wire:navigate class="text-indigo-600 underline dark:text-indigo-400">{{ __('Add a habit') }}</a></p>
                         @else
                             <ul class="mt-3 space-y-2">
@@ -823,7 +830,7 @@ new #[Layout('layouts.app')] class extends Component
                                     <li wire:key="dashboard-habit-{{ $row['habit']->id }}" class="flex items-center gap-3">
                                         <button type="button" wire:click="tapHabit({{ $row['habit']->id }})" aria-pressed="{{ $row['done'] ? 'true' : 'false' }}" @class(['flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm', 'bg-emerald-500 text-white' => $row['done'], 'ring-2 ring-gray-300 text-transparent hover:ring-emerald-400 dark:ring-gray-600' => ! $row['done']]) aria-label="{{ $row['habit']->type === 'count' ? __('One more') : ($row['done'] ? __('Not done') : __('Done')) }}: {{ $row['habit']->name }}">{{ $row['habit']->type === 'count' && ! $row['done'] ? '＋' : '✓' }}</button>
                                         <span @class(['min-w-0 flex-1 truncate', 'text-gray-900 dark:text-gray-100' => ! $row['done'], 'text-gray-400 line-through dark:text-gray-500' => $row['done']])>{{ $row['habit']->icon }} {{ $row['habit']->name }}@if ($row['habit']->type === 'count') <span class="text-xs text-gray-500">{{ $row['value'] }}/{{ $row['habit']->target }}</span>@endif</span>
-                                        @if ($row['streak'] > 0)<span class="shrink-0 text-xs text-orange-600 dark:text-orange-300">🔥 {{ $row['streak'] }}</span>@endif
+                                        @if ($row['rate'] !== null)<span class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-400" title="{{ __('Last 30 days') }}">{{ $row['rate'] }} %</span>@endif
                                     </li>
                                 @endforeach
                             </ul>
@@ -856,7 +863,7 @@ new #[Layout('layouts.app')] class extends Component
                         </div>
                         <h3 class="mt-2 text-base font-semibold">{{ $impulse['icon'] }} {{ $impulse['title'] }}</h3>
                         <p class="mt-1 text-sm text-indigo-50">{{ $impulse['tip'] }}</p>
-                        <p class="mt-2 text-[11px] text-indigo-200">{{ __('after Vera F. Birkenbihl') }}</p>
+                        <p class="mt-2 text-[0.6875rem] text-indigo-200">{{ __('after Vera F. Birkenbihl') }}</p>
                     </section>
                                 @break
                             @case('pages')

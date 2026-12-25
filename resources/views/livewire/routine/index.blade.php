@@ -116,7 +116,7 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
-     * @return list<array{habit: Habit, value: int, done: bool, streak: int}>
+     * @return list<array{habit: Habit, value: int, done: bool, rate: ?int}>
      */
     private function todayHabits(): array
     {
@@ -127,7 +127,7 @@ new #[Layout('layouts.app')] class extends Component
             'habit' => $habit,
             'value' => $logs[$habit->id][today()->toDateString()] ?? 0,
             'done' => $habit->isFulfilledBy($logs[$habit->id][today()->toDateString()] ?? 0),
-            'streak' => HabitTracker::stats($habit, $logs[$habit->id])['streak'],
+            'rate' => ($stats = HabitTracker::stats($habit, $logs[$habit->id]))['planned'] > 0 ? $stats['rate'] : null,
         ])->values()->all();
     }
 
@@ -172,6 +172,7 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-6">
         <div class="mx-auto max-w-2xl space-y-5 px-4 sm:px-6 lg:px-8">
+            <x-focus-way module="routine" />
             {{-- Mode toggle --}}
             <div class="flex gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800" role="radiogroup" aria-label="{{ __('Routine') }}">
                 @foreach (['morning' => '☀️ '.__('Morning'), 'evening' => '🌙 '.__('Evening')] as $value => $label)
@@ -259,7 +260,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <div wire:key="r-habit-{{ $row['habit']->id }}" class="flex items-center gap-3">
                                     <button type="button" wire:click="tapHabit({{ $row['habit']->id }})" aria-pressed="{{ $row['done'] ? 'true' : 'false' }}" @class(['flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm', 'bg-emerald-500 text-white' => $row['done'], 'text-transparent ring-2 ring-gray-300 hover:ring-emerald-400 dark:ring-gray-600' => ! $row['done']]) aria-label="{{ $row['done'] ? __('Not done') : __('Done') }}: {{ $row['habit']->name }}">✓</button>
                                     <span @class(['min-w-0 flex-1 truncate', 'text-gray-900 dark:text-gray-100' => ! $row['done'], 'text-gray-400 line-through dark:text-gray-500' => $row['done']])>{{ $row['habit']->icon }} {{ $row['habit']->name }}</span>
-                                    @if ($row['streak'] > 0)<span class="shrink-0 text-xs text-orange-600 dark:text-orange-300">🔥 {{ $row['streak'] }}</span>@endif
+                                    @if ($row['rate'] !== null)<span class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-400" title="{{ __('Last 30 days') }}">{{ $row['rate'] }} %</span>@endif
                                 </div>
                             @empty
                                 <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('No habits for today.') }} <a href="{{ route('journal.index', ['tab' => 'habits']) }}" wire:navigate class="text-indigo-600 underline dark:text-indigo-400">{{ __('Add a habit') }}</a></p>

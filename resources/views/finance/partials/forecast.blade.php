@@ -19,6 +19,13 @@
         </div>
     @endif
 
+    @if ($until)
+        <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
+            <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Free until the next salary') }}</h3>
+            @include('finance.until-salary')
+        </section>
+    @endif
+
     <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>

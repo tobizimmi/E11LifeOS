@@ -26,7 +26,7 @@ class BalanceForecast
      * @param  Collection<int, BankAccount>  $accounts
      * @return array{
      *     accounts: list<array{account: BankAccount, start: float, end: float, lowest: array{date: string, value: float}, first_negative: ?string, variable_daily: float}>,
-     *     events: list<array{date: string, name: string, amount: float, account: string, frequency: string}>,
+     *     events: list<array{date: string, name: string, amount: float, account: string, frequency: string, category: ?string}>,
      *     points: list<array{label: string, value: float}>,
      *     start: float,
      *     end: float,
@@ -88,7 +88,7 @@ class BalanceForecast
     }
 
     /**
-     * @return array{daily: list<float>, events: list<array{date: string, name: string, amount: float, account: string, frequency: string}>, variable_daily: float}
+     * @return array{daily: list<float>, events: list<array{date: string, name: string, amount: float, account: string, frequency: string, category: ?string}>, variable_daily: float}
      */
     private static function project(BankAccount $account, Carbon $today, int $days): array
     {
@@ -117,7 +117,7 @@ class BalanceForecast
             }
 
             while ($next->lte($end)) {
-                $events[] = ['date' => $next->toDateString(), 'name' => $row['name'], 'amount' => round($row['sign'] * $row['amount'], 2), 'account' => $account->name, 'frequency' => $row['frequency']];
+                $events[] = ['date' => $next->toDateString(), 'name' => $row['name'], 'amount' => round($row['sign'] * $row['amount'], 2), 'account' => $account->name, 'frequency' => $row['frequency'], 'category' => $row['category']];
                 $next = self::advance($next->copy(), $row['frequency']);
             }
         }

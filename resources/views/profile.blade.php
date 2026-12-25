@@ -41,6 +41,12 @@
             </nav>
 
             <div x-show="tab === 'account'" @if ($start !== 'account') x-cloak @endif data-tab="account" class="space-y-4">
+            <div id="display" class="scroll-mt-20 p-4 sm:p-6 bg-white dark:bg-gray-800 shadow-xs rounded-2xl">
+                <div class="max-w-xl">
+                    <livewire:profile.display-form />
+                </div>
+            </div>
+
             <div class="p-4 sm:p-6 bg-white dark:bg-gray-800 shadow-xs rounded-2xl">
                 <div class="max-w-xl">
                     <livewire:profile.update-profile-information-form />
@@ -87,6 +93,12 @@
             </div>
 
             <div x-show="tab === 'notifications'" @if ($start !== 'notifications') x-cloak @endif data-tab="notifications" class="space-y-4">
+            <div class="p-4 sm:p-6 bg-white dark:bg-gray-800 shadow-xs rounded-2xl">
+                <div class="max-w-xl">
+                    <livewire:profile.calm-notifications-form />
+                </div>
+            </div>
+
             <div class="p-4 sm:p-6 bg-white dark:bg-gray-800 shadow-xs rounded-2xl">
                 <div class="max-w-xl">
                     <livewire:profile.push-notifications-form />

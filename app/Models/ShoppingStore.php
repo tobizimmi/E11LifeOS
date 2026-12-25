@@ -6,12 +6,18 @@ use App\Support\ShoppingAisles;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A store of the household (e.g. "REWE Hauptstraße") with its own order of sections, so the
  * list follows the walking route through that store.
+ *
+ * @property list<string>|null $aisle_order
+ * @property bool $learns
+ * @property array<string, int>|null $learned
+ * @property array{aisles?: list<string>, last?: string}|null $trip
  */
-#[Fillable(['household_id', 'name', 'chain', 'aisle_order', 'position'])]
+#[Fillable(['household_id', 'name', 'chain', 'aisle_order', 'position', 'learns', 'learned', 'trip'])]
 class ShoppingStore extends Model
 {
     /**
@@ -36,10 +42,15 @@ class ShoppingStore extends Model
         'other' => ['name' => 'Other', 'flyer' => ''],
     ];
 
+    protected $attributes = ['learns' => true];
+
     protected function casts(): array
     {
         return [
             'aisle_order' => 'array',
+            'learns' => 'boolean',
+            'learned' => 'array',
+            'trip' => 'array',
         ];
     }
 
@@ -59,6 +70,14 @@ class ShoppingStore extends Model
     public function chainName(): ?string
     {
         return $this->chain && $this->chain !== 'other' ? (self::CHAINS[$this->chain]['name'] ?? null) : null;
+    }
+
+    /**
+     * @return HasMany<ShoppingList, $this>
+     */
+    public function lists(): HasMany
+    {
+        return $this->hasMany(ShoppingList::class, 'store_id');
     }
 
     public function household(): BelongsTo

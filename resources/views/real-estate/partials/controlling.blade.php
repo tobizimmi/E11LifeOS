@@ -162,9 +162,9 @@
             <div class="mt-4 flex items-end gap-2 overflow-x-auto pb-1" style="height: 140px">
                 @foreach ($controlling['renovation_by_month'] as $bar)
                     <div class="flex h-full min-w-10 flex-1 flex-col items-center justify-end gap-1" wire:key="reno-month-{{ $bar['month'] }}">
-                        <span class="text-[10px] tabular-nums text-gray-500 dark:text-gray-400">{{ $euro($bar['amount']) }}</span>
+                        <span class="text-[0.625rem] tabular-nums text-gray-500 dark:text-gray-400">{{ $euro($bar['amount']) }}</span>
                         <span class="w-full rounded-t bg-indigo-500" style="height: {{ max(2, round($bar['amount'] / $renoMax * 100)) }}%" title="{{ $bar['label'] }}: {{ $euro($bar['amount']) }}"></span>
-                        <span class="whitespace-nowrap text-[10px] text-gray-500 dark:text-gray-400">{{ $bar['label'] }}</span>
+                        <span class="whitespace-nowrap text-[0.625rem] text-gray-500 dark:text-gray-400">{{ $bar['label'] }}</span>
                     </div>
                 @endforeach
             </div>

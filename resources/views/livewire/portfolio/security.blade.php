@@ -201,6 +201,13 @@ new #[Layout('layouts.app')] class extends Component
     $tone = fn ($value) => $value > 0 ? 'text-emerald-700 dark:text-emerald-400' : ($value < 0 ? 'text-orange-700 dark:text-orange-400' : 'text-gray-500 dark:text-gray-400');
     $quantity = fn ($value) => rtrim(rtrim(number_format((float) $value, 6, ',', '.'), '0'), ',');
     $change = $security?->changePercent();
+    // How the member stands with it, over all portfolios.
+    $quantityOwned = array_sum(array_map(fn (array $row): float => (float) $row['position']->quantity, $rows));
+    $valueOwned = array_sum(array_column($rows, 'value'));
+    $gainOwned = array_sum(array_map(fn (array $row): float => (float) $row['gain'], $rows));
+    $costOwned = $valueOwned - $gainOwned;
+    $owned = $rows === [] ? null : __('You own :quantity, worth :value (:gain).', ['quantity' => $quantity($quantityOwned), 'value' => $euro($valueOwned), 'gain' => $signed($gainOwned).($costOwned > 0 ? ', '.$signed($gainOwned / $costOwned * 100, ' %') : '')]);
+    $ownedTone = $gainOwned > 0 ? 'good' : ($gainOwned < 0 ? 'bad' : null);
     $typeLabels = [
         'buy' => __('Purchase'), 'sell' => __('Sale'), 'dividend' => __('Dividend'), 'split' => __('Split'),
         'fee' => __('Fee'), 'transfer_in' => __('Transfer in'), 'transfer_out' => __('Transfer out'),
@@ -209,39 +216,40 @@ new #[Layout('layouts.app')] class extends Component
 
 <div>
     <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('Portfolio') }}</h2>
-            <span class="text-xs text-gray-500 dark:text-gray-400">🔒 {{ __('Only you can see your portfolios.') }}</span>
-        </div>
+        <x-page-header :title="$security->name" :back="[route('portfolio.index'), __('Portfolio')]" />
     </x-slot>
 
     <div class="py-6">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-            @include('portfolio.partials.nav', ['active' => ''])
+            <x-detail-head
+                :value="number_format((float) $security->last_price, 2, ',', '.').' '.$security->currency"
+                :note="$change !== null ? $signed($change, ' %').' '.__('today') : null" :tone="($change ?? 0) > 0 ? 'good' : (($change ?? 0) < 0 ? 'bad' : null)"
+                :sentence="$owned" :sentence-tone="$ownedTone">
+                <x-slot name="actions">
+                    <a href="{{ route('portfolio.transactions', ['new' => 1, 'symbol' => $security->symbol]) }}" wire:navigate class="inline-flex min-h-10 items-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-500">＋ {{ __('Transaction') }}</a>
+                </x-slot>
+                <x-slot name="more">
+                    <x-more-item icon="star" wire:click="toggleWatchlist">{{ $watched ? __('Remove from the watchlist') : __('Add to watchlist') }}</x-more-item>
+                    <x-more-item icon="check-circle" wire:click="createTask({{ \Illuminate\Support\Js::from($security->symbol) }})">{{ __('Create task') }}</x-more-item>
+                    <x-more-item icon="bell" :href="route('portfolio.alerts')" wire:navigate>{{ __('Price alerts') }}</x-more-item>
+                </x-slot>
+                <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+                    {{ $security->symbol }}@if ($security->isin) · {{ __('ISIN') }} {{ $security->isin }}@endif @if ($security->wkn) · {{ __('WKN') }} {{ $security->wkn }}@endif @if ($security->exchange) · {{ $security->exchange }}@endif @if ($price !== null && $security->currency !== 'EUR') · ≈ {{ $euro($price) }}@endif @if ($security->price_updated_at) · {{ $security->price_updated_at->diffForHumans() }}@endif
+                </p>
+            </x-detail-head>
 
-            <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <h3 class="text-xl font-semibold text-gray-900 dark:text-gray-100">{{ $security->name }}</h3>
-                        <p class="text-sm text-gray-500 dark:text-gray-400">
-                            {{ $security->symbol }}
-                            @if ($security->isin) · {{ __('ISIN') }} {{ $security->isin }} @endif
-                            @if ($security->wkn) · {{ __('WKN') }} {{ $security->wkn }} @endif
-                            @if ($security->exchange) · {{ $security->exchange }} @endif
-                        </p>
-                    </div>
-                    <div class="text-end">
-                        <p class="text-2xl font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ number_format((float) $security->last_price, 2, ',', '.') }} {{ $security->currency }}</p>
-                        <p class="text-sm tabular-nums {{ $tone($change ?? 0) }}">{{ $change !== null ? $signed($change, ' %') : '' }}@if ($price !== null && $security->currency !== 'EUR') <span class="text-gray-500 dark:text-gray-400">· ≈ {{ $euro($price) }}</span>@endif</p>
-                        <p class="text-xs text-gray-400">{{ $security->price_updated_at?->diffForHumans() }}</p>
-                    </div>
-                </div>
-                <div class="mt-4 flex flex-wrap gap-2">
-                    <a href="{{ route('portfolio.transactions', ['new' => 1, 'symbol' => $security->symbol]) }}" wire:navigate class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700">＋ {{ __('Transaction') }}</a>
-                    <button type="button" wire:click="toggleWatchlist" class="rounded-lg px-3 py-1.5 text-sm ring-1 ring-gray-200 hover:bg-gray-50 dark:ring-gray-700 dark:hover:bg-gray-700">{{ $watched ? '★ '.__('On the watchlist') : '☆ '.__('Add to watchlist') }}</button>
-                    <button type="button" wire:click="createTask(@js($security->symbol))" class="rounded-lg px-3 py-1.5 text-sm ring-1 ring-gray-200 hover:bg-gray-50 dark:ring-gray-700 dark:hover:bg-gray-700">✅ {{ __('Create task') }}</button>
-                </div>
-            </section>
+            @if ($savedThesis)
+                @if ($savedThesis->isDueForReview())
+                    <p class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">⏰ {{ __('Time to check your thesis again: does it still hold?') }}</p>
+                @endif
+                @if ($savedThesis->buy_below && $security->last_price && $security->last_price <= $savedThesis->buy_below)
+                    <p class="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">🎯 {{ __('The price is below your buy limit of :price.', ['price' => number_format($savedThesis->buy_below, 2, ',', '.')]) }}</p>
+                @endif
+            @endif
+
+            @if ($recommendation)
+                <p class="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-100">🔎 {{ __('Buy candidate of your strategy (score :score): :reasons', ['score' => number_format($recommendation->score, 0), 'reasons' => implode(', ', array_slice($recommendation->reasons ?? [], 0, 3))]) }}</p>
+            @endif
 
             <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -268,8 +276,20 @@ new #[Layout('layouts.app')] class extends Component
                 </dl>
             </section>
 
-            @if ($recommendation)
-                <p class="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-100">🔎 {{ __('Buy candidate of your strategy (score :score): :reasons', ['score' => number_format($recommendation->score, 0), 'reasons' => implode(', ', array_slice($recommendation->reasons ?? [], 0, 3))]) }}</p>
+            @if ($rows !== [])
+                <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
+                    <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Your position') }}</h3>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                        @foreach ($rows as $row)
+                            <div class="rounded-xl bg-gray-50 p-3 text-sm dark:bg-gray-900/40" wire:key="holding-{{ $row['position']->id }}">
+                                <p class="font-medium text-gray-900 dark:text-gray-100">{{ $row['position']->portfolio->name }}</p>
+                                <p class="text-gray-600 dark:text-gray-300">{{ $quantity($row['position']->quantity) }} × Ø {{ $euro($row['position']->avg_buy_price) }}</p>
+                                <p class="mt-1 flex justify-between"><span>{{ __('Value') }}</span><span class="tabular-nums">{{ $euro($row['value']) }}</span></p>
+                                <p class="flex justify-between {{ $tone($row['gain']) }}"><span>{{ __('Gain / loss') }}</span><span class="tabular-nums">{{ $signed($row['gain']) }}{{ $row['gain_percent'] !== null ? ' ('.$signed($row['gain_percent'], ' %').')' : '' }}</span></p>
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
             @endif
 
             @php
@@ -280,9 +300,8 @@ new #[Layout('layouts.app')] class extends Component
                 $analyst = ['strong_buy' => __('Strong buy'), 'buy' => __('Buy'), 'hold' => __('Hold'), 'underperform' => __('Underperform'), 'sell' => __('Sell')];
             @endphp
             @unless (str_starts_with($security->symbol, '^') || str_contains($security->symbol, '='))
-                <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Key figures') }}</h3>
+                <x-detail-section :title="__('Key figures')" :hint="$checks !== [] ? __(':green of :rated look good', \App\Support\Portfolio\KeyFigureCheck::score($checks)) : null" level="normal">
+                    <div class="flex justify-end">
                         <button type="button" wire:click="loadFundamentals" wire:loading.attr="disabled" class="text-xs text-indigo-600 hover:underline dark:text-indigo-300">↻ {{ $figures ? __('Update') : __('Load key figures') }}</button>
                     </div>
                     @if ($figures)
@@ -346,15 +365,16 @@ new #[Layout('layouts.app')] class extends Component
                     @else
                         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ __('Key figures are loaded with the daily market scan.') }}</p>
                     @endif
-                </section>
+                </x-detail-section>
             @endunless
 
             @unless (str_starts_with($security->symbol, '^') || str_contains($security->symbol, '=') || $security->asset_type === 'etf')
                 @php($big = fn ($value) => $value === null ? '—' : (abs($value) >= 1e9 ? number_format($value / 1e9, 1, ',', '.').' '.__('bn') : number_format($value / 1e6, 0, ',', '.').' '.__('m')))
                 @php($maxRevenue = collect($financials['years'])->max(fn ($year) => abs((float) ($year['revenue'] ?? 0))) ?: 1)
                 @php($levelClasses = ['strong_buy' => 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-100', 'buy' => 'bg-sky-100 text-sky-900 dark:bg-sky-900/50 dark:text-sky-100', 'hold' => 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100', 'neutral' => 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100', 'sell' => 'bg-orange-100 text-orange-900 dark:bg-orange-900/50 dark:text-orange-100', 'strong_sell' => 'bg-red-100 text-red-900 dark:bg-red-900/50 dark:text-red-100'])
-                <section class="grid gap-5 lg:grid-cols-2">
-                    <div class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
+                <x-detail-section :title="__('Business & opinions')" :hint="$consensus['label'] ?? null" level="normal">
+                    <div class="grid gap-x-8 gap-y-6 lg:grid-cols-2">
+                    <div>
                         <h3 class="font-semibold text-gray-900 dark:text-gray-100">📈 {{ __('Revenue & profit') }}</h3>
                         @if ($financials['years'] !== [])
                             <ul class="mt-3 space-y-2">
@@ -386,7 +406,7 @@ new #[Layout('layouts.app')] class extends Component
                         </p>
                     </div>
 
-                    <div class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
+                    <div>
                         <h3 class="font-semibold text-gray-900 dark:text-gray-100">🎯 {{ __('Analysts') }}</h3>
                         @if ($consensus)
                             <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
@@ -415,7 +435,7 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
                     </div>
 
-                    <div class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
+                    <div>
                         <h3 class="font-semibold text-gray-900 dark:text-gray-100">🕵️ {{ __('Insider barometer') }}</h3>
                         @if ($insider)
                             <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
@@ -438,7 +458,7 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
                     </div>
 
-                    <div class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
+                    <div>
                         <h3 class="font-semibold text-gray-900 dark:text-gray-100">💡 {{ __('Plans, products & deals') }}</h3>
                         @if ($plans->isNotEmpty())
                             <ul class="mt-2 space-y-1.5 text-sm">
@@ -451,13 +471,13 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
                         <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ __('Headlines about new products, investments, takeovers and partnerships. The company describes its strategy in the annual report.') }}</p>
                     </div>
-                </section>
+                    </div>
+                </x-detail-section>
             @endunless
 
             @if ($technical)
-                <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="technical-heading">
+                <x-detail-section :title="__('Chart analysis')" level="all">
                     <div class="flex flex-wrap items-baseline justify-between gap-2">
-                        <h3 id="technical-heading" class="font-semibold text-gray-900 dark:text-gray-100">📉 {{ __('Chart analysis') }}</h3>
                         <span @class(['rounded-full px-2.5 py-0.5 text-xs font-medium', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200' => $technical['trend'] === 'up', 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-200' => $technical['trend'] === 'down', 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' => in_array($technical['trend'], ['sideways', 'unknown'], true)])>{{ ['up' => __('Uptrend'), 'down' => __('Downtrend'), 'sideways' => __('Sideways'), 'unknown' => __('Trend not yet known')][$technical['trend']] }}</span>
                     </div>
                     <ul class="mt-3 space-y-1.5 text-sm">
@@ -469,14 +489,14 @@ new #[Layout('layouts.app')] class extends Component
                         @endforeach
                     </ul>
                     <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Chart signals describe the past and are no forecast – combine them with the fundamental analysis.') }}</p>
-                </section>
+                </x-detail-section>
             @endif
 
             @if ($stockScore)
                 @php($verdict = \App\Support\Portfolio\StockScore::verdicts()[$stockScore['verdict']])
-                <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="score-heading">
+                <x-detail-section :title="__('Points system')" :hint="$verdict['label']" level="all">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h3 id="score-heading" class="font-semibold text-gray-900 dark:text-gray-100">🏅 {{ __('Points system') }} <span class="font-normal text-gray-500 dark:text-gray-400">{{ $stockScore['points'] }} / {{ $stockScore['max'] }}</span></h3>
+                        <p><span class="font-normal text-gray-500 dark:text-gray-400">{{ $stockScore['points'] }} / {{ $stockScore['max'] }}</span></p>
                         <span class="rounded-full px-2.5 py-0.5 text-xs font-medium {{ $verdict['color'] }}">{{ $verdict['label'] }}</span>
                     </div>
                     <div class="mt-2 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700" role="progressbar" aria-valuenow="{{ $stockScore['percent'] }}" aria-valuemin="0" aria-valuemax="100"><div class="h-full rounded-full bg-indigo-500" style="width: {{ $stockScore['percent'] }}%"></div></div>
@@ -534,29 +554,11 @@ new #[Layout('layouts.app')] class extends Component
                         </table>
                     </div>
                     <p class="mt-2 text-xs text-gray-500 dark:text-gray-400"><a href="{{ route('portfolio.settings') }}#score-weights" wire:navigate class="underline">{{ __('Change the weighting') }}</a> · <a href="{{ route('portfolio.market') }}" wire:navigate class="underline">{{ __('Compare your shares') }} →</a></p>
-                </section>
+                </x-detail-section>
             @endif
 
-            <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="notes-heading">
-                <h3 id="notes-heading" class="font-semibold text-gray-900 dark:text-gray-100">🗒 {{ __('My notes') }}</h3>
-                <form wire:submit="addNote" class="mt-2 flex flex-wrap gap-2">
-                    <textarea wire:model="note" rows="2" class="min-w-0 flex-1 rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100" placeholder="{{ __('e.g. annual report: margin under pressure – check again after Q3') }}" aria-label="{{ __('Note') }}"></textarea>
-                    <x-secondary-button type="submit" class="self-start">{{ __('Add') }}</x-secondary-button>
-                </form>
-                <x-input-error :messages="$errors->get('note')" class="mt-1" />
-                <ul class="mt-3 space-y-2">
-                    @foreach ($notes as $savedNote)
-                        <li wire:key="note-{{ $savedNote->id }}" class="flex gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900/40">
-                            <span class="min-w-0 flex-1"><span class="block text-xs text-gray-500 dark:text-gray-400">{{ $savedNote->created_at->format('d.m.Y') }}</span><span class="whitespace-pre-line text-gray-800 dark:text-gray-200">{{ $savedNote->body }}</span></span>
-                            <button type="button" wire:click="deleteNote({{ $savedNote->id }})" wire:confirm="{{ __('Delete this note?') }}" class="self-start text-xs text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}">✕</button>
-                        </li>
-                    @endforeach
-                </ul>
-            </section>
-
-            <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="thesis-heading">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h3 id="thesis-heading" class="font-semibold text-gray-900 dark:text-gray-100">📝 {{ __('My investment thesis') }}</h3>
+            <x-detail-section :title="__('My investment thesis')" :hint="$savedThesis ? null : __('not written yet')" :open="$editingThesis" level="normal">
+                <div class="flex justify-end">
                     @unless ($editingThesis)
                         <button type="button" wire:click="editThesis" class="text-sm text-indigo-600 underline dark:text-indigo-400">{{ $savedThesis ? __('Edit') : '+ '.__('Write down') }}</button>
                     @endunless
@@ -588,12 +590,6 @@ new #[Layout('layouts.app')] class extends Component
                     </form>
                 @elseif ($savedThesis)
                     <dl class="mt-3 space-y-2 text-sm">
-                        @if ($savedThesis->isDueForReview())
-                            <p class="rounded-lg bg-amber-50 px-3 py-2 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">⏰ {{ __('Time to check your thesis again: does it still hold?') }}</p>
-                        @endif
-                        @if ($savedThesis->buy_below && $security->last_price && $security->last_price <= $savedThesis->buy_below)
-                            <p class="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">🎯 {{ __('The price is below your buy limit of :price.', ['price' => number_format($savedThesis->buy_below, 2, ',', '.')]) }}</p>
-                        @endif
                         @foreach ([[__('Why I own it'), $savedThesis->thesis], [__('Competitive advantage (moat)'), $savedThesis->moat], [__('Risks'), $savedThesis->risks], [__('I sell if …'), $savedThesis->sell_if]] as [$label, $text])
                             @if ($text)
                                 <div><dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ $label }}</dt><dd class="whitespace-pre-line text-gray-800 dark:text-gray-200">{{ $text }}</dd></div>
@@ -608,28 +604,27 @@ new #[Layout('layouts.app')] class extends Component
                 @else
                     <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ __('Write down why you own this security, what could go wrong and when you would sell – it protects against rash decisions.') }}</p>
                 @endif
-            </section>
+            </x-detail-section>
 
-            @if ($rows !== [])
-                <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
-                    <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Your position') }}</h3>
-                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                        @foreach ($rows as $row)
-                            <div class="rounded-xl bg-gray-50 p-3 text-sm dark:bg-gray-900/40" wire:key="holding-{{ $row['position']->id }}">
-                                <p class="font-medium text-gray-900 dark:text-gray-100">{{ $row['position']->portfolio->name }}</p>
-                                <p class="text-gray-600 dark:text-gray-300">{{ $quantity($row['position']->quantity) }} × Ø {{ $euro($row['position']->avg_buy_price) }}</p>
-                                <p class="mt-1 flex justify-between"><span>{{ __('Value') }}</span><span class="tabular-nums">{{ $euro($row['value']) }}</span></p>
-                                <p class="flex justify-between {{ $tone($row['gain']) }}"><span>{{ __('Gain / loss') }}</span><span class="tabular-nums">{{ $signed($row['gain']) }}{{ $row['gain_percent'] !== null ? ' ('.$signed($row['gain_percent'], ' %').')' : '' }}</span></p>
-                            </div>
-                        @endforeach
-                    </div>
-                </section>
-            @endif
+            <x-detail-section :title="__('My notes')" :hint="$notes->isNotEmpty() ? (string) $notes->count() : null" :open="$notes->isNotEmpty()">
+                <form wire:submit="addNote" class="mt-2 flex flex-wrap gap-2">
+                    <textarea wire:model="note" rows="2" class="min-w-0 flex-1 rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100" placeholder="{{ __('e.g. annual report: margin under pressure – check again after Q3') }}" aria-label="{{ __('Note') }}"></textarea>
+                    <x-secondary-button type="submit" class="self-start">{{ __('Add') }}</x-secondary-button>
+                </form>
+                <x-input-error :messages="$errors->get('note')" class="mt-1" />
+                <ul class="mt-3 space-y-2">
+                    @foreach ($notes as $savedNote)
+                        <li wire:key="note-{{ $savedNote->id }}" class="flex gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900/40">
+                            <span class="min-w-0 flex-1"><span class="block text-xs text-gray-500 dark:text-gray-400">{{ $savedNote->created_at->format('d.m.Y') }}</span><span class="whitespace-pre-line text-gray-800 dark:text-gray-200">{{ $savedNote->body }}</span></span>
+                            <button type="button" wire:click="deleteNote({{ $savedNote->id }})" wire:confirm="{{ __('Delete this note?') }}" class="self-start text-xs text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}">✕</button>
+                        </li>
+                    @endforeach
+                </ul>
+            </x-detail-section>
 
             @if ($transactions->isNotEmpty())
-                <section class="overflow-hidden rounded-2xl bg-white shadow-xs dark:bg-gray-800">
-                    <h3 class="px-4 py-3 font-semibold text-gray-900 dark:text-gray-100">{{ __('Transactions') }}</h3>
-                    <ul class="divide-y divide-gray-100 border-t border-gray-100 dark:divide-gray-700 dark:border-gray-700">
+                <x-detail-section :title="__('Transactions')" :hint="(string) $transactions->count()">
+                    <ul class="-mx-4 divide-y divide-gray-100 dark:divide-gray-700">
                         @foreach ($transactions as $transaction)
                             <li class="flex items-center gap-3 px-4 py-2 text-sm" wire:key="security-tx-{{ $transaction->id }}">
                                 <span class="w-20 text-xs tabular-nums text-gray-500">{{ $transaction->executed_on->format('d.m.Y') }}</span>
@@ -639,29 +634,27 @@ new #[Layout('layouts.app')] class extends Component
                             </li>
                         @endforeach
                     </ul>
-                </section>
+                </x-detail-section>
             @endif
 
             @if ($mentions !== [])
-                <section class="overflow-hidden rounded-2xl bg-white shadow-xs dark:bg-gray-800">
-                    <h3 class="px-4 py-3 font-semibold text-gray-900 dark:text-gray-100">{{ __('Mentioned in') }}</h3>
-                    <ul class="divide-y divide-gray-100 border-t border-gray-100 text-sm dark:divide-gray-700 dark:border-gray-700">
+                <x-detail-section :title="__('Mentioned in')" :hint="(string) count($mentions)">
+                    <ul class="-mx-4 divide-y divide-gray-100 text-sm dark:divide-gray-700">
                         @foreach ($mentions as $node)
                             <li wire:key="security-mention-{{ $node['id'] }}"><a href="{{ $node['url'] }}" wire:navigate class="flex items-center gap-2 px-4 py-2 hover:bg-gray-50 dark:hover:bg-gray-700/40"><span aria-hidden="true">{{ $node['icon'] }}</span><span class="min-w-0 flex-1 truncate text-gray-900 dark:text-gray-100">{{ $node['title'] }}</span><span class="text-xs text-gray-500 dark:text-gray-400">{{ $node['kind'] }}@if ($node['private']) · 🔒@endif</span></a></li>
                         @endforeach
                     </ul>
-                </section>
+                </x-detail-section>
             @endif
 
             @if ($news->isNotEmpty())
-                <section class="overflow-hidden rounded-2xl bg-white shadow-xs dark:bg-gray-800">
-                    <h3 class="px-4 py-3 font-semibold text-gray-900 dark:text-gray-100">{{ __('News') }}</h3>
-                    <ul class="divide-y divide-gray-100 border-t border-gray-100 text-sm dark:divide-gray-700 dark:border-gray-700">
+                <x-detail-section :title="__('News')" :hint="$news->first()->published_at?->diffForHumans()">
+                    <ul class="-mx-4 divide-y divide-gray-100 text-sm dark:divide-gray-700">
                         @foreach ($news as $article)
                             <li wire:key="security-news-{{ $article->id }}"><a href="{{ $article->url }}" target="_blank" rel="noopener noreferrer" class="block px-4 py-2 hover:bg-gray-50 dark:hover:bg-gray-700/40"><span class="text-gray-900 dark:text-gray-100">{{ $article->title }}</span> <span class="text-xs text-gray-500 dark:text-gray-400">· {{ $article->source }} · {{ $article->published_at?->diffForHumans() }}</span></a></li>
                         @endforeach
                     </ul>
-                </section>
+                </x-detail-section>
             @endif
         </div>
     </div>

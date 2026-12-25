@@ -2,6 +2,7 @@
 
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Habit;
+use App\Models\HabitBreak;
 use App\Models\JournalEntry;
 use App\Support\Life\HabitTracker;
 use App\Support\Life\Journal;
@@ -196,6 +197,32 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
+     * Days on which the habits pause (ill, on holiday); null while the form is closed.
+     *
+     * @var ?array{starts_on: string, ends_on: string, reason: string}
+     */
+    public ?array $breakForm = null;
+
+    public function newBreak(string $reason = 'ill'): void
+    {
+        $this->resetValidation();
+        $this->breakForm = ['starts_on' => $this->day()->toDateString(), 'ends_on' => $this->day()->toDateString(), 'reason' => $reason];
+    }
+
+    public function saveBreak(): void
+    {
+        $data = $this->validate(HabitBreak::rules('breakForm.'), attributes: ['breakForm.starts_on' => __('First day'), 'breakForm.ends_on' => __('Last day')])['breakForm'];
+        HabitBreak::create($data + ['user_id' => $this->currentUser()->id]);
+        $this->breakForm = null;
+        $this->dispatch('toast', message: __('Your habits pause. Nothing counts as missed.'));
+    }
+
+    public function endBreak(int $id): void
+    {
+        (HabitBreak::where('user_id', $this->currentUser()->id)->find($id) ?? abort(404))->finish();
+    }
+
+    /**
      * Ready-made habits to start with.
      *
      * @return array<string, array{name: string, icon: string, type: string, target: int, unit: string, schedule: string, per_week: ?int}>
@@ -311,6 +338,8 @@ new #[Layout('layouts.app')] class extends Component
             'habits' => $habits,
             'logs' => $logs,
             'stats' => $stats,
+            'break' => HabitBreak::covering($user->id, $day),
+            'breaks' => $this->tab === 'habits' ? HabitBreak::forUser($user->id)->filter(fn (HabitBreak $break) => $break->ends_on->gte(today()->subDays(30)))->sortByDesc('starts_on') : collect(),
             'journalEntry' => $entry,
             'moods' => Journal::moods(),
             'questions' => Journal::questions(),
@@ -330,6 +359,8 @@ new #[Layout('layouts.app')] class extends Component
 @php
     $weekdays = [1 => __('Mo'), 2 => __('Tu'), 3 => __('We'), 4 => __('Th'), 5 => __('Fr'), 6 => __('Sa'), 7 => __('Su')];
     $streakText = fn (array $stat) => $stat['unit'] === 'weeks' ? trans_choice(':count week|:count weeks', $stat['streak']) : trans_choice(':count day|:count days', $stat['streak']);
+    // The share of planned days is the main figure; a habit that just began has none yet.
+    $rateText = fn (array $stat) => $stat['planned'] > 0 ? $stat['rate'].' %' : __('just begun');
     $heatColors = ['bg-gray-100 dark:bg-gray-700/60', 'bg-emerald-200 dark:bg-emerald-900', 'bg-emerald-300 dark:bg-emerald-700', 'bg-emerald-500 dark:bg-emerald-500', 'bg-emerald-700 dark:bg-emerald-300'];
 @endphp
 
@@ -343,7 +374,8 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-6">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-            <x-section-nav :label="__('Routines & journal')" :active="$tab" :groups="['' => ['today' => ['☀️', __('Day')], 'habits' => ['✅', __('Habits')], 'journal' => ['📔', __('Journal')], 'insights' => ['📊', __('Evaluation')]]]" />
+            <x-focus-way module="journal" />
+            <x-section-nav area="journal" :label="__('Routines & journal')" :active="$tab" :groups="['' => ['today' => ['☀️', __('Day')], 'habits' => ['✅', __('Habits')], 'journal' => ['📔', __('Journal')], 'insights' => ['📊', __('Evaluation')]]]" />
 
             @if ($tab === 'today')
                 <div class="flex items-center justify-between gap-2">
@@ -361,7 +393,13 @@ new #[Layout('layouts.app')] class extends Component
                         <h3 id="day-habits" class="font-semibold text-gray-900 dark:text-gray-100">✅ {{ __('Habits') }}</h3>
                         <button type="button" wire:click="newHabit" class="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">＋ {{ __('Habit') }}</button>
                     </div>
-                    @php($dueHabits = $habits->filter(fn ($habit) => $habit->isDueOn($day)))
+                    @php($dueHabits = $habits->filter(fn ($habit) => $habit->isPlannedOn($day)))
+                    @if ($break)
+                        <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-sky-50 px-3 py-2.5 text-sm text-sky-900 dark:bg-sky-900/30 dark:text-sky-100" role="status">
+                            <span class="min-w-0 flex-1">{{ $break->label() }} · {{ $break->ends_on->isSameDay($day) ? __('nothing counts as missed today') : __('until :date nothing counts as missed', ['date' => $break->ends_on->translatedFormat('j. F')]) }}</span>
+                            <button type="button" wire:click="endBreak({{ $break->id }})" class="font-medium underline">{{ __('End break') }}</button>
+                        </div>
+                    @endif
                     @if ($habits->isEmpty())
                         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ __('Small steps every day: choose a habit to start with.') }}</p>
                         <div class="mt-3 flex flex-wrap gap-2">
@@ -378,19 +416,19 @@ new #[Layout('layouts.app')] class extends Component
                                 <li wire:key="day-habit-{{ $habit->id }}" class="flex items-center gap-3 py-2.5">
                                     <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl {{ $fulfilled ? 'bg-emerald-100 dark:bg-emerald-900/50' : 'bg-gray-100 dark:bg-gray-700' }}" aria-hidden="true">{{ $habit->icon }}</span>
                                     <div class="min-w-0 flex-1">
-                                        <p @class(['truncate font-medium', 'text-gray-900 dark:text-gray-100' => ! $fulfilled, 'text-emerald-700 dark:text-emerald-300' => $fulfilled])>{{ $habit->name }}</p>
+                                        <p @class(['font-medium break-words', 'text-gray-900 dark:text-gray-100' => ! $fulfilled, 'text-emerald-700 dark:text-emerald-300' => $fulfilled])>{{ $habit->name }}</p>
                                         <p class="text-xs text-gray-500 dark:text-gray-400">
                                             @if ($habit->schedule === 'weekly')
-                                                {{ __(':done of :target this week', ['done' => $stat['week'], 'target' => $habit->per_week]) }}
+                                                {{ __(':done of :target this week', ['done' => $stat['week'], 'target' => \App\Support\Life\HabitTracker::weekTarget($habit, today())]) }}{{ $stat['planned'] > 0 ? ' · ' : '' }}
                                             @endif
-                                            @if ($stat['streak'] > 0)<span class="text-orange-600 dark:text-orange-300">🔥 {{ $streakText($stat) }}</span>@endif
-                                            @if ($habit->schedule !== 'weekly' && $stat['streak'] === 0){{ __('Strength :percent %', ['percent' => $stat['strength']]) }}@endif
+                                            @if ($stat['planned'] > 0)<span class="font-semibold tabular-nums text-gray-700 dark:text-gray-200">{{ __(':percent % in 30 days', ['percent' => $stat['rate']]) }}</span>@elseif ($habit->schedule !== 'weekly'){{ __('just begun') }}@endif
+                                            @if ($stat['streak'] > 1) · {{ __(':count in a row', ['count' => $streakText($stat)]) }}@endif
                                         </p>
                                     </div>
                                     @if ($habit->type === 'count')
                                         <div class="flex items-center gap-1">
                                             <button type="button" wire:click="tapHabit({{ $habit->id }}, -1)" @disabled($value === 0) class="h-9 w-9 rounded-full bg-gray-100 text-lg text-gray-600 hover:bg-gray-200 disabled:opacity-30 dark:bg-gray-700 dark:text-gray-300" aria-label="{{ __('One less') }}">−</button>
-                                            <span @class(['min-w-14 text-center text-sm font-semibold tabular-nums', 'text-emerald-700 dark:text-emerald-300' => $fulfilled, 'text-gray-900 dark:text-gray-100' => ! $fulfilled])>{{ $value }}/{{ $habit->target }}@if ($habit->unit)<span class="block text-[10px] font-normal text-gray-500">{{ $habit->unit }}</span>@endif</span>
+                                            <span @class(['min-w-14 text-center text-sm font-semibold tabular-nums', 'text-emerald-700 dark:text-emerald-300' => $fulfilled, 'text-gray-900 dark:text-gray-100' => ! $fulfilled])>{{ $value }}/{{ $habit->target }}@if ($habit->unit)<span class="block text-[0.625rem] font-normal text-gray-500">{{ $habit->unit }}</span>@endif</span>
                                             <button type="button" wire:click="tapHabit({{ $habit->id }})" class="h-9 w-9 rounded-full bg-indigo-600 text-lg text-white hover:bg-indigo-500" aria-label="{{ __('One more') }}">＋</button>
                                         </div>
                                     @else
@@ -400,8 +438,12 @@ new #[Layout('layouts.app')] class extends Component
                             @endforeach
                         </ul>
                         @if ($dueHabits->count() < $habits->count())
-                            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Free today: :habits', ['habits' => $habits->reject(fn ($habit) => $habit->isDueOn($day))->map(fn ($habit) => $habit->icon.' '.$habit->name)->implode(', ')]) }}</p>
+                            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Free today: :habits', ['habits' => $habits->reject(fn ($habit) => $habit->isPlannedOn($day))->map(fn ($habit) => $habit->icon.' '.$habit->name)->implode(', ')]) }}</p>
                         @endif
+                        @if (! $break && ! $breakForm)
+                            <button type="button" wire:click="newBreak" class="mt-2 text-sm text-gray-600 underline decoration-gray-300 underline-offset-4 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100">{{ __('Ill or on holiday? Pause') }}</button>
+                        @endif
+                        @includeWhen($breakForm, 'journal.break-form')
                     @endif
                 </section>
 
@@ -534,22 +576,22 @@ new #[Layout('layouts.app')] class extends Component
                                             </span>
                                         </span>
                                     </button>
-                                    <div class="hidden text-right text-xs sm:block">
-                                        <p class="text-orange-600 dark:text-orange-300">🔥 {{ $streakText($stat) }}</p>
-                                        <p class="text-gray-500 dark:text-gray-400">{{ __('Best: :count', ['count' => $stat['best']]) }} · {{ __(':percent % in 30 days', ['percent' => $stat['rate']]) }}</p>
+                                    <div class="hidden text-right text-xs text-gray-500 sm:block dark:text-gray-400">
+                                        <p>{{ __(':count in a row', ['count' => $streakText($stat)]) }}</p>
+                                        <p>{{ __('Best: :count', ['count' => $stat['best']]) }}</p>
                                     </div>
-                                    <div class="w-12 text-center" title="{{ __('Habit strength') }}">
-                                        <svg viewBox="0 0 36 36" class="h-10 w-10" role="img" aria-label="{{ __('Strength :percent %', ['percent' => $stat['strength']]) }}">
+                                    <div class="w-12 text-center" title="{{ __('Last 30 days') }}">
+                                        <svg viewBox="0 0 36 36" class="h-10 w-10" role="img" aria-label="{{ $stat['planned'] > 0 ? __(':percent % in 30 days', ['percent' => $stat['rate']]) : __('just begun') }}">
                                             <circle cx="18" cy="18" r="15.5" fill="none" stroke-width="3.5" class="stroke-gray-200 dark:stroke-gray-700" />
-                                            <circle cx="18" cy="18" r="15.5" fill="none" stroke-width="3.5" stroke-linecap="round" class="stroke-emerald-500" stroke-dasharray="{{ round($stat['strength'] * 0.974, 1) }} 100" transform="rotate(-90 18 18)" />
-                                            <text x="18" y="21.5" text-anchor="middle" class="fill-gray-700 text-[9px] font-semibold dark:fill-gray-200">{{ $stat['strength'] }}</text>
+                                            <circle cx="18" cy="18" r="15.5" fill="none" stroke-width="3.5" stroke-linecap="round" class="stroke-emerald-500" stroke-dasharray="{{ round($stat['rate'] * 0.974, 1) }} 100" transform="rotate(-90 18 18)" />
+                                            <text x="18" y="21.5" text-anchor="middle" class="fill-gray-700 text-[9px] font-semibold dark:fill-gray-200">{{ $stat['planned'] > 0 ? $stat['rate'] : '–' }}</text>
                                         </svg>
                                     </div>
                                     <button type="button" wire:click="editHabit({{ $habit->id }})" class="rounded-lg px-2 py-1 text-sm text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-700" aria-label="{{ __('Edit :habit', ['habit' => $habit->name]) }}">✎</button>
                                 </li>
                             @endforeach
                         </ul>
-                        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('The ring shows the habit strength: it grows with every planned day you do it, and a missed day costs only a little.') }}</p>
+                        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('The ring shows how many of the planned days of the last 30 you did it. A missed day costs only a little, and breaks do not count.') }}</p>
                     @endif
                 </section>
 
@@ -558,10 +600,10 @@ new #[Layout('layouts.app')] class extends Component
                     <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="habit-year">
                         <h3 id="habit-year" class="font-semibold text-gray-900 dark:text-gray-100">{{ $selected->icon }} {{ $selected->name }} · {{ __('the last year') }}</h3>
                         <dl class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                            <div class="rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40"><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Current streak') }}</dt><dd class="text-lg font-semibold text-gray-900 dark:text-gray-100">🔥 {{ $streakText($stat) }}</dd></div>
+                            <div class="rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40"><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Last 30 days') }}</dt><dd class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $rateText($stat) }}</dd></div>
+                            <div class="rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40"><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Current streak') }}</dt><dd class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $streakText($stat) }}</dd></div>
                             <div class="rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40"><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Best streak') }}</dt><dd class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $stat['unit'] === 'weeks' ? trans_choice(':count week|:count weeks', $stat['best']) : trans_choice(':count day|:count days', $stat['best']) }}</dd></div>
                             <div class="rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40"><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Habit strength') }}</dt><dd class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $stat['strength'] }} %</dd></div>
-                            <div class="rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40"><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Last 30 days') }}</dt><dd class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $stat['rate'] }} %</dd></div>
                         </dl>
                         <div class="mt-4 overflow-x-auto pb-1" x-data x-init="$el.scrollLeft = $el.scrollWidth">
                             <div class="flex gap-[3px]" role="img" aria-label="{{ __('Year view of :habit', ['habit' => $selected->name]) }}">
@@ -575,6 +617,28 @@ new #[Layout('layouts.app')] class extends Component
                             </div>
                         </div>
                         <p class="mt-2 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">{{ __('less') }} @foreach ($heatColors as $color)<span class="h-3 w-3 rounded-[3px] {{ $color }}"></span>@endforeach {{ __('more done') }}</p>
+                    </section>
+                @endif
+
+                @if ($habits->isNotEmpty())
+                    <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="habit-breaks">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 id="habit-breaks" class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Breaks') }}</h3>
+                            @unless ($breakForm)<button type="button" wire:click="newBreak" class="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">＋ {{ __('Break') }}</button>@endunless
+                        </div>
+                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('On these days nothing counts as missed and no reminder comes. What you do anyway still counts.') }}</p>
+                        @includeWhen($breakForm, 'journal.break-form')
+                        @if ($breaks->isNotEmpty())
+                            <ul class="mt-3 divide-y divide-gray-100 text-sm dark:divide-gray-700">
+                                @foreach ($breaks as $row)
+                                    <li wire:key="break-{{ $row->id }}" class="flex items-center gap-3 py-2">
+                                        <span class="min-w-0 flex-1 text-gray-800 dark:text-gray-200">{{ $row->label() }}</span>
+                                        <span class="tabular-nums text-gray-600 dark:text-gray-400">{{ $row->starts_on->format('d.m.') }}{{ $row->ends_on->isSameDay($row->starts_on) ? '' : '–'.$row->ends_on->format('d.m.') }}</span>
+                                        <button type="button" wire:click="endBreak({{ $row->id }})" class="text-xs text-gray-500 underline hover:text-red-600 dark:text-gray-400">{{ $row->starts_on->lt(today()) && $row->ends_on->gte(today()) ? __('End break') : __('Remove') }}</button>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
                     </section>
                 @endif
 
@@ -631,7 +695,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <span class="flex-1 rounded-t-sm {{ $moodValue ? ['', 'bg-red-400', 'bg-orange-400', 'bg-amber-300', 'bg-lime-400', 'bg-emerald-500'][$moodValue] : 'bg-gray-100 dark:bg-gray-700/50' }}" style="height: {{ $moodValue ? $moodValue * 20 : 4 }}%" title="{{ \Illuminate\Support\Carbon::parse($moodDate)->translatedFormat('D, j. M') }}{{ $moodValue ? ': '.$moods[$moodValue]['label'] : '' }}"></span>
                             @endfor
                         </div>
-                        <div class="mt-1 flex justify-between text-[11px] text-gray-500 dark:text-gray-400"><span>{{ today()->subDays(89)->translatedFormat('j. M') }}</span><span>{{ __('Today') }}</span></div>
+                        <div class="mt-1 flex justify-between text-[0.6875rem] text-gray-500 dark:text-gray-400"><span>{{ today()->subDays(89)->translatedFormat('j. M') }}</span><span>{{ __('Today') }}</span></div>
                     @endif
                 </section>
 

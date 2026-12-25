@@ -8,11 +8,14 @@ use App\Models\Meter;
 use App\Models\SmartHomeDay;
 use App\Models\SmartHomeEntity;
 use App\Models\Vehicle;
+use App\Support\SmartHome\DeviceHealth;
+use App\Support\SmartHome\DeviceStory;
 use App\Support\SmartHome\EnergyRecorder;
 use App\Support\SmartHome\EntityControl;
 use App\Support\Drives\WebDavClient;
 use App\Support\SmartHome\EntityStates;
 use App\Support\SmartHome\EvccClient;
+use App\Support\SmartHome\HomeSummary;
 use App\Support\Vpn;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -230,6 +233,20 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
+     * Switches off every light that is on.
+     */
+    public function lightsOff(): void
+    {
+        foreach (HomeSummary::of(SmartHomeEntity::where('household_id', $this->householdId)->with('connection')->get()->toBase())['lights'] as $light) {
+            if ($error = EntityControl::attempt(fn () => EntityControl::press(Auth::user(), $light))) {
+                $this->dispatch('toast', message: $error);
+
+                return;
+            }
+        }
+    }
+
+    /**
      * Slider of a tile: brightness, target temperature or cover position.
      */
     public function setEntityValue(int $id, float $value): void
@@ -239,6 +256,32 @@ new #[Layout('layouts.app')] class extends Component
         if ($error = EntityControl::attempt(fn () => EntityControl::setValue(Auth::user(), $entity, $value))) {
             $this->dispatch('toast', message: $error);
         }
+    }
+
+    /** The device whose "why?" is open. */
+    public ?int $storyId = null;
+
+    public function openStory(int $id): void
+    {
+        $this->storyId = SmartHomeEntity::where('household_id', $this->householdId)->find($id)->id ?? abort(404);
+    }
+
+    public function closeStory(): void
+    {
+        $this->storyId = null;
+    }
+
+    public function muteDevice(string $entityId): void
+    {
+        abort_unless($this->isOwner(), 403);
+        DeviceHealth::mute((int) $this->householdId, $entityId);
+        $this->dispatch('toast', message: __('No more reports about this device.'));
+    }
+
+    public function unmuteDevices(): void
+    {
+        abort_unless($this->isOwner(), 403);
+        DeviceHealth::unmute((int) $this->householdId);
     }
 
     public function openBoard(int $id): void
@@ -324,7 +367,14 @@ new #[Layout('layouts.app')] class extends Component
         $energyTab = $this->tab === 'energy';
         $search = mb_strtolower(trim($this->entitySearch));
 
+        $storyEntity = $this->storyId ? $entities->firstWhere('id', $this->storyId) : null;
+
         return [
+            'storyEntity' => $storyEntity,
+            'story' => $storyEntity ? DeviceStory::for($storyEntity) : null,
+            'home' => HomeSummary::of($entities->toBase()),
+            'findings' => $this->tab === 'overview' ? DeviceHealth::findings((int) $this->householdId) : collect(),
+            'mutedDevices' => $this->tab === 'settings' ? DeviceHealth::mutedCount((int) $this->householdId) : 0,
             'connections' => $connections,
             'dashboards' => SmartHomeDashboard::query()->visibleTo(Auth::user(), $this->householdId)->orderBy('position')->orderBy('id')->get(['id', 'name', 'icon']),
             'isOwner' => $this->isOwner(),
@@ -355,22 +405,16 @@ new #[Layout('layouts.app')] class extends Component
 
 <div>
     <x-slot name="header">
-        <div class="flex items-center justify-between gap-3">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('Smart home') }}</h2>
-            <a href="{{ route('automations.index') }}" wire:navigate class="shrink-0 text-sm text-indigo-600 hover:underline dark:text-indigo-400">⚙️ {{ __('Automations') }}</a>
-        </div>
+        <x-page-header :title="__('Smart home')" />
     </x-slot>
 
     <div class="py-6">
         <div class="mx-auto max-w-5xl space-y-5 px-4 sm:px-6 lg:px-8">
             <div class="flex flex-wrap items-center gap-2">
-                <x-section-nav class="w-full md:w-auto" :label="__('Smart home')" :active="$tab === 'board' ? 'board-'.$board : $tab" :groups="[
+                <x-section-nav area="smart_home" class="w-full md:w-auto" :label="__('Smart home')" :active="$tab === 'board' ? 'board-'.$board : $tab" :groups="[
                     __('Dashboards') => ['overview' => ['🏠', __('Overview')]] + $dashboards->mapWithKeys(fn ($item) => ['board-'.$item->id => [$item->icon ?: '📋', $item->name, null, null, 'openBoard('.$item->id.')']])->all(),
                     __('Setup') => array_filter(['energy' => $connections->contains('type', 'evcc') ? ['⚡', __('Energy flow')] : null, 'settings' => ['🔧', __('Connections & devices')]]),
                 ]" />
-                @if ($entities->isNotEmpty())
-                    <button type="button" wire:click="addDashboard" class="rounded-full border border-dashed border-indigo-300 px-3 py-1.5 text-sm text-indigo-600 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-400 dark:hover:bg-indigo-950/40" title="{{ __('New dashboard') }}">+ {{ __('Add dashboard') }}</button>
-                @endif
             </div>
 
             @if ($error)
@@ -389,6 +433,35 @@ new #[Layout('layouts.app')] class extends Component
                             <x-primary-button type="button" wire:click="$set('tab', 'settings')" class="mt-4">{{ __('Set up connection') }}</x-primary-button>
                         @endif
                     </div>
+                @endif
+
+                @if ($entities->isNotEmpty())
+                    <x-detail-head :value="$home['headline']" :sentence="$home['sentence']" :sentence-tone="$home['tone']">
+                        @if ($mayControl && $home['lights']->isNotEmpty())
+                            <x-slot name="actions"><button type="button" wire:click="lightsOff" wire:loading.attr="disabled" class="inline-flex min-h-10 items-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-500">{{ __('All lights off') }}</button></x-slot>
+                        @endif
+                        <x-slot name="more">
+                            <x-more-item icon="squares-2x2" :href="route('smart-home.simple')" wire:navigate>{{ __('Simple view') }}</x-more-item>
+                            <x-more-item icon="arrow-path" :href="route('automations.index')" wire:navigate>{{ __('Automations') }}</x-more-item>
+                            <x-more-item icon="arrow-path" wire:click="reloadStates">{{ __('Refresh') }}</x-more-item>
+                            <x-more-item icon="plus" wire:click="addDashboard">{{ __('Add dashboard') }}</x-more-item>
+                        </x-slot>
+                    </x-detail-head>
+                @endif
+
+                @if ($findings->isNotEmpty())
+                    <section class="rounded-2xl bg-amber-50 p-5 dark:bg-amber-900/20" aria-labelledby="device-health">
+                        <h3 id="device-health" class="font-semibold text-amber-950 dark:text-amber-100">{{ trans_choice(':count device needs a hand|:count devices need a hand', $findings->count()) }}</h3>
+                        <ul class="mt-2 divide-y divide-amber-200/60 dark:divide-amber-800/40">
+                            @foreach ($findings as $finding)
+                                <li wire:key="finding-{{ $finding['kind'] }}-{{ $finding['entity_id'] }}" class="flex items-center gap-3 py-2.5 text-sm">
+                                    <span class="text-xl" aria-hidden="true">{{ $finding['kind'] === 'battery' ? '🪫' : '🔇' }}</span>
+                                    <span class="min-w-0 flex-1"><span class="font-medium text-gray-900 dark:text-gray-100">{{ $finding['name'] }}</span> <span class="block text-gray-700 dark:text-gray-300">{{ \App\Support\SmartHome\DeviceHealth::text($finding) }}</span></span>
+                                    @if ($isOwner)<button type="button" wire:click="muteDevice('{{ $finding['entity_id'] }}')" class="shrink-0 py-2 text-xs text-gray-600 underline dark:text-gray-300">{{ __('Stop reporting') }}</button>@endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
                 @endif
 
                 @if ($evcc || $evccError)
@@ -430,13 +503,12 @@ new #[Layout('layouts.app')] class extends Component
                 @endif
 
                 @if ($entities->isNotEmpty())
-                    <div class="flex justify-end"><button type="button" wire:click="reloadStates" class="text-sm text-indigo-600 hover:underline dark:text-indigo-400">↻ {{ __('Refresh') }}</button></div>
                     @foreach ($groups as $area => $items)
                         <section wire:key="area-{{ md5($area) }}">
                             <h3 class="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $area }}</h3>
                             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                                 @foreach ($items as $entity)
-                                    <x-smart-home.entity :entity="$entity" :may-control="$mayControl" wire:key="entity-{{ $entity->id }}" />
+                                    <x-smart-home.entity :entity="$entity" :may-control="$mayControl" story wire:key="entity-{{ $entity->id }}" />
                                 @endforeach
                             </div>
                         </section>
@@ -563,6 +635,9 @@ new #[Layout('layouts.app')] class extends Component
                             <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Devices on the overview') }}</h3>
                             <x-secondary-button type="button" wire:click="loadEntities">{{ __('Load from Home Assistant') }}</x-secondary-button>
                         </div>
+                        <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('★ shows a device on the home page and in the simple view.') }}
+                            @if ($mutedDevices > 0) {{ trans_choice(':count device is no longer reported.|:count devices are no longer reported.', $mutedDevices) }} <button type="button" wire:click="unmuteDevices" class="underline">{{ __('Report again') }}</button>@endif
+                        </p>
                         @foreach ($entities as $entity)
                             <div class="flex flex-wrap items-center gap-2 text-sm" wire:key="picked-{{ $entity->id }}">
                                 <span>{{ $entity->icon() }}</span>
@@ -597,4 +672,23 @@ new #[Layout('layouts.app')] class extends Component
             @endif
         </div>
     </div>
+
+    @if ($storyEntity)
+        <x-sheet close="closeStory" :label="__('Why?')" size="md" wire:key="story-{{ $storyEntity->id }}">
+            <x-slot name="header"><span class="truncate text-base font-semibold text-gray-900 dark:text-gray-100">{{ $storyEntity->icon() }} {{ $storyEntity->name }}</span></x-slot>
+            <p class="text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $storyEntity->displayState() }}</p>
+            @if ($story['since'])<p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{{ __('since :time', ['time' => $story['since']->isToday() ? $story['since']->format('H:i') : $story['since']->translatedFormat('D, j. M, H:i')]) }}</p>@endif
+            <p class="mt-4 text-gray-800 dark:text-gray-200">{{ $story['cause'] }}</p>
+            @if ($story['story'])<div class="mt-3 rounded-xl bg-gray-50 p-4 dark:bg-gray-900/40">@include('automations.story', ['story' => $story['story'], 'at' => null])</div>@endif
+            @if ($story['blocked'] !== [])
+                <h4 class="mt-6 text-sm font-semibold text-gray-900 dark:text-gray-100">{{ __('What did not happen') }}</h4>
+                <ul class="mt-1 divide-y divide-gray-100 text-sm dark:divide-gray-700">
+                    @foreach ($story['blocked'] as $row)
+                        <li class="py-2"><span class="font-medium text-gray-800 dark:text-gray-200">{{ $row['name'] }}</span> <span class="text-gray-500 dark:text-gray-400">{{ $row['at']->diffForHumans() }}</span><span class="block text-gray-600 dark:text-gray-300">{{ $row['verdict'] }}</span></li>
+                    @endforeach
+                </ul>
+            @endif
+            <p class="mt-6 text-sm"><a href="{{ route('automations.index') }}" wire:navigate class="text-indigo-600 underline dark:text-indigo-400">{{ $story['automations'] > 0 ? trans_choice(':count automation uses this device|:count automations use this device', $story['automations']) : __('No automation uses this device') }}</a></p>
+        </x-sheet>
+    @endif
 </div>

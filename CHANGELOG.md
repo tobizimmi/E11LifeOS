@@ -3,6 +3,101 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.240.0] – 2026-12-25
+
+### Neu (Detailseiten)
+- **Detailseiten mit gleichem Aufbau** bei Wertpapieren, Immobilien und Smart Home: oben eine Zahl, ein Satz zum Stand und eine Hauptaktion. Alles Weitere steckt unter „Mehr“.
+- **Wertpapiere**: Du siehst sofort, was du besitzt und wie es steht. Kennzahlen, Chartanalyse, Notizen und Transaktionen öffnen sich auf Tipp.
+- **Immobilien**: Finanzierungslücke oder Puffer in einem Satz, die nächsten Termine gleich darunter.
+- **Smart Home**: Wie viele Lichter an sind und was offen steht, mit „Alle Lichter aus“.
+- **Mail lesen**: Der Text kommt früher. Antworten, Archivieren und Löschen in einer Reihe, seltene Aktionen unter „Mehr“.
+
+## [1.239.0] – 2026-12-25
+
+### Neu (Notizen & Anzeige)
+- **Notizen mit einem Tipp ablegen**: Unter jeder Notiz stehen passende Seite, Schlagwort und Verknüpfung. Ablegen lässt sich rückgängig machen.
+- **Verwandtes** neben jeder Seite: Einträge zum selben Thema, auf Wunsch auch aus Paperless, Laufwerken und Mails.
+- **Aufräumhilfe**: Leere Seiten löschen, Seiten mit gleichem Titel ohne Verlust zusammenführen, liegen gebliebene Notizen ablegen.
+- **Einfach, Normal oder Alles**: Über die Regler oben auf der Seite bestimmst du je Bereich, wie viel zu sehen ist. Neue Nutzer beginnen mit „Einfach“, für dich bleibt alles wie bisher.
+- **Größere Schrift und stärkerer Kontrast** unter „Profil & Einstellungen“.
+- **Ohne Netz lesbar**: Wochenplan und schon geöffnete Rezepte.
+
+## [1.238.0] – 2026-12-25
+
+### Neu (Smart Home & Gewohnheiten)
+- **Warum ist das passiert?** Das Fragezeichen an jedem Gerät erklärt, wer oder was es geschaltet hat und welche Automation nicht gelaufen ist. Automationen zeigen Auslöser, Bedingung und Ergebnis in Alltagssprache.
+- **Einfache Ansicht** für Gäste und Kinder: wenige große Knöpfe mit deinen ★ Geräten, ohne Schlösser und Einstellungen.
+- **Stumme Geräte und leere Batterien**: Du bekommst einmal Bescheid, die Liste steht oben im Smart Home. Einzelne Geräte lassen sich abschalten.
+- **Pausen für Gewohnheiten**: Krank, im Urlaub oder Auszeit. An diesen Tagen zählt nichts als verpasst, und es kommt keine Erinnerung.
+- **Erfolgsanteil statt Serie**: Hauptzahl ist, wie viel du in den letzten 30 Tagen geschafft hast. Die Serie steht nur noch nebenbei.
+- **Ein Weg durch Fokus & Zukunft**: Tag, Woche und Ziele als Schritte. Jede Seite führt zum nächsten offenen Schritt.
+
+## [1.237.0] – 2026-12-25
+
+### Neu (Familie & Essen)
+- **Aufgaben direkt in der Benachrichtigung beantworten**: Annehmen, Zurückgeben, Erledigt oder Morgen, ohne die App zu öffnen. Bekommst du eine Aufgabe, steht sie auch auf der Startseite mit denselben Knöpfen.
+- **Wer kümmert sich um was**: Wer „Schule & Kita“ übernimmt, bekommt neue gemeinsame Aufgaben dazu von selbst, auch Aufgaben aus einer Mail. Zu finden unter „Mitglieder“.
+- **Wochenabsprache**: In zehn Minuten gemeinsam durch Termine, Essen, Aufgaben und Verteilung. Am Wochenende erinnert die Startseite daran.
+- **Wochenplan mit Blick in den Kalender**: An Abenden mit Terminen schlägt die App schnelle Gerichte vor, auch im KI-Essensplaner.
+- **Lernende Marktreihenfolge**: Die Einkaufsliste passt die Reihenfolge der Abteilungen an deinen Weg durch den Laden an. Abschaltbar je Laden.
+
+## [1.236.0] – 2026-12-25
+
+### Neu (Geld)
+- **Monatsabschluss in zwei Minuten**: Unklare Buchungen kommen nacheinander. Nach rechts wischen übernimmt den Vorschlag, und die App merkt sich den Empfänger. Danach fragt sie nach Umbuchungen und Doppeltem und zeigt, was übrig blieb und was anders war als sonst.
+- **Frei bis zum nächsten Gehalt**: Kontostand minus alle Abbuchungen, die vorher noch kommen, mit Betrag pro Tag. Steht unter „Prognose“ und als Karte für den Finanz-Überblick.
+- **Bankstatus**: Jede Bankverbindung zeigt, ob sie läuft, wann zuletzt abgerufen wurde und wann der Zugang endet. Eine Woche vorher kommt eine Erinnerung, damit keine Lücke entsteht.
+- **Lohnsteuerbescheinigung per Foto**: Die App liest die Werte aus, du prüfst sie und übernimmst sie in die Steuererklärung.
+- Bankverbindungen und Monatsabschluss erscheinen auf der Startseite, wenn sie etwas von dir brauchen.
+
+## [1.235.0] – 2026-12-25
+
+### Neu (Suche)
+- **Suchseite mit Filtern**: Enter oder „Alle Ergebnisse zeigen und filtern“ öffnet alle Treffer auf einer eigenen Seite. Filtern kannst du nach Bereich, Zeitraum und „Nur im Titel“, sortieren nach Relevanz oder Datum. Fundstellen sind markiert.
+- **Genauer suchen**: „in Anführungszeichen“ findet Wörter nur zusammen, -Wort schließt etwas aus.
+- Gesucht wird nun auch in den Notizen und Adressen von Personen, Orten und Reisen.
+
+### Behoben
+- **Suche**: Nach dem Ändern des Suchbegriffs blieben Treffer des alten Begriffs stehen. Paperless, Laufwerke, Google Drive und Mails suchen jetzt wirklich unabhängig voneinander, und eine laufende Suche wird beim Weitertippen abgebrochen.
+- **Suche**: Enter öffnet nicht mehr ungefragt den ersten Treffer.
+
+## [1.234.0] – 2026-12-25
+
+### Neu (Rezepte & Wochenplan)
+- **Meine Notizen** beim Rezept: eigene Kommentare, die nur du siehst.
+- **Passt zu welcher Mahlzeit?** Frühstück, Mittagessen, Abendessen, Snack oder Beilage / Dip. Ohne Auswahl erkennt die App es an Titel und Kategorie.
+- **Wochenvorschläge** nehmen nur Rezepte, die zur Mahlzeit passen. Beilagen und Dips stehen nie allein auf dem Plan.
+- **KI-Essensplaner** plant auf Wunsch auch deine eigenen Rezepte ein, jeweils zur passenden Mahlzeit.
+
+### Behoben
+- **Wochenplan**: Gerichte lassen sich am Handy wieder verschieben. Gedrückt halten, auf einen anderen Tag ziehen, mit „Rückgängig“.
+- **Rezept-PDF**: Zahlen sitzen mittig, Zutaten und Schritte rutschen nicht mehr geschlossen auf die zweite Seite. Was knapp übersteht, wird etwas enger gesetzt und passt auf eine Seite.
+- **KI-Essensplaner**: „Im Kochbuch behalten“ galt bei mehreren Tagen manchmal für das falsche Rezept.
+
+## [1.233.0] – 2026-12-25
+
+### Neu (Heute, Aufgaben, Benachrichtigungen)
+- **„Das braucht dich heute“** auf der Startseite: Fällige Aufgaben, Aufgaben der Kinder zur Freigabe, wartende Antworten, persönliche Mails und offene Gedanken in einer Liste, jeweils mit fertigen Knöpfen.
+- **Neu einplanen**: Überfälliges steht als eine Zeile da. Ein Tipp zeigt einen Vorschlag für die Woche mit höchstens drei Aufgaben pro Tag, passend zu Dauer und Terminen.
+- **Wie voll ist der Tag?** Die Startseite zeigt geplante und freie Zeit. Wie viel Zeit du pro Tag für Aufgaben hast, stellst du selbst ein.
+- **Oft verschoben?** Ab dem dritten Mal fragt die App nach: kleiner machen, irgendwann, abgeben oder streichen.
+- **Weniger Unterbrechungen**: Auf Wunsch kommt alles, was warten kann, gesammelt um 8, 13 und 18 Uhr oder zu eigenen Zeiten. Medikamente, Erinnerungen mit Uhrzeit und Kursalarme kommen weiterhin sofort.
+- **„Davon weniger“** direkt in der Benachrichtigung und in der Liste. Pro Thema wählst du: Push, immer sofort, nur in der App oder aus.
+- **Rückgängig** auch beim Verschieben und Einplanen von Aufgaben und in der Inbox. Dort wischst du nun nach rechts für eine Aufgabe und nach links zum Löschen.
+
+### Verbessert
+- Überfälliges ist nicht mehr als rote Warnung hervorgehoben.
+
+## [1.232.0] – 2026-12-25
+
+### Neu (Anleitung & Einstieg)
+- **Hilfe in jedem Bereich**: Das Fragezeichen oben erklärt, wozu ein Bereich da ist, wie man anfängt, welche Kniffe es gibt und beantwortet häufige Fragen.
+- **Anleitung** als eigene Seite mit Suche und als PDF. Auch die Lupe findet Antworten, zum Beispiel auf „Wie teile ich eine Liste?“.
+- **Kurzanleitung für Mitglieder**: Einkaufsliste, Aufgaben und Kalender auf einen Blick, zum Ausdrucken oder Weiterschicken.
+- **In drei Fragen einrichten**: Für wen, was zuerst, was nutzt du schon? Danach zeigt das Menü nur, was du brauchst, und schlägt den nächsten Schritt vor. Alles andere bleibt unter „Alle Bereiche“.
+- **Mit Beispielen üben**: Ein paar Aufgaben, eine Notiz, ein Rezept und eine Einkaufsliste zum Ausprobieren, mit einem Tipp wieder weg.
+- Neue Mitglieder sehen beim ersten Besuch eines Bereichs kurz, wofür er gut ist, mit einem Beispiel aus dem Alltag.
+
 ## [1.231.1] – 2026-12-25
 
 ### Behoben

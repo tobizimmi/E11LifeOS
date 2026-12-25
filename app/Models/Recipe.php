@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
 #[Fillable(['public_expires_at',
     'household_id', 'created_by', 'visibility', 'public_token', 'title', 'description', 'ingredients', 'instructions',
     'prep_time', 'cook_time', 'servings', 'difficulty', 'image_path', 'additional_images', 'source_url', 'source_type',
-    'nutrition', 'cooked_count', 'last_cooked_at', 'archived_at', 'expires_at', 'legacy_id',
+    'nutrition', 'meal_types', 'cooked_count', 'last_cooked_at', 'archived_at', 'expires_at', 'legacy_id',
 ])]
 #[Hidden(['public_token', 'public_token_encrypted'])]
 class Recipe extends Model
@@ -50,6 +50,7 @@ class Recipe extends Model
             'instructions' => 'array',
             'additional_images' => 'array',
             'nutrition' => 'array',
+            'meal_types' => 'array',
             'archived_at' => 'datetime',
             'expires_at' => 'datetime',
             'last_cooked_at' => 'date',
@@ -78,6 +79,9 @@ class Recipe extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /**
+     * @return BelongsToMany<RecipeCategory, $this>
+     */
     public function categories(): BelongsToMany
     {
         return $this->belongsToMany(RecipeCategory::class, 'recipe_category_recipe');
@@ -96,6 +100,16 @@ class Recipe extends Model
     public function ratings(): HasMany
     {
         return $this->hasMany(RecipeRating::class);
+    }
+
+    /**
+     * Private notes; always narrow them to the member who wrote them.
+     *
+     * @return HasMany<RecipeNote, $this>
+     */
+    public function notes(): HasMany
+    {
+        return $this->hasMany(RecipeNote::class);
     }
 
     public function mealPlans(): HasMany

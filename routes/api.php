@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\DrivesController;
 use App\Http\Controllers\Api\V1\EmergencyController;
 use App\Http\Controllers\Api\V1\EmergencyPeopleController;
 use App\Http\Controllers\Api\V1\FinanceBooksController;
+use App\Http\Controllers\Api\V1\FinanceClosingController;
 use App\Http\Controllers\Api\V1\FinanceController;
 use App\Http\Controllers\Api\V1\FinanceDashboardsController;
 use App\Http\Controllers\Api\V1\FinanceExtrasController;
@@ -36,6 +37,7 @@ use App\Http\Controllers\Api\V1\FocusController;
 use App\Http\Controllers\Api\V1\GroupJoinController;
 use App\Http\Controllers\Api\V1\GroupsController;
 use App\Http\Controllers\Api\V1\GrowthController;
+use App\Http\Controllers\Api\V1\GuideController;
 use App\Http\Controllers\Api\V1\HabitController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\HouseController;
@@ -86,6 +88,7 @@ use App\Http\Controllers\Api\V1\RecommendationController;
 use App\Http\Controllers\Api\V1\ReflectionController;
 use App\Http\Controllers\Api\V1\RetirementController;
 use App\Http\Controllers\Api\V1\ReviewController;
+use App\Http\Controllers\Api\V1\SearchController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\ShoppingNotesController;
 use App\Http\Controllers\Api\V1\SmartHomeController;
@@ -183,6 +186,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('tasks/{task}/rotation/{member}', [TaskDetailsController::class, 'toggleRotation'])->whereNumber(['task', 'member'])->name('tasks.rotation');
         Route::post('tasks/{task}/pages', [TaskDetailsController::class, 'linkPage'])->whereNumber('task')->name('tasks.pages.store');
         Route::delete('tasks/{task}/pages/{page}', [TaskDetailsController::class, 'unlinkPage'])->whereNumber(['task', 'page'])->name('tasks.pages.destroy');
+        Route::get('guide', GuideController::class)->name('guide');
         Route::get('mail/accounts', [MailController::class, 'accounts'])->name('mail.accounts.index');
         Route::post('mail/accounts', [MailController::class, 'storeAccount'])->name('mail.accounts.store');
         Route::post('mail/accounts/test', [MailController::class, 'test'])->middleware('throttle:api-20')->name('mail.accounts.test');
@@ -297,6 +301,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('finance-reports/{report}/pause', [FinanceReportsController::class, 'pause'])->whereNumber('report')->name('finance-reports.pause');
         Route::post('finance-reports/{report}/run', [FinanceReportsController::class, 'run'])->whereNumber('report')->middleware('throttle:api-20')->name('finance-reports.run');
         Route::get('finances', [LifeController::class, 'finances'])->name('finances');
+        Route::get('finance/closing', [FinanceClosingController::class, 'show'])->name('finance.closing.api');
+        Route::post('finance/closing/assign', [FinanceClosingController::class, 'assign'])->name('finance.closing.assign');
+        Route::post('finance/closing/undo', [FinanceClosingController::class, 'undo'])->name('finance.closing.undo');
+        Route::post('finance/closing/close', [FinanceClosingController::class, 'close'])->name('finance.closing.close');
+        Route::get('finance/until-salary', [FinanceClosingController::class, 'untilSalary'])->name('finance.until-salary');
+        Route::get('finance/banks', [FinanceClosingController::class, 'banks'])->name('finance.banks');
         Route::get('finance/categories', [FinanceController::class, 'categories'])->name('finance.categories');
         Route::get('finance/bookings', [FinanceExtrasController::class, 'bookings'])->name('finance.bookings.index');
         Route::post('finance/bookings', [FinanceExtrasController::class, 'store'])->name('finance.bookings.store');
@@ -339,7 +349,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('cashflow', [FinanceController::class, 'storeCashflow'])->name('cashflow.store');
         Route::put('cashflow/{cashflowEntry}', [FinanceController::class, 'updateCashflow'])->whereNumber('cashflowEntry')->name('cashflow.update');
         Route::delete('cashflow/{cashflowEntry}', [FinanceController::class, 'destroyCashflow'])->whereNumber('cashflowEntry')->name('cashflow.destroy');
+        Route::get('find', [SearchController::class, 'index'])->middleware('throttle:api-60')->name('find');
+        Route::get('find/source/{source}', [SearchController::class, 'source'])->middleware('throttle:api-60')->name('find.source');
         Route::get('today', [TodayController::class, 'today'])->name('today');
+        Route::post('today/decide', [TodayController::class, 'decide'])->middleware('throttle:api-60')->name('today.decide');
+        Route::get('today/plan', [TodayController::class, 'plan'])->name('today.plan');
+        Route::post('today/plan', [TodayController::class, 'replan'])->middleware('throttle:api-60')->name('today.replan');
         Route::get('widgets', [TodayController::class, 'widgets'])->name('widgets');
         Route::post('capture', [TodayController::class, 'capture'])->name('capture');
         Route::post('capture/preview', [TodayController::class, 'capturePreview'])->name('capture.preview');
@@ -418,6 +433,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::get('habits', [HabitController::class, 'index'])->name('journal.habits.index');
         Route::post('habits', [HabitController::class, 'store'])->name('journal.habits.store');
+        Route::post('habits/breaks', [HabitController::class, 'pause'])->name('journal.habits.breaks.store');
+        Route::delete('habits/breaks/{break}', [HabitController::class, 'resume'])->whereNumber('break')->name('journal.habits.breaks.destroy');
         Route::put('habits/{habit}', [HabitController::class, 'update'])->whereNumber('habit')->name('journal.habits.update');
         Route::post('habits/{habit}/tap', [HabitController::class, 'tap'])->whereNumber('habit')->name('journal.habits.tap');
         Route::post('habits/{habit}/archive', [HabitController::class, 'archive'])->whereNumber('habit')->name('journal.habits.archive');
@@ -593,6 +610,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::put('person', [TaxReturnController::class, 'savePerson'])->name('tax-return.person');
             Route::post('children/import', [TaxReturnController::class, 'takeKids'])->name('tax-return.children.import');
             Route::delete('children/{index}', [TaxReturnController::class, 'removeChild'])->whereNumber('index')->name('tax-return.children.destroy');
+            Route::post('certificate', [TaxReturnController::class, 'readCertificate'])->middleware('throttle:api-20')->name('tax-return.certificate');
             Route::put('entries', [TaxReturnController::class, 'setEntry'])->name('tax-return.entries');
             Route::put('filed', [TaxReturnController::class, 'setFiled'])->name('tax-return.filed');
             Route::get('pdf/{kind}', [TaxReturnController::class, 'pdf'])->whereIn('kind', ['forms', 'overview', 'business'])->middleware('throttle:api-20')->name('tax-return.pdf.api');
@@ -860,6 +878,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::middleware('addon:smart_home')->group(function () {
             Route::get('smart-home', [SmartHomeController::class, 'index'])->name('smart-home.index');
+            Route::get('smart-home/devices/{entity}/story', [SmartHomeController::class, 'story'])->whereNumber('entity')->name('smart-home.story');
             Route::post('smart-home/devices/{entity}/press', [SmartHomeController::class, 'press'])->whereNumber('entity')->name('smart-home.press');
             Route::post('smart-home/dashboards', [SmartHomeDashboardsController::class, 'store'])->name('smart-home.dashboards.store');
             Route::get('smart-home/dashboards/{dashboard}', [SmartHomeDashboardsController::class, 'show'])->whereNumber('dashboard')->name('smart-home.dashboards.show');
@@ -898,6 +917,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('recipes/{recipe}/image', [RecipeController::class, 'image'])->whereNumber('recipe')->name('recipes.image.api');
             Route::post('recipes/{recipe}/nutrition', [RecipeController::class, 'nutrition'])->whereNumber('recipe')->middleware('throttle:api-20')->name('recipes.nutrition');
             Route::put('recipes/{recipe}', [RecipeController::class, 'update'])->whereNumber('recipe')->name('recipes.update');
+            Route::post('recipes/{recipe}/notes', [RecipeController::class, 'addNote'])->whereNumber('recipe')->name('recipes.notes.store');
+            Route::put('recipes/{recipe}/notes/{note}', [RecipeController::class, 'updateNote'])->whereNumber(['recipe', 'note'])->name('recipes.notes.update');
+            Route::delete('recipes/{recipe}/notes/{note}', [RecipeController::class, 'destroyNote'])->whereNumber(['recipe', 'note'])->name('recipes.notes.destroy');
             Route::delete('recipes/{recipe}', [RecipeController::class, 'destroy'])->whereNumber('recipe')->name('recipes.destroy');
 
             Route::get('meal-plan', [MealPlanController::class, 'index'])->name('meal-plan.index');

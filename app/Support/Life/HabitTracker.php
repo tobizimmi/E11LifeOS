@@ -79,10 +79,12 @@ class HabitTracker
     }
 
     /**
-     * Streak, best streak, strength (0–100) and the share of fulfilled planned days of the last 30 days.
+     * The share of fulfilled planned days of the last 30 days (the main figure), streak, best streak
+     * and strength (0–100). Days of a break count only when the habit was done anyway; "planned" is
+     * the number of days or weeks behind the share, 0 for a habit that just began.
      *
      * @param  array<string, int>  $logs  Y-m-d => value
-     * @return array{streak: int, best: int, strength: int, rate: int, unit: string, today: int, week: int}
+     * @return array{streak: int, best: int, strength: int, rate: int, planned: int, unit: string, today: int, week: int}
      */
     public static function stats(Habit $habit, array $logs, ?Carbon $today = null): array
     {
@@ -102,11 +104,15 @@ class HabitTracker
         $done30 = 0;
 
         for ($day = $start->copy(); $day->lte($today); $day->addDay()) {
-            if (! $habit->isDueOn($day)) {
+            if (! $habit->isPlannedOn($day)) {
                 continue;
             }
 
             $fulfilled = $done($day);
+
+            if (! $fulfilled && $habit->isPausedOn($day)) {
+                continue;
+            }
 
             if ($day->isSameDay($today) && ! $fulfilled) {
                 break; // Today is not over yet.
@@ -127,6 +133,7 @@ class HabitTracker
             'best' => $best,
             'strength' => (int) round($strength * 100),
             'rate' => $planned30 > 0 ? (int) round($done30 / $planned30 * 100) : 0,
+            'planned' => $planned30,
             'unit' => 'days',
             'today' => $logs[$today->toDateString()] ?? 0,
             'week' => self::doneInWeek($habit, $logs, $today),
@@ -134,14 +141,14 @@ class HabitTracker
     }
 
     /**
-     * "x times a week": streak and strength in weeks; the current week counts once reached.
+     * "x times a week": streak and strength in weeks; the current week counts once reached. Days of
+     * a break lower the goal of their week, a week spent in a break does not count at all.
      *
      * @param  array<string, int>  $logs
-     * @return array{streak: int, best: int, strength: int, rate: int, unit: string, today: int, week: int}
+     * @return array{streak: int, best: int, strength: int, rate: int, planned: int, unit: string, today: int, week: int}
      */
     private static function weeklyStats(Habit $habit, array $logs, Carbon $today, Carbon $start): array
     {
-        $target = max(1, (int) $habit->per_week);
         $strength = 0.0;
         $streak = 0;
         $best = 0;
@@ -150,6 +157,16 @@ class HabitTracker
 
         for ($week = $start->copy()->startOfWeek(); $week->lte($today); $week->addWeek()) {
             $count = self::doneInWeek($habit, $logs, $week);
+            $target = self::weekTarget($habit, $week);
+
+            if ($target === 0) {
+                if ($count === 0) {
+                    continue;
+                }
+
+                $target = $count;
+            }
+
             $current = $week->isSameWeek($today);
 
             if ($current && $count < $target) {
@@ -172,10 +189,22 @@ class HabitTracker
             'best' => $best,
             'strength' => (int) round($strength * 100),
             'rate' => $weeks > 0 ? (int) round($reached / $weeks * 100) : 0,
+            'planned' => $weeks,
             'unit' => 'weeks',
             'today' => $logs[$today->toDateString()] ?? 0,
             'week' => self::doneInWeek($habit, $logs, $today),
         ];
+    }
+
+    /**
+     * How often a "x times a week" habit is wanted in the week of a day, less in proportion to the
+     * days the member pauses.
+     */
+    public static function weekTarget(Habit $habit, Carbon $day): int
+    {
+        $free = collect(range(0, 6))->reject(fn (int $offset): bool => $habit->isPausedOn($day->copy()->startOfWeek()->addDays($offset)))->count();
+
+        return (int) ceil(max(1, (int) $habit->per_week) * $free / 7);
     }
 
     /**
@@ -290,12 +319,15 @@ class HabitTracker
                     $fulfilled += $habit->isFulfilledBy($logs[$habit->id][$day->toDateString()] ?? 0) ? 1 : 0;
                 }
 
-                $target = $habit->schedule === Habit::WEEKLY ? max(1, (int) $habit->per_week) : $due;
+                $target = $habit->schedule === Habit::WEEKLY ? (int) ceil(max(1, (int) $habit->per_week) * $due / 7) : $due;
                 $planned += $target;
                 $done += min($fulfilled, $target);
             }
 
-            $lines[] = __(':done of :planned habits done (:percent %)', ['done' => $done, 'planned' => $planned, 'percent' => $planned > 0 ? (int) round($done / $planned * 100) : 0]);
+            if ($planned > 0) {
+                $lines[] = __(':done of :planned habits done (:percent %)', ['done' => $done, 'planned' => $planned, 'percent' => (int) round($done / $planned * 100)]);
+            }
+
             $best = $habits->map(fn (Habit $habit) => ['habit' => $habit, 'stats' => self::stats($habit, $logs[$habit->id])])->sortByDesc(fn (array $row) => $row['stats']['streak'])->first();
 
             if ($best && $best['stats']['streak'] >= 3) {

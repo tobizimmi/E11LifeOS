@@ -23,11 +23,17 @@ class KidChoreCompletion extends Model
         return ['done_on' => 'date', 'reward' => 'float'];
     }
 
+    /**
+     * @return BelongsTo<KidChore, $this>
+     */
     public function chore(): BelongsTo
     {
         return $this->belongsTo(KidChore::class, 'kid_chore_id');
     }
 
+    /**
+     * @return BelongsTo<Kid, $this>
+     */
     public function kid(): BelongsTo
     {
         return $this->belongsTo(Kid::class);

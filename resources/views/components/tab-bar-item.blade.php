@@ -7,7 +7,7 @@
         <span class="relative">
             <x-icon :name="$icon" class="h-6 w-6" />
             @if ($badge > 0)
-                <span class="absolute -end-2.5 -top-1 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[10px] font-semibold leading-4 text-white">{{ $badge > 99 ? '99+' : $badge }}</span>
+                <span class="absolute -end-2.5 -top-1 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[0.625rem] font-semibold leading-4 text-white">{{ $badge > 99 ? '99+' : $badge }}</span>
             @endif
         </span>
         <span class="max-w-full truncate">{{ $label }}</span>

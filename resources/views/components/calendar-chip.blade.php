@@ -19,7 +19,7 @@
     >
         @if ($option)
             {{-- Narrow day cells on phones only show the title. --}}
-            <x-option-badge :option="$option" class="hidden sm:inline-flex !px-1 !py-0 text-[10px]" />
+            <x-option-badge :option="$option" class="hidden sm:inline-flex !px-1 !py-0 text-[0.625rem]" />
         @endif
         <span class="truncate">{{ $entry->title }}</span>
     </button>

@@ -957,3 +957,50 @@ nav.\-mx-4.overflow-x-auto {
 nav.\-mx-4.overflow-x-auto::-webkit-scrollbar {
     display: none;
 }
+
+/* A row held with the finger lifts off before it is moved (see E11LongPressSort). */
+.e11-lifted {
+    box-shadow: 0 10px 25px rgb(0 0 0 / 0.25);
+    outline: 2px solid var(--color-indigo-500);
+    outline-offset: -2px;
+}
+
+/*
+ * How much a page shows (App\Support\ViewLevel): parts marked data-level="normal" or "all" are
+ * left out below that level.
+ */
+[data-view-level='simple'] [data-level],
+[data-view-level='normal'] [data-level='all'] {
+    display: none !important;
+}
+
+/* Text size (App\Support\DisplaySettings): the layout is in rem and grows along. */
+html[data-text='large'] {
+    font-size: 112.5%;
+}
+
+html[data-text='larger'] {
+    font-size: 125%;
+}
+
+/*
+ * Stronger contrast: quiet greys come closer to the text colour and edges become visible. Chosen
+ * in the profile, or by the device's own setting.
+ */
+html[data-contrast='more'] {
+    --color-gray-400: var(--color-gray-600);
+    --color-gray-500: oklch(0.373 0.034 259.733);
+}
+
+html[data-contrast='more'] :is(.border-gray-100, .border-gray-200, .ring-gray-200, .divide-gray-100 > *),
+html[data-contrast='more'] :is(input, select, textarea) {
+    --tw-ring-color: oklch(0.551 0.027 264.364);
+    border-color: oklch(0.551 0.027 264.364);
+}
+
+@media (prefers-color-scheme: dark) {
+    html[data-contrast='more'] {
+        --color-gray-400: oklch(0.928 0.006 264.531);
+        --color-gray-500: oklch(0.872 0.01 258.338);
+    }
+}

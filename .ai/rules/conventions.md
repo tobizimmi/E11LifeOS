@@ -50,10 +50,18 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
 
 ## UI-Feedback (Toast, Feier, Haptik)
 - Kurzbestätigung: `$this->dispatch('toast', message: …, action: [...])` (Layout rendert es, optional „Undo"-Button).
+- Zuweisen von Aufgaben: `ItemObserver` ordnet neue gemeinsame Aufgaben ohne Person über `Life/HouseholdAreas` zu und merkt sich in
+  `content['assigned_by']`, von wem sie kommt; Antworten (annehmen, zurückgeben …) nur über `Today/TaskHandover` (signierte Links `push.task`).
+- Marktreihenfolge: `Shopping/StoreRoute` lernt aus dem Abhaken und ändert die Reihenfolge nur zwischen zwei Einkäufen.
+- Sortieren per Finger auf Zeilen, die auch wischen: `x-sort:config="E11LongPressSort"` und `x-on:row-picked-up="pickedUp()"` (gedrückt halten hebt an).
+- dompdf bricht Tabellenzeilen nie um: lange Inhalte nicht nebeneinander in eine Tabelle setzen (siehe `recipes/partials/pdf-recipe`).
+- Aufgaben verschieben immer über `App\Support\Today\Replan::move()` (zählt Verschiebungen, liefert Undo-Daten); Undo im Toast
+  über das Browser-Event `task-move-undo`. Das Blatt „Neu einplanen“ (`tasks/replan`) liegt im Layout: `$dispatch('open-replan', {task?})`.
 - Kleine Erfolge feiern: `$this->dispatch('celebrate')` → `app.js` (`window.Livewire.on('celebrate')`) löst `window.E11Celebrate()` aus (Konfetti + `E11Haptic`), respektiert `prefers-reduced-motion`. Nur für echte Mini-Erfolge (Aufgabe erledigt, erfasst), nicht inflationär.
 - Globale Erfassung: Events `open-create` / `open-search` öffnen die `search-palette` (⌘K/Strg+K; Handy: untere Leiste „+"; Desktop: „+" oben in der Seitenleiste).
 
 ## Bedienung & Seitenaufbau (einheitlich halten)
+- Detailseiten einheitlich: `<x-page-header :back="[url, label]">`, dann `<x-detail-head>` (EINE Zahl, EIN Satz, eine Hauptaktion, Rest als `<x-more-item>` unter „Mehr“, max. 4 Fakten), darunter `<x-detail-section title hint level>` zum Aufklappen.
 - Seitenkopf: `<x-page-header title action|action-href>`; EINE Hauptaktion oben rechts, Nebenaktionen als `<x-header-link>` im Slot.
   Der Kopf liegt außerhalb der Komponente → Knopf sendet `page-primary`, die Seite hört mit `x-on:page-primary.window`.
 - Filter: `<x-filter-panel count>` (am Handy eingeklappt). Leere Listen: `<x-empty-state icon title text>` mit nächstem Schritt.
@@ -64,6 +72,11 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
   Kopfzeile und Seitenleiste in `livewire/layout/navigation`, „Alle Bereiche" + Anpassen in `livewire/navigation/settings`;
   Änderungen melden mit `navigation-changed`. Am Handy ist die Seitenleiste ein Einschub hinter ☰
   (`e11Drawer`, `sidebarOpen`), **zusätzlich** zur unteren Leiste – beides behalten.
+
+## Anleitung & Einstieg
+- `App\Support\Guide` (Texte: `resources/guide/de.php`, Kurzfassung `de-short.php`): „?“ im Seitenkopf kommt aus `layouts/app` (`<x-help-button>`), Karte und Hinweis für Neue aus `livewire/guide/panel`,
+  Seite `guide.index`, PDF `guide.pdf`, globale Suche und API `GET guide`. Seiten ohne `header`-Slot (Mail) setzen `<x-help-button>` selbst. Nur behaupten, was die Funktion wirklich kann.
+- `StartSetup` = drei Fragen → sichtbare Bereiche, Handy-Leiste, erste Schritte (`nav_preferences['start']`). `PracticeData` = Übungsdaten; entfernt nur, was in `practice_records` steht.
 
 ## Dokumente (Paperless zuerst)
 - Neue Dokument-Uploads **nie direkt ablegen**, sondern `PaperlessDocuments::attach()` (Datei wartet lokal, bis Paperless sie
@@ -76,6 +89,12 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
   Diff). Sicher per kleinem Python-Skript mit `OrderedDict` und `json.dump(..., ensure_ascii=False, indent=4)` +
   Trailing-Newline. Danach `json.load` zur Validierung.
 - Dynamische Tailwind-Klassennamen aus PHP brauchen ein verstecktes Safelist-`<span class="hidden …">` im Blade.
+
+## Umfang der Ansicht (Einfach/Normal/Alles), Schrift, Kontrast
+- `App\Support\ViewLevel`: neue Abschnitte einer Unternavigation, die nicht zum Wichtigsten gehören, dort in `SECTIONS` eintragen; `<x-section-nav area="…">`
+  filtert (der offene Abschnitt bleibt). Teile einer Seite mit `data-level="normal|all"` markieren (CSS blendet aus; Bereich ohne Abschnitte zusätzlich in `MARKED`).
+  Nur Aufräumen, **keine Berechtigung**. Bestand = „Alles“, neue Konten beginnen mit „Einfach“.
+- `App\Support\DisplaySettings` setzt `data-text`/`data-contrast` am `<html>`. Schriftgrößen deshalb in rem (`text-[0.6875rem]`), nie `text-[11px]`.
 
 ## Tests
 - PHPUnit (`php artisan test --compact`, `--filter=…`, Pfad). Feature-Tests bevorzugt, Factories nutzen (Default-

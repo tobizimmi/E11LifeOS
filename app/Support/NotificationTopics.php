@@ -7,18 +7,23 @@ use App\Models\User;
 
 /**
  * What a notification is about, so every member can decide per topic how to be notified:
- * "all" (push and bell), "bell" (only the notification list in the app) or "off". The topic is read
+ * "all" (push and bell), "now" (push at once, even with fixed times), "bell" (only the notification list in the app) or "off". The topic is read
  * from the area the notification links to; mails always form their own topic.
  */
 class NotificationTopics
 {
+    /** At once, also when the other notifications come bundled. */
+    public const NOW = 'now';
+
     public const ALL = 'all';
 
     public const BELL = 'bell';
 
     public const OFF = 'off';
 
-    public const LEVELS = [self::ALL, self::BELL, self::OFF];
+    public const DEFAULT_TIMES = [8, 13, 18];
+
+    public const LEVELS = [self::ALL, self::NOW, self::BELL, self::OFF];
 
     public const OTHER = 'other';
 
@@ -93,6 +98,36 @@ class NotificationTopics
             }
         }
 
-        $user->forceFill(['notification_prefs' => ['topics' => $topics]])->save();
+        $user->forceFill(['notification_prefs' => ['topics' => $topics] + ($user->notification_prefs ?? [])])->save();
+    }
+
+    /**
+     * The hours at which everything that can wait arrives as one push; empty: at once, as it happens.
+     *
+     * @return list<int>
+     */
+    public static function times(User $user): array
+    {
+        $times = array_values(array_unique(array_filter(array_map(intval(...), $user->notification_prefs['times'] ?? []), fn (int $hour): bool => $hour >= 0 && $hour <= 23)));
+        sort($times);
+
+        return array_slice($times, 0, 3);
+    }
+
+    /**
+     * @param  list<int>  $times
+     */
+    public static function saveTimes(User $user, array $times): void
+    {
+        $user->forceFill(['notification_prefs' => ['times' => $times, 'times_asked' => true] + ($user->notification_prefs ?? [])])->save();
+        $user->forceFill(['notification_prefs' => ['times' => self::times($user)] + $user->notification_prefs])->save();
+    }
+
+    /**
+     * "Less of this": from now on only in the app's list, no push any more.
+     */
+    public static function less(User $user, string $topic): void
+    {
+        self::save($user, [$topic => self::BELL]);
     }
 }

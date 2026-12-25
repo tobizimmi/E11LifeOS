@@ -7,11 +7,16 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 /**
  * An invoice for a property (purchase costs, craftsmen, material …), optionally with the
  * receipt, its budget line and the matching bank booking.
+ *
+ * @property ?Carbon $invoice_date
+ * @property ?Carbon $due_on
+ * @property ?Carbon $paid_on
  */
 #[Fillable(['real_estate_id', 'budget_item_id', 'created_by', 'vendor', 'number', 'invoice_date', 'due_on', 'amount', 'labor_amount', 'paid_on', 'tax_treatment', 'transaction_id', 'receipt_path', 'receipt_name', 'receipt_mime', 'notes', 'helper_id', 'helper_month', 'upkeep', 'maintenance_id'])]
 class RealEstateInvoice extends Model
@@ -68,16 +73,25 @@ class RealEstateInvoice extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<RealEstate, $this>
+     */
     public function realEstate(): BelongsTo
     {
         return $this->belongsTo(RealEstate::class);
     }
 
+    /**
+     * @return BelongsTo<RealEstateBudgetItem, $this>
+     */
     public function budgetItem(): BelongsTo
     {
         return $this->belongsTo(RealEstateBudgetItem::class, 'budget_item_id');
     }
 
+    /**
+     * @return BelongsTo<Transaction, $this>
+     */
     public function transaction(): BelongsTo
     {
         return $this->belongsTo(Transaction::class);

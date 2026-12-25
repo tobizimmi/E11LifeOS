@@ -6,6 +6,7 @@ use App\Models\Collection;
 use App\Models\CollectionProperty;
 use App\Models\Financing;
 use App\Models\Item;
+use App\Models\RealEstateLoan;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\CollectionTemplates;
@@ -46,7 +47,7 @@ class SubscriptionMatcher
         $payments = array_values(array_filter(FinanceReport::recurring($transactions), fn (array $payment) => self::isActive($payment)));
         $contracts = ContractOverview::for($user, $householdId)['contracts'];
         // Instalments of loans and leasing are managed there, they are no contracts to adopt.
-        $dismissed = [...$user->dismissed_subscriptions ?? [], ...Financing::where('user_id', $user->id)->whereNotNull('payment_key')->pluck('payment_key')->all()];
+        $dismissed = [...$user->dismissed_subscriptions ?? [], ...Financing::where('user_id', $user->id)->whereNotNull('payment_key')->pluck('payment_key')->all(), ...RealEstateLoan::paymentKeys($householdId)];
 
         $matched = [];
         $matchedContracts = [];

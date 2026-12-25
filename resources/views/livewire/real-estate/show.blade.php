@@ -7,7 +7,6 @@ use App\Models\RealEstate;
 use App\Models\RealEstateBudgetItem;
 use App\Models\RealEstateDraw;
 use App\Models\RealEstateInvoice;
-use App\Models\RealEstateLoan;
 use App\Models\RealEstateSubsidy;
 use App\Models\Transaction;
 use App\Support\AiException;
@@ -21,6 +20,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
@@ -30,7 +30,7 @@ new #[Layout('layouts.app')] class extends Component
     use InteractsWithHousehold;
     use WithFileUploads;
 
-    public const TABS = ['overview', 'purchase', 'budget', 'controlling', 'invoices', 'time', 'subsidies', 'rental', 'costs', 'value', 'tax'];
+    public const TABS = ['overview', 'purchase', 'financing', 'budget', 'controlling', 'invoices', 'time', 'subsidies', 'rental', 'costs', 'value', 'tax'];
 
     #[Locked]
     public int $realEstateId;
@@ -45,13 +45,6 @@ new #[Layout('layouts.app')] class extends Component
      * @var array<string, mixed>
      */
     public array $details = [];
-
-    /**
-     * @var array{lender: string, kind: string, amount: string, interest_rate: string, repayment_rate: string, fixed_years: string, start_on: string}
-     */
-    public array $loan = [];
-
-    public ?int $scheduleLoanId = null;
 
     public ?int $editingItemId = null;
 
@@ -97,7 +90,6 @@ new #[Layout('layouts.app')] class extends Component
         $this->tab = in_array($this->tab, self::TABS, true) ? $this->tab : 'overview';
         $this->taxYear = $this->taxYear >= 2000 && $this->taxYear <= 2100 ? $this->taxYear : (int) now()->year;
         $this->fillDetails();
-        $this->resetLoan();
         $this->resetItem();
         $this->resetInvoice();
         $this->resetSubsidy();
@@ -165,33 +157,6 @@ new #[Layout('layouts.app')] class extends Component
         $this->dispatch('toast', message: __('Saved.'));
     }
 
-    private function resetLoan(): void
-    {
-        $this->loan = ['lender' => '', 'kind' => 'annuity', 'amount' => '', 'interest_rate' => '3.5', 'repayment_rate' => '2', 'fixed_years' => '10', 'start_on' => ''];
-    }
-
-    public function addLoan(): void
-    {
-        $data = $this->validate([
-            'loan.lender' => ['required', 'string', 'max:255'],
-            'loan.kind' => ['required', Rule::in(RealEstateLoan::KINDS)],
-            'loan.amount' => ['required', 'numeric', 'min:1', 'max:100000000'],
-            'loan.interest_rate' => ['required', 'numeric', 'min:0', 'max:20'],
-            'loan.repayment_rate' => ['required', 'numeric', 'min:0', 'max:50'],
-            'loan.fixed_years' => ['required', 'integer', 'min:1', 'max:40'],
-            'loan.start_on' => ['nullable', 'date'],
-        ], attributes: ['loan.lender' => __('Lender'), 'loan.amount' => __('Loan amount (€)')])['loan'];
-
-        $this->findRealEstate()->loans()->create(['start_on' => $data['start_on'] ?: null] + $data);
-        $this->resetLoan();
-    }
-
-    public function deleteLoan(int $id): void
-    {
-        $this->findRealEstate()->loans()->whereKey($id)->delete();
-        $this->scheduleLoanId = null;
-    }
-
     // ── Budget & trades ──────────────────────────────────────────────────
 
     private function resetItem(): void
@@ -253,6 +218,7 @@ new #[Layout('layouts.app')] class extends Component
         } else {
             $model->budgetItems()->create($attributes + ['position' => (int) $model->budgetItems()->max('position') + 1]);
         }
+        $this->dispatch('trades-changed');
 
         $this->resetItem();
     }
@@ -261,6 +227,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         abort_unless(in_array($status, RealEstateBudgetItem::STATUSES, true), 422);
         $this->findRealEstate()->budgetItems()->findOrFail($id)->update(['status' => $status]);
+        $this->dispatch('trades-changed');
     }
 
     /**
@@ -292,6 +259,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $this->findRealEstate()->budgetItems()->findOrFail($id)->delete();
         $this->resetItem();
+        $this->dispatch('trades-changed');
     }
 
     /**
@@ -310,6 +278,8 @@ new #[Layout('layouts.app')] class extends Component
                 ]);
             }
         }
+
+        $this->dispatch('trades-changed');
     }
 
     /**
@@ -360,6 +330,25 @@ new #[Layout('layouts.app')] class extends Component
         $this->receipt = null;
         $this->receiptMessage = null;
         $this->invoice = ['budget_item_id' => '', 'vendor' => '', 'number' => '', 'invoice_date' => today()->toDateString(), 'due_on' => '', 'amount' => '', 'labor_amount' => '', 'paid_on' => '', 'tax_treatment' => 'auto', 'notes' => ''];
+    }
+
+    /**
+     * A quote has been commissioned or added: budget and figures change.
+     */
+    #[On('budget-changed')]
+    public function refreshBudget(): void {}
+
+    /**
+     * Starts the invoice of a trade with company and open amount.
+     */
+    #[On('invoice-for-trade')]
+    public function invoiceForTrade(int $itemId): void
+    {
+        $item = $this->findRealEstate()->budgetItems()->with('invoices')->findOrFail($itemId);
+        $open = round($item->planned_amount - (float) $item->invoices->sum('amount'), 2);
+        $this->resetInvoice();
+        $this->invoice = ['budget_item_id' => (string) $item->id, 'vendor' => (string) $item->contractor, 'amount' => $open > 0 ? (string) $open : ''] + $this->invoice;
+        $this->tab = 'invoices';
     }
 
     public function editInvoice(int $id): void
@@ -705,11 +694,7 @@ new #[Layout('layouts.app')] class extends Component
             'taxYears' => range(min($firstYear, (int) now()->year), (int) now()->year + 3),
             'suggestions' => $this->tab === 'subsidies' ? SubsidyPrograms::suggestionsFor($model) : [],
             'programs' => SubsidyPrograms::all(),
-            'schedule' => $this->scheduleLoanId && ($scheduleLoan = $model->loans->firstWhere('id', $this->scheduleLoanId)) ? RealEstatePlan::schedule($scheduleLoan) : [],
             'transactionMatches' => $this->tab === 'invoices' ? $this->transactionMatches($model->invoices) : [],
-            'quoteComparisons' => $this->tab === 'budget'
-                ? \App\Models\QuoteComparison::query()->visibleTo(Auth::user(), $model->household_id)->whereIn('budget_item_id', $model->budgetItems->pluck('id'))->withCount('quotes')->get()->keyBy('budget_item_id')
-                : collect(),
             'invoiceDocumentCounts' => $this->tab === 'invoices'
                 ? \App\Models\ExternalLink::where('linkable_type', 'real_estate_invoice')->whereIn('linkable_id', $model->invoices->pluck('id'))->selectRaw('linkable_id, count(*) as total')->groupBy('linkable_id')->pluck('total', 'linkable_id')
                 : collect(),
@@ -736,7 +721,7 @@ new #[Layout('layouts.app')] class extends Component
     <div class="py-6">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
             <x-section-nav area="real_estate" :label="__('Sections')" :active="$tab" :groups="[
-                __('Purchase') => ['overview' => ['📊', __('Overview'), null], 'purchase' => ['🏷', __('Purchase & financing'), null], 'budget' => ['🧱', __('Budget & trades'), null], 'controlling' => ['🏦', __('Controlling'), null], 'invoices' => ['🧾', __('Invoices'), null], 'time' => ['⏱', __('Helper hours'), null], 'subsidies' => ['🎁', __('Subsidies'), null]],
+                __('Purchase') => ['overview' => ['📊', __('Overview'), null], 'purchase' => ['🏷', __('Purchase details'), null], 'financing' => ['💳', __('Financing'), null], 'budget' => ['🧱', __('Budget & trades'), null], 'controlling' => ['🏦', __('Controlling'), null], 'invoices' => ['🧾', __('Invoices'), null], 'time' => ['⏱', __('Helper hours'), null], 'subsidies' => ['🎁', __('Subsidies'), null]],
                 __('Ownership') => ['rental' => ['🔑', __('Letting'), null], 'costs' => ['💶', __('Costs'), null], 'value' => ['📈', __('Value development'), null], 'tax' => ['🏛', __('Tax'), null]],
             ]" />
 

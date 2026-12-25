@@ -34,7 +34,7 @@
             <button type="button" wire:click="$set('tab', 'invoices')" class="inline-flex min-h-10 items-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-500">{{ __('Record an invoice') }}</button>
         </x-slot>
         <x-slot name="more">
-            <x-more-item icon="pencil" wire:click="$set('tab', 'purchase')">{{ __('Purchase & financing') }}</x-more-item>
+            <x-more-item icon="pencil" wire:click="$set('tab', 'purchase')">{{ __('Purchase details') }}</x-more-item>
             <x-more-item icon="wrench-screwdriver" wire:click="$set('tab', 'budget')">{{ __('Budget & trades') }}</x-more-item>
             <x-more-item icon="gift" wire:click="$set('tab', 'subsidies')">{{ __('Find subsidies') }}</x-more-item>
             <x-more-item icon="scale" wire:click="$set('tab', 'tax')">{{ __('Tax') }}</x-more-item>

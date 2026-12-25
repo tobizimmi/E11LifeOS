@@ -27,21 +27,33 @@ class QuoteComparison extends Model
         ];
     }
 
+    /**
+     * @return HasMany<Quote, $this>
+     */
     public function quotes(): HasMany
     {
         return $this->hasMany(Quote::class)->orderBy('position')->orderBy('id');
     }
 
+    /**
+     * @return BelongsTo<Quote, $this>
+     */
     public function chosenQuote(): BelongsTo
     {
         return $this->belongsTo(Quote::class, 'chosen_quote_id');
     }
 
+    /**
+     * @return BelongsTo<RealEstate, $this>
+     */
     public function realEstate(): BelongsTo
     {
         return $this->belongsTo(RealEstate::class);
     }
 
+    /**
+     * @return BelongsTo<RealEstateBudgetItem, $this>
+     */
     public function budgetItem(): BelongsTo
     {
         return $this->belongsTo(RealEstateBudgetItem::class, 'budget_item_id');

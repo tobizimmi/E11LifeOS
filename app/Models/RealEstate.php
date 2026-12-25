@@ -11,17 +11,20 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * A property that is bought, renovated, lived in or let: purchase, financing, budget,
  * invoices, subsidies and tax (addon "real_estate"). Shared with the household unless private.
+ *
+ * @property ?Carbon $purchase_date
  */
 #[Fillable([
     'household_id', 'created_by', 'visibility', 'name', 'street', 'postal_code', 'city', 'state', 'usage', 'rental_share', 'status',
     'purchase_price', 'purchase_date', 'land_share', 'transfer_tax_rate', 'notary_rate', 'land_registry_rate', 'broker_rate',
     'living_area', 'plot_area', 'construction_year', 'equity', 'monthly_rent', 'monthly_costs', 'tax_rate', 'notes',
     'applicant_token', 'applicant_intro', 'applicant_rent', 'landlord_name', 'landlord_address', 'landlord_iban',
-    'clock_token', 'clock_registration', 'clock_ranking', 'tight_market',
+    'clock_token', 'clock_registration', 'clock_ranking', 'tight_market', 'savings_rate', 'liquid_funds',
 ])]
 #[Hidden(['applicant_token', 'applicant_token_encrypted', 'clock_token', 'clock_token_encrypted'])]
 class RealEstate extends Model
@@ -84,6 +87,8 @@ class RealEstate extends Model
             'clock_registration' => 'boolean',
             'clock_ranking' => 'boolean',
             'tight_market' => 'boolean',
+            'savings_rate' => 'float',
+            'liquid_funds' => 'float',
         ];
     }
 
@@ -132,6 +137,9 @@ class RealEstate extends Model
             ->where(fn (Builder $query) => $query->where('visibility', Item::VISIBILITY_SHARED)->orWhere('created_by', $user->id));
     }
 
+    /**
+     * @return BelongsTo<Household, $this>
+     */
     public function household(): BelongsTo
     {
         return $this->belongsTo(Household::class);
@@ -182,26 +190,41 @@ class RealEstate extends Model
         return $this->owners->isNotEmpty() ? $this->owners->pluck('name')->join(', ', ' und ') : trim((string) $this->landlord_name);
     }
 
+    /**
+     * @return HasMany<RealEstateUtilityStatement, $this>
+     */
     public function utilityStatements(): HasMany
     {
         return $this->hasMany(RealEstateUtilityStatement::class)->orderByDesc('year');
     }
 
+    /**
+     * @return HasMany<RealEstateValuation, $this>
+     */
     public function valuations(): HasMany
     {
         return $this->hasMany(RealEstateValuation::class)->orderBy('valued_on');
     }
 
+    /**
+     * @return HasMany<RealEstateApplicant, $this>
+     */
     public function applicants(): HasMany
     {
         return $this->hasMany(RealEstateApplicant::class)->latest();
     }
 
+    /**
+     * @return HasMany<RealEstateBudgetItem, $this>
+     */
     public function budgetItems(): HasMany
     {
         return $this->hasMany(RealEstateBudgetItem::class)->orderBy('phase')->orderBy('position')->orderBy('id');
     }
 
+    /**
+     * @return HasMany<RealEstateInvoice, $this>
+     */
     public function invoices(): HasMany
     {
         return $this->hasMany(RealEstateInvoice::class)->orderByDesc('invoice_date')->orderByDesc('id');
@@ -271,6 +294,17 @@ class RealEstate extends Model
         return $this->hasMany(RealEstateLoan::class)->orderBy('id');
     }
 
+    /**
+     * @return HasMany<RealEstateScenario, $this>
+     */
+    public function scenarios(): HasMany
+    {
+        return $this->hasMany(RealEstateScenario::class)->orderBy('name');
+    }
+
+    /**
+     * @return HasMany<RealEstateSubsidy, $this>
+     */
     public function subsidies(): HasMany
     {
         return $this->hasMany(RealEstateSubsidy::class)->orderBy('id');

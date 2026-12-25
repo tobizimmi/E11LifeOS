@@ -146,7 +146,7 @@ class ApiRealEstateTest extends TestCase
         $this->get("/api/v1/real-estate/{$id}/tenants/{$tenant}/index-rent/pdf?index=105", $headers)->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->postJson("/api/v1/real-estate/{$id}/tenants/{$tenant}/index-rent/apply", ['index' => 105, 'month' => '2026-10'], $headers)->assertOk()->assertJsonPath('data.new', 840);
         $this->postJson("/api/v1/real-estate/{$id}/tenants/{$tenant}/index-rent/apply", ['index' => 110], $headers)->assertStatus(422);
-        $this->getJson("/api/v1/real-estate/{$id}/rental", $headers)->assertJsonPath('data.tenants.0.cold_rent', 840)->assertJsonPath('data.tenants.0.index_base', 105);
+        $this->getJson("/api/v1/real-estate/{$id}/rental", $headers)->assertJsonPath('data.tenants.0.cold_rent', 800)->assertJsonPath('data.tenants.0.index_base', 105);
 
         $url = $this->postJson("/api/v1/real-estate/{$id}/tenants/{$tenant}/portal", [], $headers)->assertCreated()->json('data.url');
         $this->assertStringContainsString('/tenant/', $url);

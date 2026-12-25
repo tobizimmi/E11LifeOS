@@ -11,7 +11,7 @@
     <style>@include('real-estate.pdf.styles')</style>
 </head>
 <body>
-    <p class="small muted">{{ $realEstate->landlord_name }}@if ($realEstate->landlord_address) · {{ $realEstate->landlord_address }}@endif</p>
+    <p class="small muted">{{ $realEstate->landlordNames() }}@if ($realEstate->landlord_address) · {{ $realEstate->landlord_address }}@endif</p>
     <p style="margin: 18pt 0;">{{ $tenant->name }}<br>{{ $tenant->unit ? $tenant->unit.', ' : '' }}{{ $address ?: $realEstate->name }}</p>
     <p style="text-align: right;">{{ today()->format('d.m.Y') }}</p>
 
@@ -42,6 +42,6 @@
     @endif
     <p>Mit freundlichen Grüßen</p>
 
-    <table class="signature"><tr><td><div class="line">{{ $realEstate->landlord_name ?: 'Vermieter' }}</div></td><td></td></tr></table>
+    <table class="signature"><tr><td><div class="line">{{ $realEstate->landlordNames() ?: 'Vermieter' }}</div></td><td></td></tr></table>
 </body>
 </html>

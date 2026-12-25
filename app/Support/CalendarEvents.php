@@ -216,14 +216,14 @@ class CalendarEvents
     {
         $events = [];
 
-        foreach (RealEstateLink::properties($user, $householdId)->load('tenants') as $realEstate) {
+        foreach (RealEstateLink::properties($user, $householdId)->load('tenants.rentChanges') as $realEstate) {
             foreach ($realEstate->tenants as $tenant) {
                 /** @var RealEstateTenant $tenant */
                 for ($month = $from->copy()->startOfMonth(); $month->lte($until); $month->addMonth()) {
                     $due = $month->copy()->day(min(28, max(1, (int) $tenant->due_day)));
 
                     if ($due->between($from, $until) && $tenant->isActiveOn($due)) {
-                        $events[] = self::event($due->toDateString(), self::REAL_ESTATE, '🔑 '.__('Rent due: :tenant', ['tenant' => $tenant->name]).' ('.number_format($tenant->monthlyTotal(), 2, ',', '.').' €) · '.$realEstate->name, route('real-estate.show', ['realEstate' => $realEstate->id, 'tab' => 'rental']));
+                        $events[] = self::event($due->toDateString(), self::REAL_ESTATE, '🔑 '.__('Rent due: :tenant', ['tenant' => $tenant->name]).' ('.number_format($tenant->monthlyTotal($due), 2, ',', '.').' €) · '.$realEstate->name, route('real-estate.show', ['realEstate' => $realEstate->id, 'tab' => 'rental']));
                     }
                 }
             }

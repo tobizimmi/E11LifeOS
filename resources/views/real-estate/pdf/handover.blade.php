@@ -12,7 +12,7 @@
 <body>
     <h1>Wohnungsübergabeprotokoll – {{ $kind }}</h1>
     <p>{{ $address ?: $realEstate->name }}@if ($handover->tenant?->unit), {{ $handover->tenant->unit }}@endif · Übergabe am {{ $handover->handed_over_on->format('d.m.Y') }}</p>
-    <p>Vermieter: {{ $realEstate->landlord_name ?: '–' }} · Mieter: {{ $handover->tenant?->name ?? '–' }}</p>
+    <p>Vermieter: {{ $realEstate->landlordNames() ?: '–' }} · Mieter: {{ $handover->tenant?->name ?? '–' }}</p>
 
     <h2>Zählerstände</h2>
     <table class="grid">

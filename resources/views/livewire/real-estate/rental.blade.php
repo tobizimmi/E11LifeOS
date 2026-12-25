@@ -27,7 +27,7 @@ new class extends Component
 {
     use InteractsWithHousehold, WithFileUploads;
 
-    public const SECTIONS = ['tenants', 'rent', 'utilities', 'handovers', 'applicants'];
+    public const SECTIONS = ['tenants', 'units', 'rent', 'utilities', 'handovers', 'applicants', 'contract'];
 
     private const MAX_PHOTOS = 12;
 
@@ -116,6 +116,13 @@ new class extends Component
         $this->applicantRent = $realEstate->applicant_rent ? number_format($realEstate->applicant_rent, 2, ',', '') : '';
         $this->resetTenant();
         $this->loadStatement();
+
+        // Coming from the file of a tenant.
+        if ($this->section === 'tenants' && is_numeric(request()->query('tenant'))) {
+            $this->editTenant((int) request()->query('tenant'));
+        } elseif ($this->section === 'handovers' && is_numeric(request()->query('handover'))) {
+            $this->newHandover((int) request()->query('handover'), 'move_out');
+        }
     }
 
     private function realEstate(?int $id = null): RealEstate
@@ -188,11 +195,24 @@ new class extends Component
         ];
     }
 
-    public function newTenant(): void
+    public function newTenant(?int $unitId = null): void
     {
         $this->resetValidation();
         $this->resetTenant();
+        $this->section = 'tenants';
         $this->tenantFormOpen = true;
+
+        // An empty flat brings its data with it; the lease starts after the last tenant.
+        if ($unitId && $unit = $this->realEstate()->units()->find($unitId)) {
+            $last = $unit->tenants()->whereNotNull('move_out_on')->first();
+            $this->tenant['unit'] = $unit->name;
+            $this->tenant['area'] = $unit->area ? (string) $unit->area : '';
+            $this->tenant['cold_rent'] = $unit->target_rent ? (string) $unit->target_rent : ($last ? (string) $last->cold_rent : '');
+
+            if ($last?->move_out_on?->gte(today())) {
+                $this->tenant['move_in_on'] = $last->move_out_on->copy()->addDay()->toDateString();
+            }
+        }
     }
 
     public function editTenant(int $id): void
@@ -289,12 +309,7 @@ new class extends Component
             return;
         }
 
-        $tenant->update([
-            'cold_rent' => $calculation['new'],
-            'index_base' => (float) $this->indexCurrent[$tenantId],
-            'index_base_month' => ($this->indexMonth[$tenantId] ?? '') ?: now()->format('Y-m'),
-            'last_rent_change_on' => $calculation['effective_on'],
-        ]);
+        RentalAccounting::applyIndexRent($tenant, $calculation, (float) $this->indexCurrent[$tenantId], ($this->indexMonth[$tenantId] ?? '') ?: null);
         unset($this->indexCurrent[$tenantId], $this->indexMonth[$tenantId]);
         $this->message = __('New cold rent :amount from :date saved.', ['amount' => number_format($calculation['new'], 2, ',', '.').' €', 'date' => $calculation['effective_on']->format('d.m.Y')]);
     }
@@ -635,6 +650,7 @@ new class extends Component
 
         return [
             'realEstate' => $realEstate,
+            'unitNames' => $realEstate->units()->pluck('name')->all(),
             'activeTenants' => $tenants->filter(fn (RealEstateTenant $tenant) => $tenant->move_out_on === null || $tenant->move_out_on->gte(today()))->values(),
             'formerTenants' => $tenants->filter(fn (RealEstateTenant $tenant) => $tenant->move_out_on !== null && $tenant->move_out_on->lt(today()))->values(),
             'rent' => $this->section === 'rent' ? RentalAccounting::rentOverview($realEstate, $this->year) : null,
@@ -668,7 +684,7 @@ new class extends Component
     @endunless
 
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <x-section-nav area="real_estate" class="w-full md:w-auto" tab-property="section" :label="__('Letting')" :active="$section" :groups="['' => ['tenants' => ['👥', __('Tenants')], 'rent' => ['💶', __('Rent received')], 'utilities' => ['🧮', __('Utility statement')], 'handovers' => ['📋', __('Handovers')], 'applicants' => ['📝', __('Applicants')]]]" />
+        <x-section-nav area="real_estate" class="w-full md:w-auto" tab-property="section" :label="__('Letting')" :active="$section" :groups="['' => ['tenants' => ['👥', __('Tenants')], 'units' => ['🏘️', __('Flats')], 'rent' => ['💶', __('Rent received')], 'utilities' => ['🧮', __('Utility statement')], 'handovers' => ['📋', __('Handovers')], 'applicants' => ['📝', __('Applicants')], 'contract' => ['📄', __('Lease texts')]]]" />
         @if (in_array($section, ['rent', 'utilities'], true))
             <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                 {{ __('Year') }}
@@ -683,6 +699,12 @@ new class extends Component
 
     @if ($message)
         <p class="rounded-md bg-indigo-50 px-3 py-2 text-sm text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-200" role="status">{{ $message }}</p>
+    @endif
+
+    @if ($section === 'units')
+        <livewire:real-estate.units :real-estate-id="$realEstateId" :key="'units-'.$realEstateId" />
+    @elseif ($section === 'contract')
+        <livewire:real-estate.lease-texts :real-estate-id="$realEstateId" :key="'lease-texts-'.$realEstateId" />
     @endif
 
     {{-- ── Tenants ─────────────────────────────────────────────── --}}
@@ -709,7 +731,8 @@ new class extends Component
                         </div>
                         <div>
                             <x-input-label for="tenant-unit" :value="__('Unit (e.g. ground floor left)')" />
-                            <input id="tenant-unit" wire:model="tenant.unit" class="{{ $input }}">
+                            <input id="tenant-unit" wire:model="tenant.unit" list="tenant-units" class="{{ $input }}">
+                            <datalist id="tenant-units">@foreach ($unitNames as $name)<option value="{{ $name }}"></option>@endforeach</datalist>
                         </div>
                         <div>
                             <x-input-label for="tenant-email" :value="__('Email')" />
@@ -820,7 +843,7 @@ new class extends Component
                     <li wire:key="tenant-{{ $row->id }}" class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div class="min-w-0">
-                                <p class="font-medium text-gray-900 dark:text-gray-100">{{ $row->name }}@if ($row->unit) <span class="text-sm font-normal text-gray-500">· {{ $row->unit }}</span>@endif</p>
+                                <p class="font-medium text-gray-900 dark:text-gray-100"><a href="{{ route('real-estate.tenant', $row) }}" wire:navigate class="hover:underline">{{ $row->name }}</a>@if ($row->unit) <span class="text-sm font-normal text-gray-500">· {{ $row->unit }}</span>@endif</p>
                                 <p class="text-sm text-gray-600 dark:text-gray-300">
                                     {{ __('since :date', ['date' => $row->move_in_on->format('d.m.Y')]) }}
                                     @if ($row->move_out_on) · {{ __('moves out :date', ['date' => $row->move_out_on->format('d.m.Y')]) }}@endif
@@ -835,6 +858,7 @@ new class extends Component
                             </div>
                             <div class="flex flex-wrap items-center gap-2 text-sm">
                                 <a href="{{ route('real-estate.lease', $row) }}" target="_blank" class="rounded-md border border-gray-300 px-3 py-1.5 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">📄 {{ __('Lease (PDF)') }}</a>
+                                <a href="{{ route('real-estate.tenant', $row) }}" wire:navigate class="rounded-md border border-gray-300 px-3 py-1.5 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">{{ __('Tenant file') }}</a>
                                 <button type="button" wire:click="editTenant({{ $row->id }})" class="text-indigo-600 underline dark:text-indigo-400">{{ __('Edit') }}</button>
                                 <button type="button" wire:click="deleteTenant({{ $row->id }})" wire:confirm="{{ __('Delete this tenant with all rent payments?') }}" class="text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
                             </div>
@@ -873,6 +897,7 @@ new class extends Component
                                         @endif
                                     </div>
                                     <x-input-error :messages="$errors->get('indexCurrent.'.$row->id)" class="mt-1" />
+                                    @if ($realEstate->tight_market)<p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('In December 2026 the Bundestag passed a brake for tight housing markets: only half of what exceeds 3 % a year will count. It applies once the law is in force. Check this before you send the letter.') }}</p>@endif
                                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Consumer price index (2020 = 100) from Destatis, table 61111-0002.') }}</p>
                                 @endif
                             </div>
@@ -890,7 +915,7 @@ new class extends Component
                     <ul class="mt-2 divide-y divide-gray-100 dark:divide-gray-700">
                         @foreach ($formerTenants as $row)
                             <li wire:key="former-tenant-{{ $row->id }}" class="flex items-center justify-between gap-2 py-2">
-                                <span class="text-gray-700 dark:text-gray-300">{{ $row->name }} · {{ $row->move_in_on->format('m/Y') }}–{{ $row->move_out_on->format('m/Y') }}</span>
+                                <span class="text-gray-700 dark:text-gray-300"><a href="{{ route('real-estate.tenant', $row) }}" wire:navigate class="hover:underline">{{ $row->name }}</a> · {{ $row->move_in_on->format('m/Y') }}–{{ $row->move_out_on->format('m/Y') }}</span>
                                 <button type="button" wire:click="editTenant({{ $row->id }})" class="text-indigo-600 underline dark:text-indigo-400">{{ __('Edit') }}</button>
                             </li>
                         @endforeach

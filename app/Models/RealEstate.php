@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'purchase_price', 'purchase_date', 'land_share', 'transfer_tax_rate', 'notary_rate', 'land_registry_rate', 'broker_rate',
     'living_area', 'plot_area', 'construction_year', 'equity', 'monthly_rent', 'monthly_costs', 'tax_rate', 'notes',
     'applicant_token', 'applicant_intro', 'applicant_rent', 'landlord_name', 'landlord_address', 'landlord_iban',
-    'clock_token', 'clock_registration', 'clock_ranking',
+    'clock_token', 'clock_registration', 'clock_ranking', 'tight_market',
 ])]
 #[Hidden(['applicant_token', 'applicant_token_encrypted', 'clock_token', 'clock_token_encrypted'])]
 class RealEstate extends Model
@@ -81,6 +81,7 @@ class RealEstate extends Model
             'applicant_rent' => 'float',
             'clock_registration' => 'boolean',
             'clock_ranking' => 'boolean',
+            'tight_market' => 'boolean',
         ];
     }
 
@@ -114,7 +115,7 @@ class RealEstate extends Model
             'planning' => __('Planning purchase'),
             'purchased' => __('Bought'),
             'renovation' => __('Renovating'),
-            'done' => __('Finished'),
+            'done' => __('Work finished'),
         ];
     }
 
@@ -139,9 +140,44 @@ class RealEstate extends Model
         return $this->usage !== self::OWNER;
     }
 
+    /**
+     * @return HasMany<RealEstateTenant, $this>
+     */
     public function tenants(): HasMany
     {
         return $this->hasMany(RealEstateTenant::class)->orderByDesc('move_in_on');
+    }
+
+    /**
+     * @return HasMany<RealEstateUnit, $this>
+     */
+    public function units(): HasMany
+    {
+        return $this->hasMany(RealEstateUnit::class)->orderBy('position')->orderBy('name');
+    }
+
+    /**
+     * @return HasMany<RealEstateOwner, $this>
+     */
+    public function owners(): HasMany
+    {
+        return $this->hasMany(RealEstateOwner::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<RealEstateLeaseText, $this>
+     */
+    public function leaseTexts(): HasMany
+    {
+        return $this->hasMany(RealEstateLeaseText::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * Who lets the property: the co-owners, otherwise the landlord's name.
+     */
+    public function landlordNames(): string
+    {
+        return $this->owners->isNotEmpty() ? $this->owners->pluck('name')->join(', ', ' und ') : trim((string) $this->landlord_name);
     }
 
     public function utilityStatements(): HasMany
@@ -185,6 +221,9 @@ class RealEstate extends Model
         return $this->hasMany(RealEstateTimeEntry::class)->orderByDesc('started_at');
     }
 
+    /**
+     * @return HasMany<RealEstateHandover, $this>
+     */
     public function handovers(): HasMany
     {
         return $this->hasMany(RealEstateHandover::class)->orderByDesc('handed_over_on');

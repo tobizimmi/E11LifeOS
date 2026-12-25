@@ -118,12 +118,7 @@ class RealEstateLettingController extends ApiController
         abort_if($calculation === null, 422, __('Enter the index base of the tenant first.'));
         abort_unless($calculation['allowed'], 422, __('An index rent may change at most once a year – next on :date.', ['date' => $calculation['allowed_from']->format('d.m.Y')]));
 
-        $model->update([
-            'cold_rent' => $calculation['new'],
-            'index_base' => (float) $data['index'],
-            'index_base_month' => ($data['month'] ?? '') ?: now()->format('Y-m'),
-            'last_rent_change_on' => $calculation['effective_on'],
-        ]);
+        RentalAccounting::applyIndexRent($model, $calculation, (float) $data['index'], ($data['month'] ?? '') ?: null);
 
         return $this->ok($this->indexData($calculation));
     }

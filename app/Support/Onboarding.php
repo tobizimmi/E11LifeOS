@@ -28,6 +28,18 @@ class Onboarding
         ];
     }
 
+    /**
+     * What helps most right after the three questions: something for today first, settings after that.
+     *
+     * @return list<array{key: string, label: string, hint: string, done: bool, url: string}>
+     */
+    public static function next(User $user, string $who): array
+    {
+        return array_values(collect(self::steps($user))->where('done', false)->where('key', '!=', 'menu')
+            ->sortBy(fn (array $step): int => in_array($step['key'], ['two_factor', 'push', 'briefing'], true) ? 1 : 0)
+            ->reject(fn (array $step): bool => $step['key'] === 'household' && $who === 'alone')->take(3)->all());
+    }
+
     public static function isVisible(User $user): bool
     {
         return $user->onboarding_dismissed_at === null && collect(self::steps($user))->contains('done', false);

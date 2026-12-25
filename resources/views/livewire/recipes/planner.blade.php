@@ -180,7 +180,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->cancelDuplicates();
 
         try {
-            $this->result = $ai->generate($this->prefsArray() + ['cookbook' => $this->useCookbook ? MealPlanBuilder::cookbookFor($this->currentUser(), (int) $this->householdId, $this->meals) : []], $this->offersText !== '' ? $this->offersText : null);
+            $this->result = $ai->generate($this->prefsArray() + ['cookbook' => $this->useCookbook ? MealPlanBuilder::cookbookFor($this->currentUser(), (int) $this->householdId, $this->meals) : [], 'busy_days' => MealPlanBuilder::busyDays($this->currentUser(), (int) $this->householdId, $this->weekStart())], $this->offersText !== '' ? $this->offersText : null);
         } catch (AiException $exception) {
             $this->error = $exception->getMessage();
         }

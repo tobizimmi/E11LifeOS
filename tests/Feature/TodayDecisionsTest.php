@@ -139,7 +139,7 @@ class TodayDecisionsTest extends TestCase
 
         Volt::test('tasks.replan')->call('show', $task->id)->assertSee('Schon 3-mal verschoben')->call('handOver', $task->id, 999)->call('handOver', $task->id, $other->id)->assertSet('open', false);
         $this->assertSame(0, $task->refresh()->postponed());
-        $this->assertSame([], $this->keys());
+        $this->assertNotContains('task:'.$task->id, $this->keys());
 
         // Editing the date of a task that is not due yet is planning, not postponing.
         $later = $this->task('Später', '2026-12-10');

@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.237.0] – 2026-12-25
+
+### Neu (Familie & Essen)
+- **Aufgaben direkt in der Benachrichtigung beantworten**: Annehmen, Zurückgeben, Erledigt oder Morgen, ohne die App zu öffnen. Bekommst du eine Aufgabe, steht sie auch auf der Startseite mit denselben Knöpfen.
+- **Wer kümmert sich um was**: Wer „Schule & Kita“ übernimmt, bekommt neue gemeinsame Aufgaben dazu von selbst, auch Aufgaben aus einer Mail. Zu finden unter „Mitglieder“.
+- **Wochenabsprache**: In zehn Minuten gemeinsam durch Termine, Essen, Aufgaben und Verteilung. Am Wochenende erinnert die Startseite daran.
+- **Wochenplan mit Blick in den Kalender**: An Abenden mit Terminen schlägt die App schnelle Gerichte vor, auch im KI-Essensplaner.
+- **Lernende Marktreihenfolge**: Die Einkaufsliste passt die Reihenfolge der Abteilungen an deinen Weg durch den Laden an. Abschaltbar je Laden.
+
 ## [1.236.0] – 2026-12-25
 
 ### Neu (Geld)

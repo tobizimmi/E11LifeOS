@@ -52,7 +52,7 @@ class TodayController extends ApiController
      */
     public function decide(Request $request): JsonResponse
     {
-        $data = $request->validate(['key' => ['required', 'string', 'max:40', 'regex:/^[a-z]+(:\\d+)?$/'], 'action' => ['required', 'in:done,tomorrow,approve,later']]);
+        $data = $request->validate(['key' => ['required', 'string', 'max:40', 'regex:/^[a-z]+(:\\d+)?$/'], 'action' => ['required', 'in:done,tomorrow,approve,later,accept,back']]);
         $result = Decisions::decide($this->user(), $this->household()->id, $data['key'], $data['action']);
         abort_if($result === null, 404, __('This entry no longer exists.'));
 

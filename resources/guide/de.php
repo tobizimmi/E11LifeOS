@@ -44,7 +44,7 @@ return [
         ],
         'tips' => ['Nach links wischen verschiebt auf morgen.', '„Neu einplanen“ verteilt alles Überfällige auf die Woche, höchstens drei Aufgaben pro Tag.', 'Für einen Putzplan wählst du mehrere Personen aus: Nach jedem Erledigen ist die nächste dran.', 'Aufgaben mit Unteraufgaben kannst du als Checklisten-Vorlage speichern.', 'Die Taste N legt am Computer sofort etwas Neues an.'],
         'with' => ['calendar', 'mail', 'focus'],
-        'faq' => ['Wer sieht meine Aufgaben?' => 'Normale Aufgaben sieht der ganze Haushalt. Als privat markierte siehst nur du.', 'Wie werde ich erinnert?' => 'Gib der Aufgabe eine Erinnerung. Sie kommt als Benachrichtigung oder E-Mail, je nach deinen Einstellungen im Profil.'],
+        'faq' => ['Wer sieht meine Aufgaben?' => 'Normale Aufgaben sieht der ganze Haushalt. Als privat markierte siehst nur du.', 'Was tue ich mit einer Aufgabe, die mir jemand gibt?' => 'Annehmen oder Zurückgeben, direkt in der Benachrichtigung oder auf der Startseite.', 'Wie werde ich erinnert?' => 'Gib der Aufgabe eine Erinnerung. Sie kommt als Benachrichtigung oder E-Mail, je nach deinen Einstellungen im Profil.'],
         'words' => 'todo to-do erledigen überfällig neu einplanen verschieben putzplan erinnerung wiederkehrend zuweisen',
     ],
     'calendar' => [
@@ -79,7 +79,7 @@ return [
         'steps' => [
             ['Tippe Artikel ein oder übernimm sie aus „Oft gekauft“ und aus Rezepten.'],
             ['Starte im Laden „Einkaufen gehen“. Der Bildschirm bleibt an, die Knöpfe sind groß.'],
-            ['Wähle unter „Läden & Laufweg“ deinen Markt und bringe die Gänge in deine Reihenfolge.'],
+            ['Wähle unter „Läden & Laufweg“ deinen Markt. Nach zwei bis drei Einkäufen passt die Reihenfolge zu deinem Weg.'],
         ],
         'tips' => ['Wische einen Artikel nach links, um ihn zu löschen.', 'Du kannst Artikel über den Barcode der Verpackung hinzufügen.', 'Per Link können auch Leute ohne Konto mitmachen, etwa für eine Party.', 'Unter „Angebote“ siehst du, was von deiner Liste gerade reduziert ist.'],
         'with' => ['meal_plan', 'pantry', 'recipes'],
@@ -96,7 +96,7 @@ return [
         ],
         'tips' => ['Halte ein Gericht gedrückt und ziehe es auf einen anderen Tag. Am Computer ziehst du es einfach mit der Maus.', 'Nach rechts wischen plant die Reste für morgen ein.', 'Nach links wischen löscht den Eintrag.', 'Der Wochenplan lässt sich als PDF für den Kühlschrank ausdrucken.'],
         'with' => ['recipes', 'shopping', 'pantry'],
-        'faq' => ['Woher kommen die Vorschläge?' => 'Aus deinen Favoriten, gut bewerteten Rezepten und dem, was im Vorrat ist. Kürzlich Gekochtes kommt zuletzt. Vorgeschlagen wird nur, was zur Mahlzeit passt, Beilagen und Dips nie allein.', 'Warum fehlt ein Rezept in den Vorschlägen?' => 'Öffne es, tippe auf „Bearbeiten“ und wähle unter „Passt zu welcher Mahlzeit?“ die richtige aus.'],
+        'faq' => ['Woher kommen die Vorschläge?' => 'Aus deinen Favoriten, gut bewerteten Rezepten und dem, was im Vorrat ist. Kürzlich Gekochtes kommt zuletzt. An Abenden mit Terminen kommen schnelle Gerichte. Vorgeschlagen wird nur, was zur Mahlzeit passt, Beilagen und Dips nie allein.', 'Warum fehlt ein Rezept in den Vorschlägen?' => 'Öffne es, tippe auf „Bearbeiten“ und wähle unter „Passt zu welcher Mahlzeit?“ die richtige aus.'],
         'words' => 'essensplan wochenplan kochen mahlzeit reste menü',
     ],
     'recipes' => [
@@ -748,13 +748,13 @@ return [
         'example' => 'Partner und Kinder einladen, damit Einkaufsliste und Kalender für alle gelten.',
         'steps' => [
             ['Schick den Einladungslink oder den Code.'],
-            ['Schalte je Mitglied aus, was es nicht braucht.'],
+            ['Lege fest, wer sich um was kümmert. Neue Aufgaben dazu gehen dann von selbst an diese Person.'],
             ['Gib Neuen die Kurzanleitung.', 'guide.index', 'Kurzanleitung', ['short' => 1]],
         ],
-        'tips' => ['Der Haushalt hat auf Wunsch eine eigene Mail-Adresse. Weitergeleitete Buchungen und Rechnungen landen an der richtigen Stelle.', 'Die Übersicht zeigt, ob eine Person gerade den Großteil trägt.'],
+        'tips' => ['Die „Wochenabsprache“ führt euch in zehn Minuten durch Termine, Essen und Aufgaben.', 'Als Eigentümer schaltest du je Mitglied Module aus, die es nicht braucht.', 'Der Haushalt hat auf Wunsch eine eigene Mail-Adresse. Weitergeleitete Buchungen und Rechnungen landen an der richtigen Stelle.', 'Die Übersicht zeigt, ob eine Person gerade den Großteil trägt.'],
         'with' => ['groups', 'tasks', 'kids'],
         'faq' => ['Sehen die anderen alles von mir?' => 'Nein. Gemeinsam sind Aufgaben, Seiten, Einkauf und Sammlungen, solange du sie nicht als privat markierst. Mails, Bankdaten, Tagebuch und Gesundheit siehst nur du.'],
-        'words' => 'mitglied einladen familie partner rechte',
+        'words' => 'mitglied einladen familie partner rechte zuständigkeit zuständig wochenabsprache aufteilen',
     ],
     'groups' => [
         'why' => 'Einzelne Dinge mit Menschen außerhalb deines Haushalts teilen.',

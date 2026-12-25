@@ -8,6 +8,7 @@ use App\Models\Item;
 use App\Models\MealPlan;
 use App\Models\Recipe;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 
 /**
  * Suggests recipes for a week: favorites and well-rated recipes first, preferring what can
@@ -16,15 +17,20 @@ use App\Models\User;
  */
 class MealSuggestions
 {
+    private const EVENING_FROM = '16:00';
+
+    private const EVENING_UNTIL = '21:00';
+
     /**
      * One recipe per date, never the same twice; $exclude keeps recipes out (e.g. "another one").
      *
      * @param  array<int, string>  $dates
      * @param  array<int, int>  $exclude
+     * @param  list<string>  $busy  dates with a full evening: something quick then
      * @param  ?string  $mealType  only recipes that suit this meal (see {@see RecipeMeals})
      * @return array<string, array{recipe: Recipe, reasons: list<string>}>
      */
-    public static function forDates(User $user, int $householdId, array $dates, array $exclude = [], ?string $mealType = null): array
+    public static function forDates(User $user, int $householdId, array $dates, array $exclude = [], ?string $mealType = null, array $busy = []): array
     {
         $pantry = self::pantry($user, $householdId);
         $recentlyPlanned = MealPlan::query()->visibleTo($user, $householdId)->whereNotNull('recipe_id')
@@ -44,17 +50,52 @@ class MealSuggestions
 
         foreach ($dates as $date) {
             // A little randomness among the best ten keeps the plan varied.
-            $pick = $candidates->take(10)->shuffle()->sortByDesc(fn (array $row) => $row['score'] + mt_rand(0, 150) / 100)->first();
+            $full = in_array($date, $busy, true);
+            $ranked = $full ? $candidates->map(fn (array $row): array => ['score' => $row['score'] + self::quickness($row['recipe'])] + $row)->sortByDesc('score')->values() : $candidates;
+            $pick = $ranked->take(10)->shuffle()->sortByDesc(fn (array $row) => $row['score'] + mt_rand(0, 150) / 100)->first();
 
             if (! $pick) {
                 break;
             }
 
-            $suggestions[$date] = ['recipe' => $pick['recipe'], 'reasons' => $pick['reasons']];
+            $suggestions[$date] = ['recipe' => $pick['recipe'], 'reasons' => [...($full && self::quickness($pick['recipe']) > 0 ? ['⚡ '.__('quick, the evening is full')] : []), ...$pick['reasons']]];
             $candidates = $candidates->reject(fn (array $row) => $row['recipe']->is($pick['recipe']))->values();
         }
 
         return $suggestions;
+    }
+
+    /**
+     * Days with an appointment in the evening, when there is little time to cook.
+     *
+     * @param  list<string>  $dates
+     * @return list<string>
+     */
+    public static function busyEvenings(User $user, int $householdId, array $dates): array
+    {
+        if ($dates === []) {
+            return [];
+        }
+
+        $sources = array_values(array_diff(array_keys(CalendarEvents::sources($user)), [CalendarEvents::TASKS, CalendarEvents::MEALS, CalendarEvents::PORTFOLIO]));
+        $events = CalendarEvents::between($user, $householdId, Carbon::parse(min($dates)), Carbon::parse(max($dates)), $sources);
+
+        return array_values(array_intersect($dates, array_column(array_filter($events, fn (array $event): bool => $event['time'] !== null && $event['time'] >= self::EVENING_FROM && $event['time'] < self::EVENING_UNTIL), 'date')));
+    }
+
+    /**
+     * Bonus for a recipe that is done in half an hour, a penalty for a long one.
+     */
+    private static function quickness(Recipe $recipe): float
+    {
+        $minutes = $recipe->totalTime();
+
+        return match (true) {
+            $minutes === null => 0.0,
+            $minutes <= 30 => 4.0,
+            $minutes <= 45 => 0.0,
+            default => -6.0,
+        };
     }
 
     /**

@@ -390,7 +390,7 @@ new #[Layout('layouts.app')] class extends Component
             ->filter(fn (string $date) => $date >= today()->toDateString() && ! in_array($date, $planned, true))
             ->values()->all();
 
-        $this->suggestions = $this->toSuggestionState(MealSuggestions::forDates(Auth::user(), (int) $this->householdId, $dates, mealType: $this->suggestMealType));
+        $this->suggestions = $this->toSuggestionState(MealSuggestions::forDates(Auth::user(), (int) $this->householdId, $dates, mealType: $this->suggestMealType, busy: $this->busy($dates)));
 
         if ($this->suggestions === []) {
             $this->dispatch('toast', message: $dates === []
@@ -399,11 +399,22 @@ new #[Layout('layouts.app')] class extends Component
         }
     }
 
+    /**
+     * Full evenings only matter for dinner.
+     *
+     * @param  list<string>  $dates
+     * @return list<string>
+     */
+    private function busy(array $dates): array
+    {
+        return $this->suggestMealType === 'dinner' ? MealSuggestions::busyEvenings(Auth::user(), (int) $this->householdId, $dates) : [];
+    }
+
     public function rerollSuggestion(string $date): void
     {
         abort_unless(array_key_exists($date, $this->suggestions), 404);
 
-        $other = MealSuggestions::forDates(Auth::user(), (int) $this->householdId, [$date], array_column($this->suggestions, 'id'), $this->suggestMealType);
+        $other = MealSuggestions::forDates(Auth::user(), (int) $this->householdId, [$date], array_column($this->suggestions, 'id'), $this->suggestMealType, $this->busy([$date]));
 
         if ($other !== []) {
             $this->suggestions[$date] = $this->toSuggestionState($other)[$date];

@@ -6,6 +6,7 @@ use App\Models\PushAction;
 use App\Models\User;
 use App\Support\Automation\AutomationEngine;
 use App\Support\NotificationTopics;
+use App\Support\Today\TaskHandover;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,14 @@ class PushActionController extends Controller
         NotificationTopics::less($user, $topic);
 
         return response()->json(['message' => __('No more pushes about “:topic”. You find them in the app under notifications.', ['topic' => NotificationTopics::topics()[$topic]['label']])]);
+    }
+
+    /**
+     * "Accept", "Hand back", "Done" or "Tomorrow" on a task from the notification itself.
+     */
+    public function task(User $user, int $task, string $action): JsonResponse
+    {
+        return response()->json(['message' => TaskHandover::answer($user, $task, $action) ?? __('This task is no longer with you.')]);
     }
 
     public function answer(Request $request, string $token, AutomationEngine $engine): JsonResponse|RedirectResponse

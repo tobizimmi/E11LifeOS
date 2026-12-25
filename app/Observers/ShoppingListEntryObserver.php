@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Events\HouseholdItemsChanged;
 use App\Models\ShoppingListEntry;
+use App\Support\Shopping\StoreRoute;
 use App\Support\ShoppingLists;
 use Throwable;
 
@@ -21,6 +22,7 @@ class ShoppingListEntryObserver
         if ($entry->wasChanged('checked') && $entry->checked) {
             try {
                 ShoppingLists::recordPurchase($entry);
+                StoreRoute::record($entry);
             } catch (Throwable $exception) {
                 report($exception);
             }

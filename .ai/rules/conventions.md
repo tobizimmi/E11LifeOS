@@ -113,3 +113,4 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
 - `nemiah/php-fints` liegt als Git-Mirror im Composer-Cache (`/root/.cache/composer/vcs/…phpFinTS.git`) – bei Bedarf
   per `git archive <sha> | tar -x` nach `vendor/nemiah/php-fints/` entpacken. Patch: `patches/nemiah-phpfints-hkwpd-v6.patch`.
 - `git push` gelegentlich mit Backoff wiederholen. GitHub nur via `gh api` (REST), **nicht** `gh pr/issue` (GraphQL gesperrt).
+- Einstellungen je Bereich: `App\Support\ModuleSettings` (Links, eingebettete Formulare in `FORMS`, Umfang der Ansicht) → Panels `settings/modules` auf der Profilseite, erreichbar über `ModuleSettings::url('recipes')` (`#tab-recipes`). Neue Einstellung eines Moduls dort eintragen (`shared` = gilt für den Haushalt).

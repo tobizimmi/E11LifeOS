@@ -172,6 +172,7 @@ new #[Layout('layouts.app')] class extends Component
                 [route('recipes.plan'), 'calendar-days', __('Meal plan'), null],
                 [route('recipes.planner'), 'sparkles', __('AI planner'), 'normal'],
                 [route('recipes.import'), 'link', __('Import'), 'normal'],
+                [\App\Support\ModuleSettings::url('recipes'), 'cog-6-tooth', __('Settings'), null],
             ]" />
         </x-page-header>
     </x-slot>
@@ -208,7 +209,7 @@ new #[Layout('layouts.app')] class extends Component
                         wire:key="category-filter-{{ $recipeCategory->id }}"
                         wire:click="$set('category', '{{ $category === (string) $recipeCategory->id ? '' : $recipeCategory->id }}')"
                         @class(['rounded-full px-3 py-1 text-sm', 'bg-indigo-600 text-white' => $category === (string) $recipeCategory->id, 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 ring-1 ring-gray-200 dark:ring-gray-700' => $category !== (string) $recipeCategory->id])
-                    >{{ $recipeCategory->icon }} {{ $recipeCategory->name }}</button>
+                    >@if ($recipeCategory->displayColor())<span class="me-1.5 inline-block size-2.5 rounded-full ring-1 ring-white" style="background: {{ $recipeCategory->displayColor() }}"></span>@endif{{ $recipeCategory->icon }} {{ $recipeCategory->name }}</button>
                 @endforeach
                 <a href="{{ route('recipes.categories') }}" wire:navigate class="text-sm text-gray-500 dark:text-gray-400 underline">{{ __('Manage categories') }}</a>
                 <span class="flex-1"></span>

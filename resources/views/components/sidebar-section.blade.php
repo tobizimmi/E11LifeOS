@@ -14,7 +14,7 @@
         </button>
         <span class="flex items-center gap-2">
             @if ($allHref)
-                <a href="{{ $allHref }}" wire:navigate class="text-[11px] text-gray-400 opacity-0 transition group-hover:opacity-100 hover:text-gray-700 dark:hover:text-gray-200">{{ __('All') }}</a>
+                <a href="{{ $allHref }}" wire:navigate class="text-[0.6875rem] text-gray-400 opacity-0 transition group-hover:opacity-100 hover:text-gray-700 dark:hover:text-gray-200">{{ __('All') }}</a>
             @endif
             <a href="{{ $addHref }}" wire:navigate class="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" title="{{ $addLabel ?? __('New page') }}">
                 <span aria-hidden="true">+</span><span class="sr-only">{{ $addLabel ?? __('New page') }}</span>

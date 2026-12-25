@@ -668,7 +668,7 @@ new class extends Component
     @endunless
 
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <x-section-nav class="w-full md:w-auto" tab-property="section" :label="__('Letting')" :active="$section" :groups="['' => ['tenants' => ['👥', __('Tenants')], 'rent' => ['💶', __('Rent received')], 'utilities' => ['🧮', __('Utility statement')], 'handovers' => ['📋', __('Handovers')], 'applicants' => ['📝', __('Applicants')]]]" />
+        <x-section-nav area="real_estate" class="w-full md:w-auto" tab-property="section" :label="__('Letting')" :active="$section" :groups="['' => ['tenants' => ['👥', __('Tenants')], 'rent' => ['💶', __('Rent received')], 'utilities' => ['🧮', __('Utility statement')], 'handovers' => ['📋', __('Handovers')], 'applicants' => ['📝', __('Applicants')]]]" />
         @if (in_array($section, ['rent', 'utilities'], true))
             <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                 {{ __('Year') }}

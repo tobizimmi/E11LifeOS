@@ -124,7 +124,7 @@
                     </div>
                 </div>
                 <div class="mt-4 flex gap-2" x-data="{ hover: null }">
-                    <div class="flex h-48 flex-col justify-between pb-5 text-end text-[10px] tabular-nums text-gray-400" aria-hidden="true">
+                    <div class="flex h-48 flex-col justify-between pb-5 text-end text-[0.625rem] tabular-nums text-gray-400" aria-hidden="true">
                         @foreach (array_reverse($ticks) as $tick)
                             <span class="-translate-y-1/2 leading-none">{{ number_format($tick, 0, ',', '.') }}</span>
                         @endforeach
@@ -142,7 +142,7 @@
                                         <div class="w-3 rounded-t-sm sm:w-5" style="max-width: 24px; height: {{ round($month['income'] / $axisMax * 100, 2) }}%; background: var(--fin-income)"></div>
                                         <div class="w-3 rounded-t-sm sm:w-5" style="max-width: 24px; height: {{ round($month['expenses'] / $axisMax * 100, 2) }}%; background: var(--fin-expense)"></div>
                                     </div>
-                                    <span class="h-5 pt-1 text-[10px] text-gray-500 dark:text-gray-400">{{ $month['label'] }}</span>
+                                    <span class="h-5 pt-1 text-[0.625rem] text-gray-500 dark:text-gray-400">{{ $month['label'] }}</span>
                                     <div x-show="hover === {{ $index }}" x-cloak class="pointer-events-none absolute bottom-full z-10 mb-1 w-40 rounded-lg bg-gray-900 px-3 py-2 text-xs text-white shadow-lg dark:bg-gray-100 dark:text-gray-900">
                                         <p class="font-semibold">{{ $month['label'] }}</p>
                                         <p class="flex justify-between gap-2"><span>{{ __('Income') }}</span><span class="tabular-nums">{{ $euro($month['income']) }}</span></p>

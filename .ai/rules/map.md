@@ -23,7 +23,7 @@ So findet man ein Modul schnell: `resources/views/livewire/<modul>/` + `grep -ri
 | Bereich | Support | Livewire-Views |
 |---|---|---|
 | Aufgaben/Fokus/Heute | `TaskInput`, `TaskLists`, `TaskPages`, `TodayView`, `Today/{Decisions,Replan,DayLoad,OpenTasks}` (Entscheidungsliste, Wochenvorschlag, Tagesauslastung), `DeadlineTasks` (Life) | `tasks`, `focus`, `review`, `routine` (geführte Morgen-/Abend-Routine; nutzt `TodayView`, `HabitTracker`, Task-Due-Property) |
-| Notizen/Wiki/Seiten | `PageTree`, `PageTemplates`, `PageRevisions`, `PageMover`, `NoteMarkdown`, `Mentions` | `notes`, `pages`, `spaces` |
+| Notizen/Wiki/Seiten | `PageTree`, `PageTemplates`, `PageRevisions`, `PageMover`, `NoteMarkdown`, `Mentions`, `Notes/{NoteHelper,NoteTidy}` (Vorschläge/Verwandtes ohne KI, Aufräumhilfe) | `notes`, `pages`, `spaces` |
 | Sammlungen/DB | `Collections/*`, `CollectionTemplates`, `CollectionReport`, `InsertableLists` | `collections` |
 | Einkauf/Vorrat/Rezepte | `Shopping/*`, `ShoppingLists`, `Pantry`, `Recipe*` (`RecipeMeals` = passende Mahlzeit, gewählt oder aus Titel/Kategorie; `RecipePdfLayout` = PDF auf eine Seite; `RecipeNote` nur für den Autor), `MealPlan*`, `IngredientUnits` | `shopping-list`, `pantry`, `recipes` |
 | Kalender | `Calendar/*`, `CalendarEvents`, `CalendarFeed`, `IcsCalendar`, `Recurrence` | `calendar` |

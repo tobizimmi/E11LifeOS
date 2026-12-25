@@ -287,11 +287,11 @@ new #[Layout('layouts.app')] class extends Component
                         </defs>
                         {{-- work into income --}}
                         <line x1="230" y1="4" x2="230" y2="44" stroke-width="6" class="stroke-indigo-600 dark:stroke-indigo-400" marker-end="url(#cf-arrow-blue)" />
-                        <text x="214" y="16" text-anchor="end" class="fill-gray-500 text-[10px] dark:fill-gray-400">{{ __('Work') }}</text>
-                        <text x="214" y="30" text-anchor="end" class="fill-indigo-700 text-[11px] font-semibold dark:fill-indigo-300">{{ $fit($earnedFlow) }}</text>
+                        <text x="214" y="16" text-anchor="end" class="fill-gray-500 text-[0.625rem] dark:fill-gray-400">{{ __('Work') }}</text>
+                        <text x="214" y="30" text-anchor="end" class="fill-indigo-700 text-[0.6875rem] font-semibold dark:fill-indigo-300">{{ $fit($earnedFlow) }}</text>
                         @if ($otherFlow > 0)
-                            <text x="242" y="16" class="fill-gray-500 text-[10px] dark:fill-gray-400">{{ __('other') }}</text>
-                            <text x="242" y="30" class="fill-emerald-700 text-[11px] font-semibold dark:fill-emerald-300">+{{ $fit($otherFlow) }}</text>
+                            <text x="242" y="16" class="fill-gray-500 text-[0.625rem] dark:fill-gray-400">{{ __('other') }}</text>
+                            <text x="242" y="30" class="fill-emerald-700 text-[0.6875rem] font-semibold dark:fill-emerald-300">+{{ $fit($otherFlow) }}</text>
                         @endif
                         {{-- income statement --}}
                         <rect x="130" y="50" width="200" height="104" rx="8" class="fill-white stroke-gray-300 dark:fill-gray-900 dark:stroke-gray-600" />
@@ -302,8 +302,8 @@ new #[Layout('layouts.app')] class extends Component
                         <text x="142" y="142" class="fill-gray-900 text-[17px] font-bold dark:fill-gray-100">{{ $fit($statement['expenses']['total']) }}</text>
                         {{-- cash flow loop --}}
                         <path d="M332 76 C 380 80, 380 124, 336 128" fill="none" stroke-width="1.5" stroke-dasharray="4 3" class="stroke-gray-400 dark:stroke-gray-500" marker-end="url(#cf-arrow-red)" />
-                        <text x="384" y="96" class="fill-gray-500 text-[10px] dark:fill-gray-400">{{ __('Cashflow') }}</text>
-                        <text x="384" y="110" @class(['text-[11px] font-semibold', 'fill-emerald-700 dark:fill-emerald-300' => $statement['cashflow'] >= 0, 'fill-rose-700 dark:fill-rose-300' => $statement['cashflow'] < 0])>{{ $fit($statement['cashflow']) }}</text>
+                        <text x="384" y="96" class="fill-gray-500 text-[0.625rem] dark:fill-gray-400">{{ __('Cashflow') }}</text>
+                        <text x="384" y="110" @class(['text-[0.6875rem] font-semibold', 'fill-emerald-700 dark:fill-emerald-300' => $statement['cashflow'] >= 0, 'fill-rose-700 dark:fill-rose-300' => $statement['cashflow'] < 0])>{{ $fit($statement['cashflow']) }}</text>
                         {{-- balance sheet --}}
                         <rect x="130" y="210" width="100" height="72" rx="8" class="fill-white stroke-gray-300 dark:fill-gray-900 dark:stroke-gray-600" />
                         <rect x="230" y="210" width="100" height="72" rx="8" class="fill-white stroke-gray-300 dark:fill-gray-900 dark:stroke-gray-600" />
@@ -313,11 +313,11 @@ new #[Layout('layouts.app')] class extends Component
                         <text x="240" y="256" class="fill-gray-900 text-[13px] font-bold dark:fill-gray-100">{{ $fit($statement['liabilities']['total']) }}</text>
                         {{-- assets pay into income --}}
                         <path d="M170 208 C 150 185, 70 175, 90 110 C 96 90, 110 80, 126 78" fill="none" stroke-width="2.5" class="stroke-emerald-600 dark:stroke-emerald-400" marker-end="url(#cf-arrow-green)" />
-                        <text x="20" y="200" class="fill-gray-500 text-[10px] dark:fill-gray-400">{{ __('from assets') }}</text>
-                        <text x="20" y="214" class="fill-emerald-700 text-[11px] font-semibold dark:fill-emerald-300">{{ $fit($fromAssets) }}</text>
+                        <text x="20" y="200" class="fill-gray-500 text-[0.625rem] dark:fill-gray-400">{{ __('from assets') }}</text>
+                        <text x="20" y="214" class="fill-emerald-700 text-[0.6875rem] font-semibold dark:fill-emerald-300">{{ $fit($fromAssets) }}</text>
                         {{-- liabilities cost expenses --}}
                         <line x1="300" y1="208" x2="300" y2="160" stroke-width="1.5" stroke-dasharray="4 3" class="stroke-rose-500 dark:stroke-rose-400" marker-end="url(#cf-arrow-red)" />
-                        <text x="308" y="188" class="fill-gray-500 text-[10px] dark:fill-gray-400">{{ __('Instalments :amount', ['amount' => $fit($statement['payments'])]) }}</text>
+                        <text x="308" y="188" class="fill-gray-500 text-[0.625rem] dark:fill-gray-400">{{ __('Instalments :amount', ['amount' => $fit($statement['payments'])]) }}</text>
                     </svg>
                 </figure>
             </section>
@@ -460,7 +460,7 @@ new #[Layout('layouts.app')] class extends Component
                                                 <span class="text-gray-700 dark:text-gray-200">{{ $row['label'] }}</span>
                                             @endif
                                             @if ($side === 'liabilities')
-                                                <span @class(['ml-1 rounded-full px-1.5 py-0.5 text-[11px]', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200' => $row['good'] ?? false, 'bg-rose-50 text-rose-800 dark:bg-rose-900/40 dark:text-rose-200' => ! ($row['good'] ?? false)])>{{ ($row['good'] ?? false) ? __('good debt') : __('bad debt') }}</span>
+                                                <span @class(['ml-1 rounded-full px-1.5 py-0.5 text-[0.6875rem]', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200' => $row['good'] ?? false, 'bg-rose-50 text-rose-800 dark:bg-rose-900/40 dark:text-rose-200' => ! ($row['good'] ?? false)])>{{ ($row['good'] ?? false) ? __('good debt') : __('bad debt') }}</span>
                                             @endif
                                         </span>
                                         <span class="flex items-center gap-2">

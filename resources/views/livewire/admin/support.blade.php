@@ -132,9 +132,9 @@ new #[Layout('layouts.app')] class extends Component
     <div class="py-8">
         <div class="mx-auto max-w-5xl space-y-4 px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-3 gap-3">
-                <div class="rounded-2xl bg-white p-3 shadow-xs sm:p-4 dark:bg-gray-800"><p class="text-[11px] leading-tight text-gray-500 hyphens-auto sm:text-xs dark:text-gray-400">{{ __('Unsolved') }}</p><p class="text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $stats['open'] }}</p></div>
-                <div class="rounded-2xl bg-white p-3 shadow-xs sm:p-4 dark:bg-gray-800"><p class="text-[11px] leading-tight text-gray-500 hyphens-auto sm:text-xs dark:text-gray-400">{{ __('Ø first answer (30 days)') }}</p><p class="text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $stats['avgFirstResponse'] ? ($stats['avgFirstResponse'] >= 60 ? round($stats['avgFirstResponse'] / 60, 1).' h' : $stats['avgFirstResponse'].' min') : '–' }}</p></div>
-                <div class="rounded-2xl bg-white p-3 shadow-xs sm:p-4 dark:bg-gray-800"><p class="text-[11px] leading-tight text-gray-500 hyphens-auto sm:text-xs dark:text-gray-400">{{ __('Satisfaction') }}</p><p class="text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $stats['satisfaction'] !== null ? $stats['satisfaction'].' %' : '–' }}</p></div>
+                <div class="rounded-2xl bg-white p-3 shadow-xs sm:p-4 dark:bg-gray-800"><p class="text-[0.6875rem] leading-tight text-gray-500 hyphens-auto sm:text-xs dark:text-gray-400">{{ __('Unsolved') }}</p><p class="text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $stats['open'] }}</p></div>
+                <div class="rounded-2xl bg-white p-3 shadow-xs sm:p-4 dark:bg-gray-800"><p class="text-[0.6875rem] leading-tight text-gray-500 hyphens-auto sm:text-xs dark:text-gray-400">{{ __('Ø first answer (30 days)') }}</p><p class="text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $stats['avgFirstResponse'] ? ($stats['avgFirstResponse'] >= 60 ? round($stats['avgFirstResponse'] / 60, 1).' h' : $stats['avgFirstResponse'].' min') : '–' }}</p></div>
+                <div class="rounded-2xl bg-white p-3 shadow-xs sm:p-4 dark:bg-gray-800"><p class="text-[0.6875rem] leading-tight text-gray-500 hyphens-auto sm:text-xs dark:text-gray-400">{{ __('Satisfaction') }}</p><p class="text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $stats['satisfaction'] !== null ? $stats['satisfaction'].' %' : '–' }}</p></div>
             </div>
 
             <x-section-nav tab-property="view" :active="$view" :label="__('Views')" :groups="[
@@ -179,7 +179,7 @@ new #[Layout('layouts.app')] class extends Component
                 @forelse ($tickets as $ticket)
                     <li wire:key="ticket-{{ $ticket->id }}">
                         <a href="{{ route('admin.support.ticket', $ticket) }}" wire:navigate class="flex items-start gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/40">
-                            <span @class(['mt-0.5 shrink-0 rounded-sm px-1.5 py-0.5 text-center text-[10px] font-semibold uppercase sm:w-20 sm:text-[11px]', $statusClass[$ticket->status] ?? ''])>{{ $statusLabels[$ticket->status] ?? $ticket->status }}</span>
+                            <span @class(['mt-0.5 shrink-0 rounded-sm px-1.5 py-0.5 text-center text-[0.625rem] font-semibold uppercase sm:w-20 sm:text-[0.6875rem]', $statusClass[$ticket->status] ?? ''])>{{ $statusLabels[$ticket->status] ?? $ticket->status }}</span>
                             <span class="min-w-0 flex-1">
                                 <span class="line-clamp-2 text-sm font-medium text-gray-900 dark:text-gray-100">
                                     @if ($ticket->agent_unread)<span class="me-1 inline-block h-2 w-2 rounded-full bg-indigo-500" aria-label="{{ __('Unread') }}"></span>@endif
@@ -193,11 +193,11 @@ new #[Layout('layouts.app')] class extends Component
                                 </span>
                             </span>
                             <span class="flex shrink-0 flex-col items-end gap-1">
-                                <span @class(['rounded-sm px-1.5 py-0.5 text-[11px]', $priorityClass[$ticket->priority] ?? ''])>{{ $priorityLabels[$ticket->priority] ?? $ticket->priority }}</span>
+                                <span @class(['rounded-sm px-1.5 py-0.5 text-[0.6875rem]', $priorityClass[$ticket->priority] ?? ''])>{{ $priorityLabels[$ticket->priority] ?? $ticket->priority }}</span>
                                 @if ($ticket->isOverdue())
-                                    <span class="text-[11px] font-medium text-red-600 dark:text-red-400">⏰ {{ __('overdue') }}</span>
+                                    <span class="text-[0.6875rem] font-medium text-red-600 dark:text-red-400">⏰ {{ __('overdue') }}</span>
                                 @elseif ($ticket->first_response_at === null && $ticket->first_response_due_at && in_array($ticket->status, \App\Models\SupportTicket::UNSOLVED, true))
-                                    <span class="text-[11px] text-gray-500 dark:text-gray-400">{{ __('answer :time', ['time' => $ticket->first_response_due_at->diffForHumans()]) }}</span>
+                                    <span class="text-[0.6875rem] text-gray-500 dark:text-gray-400">{{ __('answer :time', ['time' => $ticket->first_response_due_at->diffForHumans()]) }}</span>
                                 @endif
                             </span>
                         </a>

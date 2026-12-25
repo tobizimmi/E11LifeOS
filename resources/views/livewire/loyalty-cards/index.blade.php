@@ -253,7 +253,7 @@ new #[Layout('layouts.app')] class extends Component
                             </span>
                             <span class="relative flex items-center justify-between gap-2">
                                 <span class="font-mono text-sm tracking-wider text-white/90">{{ \Illuminate\Support\Str::limit($card->code, 22) }}</span>
-                                <span class="rounded bg-black/25 px-1.5 py-0.5 text-[10px] uppercase tracking-wide">{{ $formatLabel($card->code_format) }}</span>
+                                <span class="rounded bg-black/25 px-1.5 py-0.5 text-[0.625rem] uppercase tracking-wide">{{ $formatLabel($card->code_format) }}</span>
                             </span>
                         </button>
                     @endforeach

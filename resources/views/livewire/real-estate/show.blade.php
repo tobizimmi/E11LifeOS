@@ -740,7 +740,7 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-6">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-            <x-section-nav :label="__('Sections')" :active="$tab" :groups="[
+            <x-section-nav area="real_estate" :label="__('Sections')" :active="$tab" :groups="[
                 __('Purchase') => ['overview' => ['📊', __('Overview'), null], 'purchase' => ['🏷', __('Purchase & financing'), null], 'budget' => ['🧱', __('Budget & trades'), null], 'controlling' => ['🏦', __('Controlling'), null], 'invoices' => ['🧾', __('Invoices'), null], 'subsidies' => ['🎁', __('Subsidies'), null]],
                 __('Ownership') => ['rental' => ['🔑', __('Letting'), null], 'value' => ['📈', __('Value development'), null], 'tax' => ['🏛', __('Tax'), null]],
             ]" />

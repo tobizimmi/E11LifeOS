@@ -119,7 +119,7 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-4 sm:py-6">
         <div class="mx-auto max-w-5xl space-y-5 px-4 sm:px-6 lg:px-8">
-            <x-section-nav :label="__('Retirement & wealth')" :active="$tab" :groups="['' => ['compare' => ['⚖️', __('Compare')], 'depot' => ['🌱', __('Pension depot')], 'property' => ['🏢', __('Flat or fund')], 'tips' => ['💡', __('Tips')]]]" />
+            <x-section-nav area="retirement" :label="__('Retirement & wealth')" :active="$tab" :groups="['' => ['compare' => ['⚖️', __('Compare')], 'depot' => ['🌱', __('Pension depot')], 'property' => ['🏢', __('Flat or fund')], 'tips' => ['💡', __('Tips')]]]" />
 
             @if ($tab === 'compare')
                 <div class="grid items-start gap-5 lg:grid-cols-[20rem_1fr]">

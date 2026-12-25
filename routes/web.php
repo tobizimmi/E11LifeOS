@@ -51,6 +51,7 @@ use App\Http\Controllers\TaxReturnPdfController;
 use App\Http\Controllers\TripCoverController;
 use App\Http\Controllers\TripExportController;
 use App\Http\Controllers\TripPlaceImageController;
+use App\Http\Controllers\ViewLevelController;
 use App\Http\Controllers\XRechnungController;
 use App\Models\Collection;
 use App\Support\Security\Security;
@@ -189,6 +190,8 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('pages/{item?}', 'pages.index')->whereNumber('item')->name('pages.index');
     // Quick notes area; legacy deep links (/notes?note=ID) are redirected to the page by the component.
     Volt::route('notes', 'notes.index')->name('notes.index');
+    Route::post('view-level', ViewLevelController::class)->name('view-level');
+    Volt::route('notes/cleanup', 'notes.cleanup')->name('notes.cleanup');
     Route::get('items/{item}', ItemLinkController::class)->whereNumber('item')->name('items.show');
     Route::post('push/subscriptions', [PushController::class, 'store'])->name('push.subscribe');
     Route::delete('push/subscriptions', [PushController::class, 'destroy'])->name('push.unsubscribe');

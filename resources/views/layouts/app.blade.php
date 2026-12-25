@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" {{ \App\Support\DisplaySettings::attributes(auth()->user()) }}>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -54,7 +54,8 @@
                 <span x-show="waiting > 0" x-text="@js(__('Waiting to be sent: :count')).replace(':count', waiting)"></span>
             </div>
 
-            <div class="lg:ps-64">
+            @php($levelArea = auth()->check() ? \App\Support\ViewLevel::areaOf(auth()->user(), request()->route()?->getName()) : null)
+            <div class="lg:ps-64" data-view-level="{{ \App\Support\ViewLevel::of(auth()->user(), $levelArea) }}">
                 <!-- Page Heading -->
                 @if (isset($header))
                     {{-- Large title on phones; once it scrolls away, the top bar shows it small (e11Chrome) --}}
@@ -65,6 +66,7 @@
                         <div @class(['max-w-7xl mx-auto px-4 pt-3 pb-4 sm:px-6 lg:px-8 lg:py-5', 'flex items-center gap-1 sm:gap-2' => $hasGuide])>
                             @if ($hasGuide)
                                 <div class="min-w-0 flex-1">{{ $header }}</div>
+                                @if ($levelArea)<x-view-level :area="$levelArea" />@endif
                                 <x-help-button class="-me-2" />
                             @else
                                 {{ $header }}

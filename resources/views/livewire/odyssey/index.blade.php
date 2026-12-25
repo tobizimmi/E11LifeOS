@@ -389,7 +389,7 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
             @endif
 
-            <x-section-nav :label="__('Odyssey plan')" :active="$tab" :groups="['' => array_merge(
+            <x-section-nav area="odyssey" :label="__('Odyssey plan')" :active="$tab" :groups="['' => array_merge(
                 ['overview' => ['🧭', __('Overview'), null, null, 'switchTo(\'overview\')']],
                 collect($variants)->map(fn ($variant, $key) => [$variant['icon'], $variant['label'], null, null, 'switchTo(\''.$key.'\')'])->all(),
                 ['history' => ['🕰️', __('History'), null, null, 'switchTo(\'history\')']],

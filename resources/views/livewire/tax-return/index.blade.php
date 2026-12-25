@@ -259,7 +259,7 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
             </section>
 
-            <x-section-nav :label="__('Tax return')" :active="$tab" :groups="['' => ['form' => ['✏️', __('Figures')], 'result' => ['🧮', __('Result')], 'tips' => ['💡', __('Tips')], 'export' => ['📄', __('Export')]]]" />
+            <x-section-nav area="tax_return" :label="__('Tax return')" :active="$tab" :groups="['' => ['form' => ['✏️', __('Figures')], 'result' => ['🧮', __('Result')], 'tips' => ['💡', __('Tips')], 'export' => ['📄', __('Export')]]]" />
 
             @if ($tab === 'form')
                 @if (\App\Support\Tax\WageCertificateAi::isConfigured())

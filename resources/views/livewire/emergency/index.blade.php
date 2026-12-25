@@ -210,7 +210,7 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-6">
         <div class="mx-auto max-w-4xl space-y-5 px-4 sm:px-6 lg:px-8">
-            <x-section-nav tab-property="section" :label="__('Emergency folder')" :active="$section" :groups="[
+            <x-section-nav area="emergency" tab-property="section" :label="__('Emergency folder')" :active="$section" :groups="[
                 '' => ['overview' => ['🧭', __('Overview')]],
                 __('Contents') => collect($sections)->mapWithKeys(fn ($info, $key) => [$key => [$info['icon'], $info['label'], null, $progress['sections'][$key]['done'].'/'.$progress['sections'][$key]['total']]])->all(),
                 __('Access') => ['access' => ['🔐', __('Trusted people')]],

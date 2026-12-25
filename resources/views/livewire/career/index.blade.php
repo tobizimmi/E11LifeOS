@@ -238,7 +238,7 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-6">
         <div class="mx-auto max-w-5xl space-y-5 px-4 sm:px-6 lg:px-8">
-            <x-section-nav :label="__('Career')" :active="$tab" :groups="['' => [
+            <x-section-nav area="career" :label="__('Career')" :active="$tab" :groups="['' => [
                 'overview' => ['🧭', __('Career path')], 'trainings' => ['📜', __('Trainings & certificates')], 'contracts' => ['📄', __('Contracts & info')], 'cv' => ['🪪', __('CV')], 'applications' => ['📨', __('Applications')],
             ]]" />
 

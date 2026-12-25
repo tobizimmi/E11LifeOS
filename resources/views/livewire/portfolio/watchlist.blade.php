@@ -116,7 +116,7 @@ new #[Layout('layouts.app')] class extends Component
                                     <span class="relative block h-1.5 rounded-full bg-gray-200 dark:bg-gray-700">
                                         <span class="absolute top-1/2 h-3 w-1 -translate-y-1/2 rounded-sm bg-gray-700 dark:bg-gray-200" style="left: {{ max(0, min(100, ($price - $low) / ($high - $low) * 100)) }}%"></span>
                                     </span>
-                                    <span class="mt-0.5 flex justify-between text-[10px] tabular-nums text-gray-500 dark:text-gray-400"><span>{{ number_format($low, 2, ',', '.') }}</span><span>{{ number_format($high, 2, ',', '.') }}</span></span>
+                                    <span class="mt-0.5 flex justify-between text-[0.625rem] tabular-nums text-gray-500 dark:text-gray-400"><span>{{ number_format($low, 2, ',', '.') }}</span><span>{{ number_format($high, 2, ',', '.') }}</span></span>
                                 </span>
                             @endif
                             <span class="w-28 shrink-0 text-end">

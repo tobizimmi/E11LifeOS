@@ -173,7 +173,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <button type="button" x-on:click="open = (open === {{ $t }} ? null : {{ $t }})" class="shrink-0 rounded-md px-2 py-1 text-xs text-indigo-600 ring-1 ring-indigo-200 dark:text-indigo-300 dark:ring-indigo-800" :aria-expanded="open === {{ $t }}">⋯</button>
                             </div>
                             <div x-show="open === {{ $t }}" x-cloak class="mt-2 space-y-1 border-t border-gray-100 pt-2 dark:border-gray-700">
-                                <p class="text-[11px] uppercase tracking-wide text-gray-400">{{ __('Actions') }}</p>
+                                <p class="text-[0.6875rem] uppercase tracking-wide text-gray-400">{{ __('Actions') }}</p>
                                 @foreach (range(0, 7) as $a)
                                     <input type="text" wire:model="actions.{{ $t }}.{{ $a }}" class="{{ $input }} py-1" placeholder="{{ __('Action :n', ['n' => $a + 1]) }}" wire:key="act-{{ $t }}-{{ $a }}">
                                 @endforeach

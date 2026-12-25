@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.240.0] – 2026-12-25
+
+### Neu (Detailseiten)
+- **Detailseiten mit gleichem Aufbau** bei Wertpapieren, Immobilien und Smart Home: oben eine Zahl, ein Satz zum Stand und eine Hauptaktion. Alles Weitere steckt unter „Mehr“.
+- **Wertpapiere**: Du siehst sofort, was du besitzt und wie es steht. Kennzahlen, Chartanalyse, Notizen und Transaktionen öffnen sich auf Tipp.
+- **Immobilien**: Finanzierungslücke oder Puffer in einem Satz, die nächsten Termine gleich darunter.
+- **Smart Home**: Wie viele Lichter an sind und was offen steht, mit „Alle Lichter aus“.
+- **Mail lesen**: Der Text kommt früher. Antworten, Archivieren und Löschen in einer Reihe, seltene Aktionen unter „Mehr“.
+
 ## [1.239.0] – 2026-12-25
 
 ### Neu (Notizen & Anzeige)

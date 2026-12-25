@@ -1,14 +1,16 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\RealEstate;
 use App\Models\RealEstateApplicant;
 use App\Models\RealEstateHandover;
-use App\Models\RealEstateRentPayment;
 use App\Models\RealEstateTenant;
 use App\Models\RealEstateUtilityStatement;
 use App\Support\Addons;
+use App\Support\Finance\AmountInput;
 use App\Support\RealEstate\RentalAccounting;
+use App\Support\RealEstate\RentPayments;
 use App\Support\RealEstate\UtilityStatements;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -26,7 +28,7 @@ use Livewire\WithFileUploads;
  */
 new class extends Component
 {
-    use InteractsWithHousehold, WithFileUploads;
+    use DeletesWithUndo, InteractsWithHousehold, WithFileUploads;
 
     public const SECTIONS = ['tenants', 'units', 'rent', 'utilities', 'handovers', 'applicants', 'contract'];
 
@@ -56,6 +58,19 @@ new class extends Component
     public array $landlord = [];
 
     public ?string $message = null;
+
+    /**
+     * The month a payment is entered for.
+     *
+     * @var array{tenant: int, month: int}|null
+     */
+    #[Locked]
+    public ?array $rentMonth = null;
+
+    /**
+     * @var array{amount: string, paid_on: string}
+     */
+    public array $payment = ['amount' => '', 'paid_on' => ''];
 
     /**
      * @var array{period_start: string, period_end: string, total_area: string, total_units: string, notes: string, costs: list<array{type: string, label: string, amount: string, key: string, meter: string, consumption_share: string, labor: string, labor_kind: string}>, co2: array{none: bool, costs: string, emissions: string, residential: bool, restriction: string}}
@@ -157,12 +172,14 @@ new class extends Component
 
     public function updatedSection(): void
     {
+        $this->rentMonth = null;
         $this->section = in_array($this->section, self::SECTIONS, true) ? $this->section : 'tenants';
         $this->message = null;
     }
 
     public function updatedYear(): void
     {
+        $this->rentMonth = null;
         $this->year = max(2000, min(2100, $this->year));
         $this->loadStatement();
     }
@@ -462,24 +479,50 @@ new class extends Component
     // ── Rent ─────────────────────────────────────────────────────────────
 
     /**
-     * Records the expected rent of a month as received today – or removes the payments of
-     * that month again.
+     * Opens a month to enter a payment; the open amount is already filled in.
      */
-    public function togglePayment(int $tenantId, int $month): void
+    public function openMonth(int $tenantId, int $month): void
     {
         abort_unless($month >= 1 && $month <= 12, 404);
         $tenant = $this->findTenant($tenantId);
         $date = Carbon::create($this->year, $month, 1);
-        $payments = $tenant->payments()->whereYear('month', $this->year)->whereMonth('month', $month)->get();
+        abort_unless($tenant->livesInMonth($date) || RentPayments::month($tenant, $date)['paid'] > 0, 422);
+        $this->resetErrorBag();
+        $this->rentMonth = ['tenant' => $tenant->id, 'month' => $month];
+        $this->fillPayment($tenant, $date);
+    }
 
-        if ($payments->isNotEmpty()) {
-            $payments->each->delete();
+    private function fillPayment(RealEstateTenant $tenant, Carbon $date): void
+    {
+        $open = RentPayments::month($tenant, $date)['open'];
+        $this->payment = ['amount' => $open > 0 ? number_format($open, 2, ',', '') : '', 'paid_on' => RentPayments::usualDay($date)->toDateString()];
+    }
 
-            return;
+    public function addPayment(): void
+    {
+        abort_if($this->rentMonth === null, 404);
+        $tenant = $this->findTenant($this->rentMonth['tenant']);
+        $date = Carbon::create($this->year, $this->rentMonth['month'], 1);
+        $this->payment['amount'] = AmountInput::normalise((string) $this->payment['amount']);
+        $data = $this->validate(RentPayments::rules('payment.'), attributes: ['payment.amount' => __('Amount (€)'), 'payment.paid_on' => __('Received on')])['payment'];
+        RentPayments::add($tenant, $date, (float) $data['amount'], $data['paid_on']);
+
+        if (RentPayments::month($tenant, $date)['open'] > 0) {
+            $this->fillPayment($tenant, $date);
+        } else {
+            $this->rentMonth = null;
         }
 
-        abort_unless($tenant->livesInMonth($date), 422);
-        RealEstateRentPayment::create(['tenant_id' => $tenant->id, 'month' => $date->toDateString(), 'amount' => $tenant->monthlyTotal(), 'paid_on' => today()->min($date->copy()->endOfMonth())->max($date->copy()->subDays(7))->toDateString()]);
+        $this->dispatch('estate-changed');
+    }
+
+    public function deletePayment(int $id): void
+    {
+        abort_if($this->rentMonth === null, 404);
+        $tenant = $this->findTenant($this->rentMonth['tenant']);
+        $this->deleteWithUndo($tenant->payments()->findOrFail($id));
+        $this->fillPayment($tenant, Carbon::create($this->year, $this->rentMonth['month'], 1));
+        $this->dispatch('estate-changed');
     }
 
     public function matchPayments(): void
@@ -681,6 +724,7 @@ new class extends Component
             'activeTenants' => $tenants->filter(fn (RealEstateTenant $tenant) => $tenant->move_out_on === null || $tenant->move_out_on->gte(today()))->values(),
             'formerTenants' => $tenants->filter(fn (RealEstateTenant $tenant) => $tenant->move_out_on !== null && $tenant->move_out_on->lt(today()))->values(),
             'rent' => $this->section === 'rent' ? RentalAccounting::rentOverview($realEstate, $this->year) : null,
+            'rentCell' => $this->section === 'rent' && $this->rentMonth ? ['name' => ($rentTenant = $tenants->firstWhere('id', $this->rentMonth['tenant']))?->name] + ($rentTenant ? RentPayments::month($rentTenant, Carbon::create($this->year, $this->rentMonth['month'], 1)) : []) : null,
             'statementModel' => $statementModel,
             'hasRunningCosts' => $this->section === 'utilities' && $realEstate->costs()->where('recoverable', true)->exists(),
             'statementResult' => $statementModel ? RentalAccounting::utilityStatement($statementModel->setRelation('realEstate', $realEstate), $tenants) : null,
@@ -1012,10 +1056,10 @@ new class extends Component
                                             @if ($cell['status'] === 'none')
                                                 <span class="text-gray-300 dark:text-gray-600" aria-hidden="true">·</span>
                                             @else
-                                                <button type="button" wire:click="togglePayment({{ $row['tenant']->id }}, {{ $month }})"
-                                                    title="{{ $cell['paid'] > 0 ? __(':amount received', ['amount' => $euro($cell['paid'])]) : __('Mark as received') }}"
+                                                <button type="button" wire:click="openMonth({{ $row['tenant']->id }}, {{ $month }})"
+                                                    title="{{ $cell['paid'] > 0 ? __(':amount received', ['amount' => $euro($cell['paid'])]) : __('Enter payment') }}"
                                                     aria-label="{{ \Illuminate\Support\Carbon::create($year, $month, 1)->translatedFormat('F') }}: {{ ['paid' => __('received'), 'partial' => __('partly received'), 'open' => __('open'), 'future' => __('not due yet')][$cell['status']] }}"
-                                                    @class(['inline-flex h-7 w-7 items-center justify-center rounded-md text-xs font-semibold',
+                                                    @class(['inline-flex size-9 items-center justify-center rounded-md text-xs font-semibold',
                                                         'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200' => $cell['status'] === 'paid',
                                                         'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' => $cell['status'] === 'partial',
                                                         'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200' => $cell['status'] === 'open',
@@ -1039,7 +1083,30 @@ new class extends Component
                         </tbody>
                     </table>
                 </div>
-                <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ __('Click a month to mark the rent as received (or undo it). The received rent is used for Anlage V in the tax tab.') }}</p>
+                @if ($rentMonth && $rentCell)
+                    <form wire:submit="addPayment" wire:key="payment-{{ $rentMonth['tenant'] }}-{{ $rentMonth['month'] }}" x-init="$el.scrollIntoView({ block: 'nearest' })" class="mt-4 rounded-xl bg-gray-50 p-4 dark:bg-gray-900/50" aria-labelledby="payment-heading">
+                        <h4 id="payment-heading" class="font-semibold text-gray-900 dark:text-gray-100">{{ $rentCell['name'] }}, {{ \Illuminate\Support\Carbon::create($year, $rentMonth['month'], 1)->translatedFormat('F Y') }}</h4>
+                        <p class="text-sm text-gray-600 dark:text-gray-300">{{ __(':paid of :expected received', ['paid' => $euro($rentCell['paid']), 'expected' => $euro($rentCell['expected'])]) }}@if ($rentCell['partial_month']) · {{ __('by the day, because of the move') }}@endif</p>
+                        @if ($rentCell['payments'] !== [])
+                            <ul class="mt-2 divide-y divide-gray-200 text-sm dark:divide-gray-700">
+                                @foreach ($rentCell['payments'] as $entry)
+                                    <li wire:key="payment-{{ $entry['id'] }}" class="flex min-h-10 items-center justify-between gap-3">
+                                        <span class="text-gray-900 dark:text-gray-100">{{ $euro($entry['amount']) }} <span class="text-gray-600 dark:text-gray-400">· {{ \Illuminate\Support\Carbon::parse($entry['paid_on'])->format('d.m.Y') }}{{ $entry['bank'] ? ' · '.__('from the account') : '' }}</span></span>
+                                        <button type="button" wire:click="deletePayment({{ $entry['id'] }})" class="min-h-10 text-red-600 hover:underline dark:text-red-400">{{ __('Delete') }}</button>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                        <div class="mt-3 flex flex-wrap items-end gap-3">
+                            <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Amount (€)') }}<input type="text" inputmode="decimal" wire:model="payment.amount" class="{{ $input }} max-w-36"></label>
+                            <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Received on') }}<input type="date" wire:model="payment.paid_on" max="{{ today()->toDateString() }}" class="{{ $input }}"></label>
+                            <x-primary-button class="min-h-10">{{ __('Enter payment') }}</x-primary-button>
+                            <x-secondary-button type="button" wire:click="$set('rentMonth', null)" class="min-h-10">{{ __('Close') }}</x-secondary-button>
+                        </div>
+                        <x-input-error :messages="$errors->get('payment.amount')" class="mt-1" /><x-input-error :messages="$errors->get('payment.paid_on')" class="mt-1" />
+                    </form>
+                @endif
+                <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ __('Click a month to enter a payment, also a part of the rent. The received rent is used for Anlage V in the tax tab.') }}</p>
             @endif
         </section>
     @endif

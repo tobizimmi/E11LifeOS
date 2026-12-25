@@ -93,7 +93,7 @@ class LiquidityPlan
         for ($month = $this->from->copy(); $month->lte($this->until); $month->addMonth()) {
             foreach ($tenants->filter(fn (RealEstateTenant $tenant) => $tenant->livesInMonth($month)) as $tenant) {
                 $paid = $month->eq($this->from) && $tenant->payments->contains(fn ($payment) => $payment->month->isSameMonth($month));
-                $this->add($paid ? null : $month, __('Rent: :tenant', ['tenant' => $tenant->name]), $paid ? 0.0 : $tenant->rentOn($month)['cold'], 'rent');
+                $this->add($paid ? null : $month, __('Rent: :tenant', ['tenant' => $tenant->name]), $paid ? 0.0 : $tenant->coldRentIn($month), 'rent');
             }
 
             if ($tenants->isEmpty() && $month->gt(today()) && $this->realEstate->purchase_date?->lte($month)) {

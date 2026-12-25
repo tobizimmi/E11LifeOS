@@ -38,7 +38,7 @@ class RentalAccounting
             for ($month = 1; $month <= 12; $month++) {
                 $date = Carbon::create($year, $month, 1);
                 $paid = round((float) $tenant->payments->filter(fn (RealEstateRentPayment $payment) => $payment->month->isSameMonth($date))->sum('amount'), 2);
-                $expected = $tenant->livesInMonth($date) ? $tenant->monthlyTotal($date) : null;
+                $expected = $tenant->livesInMonth($date) ? $tenant->owedIn($date) : null;
                 $due = $date->copy()->day(min(28, max(1, $tenant->due_day)));
 
                 $months[$month] = [
@@ -173,7 +173,7 @@ class RentalAccounting
                 }
 
                 $match = Transaction::where('user_id', $user->id)->where('household_id', $householdId)
-                    ->whereIn('amount', array_unique([$tenant->monthlyTotal($date), $tenant->rentOn($date)['cold']]))
+                    ->whereIn('amount', array_values(array_unique([$tenant->monthlyTotal($date), $tenant->owedIn($date), $tenant->rentOn($date)['cold']])))
                     ->whereBetween('booked_on', [$date->copy()->subDays(7)->toDateString(), $date->copy()->endOfMonth()->endOfDay()])
                     ->whereNotIn('id', $used)
                     ->orderBy('booked_on')->get()

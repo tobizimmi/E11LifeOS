@@ -259,6 +259,14 @@ class RealEstate extends Model
     }
 
     /**
+     * @return HasMany<RealEstateSnooze, $this>
+     */
+    public function snoozes(): HasMany
+    {
+        return $this->hasMany(RealEstateSnooze::class);
+    }
+
+    /**
      * @return HasMany<RealEstateMeter, $this>
      */
     public function meters(): HasMany

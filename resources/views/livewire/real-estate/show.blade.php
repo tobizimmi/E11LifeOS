@@ -11,6 +11,7 @@ use App\Models\RealEstateSubsidy;
 use App\Models\Transaction;
 use App\Support\AiException;
 use App\Support\Finance\FinanceReceiptAi;
+use App\Support\RealEstate\EstateFigures;
 use App\Support\RealEstate\RealEstatePlan;
 use App\Support\RealEstate\RealEstateTax;
 use App\Support\RealEstate\SubsidyPrograms;
@@ -692,15 +693,17 @@ new #[Layout('layouts.app')] class extends Component
             'summary' => $summary,
             'controlling' => $this->tab === 'controlling' ? RealEstatePlan::controlling($model, $summary) : null,
             'tax' => $this->tab === 'overview' ? RealEstateTax::forYear($model, (int) now()->year) : null,
+            'figures' => $this->tab === 'overview' ? EstateFigures::of($model) : null,
             'suggestions' => $this->tab === 'subsidies' ? SubsidyPrograms::suggestionsFor($model) : [],
             'programs' => SubsidyPrograms::all(),
             'transactionMatches' => $this->tab === 'invoices' ? $this->transactionMatches($model->invoices) : [],
             'invoiceDocumentCounts' => $this->tab === 'invoices'
                 ? \App\Models\ExternalLink::where('linkable_type', 'real_estate_invoice')->whereIn('linkable_id', $model->invoices->pluck('id'))->selectRaw('linkable_id, count(*) as total')->groupBy('linkable_id')->pluck('total', 'linkable_id')
                 : collect(),
+            // What is close stands in the task list above.
             'deadlines' => collect()
-                ->concat($model->invoices->reject->isPaid()->filter(fn ($invoice) => $invoice->due_on)->map(fn ($invoice) => ['date' => $invoice->due_on, 'label' => __('Invoice :vendor due', ['vendor' => $invoice->vendor]), 'overdue' => $invoice->isOverdue()]))
-                ->concat($model->subsidies->whereIn('status', ['idea', 'applied'])->filter(fn ($subsidy) => $subsidy->deadline_on)->map(fn ($subsidy) => ['date' => $subsidy->deadline_on, 'label' => __('Deadline :program', ['program' => $subsidy->title]), 'overdue' => $subsidy->deadline_on->lt(today())]))
+                ->concat($model->invoices->reject->isPaid()->filter(fn ($invoice) => $invoice->due_on?->gt(today()->addDays(14)))->map(fn ($invoice) => ['date' => $invoice->due_on, 'label' => __('Invoice :vendor due', ['vendor' => $invoice->vendor]), 'overdue' => $invoice->isOverdue()]))
+                ->concat($model->subsidies->whereIn('status', ['idea', 'applied'])->filter(fn ($subsidy) => $subsidy->deadline_on?->gt(today()->addDays(30)))->map(fn ($subsidy) => ['date' => $subsidy->deadline_on, 'label' => __('Deadline :program', ['program' => $subsidy->title]), 'overdue' => $subsidy->deadline_on->lt(today())]))
                 ->concat($model->budgetItems->where('status', '!=', 'done')->filter(fn ($item) => $item->start_on && $item->start_on->gte(today()->subDays(7)))->map(fn ($item) => ['date' => $item->start_on, 'label' => __('Start: :trade', ['trade' => $item->title]), 'overdue' => false]))
                 ->sortBy('date')->take(8)->values(),
         ];

@@ -738,6 +738,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('real-estate/{estate}/invoices/{invoice}', [RealEstateController::class, 'updateInvoice'])->whereNumber(['estate', 'invoice'])->name('real-estate.invoices.update');
         Route::post('real-estate/{estate}/invoices/{invoice}/paid', [RealEstateController::class, 'togglePaid'])->whereNumber(['estate', 'invoice'])->name('real-estate.invoices.paid');
         Route::delete('real-estate/{estate}/invoices/{invoice}', [RealEstateController::class, 'destroyInvoice'])->whereNumber(['estate', 'invoice'])->name('real-estate.invoices.destroy');
+        Route::post('real-estate/{estate}/tasks/snooze', [RealEstateController::class, 'snooze'])->whereNumber('estate')->name('real-estate.tasks.snooze');
         Route::get('real-estate/{estate}/tax', [RealEstateTaxController::class, 'show'])->whereNumber('estate')->name('real-estate.tax.show');
         Route::put('real-estate/{estate}/tax/entries', [RealEstateTaxController::class, 'setEntry'])->whereNumber('estate')->name('real-estate.tax.entries');
         Route::put('real-estate/{estate}/tax/depreciation', [RealEstateTaxController::class, 'depreciation'])->whereNumber('estate')->name('real-estate.tax.depreciation');
@@ -758,6 +759,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('real-estate/{estate}/tenants/{tenant}', [RealEstateRentalController::class, 'updateTenant'])->whereNumber(['estate', 'tenant'])->name('real-estate.tenants.update');
         Route::delete('real-estate/{estate}/tenants/{tenant}', [RealEstateRentalController::class, 'destroyTenant'])->whereNumber(['estate', 'tenant'])->name('real-estate.tenants.destroy');
         Route::post('real-estate/{estate}/tenants/{tenant}/payments', [RealEstateRentalController::class, 'togglePayment'])->whereNumber(['estate', 'tenant'])->name('real-estate.tenants.payments');
+        Route::delete('real-estate/{estate}/tenants/{tenant}/payments/{payment}', [RealEstateRentalController::class, 'destroyPayment'])->whereNumber(['estate', 'tenant', 'payment'])->name('real-estate.tenants.payments.destroy');
         Route::get('real-estate/{estate}/utility', [RealEstateLettingController::class, 'utility'])->whereNumber('estate')->name('real-estate.utility.show');
         Route::put('real-estate/{estate}/utility', [RealEstateLettingController::class, 'saveUtility'])->whereNumber('estate')->name('real-estate.utility.save');
         Route::post('real-estate/{estate}/utility/{year}/sent', [RealEstateLettingController::class, 'utilitySent'])->whereNumber(['estate', 'year'])->name('real-estate.utility.sent');

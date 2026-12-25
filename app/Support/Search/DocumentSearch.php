@@ -11,7 +11,8 @@ use App\Models\User;
 use App\Support\Drives\GoogleDriveClient;
 use App\Support\Modules\ModuleAccess;
 use App\Support\Paperless\PaperlessClient;
-use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -31,6 +32,11 @@ class DocumentSearch
 
     /** Mails are stored encrypted and are therefore decrypted and compared one by one. */
     private const NEWEST_MAILS = 1500;
+
+    /** On the search page more of them, as long as the time allows. */
+    public const NEWEST_MAILS_DEEP = 5000;
+
+    private const MAIL_SECONDS = 12;
 
     /**
      * The sources the member has connected, with their headings.
@@ -60,13 +66,15 @@ class DocumentSearch
     /**
      * @return list<array{label: string, detail: string, url: string, external: bool}>
      */
-    public static function search(User $user, string $source, string $term, int $limit = 6): array
+    public static function search(User $user, string $source, string|SearchTerm $term, int $limit = 6, SearchFilter $filter = new SearchFilter, bool $deep = false): array
     {
+        $term = is_string($term) ? SearchTerm::parse($term) : $term;
+
         return match ($source) {
-            self::PAPERLESS => self::paperless($user, $term, $limit),
-            self::DRIVES => self::drives($user, $term, $limit),
-            self::GOOGLE => self::google($user, $term, $limit),
-            self::MAIL => self::mails($user, $term, $limit),
+            self::PAPERLESS => self::paperless($user, $term, $limit, $filter),
+            self::DRIVES => self::drives($user, $term, $limit, $filter),
+            self::GOOGLE => self::google($user, $term, $limit, $filter),
+            self::MAIL => self::mails($user, $term, $limit, $filter, $deep),
             default => [],
         };
     }
@@ -74,12 +82,12 @@ class DocumentSearch
     /**
      * @return list<array{label: string, detail: string, url: string, external: bool}>
      */
-    private static function paperless(User $user, string $term, int $limit): array
+    private static function paperless(User $user, SearchTerm $term, int $limit, SearchFilter $filter): array
     {
         $hits = [];
 
         foreach (PaperlessInstance::query()->availableTo($user)->orderBy('id')->get() as $instance) {
-            foreach (PaperlessClient::for($instance, $user)->searchText($term, $limit) as $document) {
+            foreach (PaperlessClient::for($instance, $user)->searchText($term->raw, $limit, $filter->from?->toDateString(), $filter->to?->toDateString(), ['newest' => '-created', 'oldest' => 'created'][$filter->order] ?? null) as $document) {
                 $hits[] = [
                     'label' => $document['title'] ?: '#'.$document['id'],
                     'detail' => implode(' · ', array_filter([$document['created'] ? Carbon::parse($document['created'])->format('d.m.Y') : null, $document['snippet']])),
@@ -95,21 +103,23 @@ class DocumentSearch
     /**
      * @return list<array{label: string, detail: string, url: string, external: bool}>
      */
-    private static function drives(User $user, string $term, int $limit): array
+    private static function drives(User $user, SearchTerm $term, int $limit, SearchFilter $filter): array
     {
         $drives = NetworkDrive::where('user_id', $user->id)->where('type', '!=', 'google')->pluck('name', 'id');
-        $lower = mb_strtolower(trim($term));
 
-        return DriveFile::query()->whereIn('network_drive_id', $drives->keys())->matching($term)
+        return DriveFile::query()->whereIn('network_drive_id', $drives->keys())->matching($term->plain())
+            ->when($filter->titleOnly || $term->excluded !== [], fn (Builder $query) => $filter->titleOnly ? $term->apply($query, ['name']) : $query->whereNot(fn (Builder $query) => array_map(fn (string $word) => $query->orWhereRaw("LOWER(path) LIKE ? ESCAPE '|'", [SearchTerm::like($word)]), $term->excluded)))
+            ->when($filter->from, fn (Builder $query, Carbon $from) => $query->where('modified_at', '>=', $from))
+            ->when($filter->to, fn (Builder $query, Carbon $to) => $query->where('modified_at', '<=', $to))
             // Hits in the name first, then the newest.
-            ->orderByRaw('CASE WHEN LOWER(name) LIKE ? THEN 0 ELSE 1 END', ['%'.$lower.'%'])
-            ->orderByDesc('modified_at')->limit($limit)->get()
+            ->when($filter->order === 'best', fn (Builder $query) => $query->orderByRaw("CASE WHEN LOWER(name) LIKE ? ESCAPE '|' THEN 0 ELSE 1 END", [SearchTerm::like($term->plain())]))
+            ->orderBy('modified_at', $filter->order === 'oldest' ? 'asc' : 'desc')->limit($limit)->get()
             ->map(function (DriveFile $file) use ($drives, $term) {
                 $folder = str_contains($file->path, '/') ? Str::beforeLast($file->path, '/') : '';
 
                 return [
                     'label' => $file->name,
-                    'detail' => implode(' · ', array_filter([$drives[$file->network_drive_id].($folder !== '' ? '/'.$folder : ''), self::snippet((string) $file->content, $term)])),
+                    'detail' => implode(' · ', array_filter([$drives[$file->network_drive_id].($folder !== '' ? '/'.$folder : ''), self::snippet((string) $file->content, $term->plain())])),
                     'url' => $file->is_dir
                         ? route('drives.index', ['drive' => $file->network_drive_id, 'path' => $file->path])
                         : route('drives.download', ['drive' => $file->network_drive_id, 'path' => $file->path]),
@@ -121,12 +131,12 @@ class DocumentSearch
     /**
      * @return list<array{label: string, detail: string, url: string, external: bool}>
      */
-    private static function google(User $user, string $term, int $limit): array
+    private static function google(User $user, SearchTerm $term, int $limit, SearchFilter $filter): array
     {
         $hits = [];
 
         foreach (NetworkDrive::where('user_id', $user->id)->where('type', 'google')->get() as $drive) {
-            foreach ((new GoogleDriveClient($drive))->search($term, $limit) as $file) {
+            foreach ((new GoogleDriveClient($drive))->search($term, $limit, $filter) as $file) {
                 $hits[] = [
                     'label' => $file['name'],
                     'detail' => implode(' · ', array_filter([$drive->name, $file['modified']?->format('d.m.Y')])),
@@ -142,27 +152,31 @@ class DocumentSearch
     /**
      * @return list<array{label: string, detail: string, url: string, external: bool}>
      */
-    private static function mails(User $user, string $term, int $limit): array
+    private static function mails(User $user, SearchTerm $term, int $limit, SearchFilter $filter, bool $deep): array
     {
-        $words = self::words($term);
         $hits = [];
+        $until = microtime(true) + self::MAIL_SECONDS;
         $query = MailMessage::query()->forUser($user, (int) $user->currentHousehold()?->id)
             ->select(['id', 'mail_account_id', 'message_id', 'subject', 'from_name', 'from_address', 'body_text', 'date'])
-            ->orderByDesc('date')->orderByDesc('id')->limit(self::NEWEST_MAILS);
+            ->when($filter->from, fn (Builder $query, Carbon $from) => $query->where('date', '>=', $from))
+            ->when($filter->to, fn (Builder $query, Carbon $to) => $query->where('date', '<=', $to))
+            ->orderBy('date', $filter->order === 'oldest' ? 'asc' : 'desc')->orderByDesc('id');
 
-        foreach ($query->cursor() as $mail) {
+        // In portions: all texts at once would not fit into the memory.
+        foreach ($query->lazy(100)->take($deep ? self::NEWEST_MAILS_DEEP : self::NEWEST_MAILS) as $mail) {
+            if (microtime(true) > $until) {
+                break;
+            }
+
             $body = (string) $mail->body_text;
-            $text = mb_strtolower($mail->subject.' '.$mail->from_name.' '.$mail->from_address.' '.$body);
 
-            foreach ($words as $word) {
-                if (! str_contains($text, $word)) {
-                    continue 2;
-                }
+            if (! $term->matches($mail->subject.' '.$mail->from_name.' '.$mail->from_address.($filter->titleOnly ? '' : ' '.$body))) {
+                continue;
             }
 
             $hits[] = [
                 'label' => $mail->subject ?: __('(no subject)'),
-                'detail' => implode(' · ', array_filter([$mail->fromLabel(), $mail->date?->format('d.m.Y'), self::snippet($body, $term)])),
+                'detail' => implode(' · ', array_filter([$mail->fromLabel(), $mail->date?->format('d.m.Y'), self::snippet($body, $term->plain())])),
                 'url' => route('mail.index', ['ref' => $mail->message_id]),
                 'external' => false,
             ];
@@ -180,7 +194,7 @@ class DocumentSearch
      */
     public static function words(string $term): array
     {
-        return array_slice(preg_split('/\s+/u', mb_strtolower(trim($term)), -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 6);
+        return SearchTerm::parse($term)->needles;
     }
 
     /**

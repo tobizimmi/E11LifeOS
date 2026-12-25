@@ -3,6 +3,17 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.235.0] – 2026-12-25
+
+### Neu (Suche)
+- **Suchseite mit Filtern**: Enter oder „Alle Ergebnisse zeigen und filtern“ öffnet alle Treffer auf einer eigenen Seite. Filtern kannst du nach Bereich, Zeitraum und „Nur im Titel“, sortieren nach Relevanz oder Datum. Fundstellen sind markiert.
+- **Genauer suchen**: „in Anführungszeichen“ findet Wörter nur zusammen, -Wort schließt etwas aus.
+- Gesucht wird nun auch in den Notizen und Adressen von Personen, Orten und Reisen.
+
+### Behoben
+- **Suche**: Nach dem Ändern des Suchbegriffs blieben Treffer des alten Begriffs stehen. Paperless, Laufwerke, Google Drive und Mails suchen jetzt wirklich unabhängig voneinander, und eine laufende Suche wird beim Weitertippen abgebrochen.
+- **Suche**: Enter öffnet nicht mehr ungefragt den ersten Treffer.
+
 ## [1.234.0] – 2026-12-25
 
 ### Neu (Rezepte & Wochenplan)

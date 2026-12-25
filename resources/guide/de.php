@@ -16,10 +16,10 @@ return [
             ['Ist etwas liegen geblieben, tippe auf „Vorschlag ansehen“. Die App verteilt es auf die nächsten Tage, du änderst, was nicht passt.'],
             ['Passe an, welche Kacheln du sehen möchtest, und blende den Rest aus.'],
         ],
-        'tips' => ['Vertippt? „Rückgängig“ unten nimmt den letzten Schritt zurück.', 'Wische eine Aufgabe nach links, um sie auf morgen zu verschieben.', 'Mit der Lupe oben findest du alles in der App, auch diese Anleitung.', 'Das „+“ in der Mitte der unteren Leiste legt von überall etwas Neues an.'],
+        'tips' => ['Vertippt? „Rückgängig“ unten nimmt den letzten Schritt zurück.', 'Wische eine Aufgabe nach links, um sie auf morgen zu verschieben.', 'Mit der Lupe oben findest du alles in der App, auch diese Anleitung. Enter zeigt alle Ergebnisse mit Filtern nach Bereich und Zeitraum.', 'Das „+“ in der Mitte der unteren Leiste legt von überall etwas Neues an.'],
         'with' => ['tasks', 'calendar', 'routine'],
-        'faq' => ['Woher weiß die App, wie viel Zeit ich habe?' => 'Sie rechnet mit 2 Stunden unter der Woche und 4 Stunden am Wochenende und zieht deine Termine ab. Ändern kannst du das beim Neu-Einplanen unter „Zeit für Aufgaben pro Tag“.', 'Wie bekomme ich weniger Benachrichtigungen?' => 'Tippe auf die Glocke und wähle „Ja, dreimal am Tag“. Was warten kann, kommt dann gesammelt. „Davon weniger“ schaltet den Push für ein Thema ab.', 'Kann ich mehrere Startseiten haben?' => 'Ja. Du kannst weitere Dashboards anlegen und festlegen, welche Kacheln sie zeigen.'],
-        'words' => 'startseite übersicht heute dashboard benachrichtigungen push ruhe weniger sammeln entscheiden',
+        'faq' => ['Wie suche ich genauer?' => 'Tippe in der Suche auf „Alle Ergebnisse zeigen und filtern“. Mehrere Wörter müssen alle vorkommen, „in Anführungszeichen“ nur zusammen, und -Wort schließt etwas aus.', 'Woher weiß die App, wie viel Zeit ich habe?' => 'Sie rechnet mit 2 Stunden unter der Woche und 4 Stunden am Wochenende und zieht deine Termine ab. Ändern kannst du das beim Neu-Einplanen unter „Zeit für Aufgaben pro Tag“.', 'Wie bekomme ich weniger Benachrichtigungen?' => 'Tippe auf die Glocke und wähle „Ja, dreimal am Tag“. Was warten kann, kommt dann gesammelt. „Davon weniger“ schaltet den Push für ein Thema ab.', 'Kann ich mehrere Startseiten haben?' => 'Ja. Du kannst weitere Dashboards anlegen und festlegen, welche Kacheln sie zeigen.'],
+        'words' => 'startseite übersicht heute dashboard benachrichtigungen suche suchen filter push ruhe weniger sammeln entscheiden',
     ],
     'inbox' => [
         'why' => 'Der Zettelkasten für alles, was dir gerade einfällt. Sortiert wird später.',

@@ -87,6 +87,7 @@ use App\Http\Controllers\Api\V1\RecommendationController;
 use App\Http\Controllers\Api\V1\ReflectionController;
 use App\Http\Controllers\Api\V1\RetirementController;
 use App\Http\Controllers\Api\V1\ReviewController;
+use App\Http\Controllers\Api\V1\SearchController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\ShoppingNotesController;
 use App\Http\Controllers\Api\V1\SmartHomeController;
@@ -341,6 +342,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('cashflow', [FinanceController::class, 'storeCashflow'])->name('cashflow.store');
         Route::put('cashflow/{cashflowEntry}', [FinanceController::class, 'updateCashflow'])->whereNumber('cashflowEntry')->name('cashflow.update');
         Route::delete('cashflow/{cashflowEntry}', [FinanceController::class, 'destroyCashflow'])->whereNumber('cashflowEntry')->name('cashflow.destroy');
+        Route::get('find', [SearchController::class, 'index'])->middleware('throttle:api-60')->name('find');
+        Route::get('find/source/{source}', [SearchController::class, 'source'])->middleware('throttle:api-60')->name('find.source');
         Route::get('today', [TodayController::class, 'today'])->name('today');
         Route::post('today/decide', [TodayController::class, 'decide'])->middleware('throttle:api-60')->name('today.decide');
         Route::get('today/plan', [TodayController::class, 'plan'])->name('today.plan');

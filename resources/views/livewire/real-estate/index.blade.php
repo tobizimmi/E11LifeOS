@@ -3,6 +3,7 @@
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Item;
 use App\Models\RealEstate;
+use App\Models\RealEstatePhoto;
 use App\Support\RealEstate\EstateFigures;
 use App\Support\RealEstate\RealEstatePlan;
 use Illuminate\Support\Facades\Auth;
@@ -55,7 +56,7 @@ new #[Layout('layouts.app')] class extends Component
         $rows = RealEstate::query()->visibleTo(Auth::user(), (int) $this->householdId)->orderBy('name')->get()
             ->map(fn (RealEstate $realEstate) => ['model' => $realEstate, 'summary' => RealEstatePlan::summary($realEstate), 'figures' => EstateFigures::of($realEstate)]);
 
-        return ['realEstates' => $rows, 'total' => EstateFigures::total($rows->pluck('figures')->filter())];
+        return ['realEstates' => $rows, 'covers' => RealEstatePhoto::where('is_cover', true)->whereIn('real_estate_id', $rows->pluck('model.id'))->pluck('id', 'real_estate_id'), 'total' => EstateFigures::total($rows->pluck('figures')->filter())];
     }
 }; ?>
 
@@ -141,6 +142,7 @@ new #[Layout('layouts.app')] class extends Component
                             $summary = $row['summary'];
                         @endphp
                         <a href="{{ route('real-estate.show', $model) }}" wire:navigate wire:key="real-estate-{{ $model->id }}" class="block rounded-2xl bg-white p-5 shadow-xs ring-1 ring-transparent hover:ring-indigo-200 dark:bg-gray-800 dark:hover:ring-indigo-800">
+                            @if ($covers->has($model->id))<img src="{{ route('real-estate.photo', [$model, $covers[$model->id]]) }}" alt="" loading="lazy" class="-mx-5 -mt-5 mb-4 h-40 w-[calc(100%+2.5rem)] max-w-none rounded-t-2xl object-cover">@endif
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
                                     <h3 class="truncate text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $model->name }} @if ($model->isPrivate())<span title="{{ __('Only for me') }}">🔒</span>@endif</h3>

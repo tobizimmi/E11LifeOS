@@ -64,6 +64,8 @@ class RealEstate extends Model
             $realEstate->repairs()->get()->each->delete();
             $realEstate->maintenances()->get()->each->delete();
             $realEstate->costs()->get()->each->delete();
+            $realEstate->photos()->get()->each->delete();
+            $realEstate->handovers()->get()->each->delete();
             ExternalLink::where('linkable_type', 'real_estate')->where('linkable_id', $realEstate->id)->get()->each->delete();
         });
     }
@@ -289,6 +291,14 @@ class RealEstate extends Model
     public function timeEntries(): HasMany
     {
         return $this->hasMany(RealEstateTimeEntry::class)->orderByDesc('started_at');
+    }
+
+    /**
+     * @return HasMany<RealEstatePhoto, $this>
+     */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(RealEstatePhoto::class);
     }
 
     /**

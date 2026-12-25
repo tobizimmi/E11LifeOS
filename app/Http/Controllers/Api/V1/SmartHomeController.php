@@ -11,6 +11,7 @@ use App\Support\SmartHome\DeviceHealth;
 use App\Support\SmartHome\DeviceStory;
 use App\Support\SmartHome\EnergyRecorder;
 use App\Support\SmartHome\EntityControl;
+use App\Support\SmartHome\HomeSummary;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -25,11 +26,15 @@ class SmartHomeController extends ApiController
         $user = $this->user();
         $household = $this->household();
 
+        $entities = SmartHomeEntity::where('household_id', $household->id)->orderByDesc('favorite')->orderBy('position')->orderBy('name')->get();
+        $home = HomeSummary::of($entities->toBase());
+
         return $this->ok([
             'may_control' => EntityControl::mayControl($user, $household->id),
-            'devices' => SmartHomeEntity::where('household_id', $household->id)->orderByDesc('favorite')->orderBy('position')->orderBy('name')->get()
-                ->map(fn (SmartHomeEntity $entity) => $this->device($entity))->values(),
+            'home' => ['headline' => $home['headline'], 'sentence' => $home['sentence'], 'tone' => $home['tone'], 'lights' => $home['lights']->pluck('id')->all()],
+            'devices' => $entities->map(fn (SmartHomeEntity $entity) => $this->device($entity))->values(),
             'attention' => DeviceHealth::findings($household->id)->map(fn (array $finding) => ['entity_id' => $finding['entity_id'], 'name' => $finding['name'], 'kind' => $finding['kind'], 'text' => DeviceHealth::text($finding)])->all(),
+            'muted' => DeviceHealth::mutedCount($household->id),
             'modes' => HouseholdMode::forHousehold($household->id)->map(fn (HouseholdMode $mode) => ['key' => $mode->key, 'name' => $mode->name, 'icon' => $mode->icon, 'active' => (bool) $mode->active])->values(),
             'dashboards' => SmartHomeDashboard::query()->visibleTo($user, $household->id)->with('cards')->orderBy('position')->get()
                 ->map(fn (SmartHomeDashboard $dashboard) => [
@@ -62,6 +67,19 @@ class SmartHomeController extends ApiController
         $story = DeviceStory::for(SmartHomeEntity::where('household_id', $this->household()->id)->findOrFail($entity));
 
         return $this->ok(['since' => $story['since']?->toIso8601String(), 'blocked' => array_map(fn (array $row) => ['at' => $row['at']->toIso8601String()] + $row, $story['blocked'])] + $story);
+    }
+
+    /**
+     * No more reports about a device; without one all of them count again. Only for the owner.
+     */
+    public function mute(Request $request): JsonResponse
+    {
+        $household = $this->household();
+        abort_unless((bool) $household->members()->where('user_id', $this->user()->id)->first()?->isOwner(), 403, __('Only the owner can change this.'));
+        $entityId = $request->validate(['entity_id' => ['present', 'nullable', 'string', 'max:255']])['entity_id'];
+        $entityId !== null ? DeviceHealth::mute($household->id, $entityId) : DeviceHealth::unmute($household->id);
+
+        return $this->index();
     }
 
     public function mode(Request $request, string $key, AutomationEngine $engine): JsonResponse

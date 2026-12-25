@@ -191,7 +191,7 @@ class MailBatchController extends ApiController
      */
     private function messages(): Builder
     {
-        return MailMessage::query()->forUser($this->user(), $this->householdId());
+        return MailMessage::query()->forUser($this->user(), $this->householdId())->withoutBody();
     }
 
     private function householdId(): int

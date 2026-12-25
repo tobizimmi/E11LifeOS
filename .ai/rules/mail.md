@@ -8,6 +8,7 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
   (CC/BCC, Anhänge, Signatur, Entwürfe). HTML-Ansicht wird sanitisiert.
 - **OOM-Schutz** bei großen Anhängen: `app/Support/Mail/MimeMessage.php` – `ensureMemoryHeadroom()` (hebt
   `memory_limit` via `@ini_set` auf ≥512M), `MAX_PART_BYTES = 30 MiB`, überspringt zu große Parts.
+- **Viele Mails auf einmal immer mit `withoutBody()` laden** (Mailtexte sind groß und verschlüsselt; geplante Befehle haben auf dem Server nur 128 MB).
 - `MailIntake` triggert Automationen bei eingehender Mail; Anhänge können nach **Paperless** übernommen werden.
 
 ## Gemeinsamer Posteingang, Farben, Ordner

@@ -40,6 +40,6 @@ class MailNewsletters
      */
     public static function inInbox(int $accountId, string $hash): EloquentCollection
     {
-        return MailMessage::query()->where('mail_account_id', $accountId)->where('folder', 'INBOX')->where('sender_hash', $hash)->where('is_flagged', false)->limit(200)->get();
+        return MailMessage::query()->where('mail_account_id', $accountId)->where('folder', 'INBOX')->where('sender_hash', $hash)->where('is_flagged', false)->withoutBody()->limit(200)->get();
     }
 }

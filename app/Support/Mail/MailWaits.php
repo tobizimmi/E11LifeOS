@@ -71,7 +71,7 @@ class MailWaits
      */
     public static function answer(MailWait $wait): ?MailMessage
     {
-        $received = MailMessage::query()->where('mail_account_id', $wait->mail_account_id)->where('folder', '!=', 'Sent')->where('date', '>=', $wait->sent_at->copy()->subMinutes(5))->oldest('date');
+        $received = MailMessage::query()->where('mail_account_id', $wait->mail_account_id)->where('folder', '!=', 'Sent')->where('date', '>=', $wait->sent_at->copy()->subMinutes(5))->withoutBody()->oldest('date');
         $hashes = array_values(array_filter(array_map(MailSorter::senderHash(...), $wait->recipients)));
         $subject = self::bareSubject($wait->subject);
 

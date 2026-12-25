@@ -52,7 +52,7 @@ class SyncMailAccounts extends Command
 
         $new = $account->messages()->where('folder', 'INBOX')->where('id', '>', $sinceId)->where('is_read', false)
             ->where(fn (Builder $query) => $query->whereNull('mark')->orWhere('mark', MailMark::Todo->value))
-            ->where(fn (Builder $query) => $query->whereNull('category')->orWhereIn('category', $account->notifyGroups()))->orderByDesc('id')->get();
+            ->where(fn (Builder $query) => $query->whereNull('category')->orWhereIn('category', $account->notifyGroups()))->withoutBody()->orderByDesc('id')->get();
         $user = $account->user;
 
         if ($new->isEmpty() || ! $user instanceof User) {

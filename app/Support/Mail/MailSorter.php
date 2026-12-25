@@ -76,7 +76,7 @@ class MailSorter
      */
     public function sortPending(int $limit = 500): int
     {
-        $messages = MailMessage::query()->whereNull('category')->whereHas('account')->with('account')
+        $messages = MailMessage::query()->whereNull('category')->whereHas('account')->withoutBody()->with('account')
             ->orderByRaw("case when folder = 'INBOX' then 0 else 1 end")->latest('id')->limit($limit)->get();
 
         foreach ($messages as $message) {
@@ -123,7 +123,7 @@ class MailSorter
         // What the member moved by hand stays where they put it.
         MailMessage::query()->whereIn('mail_account_id', $accountIds)->where('folder', 'INBOX')
             ->where(fn ($query) => $query->whereNull('category_reason')->orWhere('category_reason', '!=', 'manual'))
-            ->with('account')->latest('id')->limit(1000)->get()
+            ->withoutBody()->with('account')->latest('id')->limit(1000)->get()
             ->each(fn (MailMessage $message) => $this->sort($message, $message->account));
     }
 

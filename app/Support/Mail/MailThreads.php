@@ -84,7 +84,7 @@ class MailThreads
         $key = fn (MailMessage $message): string => $message->mail_account_id.':'.$message->folder.':'.$message->thread_key;
         $wanted = $threads->map($key)->flip();
         $others = MailMessage::query()->whereIn('mail_account_id', $threads->pluck('mail_account_id')->unique())->whereIn('thread_key', $threads->pluck('thread_key')->unique())
-            ->whereKeyNot($messages->pluck('id'))->limit(500)->get()->toBase()->filter(fn (MailMessage $message): bool => $wanted->has($key($message)));
+            ->whereKeyNot($messages->pluck('id'))->withoutBody()->limit(500)->get()->toBase()->filter(fn (MailMessage $message): bool => $wanted->has($key($message)));
 
         return $messages->concat($others)->values();
     }

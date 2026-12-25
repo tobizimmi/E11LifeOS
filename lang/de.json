@@ -9303,5 +9303,19 @@
     "For dinner. One word is enough: pizza, soup, pasta, fish or vegetarian. It is looked for in the title and the categories of your recipes.": "Für das Abendessen. Ein Wort genügt: Pizza, Suppe, Nudeln, Fisch oder vegetarisch. Gesucht wird im Titel und in den Kategorien deiner Rezepte.",
     "Vegetarian at least": "Mindestens vegetarisch",
     "vegetarian once a week|vegetarian :count times a week": "einmal pro Woche vegetarisch|:count-mal pro Woche vegetarisch",
-    "once a week|:count times a week": "einmal pro Woche|:count-mal pro Woche"
+    "once a week|:count times a week": "einmal pro Woche|:count-mal pro Woche",
+    "Its files are gone for good.": "Die Dateien dazu sind dann endgültig weg.",
+    "It is back.": "Ist wieder da.",
+    "This can no longer be taken back.": "Das lässt sich nicht mehr zurückholen.",
+    "Deleted: :title": "Gelöscht: :title",
+    ":count file added|:count files added": ":count Datei hinzugefügt|:count Dateien hinzugefügt",
+    "Text (single line)": "Text (einzeilig)",
+    "Text (multi-line)": "Text (mehrzeilig)",
+    "Rating (stars)": "Bewertung (Sterne)",
+    "Progress (%)": "Fortschritt (%)",
+    "Formula (calculated)": "Formel (berechnet)",
+    "Rollup (from relations)": "Rollup (aus Verknüpfungen)",
+    "Files / attachments": "Dateien / Anhänge",
+    "Choose files …": "Dateien auswählen …",
+    "Remove this file?": "Diese Datei entfernen?"
 }

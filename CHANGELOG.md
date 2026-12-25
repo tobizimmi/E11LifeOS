@@ -3,6 +3,17 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.242.0] – 2026-12-25
+
+### Neu (Rückgängig überall & Stufen für den Alltag)
+- **Löschen mit „Rückgängig“**: In fast allen Listen wird sofort gelöscht, ohne Rückfrage. Zehn Minuten lang holst du es mit einem Tipp zurück, samt Kommentaren, Schlagwörtern und Verknüpfungen. Das gilt für Aufgaben, Seiten, Notizen, Lesezeichen, Reisen, Gewohnheiten, Einkaufslisten, Verträge und vieles mehr.
+- **Rückfrage nur noch, wenn es nötig ist**: Hängen Dateien an einem Eintrag, fragt die App weiterhin nach, denn die wären endgültig weg.
+- **Nach links wischen löscht** jetzt auch bei Notizen, Lesezeichen, Erkenntnissen, Rückblicken, Gesundheit, Wartungen, Taschengeld und Arbeitszeiten.
+- **Einfach, Normal oder Alles** gibt es jetzt auch für Aufgaben, Kalender, Rezepte, Wochenplan und Einkaufsliste. Felder, die du ausgefüllt hast, bleiben immer sichtbar. Für dich ändert sich nichts, solange du nichts umstellst.
+
+### Verbessert
+- **Kopfzeile auf dem Handy**: Bei Aufgaben und Rezepten liegen weitere Ansichten und Seiten hinter einem Knopf, der Titel hat wieder Platz.
+
 ## [1.241.0] – 2026-12-25
 
 ### Neu (Termine aus Mails & feste Essensmuster)

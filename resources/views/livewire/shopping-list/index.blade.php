@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
@@ -20,7 +21,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     #[Url(as: 'list', except: null)]
     public ?int $listId = null;
@@ -339,7 +340,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $list = $this->findList($id);
         abort_if(ShoppingList::where('household_id', $this->householdId)->count() <= 1, 422);
-        $list->delete();
+        $this->deleteWithUndo($list);
         $this->listFormOpen = false;
         $this->listId = ShoppingList::defaultFor((int) $this->householdId)->id;
     }
@@ -509,7 +510,7 @@ new #[Layout('layouts.app')] class extends Component
 >
     <x-slot name="header">
         <x-page-header :title="__('Shopping List')" :action="__('Go shopping')" icon="shopping-cart">
-            <x-header-link :href="route('shopping-list.offers', ['list' => $list->id])" icon="tag" :label="__('Offers')" />
+            <x-header-link class="max-sm:hidden" data-level="normal" :href="route('shopping-list.offers', ['list' => $list->id])" icon="tag" :label="__('Offers')" />
         </x-page-header>
     </x-slot>
 
@@ -568,7 +569,8 @@ new #[Layout('layouts.app')] class extends Component
                             @endforeach
                         </select>
                         @unless ($shoppingMode)
-                        <button type="button" wire:click="$set('storesOpen', true)" class="rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="{{ __('Stores & walking route') }}" aria-label="{{ __('Stores & walking route') }}"><x-icon name="map-pin" class="h-5 w-5" /></button>
+                        <a data-level="normal" href="{{ route('shopping-list.offers', ['list' => $list->id]) }}" wire:navigate class="rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-100 sm:hidden dark:hover:bg-gray-700" title="{{ __('Offers') }}" aria-label="{{ __('Offers') }}"><x-icon name="tag" class="h-5 w-5" /></a>
+                        <button data-level="normal" type="button" wire:click="$set('storesOpen', true)" class="rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="{{ __('Stores & walking route') }}" aria-label="{{ __('Stores & walking route') }}"><x-icon name="map-pin" class="h-5 w-5" /></button>
                         <button type="button" wire:click="editList" class="rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="{{ __('Edit list') }}" aria-label="{{ __('Edit list') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
                         <button type="button" wire:click="{{ $shareUrl ? '$toggle(\'sharing\')' : 'createShareLink' }}" class="rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="{{ __('Share') }}" aria-label="{{ __('Share') }}"><x-icon name="share" class="h-5 w-5" /></button>
                         @endunless
@@ -599,7 +601,7 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
                     <x-text-input wire:model="quantity" class="block w-24 flex-1 sm:flex-none" type="text" placeholder="{{ __('Qty') }}" aria-label="{{ __('Quantity') }}" />
                     <x-voice-button for="shopping-label" />
-                    <button type="button" x-data x-on:click="$dispatch('open-barcode-scanner')" class="shrink-0 rounded-md border border-gray-300 dark:border-gray-600 px-3 text-lg" aria-label="{{ __('Scan barcode') }}" title="{{ __('Scan barcode') }}"><x-icon name="camera" class="h-5 w-5" /></button>
+                    <button data-level="normal" type="button" x-data x-on:click="$dispatch('open-barcode-scanner')" class="shrink-0 rounded-md border border-gray-300 dark:border-gray-600 px-3 text-lg" aria-label="{{ __('Scan barcode') }}" title="{{ __('Scan barcode') }}"><x-icon name="camera" class="h-5 w-5" /></button>
                     <x-primary-button type="submit">{{ __('Add') }}</x-primary-button>
                 </form>
                 <x-input-error :messages="$errors->get('label')" class="mt-2" />
@@ -858,7 +860,7 @@ new #[Layout('layouts.app')] class extends Component
                 <x-primary-button form="list-form">{{ __('Save') }}</x-primary-button>
                 <x-secondary-button type="button" wire:click="$set('listFormOpen', false)">{{ __('Cancel') }}</x-secondary-button>
                 @if ($editingListId && $lists->count() > 1)
-                    <button type="button" wire:click="deleteList({{ $editingListId }})" wire:confirm="{{ __('Delete this list with all its items?') }}" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete list') }}</button>
+                    <button type="button" wire:click="deleteList({{ $editingListId }})" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete list') }}</button>
                 @endif
             </x-slot>
         </x-sheet>

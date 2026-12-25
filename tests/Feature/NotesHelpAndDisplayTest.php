@@ -91,7 +91,7 @@ class NotesHelpAndDisplayTest extends TestCase
         $tidy = new NoteTidy($user, $household->id);
         $this->assertSame(['Leer'], $tidy->empty()->pluck('title')->all());
         $this->assertCount(1, $tidy->duplicates());
-        $this->assertFalse($tidy->delete($linked->id)); // Only what is offered.
+        $this->assertNull($tidy->find($linked->id)); // Only what is offered.
 
         Volt::test('notes.cleanup')->assertSee('Leer')->call('merge', $old->id)->call('delete', $empty->id)->assertSee('Alles aufgeräumt');
         $this->assertNull($new->fresh());

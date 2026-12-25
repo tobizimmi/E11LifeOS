@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Contact;
 use App\Models\GiftIdea;
@@ -18,7 +19,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     #[Url(as: 'person')]
     public ?int $personId = null;
@@ -134,7 +135,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function delete(int $id): void
     {
-        $this->findContact($id)->delete();
+        $this->deleteWithUndo($this->findContact($id));
         $this->personId = null;
         $this->showForm = false;
     }
@@ -370,7 +371,7 @@ new #[Layout('layouts.app')] class extends Component
                     <x-primary-button form="person-form">{{ __('Save') }}</x-primary-button>
                     <x-secondary-button type="button" wire:click="closeForm">{{ __('Cancel') }}</x-secondary-button>
                     @if ($editingId)
-                        <button type="button" wire:click="delete({{ $editingId }})" wire:confirm="{{ __('Delete this person with all gift ideas?') }}" class="ms-auto text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
+                        <button type="button" wire:click="delete({{ $editingId }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\Contact::find($editingId), __('Delete this person with all gift ideas?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
                     @endif
                 </div>
             </x-slot>

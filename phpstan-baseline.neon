@@ -397,6 +397,12 @@ parameters:
 			path: app/Http/Middleware/AuthenticateApiToken.php
 
 		-
+			message: '#^Trait App\\Livewire\\Concerns\\DeletesWithUndo is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: app/Livewire/Concerns/DeletesWithUndo.php
+
+		-
 			message: '#^Trait App\\Livewire\\Concerns\\InteractsWithBusiness is used zero times and is not analysed\.$#'
 			identifier: trait.unused
 			count: 1

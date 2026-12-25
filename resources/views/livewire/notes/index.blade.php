@@ -1,10 +1,12 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Item;
 use App\Models\Space;
 use App\Support\NoteMarkdown;
 use App\Support\PageMover;
+use App\Support\UndoDelete;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
@@ -18,7 +20,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     #[Locked]
     public int $spaceId;
@@ -127,7 +129,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function delete(int $id): void
     {
-        $this->findNote($id)->delete();
+        $this->deleteWithUndo($this->findNote($id));
         $this->cancelEdit();
     }
 
@@ -161,9 +163,12 @@ new #[Layout('layouts.app')] class extends Component
         $notes = Item::query()->ofType(Item::TYPE_NOTE)->forHousehold((int) $this->householdId)->visibleTo(Auth::user())
             ->where('space_id', $this->spaceId)->with('tags')->latest()->get();
 
+        $withFiles = UndoDelete::withFiles($notes);
+
         return [
             'notes' => $notes->map(fn (Item $note) => [
                 'id' => $note->id,
+                'files' => in_array($note->id, $withFiles, true),
                 'title' => $note->title,
                 'tags' => $note->tags->pluck('name')->sort()->values()->all(),
                 'html' => trim((string) ($note->content['body'] ?? '')) !== '' ? NoteMarkdown::toHtml($note, Auth::user()) : '',
@@ -199,7 +204,7 @@ new #[Layout('layouts.app')] class extends Component
 
             {{-- Notes list --}}
             @forelse ($notes as $note)
-                <section wire:key="note-{{ $note['id'] }}" class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
+                <x-swipe-delete tag="section" :call="$editingId === $note['id'] || $note['files'] ? null : 'delete('.$note['id'].')'" class="rounded-2xl shadow-xs" inner="bg-white p-4 dark:bg-gray-800" wire:key="note-{{ $note['id'] }}">
                     @if ($editingId === $note['id'])
                         <div x-data="pageEditor(@js([
                             'pageTitles' => $pageTitles,
@@ -252,7 +257,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <div class="flex flex-wrap gap-2">
                                     <x-primary-button>{{ __('Save') }}</x-primary-button>
                                     <x-secondary-button type="button" wire:click="cancelEdit">{{ __('Cancel') }}</x-secondary-button>
-                                    <button type="button" wire:click="delete({{ $note['id'] }})" wire:confirm="{{ __('Delete this note?') }}" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
+                                    <button type="button" wire:click="delete({{ $note['id'] }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\Item::find($note['id']), __('Delete this note?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
                                 </div>
                             </form>
                         </div>
@@ -271,7 +276,7 @@ new #[Layout('layouts.app')] class extends Component
                         <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">{{ $note['updated']?->diffForHumans() }}</p>
                         <livewire:notes.suggestions :note-id="$note['id']" lazy :key="'suggest-'.$note['id'].'-'.$note['updated']?->timestamp" />
                     @endif
-                </section>
+                </x-swipe-delete>
             @empty
                 <p class="rounded-2xl bg-white p-8 text-center text-sm text-gray-500 shadow-xs dark:bg-gray-800 dark:text-gray-400">{{ __('No notes yet – jot your first one above.') }}</p>
             @endforelse

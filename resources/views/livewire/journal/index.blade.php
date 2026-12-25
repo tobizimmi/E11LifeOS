@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Habit;
 use App\Models\HabitBreak;
@@ -18,7 +19,7 @@ use Livewire\WithFileUploads;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
     use WithFileUploads;
 
     #[Url(except: 'today')]
@@ -309,7 +310,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteHabit(int $id): void
     {
-        $this->findHabit($id)->delete();
+        $this->deleteWithUndo($this->findHabit($id));
         $this->selectedHabitId = 0;
         $this->closeHabitForm();
     }
@@ -650,7 +651,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <li wire:key="archived-{{ $habit->id }}" class="flex items-center gap-2">
                                     <span class="min-w-0 flex-1 text-gray-600 dark:text-gray-300">{{ $habit->icon }} {{ $habit->name }}</span>
                                     <button type="button" wire:click="archiveHabit({{ $habit->id }})" class="text-xs text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Restore') }}</button>
-                                    <button type="button" wire:click="deleteHabit({{ $habit->id }})" wire:confirm="{{ __('Delete this habit with all its entries?') }}" class="text-xs text-gray-400 hover:text-red-600">{{ __('Delete') }}</button>
+                                    <button type="button" wire:click="deleteHabit({{ $habit->id }})" class="text-xs text-gray-400 hover:text-red-600">{{ __('Delete') }}</button>
                                 </li>
                             @endforeach
                         </ul>
@@ -804,7 +805,7 @@ new #[Layout('layouts.app')] class extends Component
                     <x-primary-button form="habit-form">{{ __('Save') }}</x-primary-button>
                     @if ($editingHabitId)
                         <button type="button" wire:click="archiveHabit({{ $editingHabitId }})" class="text-sm text-gray-600 hover:underline dark:text-gray-300">🗄️ {{ __('Move to archive') }}</button>
-                        <button type="button" wire:click="deleteHabit({{ $editingHabitId }})" wire:confirm="{{ __('Delete this habit with all its entries?') }}" class="ms-auto text-sm text-red-600 hover:underline">{{ __('Delete') }}</button>
+                        <button type="button" wire:click="deleteHabit({{ $editingHabitId }})" class="ms-auto text-sm text-red-600 hover:underline">{{ __('Delete') }}</button>
                     @endif
                 </div>
             </x-slot:footer>

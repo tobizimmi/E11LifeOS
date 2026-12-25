@@ -60,7 +60,7 @@ new class extends Component
     }
 }; ?>
 
-<div class="text-sm">
+<div class="text-sm" @if (! $open && $summary === '') data-level="normal" @endif>
     @if (! $open)
         <p class="flex flex-wrap items-baseline gap-x-3 text-gray-600 dark:text-gray-400">
             @if ($summary !== '')<span>{{ $summary }}</span>@endif

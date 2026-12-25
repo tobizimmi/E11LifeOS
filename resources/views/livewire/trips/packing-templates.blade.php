@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\ChecklistTemplate;
 use App\Models\Item;
@@ -16,7 +17,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     private const MAX_ITEMS = 100;
 
@@ -146,13 +147,11 @@ new #[Layout('layouts.app')] class extends Component
 
     public function delete(int $id): void
     {
-        $this->ownTemplate($id)->delete();
+        $this->deleteWithUndo($this->ownTemplate($id), __('Checklist template deleted.'));
 
         if ($this->editingId === $id) {
             $this->cancel();
         }
-
-        $this->dispatch('toast', message: __('Checklist template deleted.'));
     }
 
     private function ownTemplate(int $id): ChecklistTemplate
@@ -208,7 +207,7 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
                     <div class="flex shrink-0 items-center gap-1">
                         <button type="button" wire:click="edit({{ $template->id }})" class="rounded-lg px-3 py-1.5 text-sm text-indigo-600 ring-1 ring-indigo-300 hover:bg-indigo-50 dark:text-indigo-300 dark:ring-indigo-700 dark:hover:bg-indigo-900/30">{{ __('Edit') }}</button>
-                        <button type="button" wire:click="delete({{ $template->id }})" wire:confirm="{{ __('Delete the template :name?', ['name' => $template->name]) }}" class="rounded-lg px-2 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30" aria-label="{{ __('Delete the template :name?', ['name' => $template->name]) }}">✕</button>
+                        <button type="button" wire:click="delete({{ $template->id }})" class="rounded-lg px-2 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30" aria-label="{{ __('Delete the template :name?', ['name' => $template->name]) }}">✕</button>
                     </div>
                 </div>
             @empty

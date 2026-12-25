@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Livewire\Concerns\InteractsWithPortfolio;
 use App\Models\SavingsPlan;
@@ -9,7 +10,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
     use InteractsWithPortfolio;
 
     public bool $showForm = false;
@@ -104,7 +105,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deletePlan(int $planId): void
     {
-        ($this->plans()->find($planId) ?? abort(404))->delete();
+        $this->deleteWithUndo($this->plans()->find($planId) ?? abort(404));
         $this->showForm = false;
     }
 
@@ -227,7 +228,7 @@ new #[Layout('layouts.app')] class extends Component
             <x-slot:footer>
                 <x-primary-button form="plan-form">{{ __('Save') }}</x-primary-button>
                 @if ($editingId)
-                    <button type="button" wire:click="deletePlan({{ $editingId }})" wire:confirm="{{ __('Delete this savings plan? Booked purchases stay.') }}" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete') }}</button>
+                    <button type="button" wire:click="deletePlan({{ $editingId }})" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete') }}</button>
                 @endif
             </x-slot:footer>
         </x-sheet>

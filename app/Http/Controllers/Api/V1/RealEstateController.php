@@ -183,6 +183,8 @@ class RealEstateController extends ApiController
             'amount' => [$creating ? 'required' : 'sometimes', 'numeric', 'min:0', 'max:100000000'],
             'invoice_date' => ['sometimes', 'date'],
             'due_on' => ['sometimes', 'nullable', 'date'],
+            'work_done_on' => ['sometimes', 'nullable', 'date'],
+            'tax_treatment' => ['sometimes', Rule::in(RealEstateInvoice::TAX_TREATMENTS)],
             'paid_on' => ['sometimes', 'nullable', 'date'],
             'budget_item_id' => ['sometimes', 'nullable', 'integer'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:3000'],

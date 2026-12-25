@@ -38,7 +38,10 @@ class RealEstateTax
      */
     public static function buildingCost(RealEstate $realEstate): float
     {
-        return RealEstatePlan::purchase($realEstate)['total'] * (1 - $realEstate->land_share / 100);
+        $realEstate->loadMissing('assets');
+        $boughtWithIt = (float) $realEstate->assets->where('in_purchase_price', true)->sum('cost');
+
+        return max(0, RealEstatePlan::purchase($realEstate)['total'] - $boughtWithIt) * (1 - $realEstate->land_share / 100);
     }
 
     /**
@@ -63,7 +66,7 @@ class RealEstateTax
         if ($share > 0) {
             $months = self::monthsOwned($realEstate, $year);
             // Later costs of the building count from the year they arise.
-            $baseIn = fn (int $until): float => $buildingCost + (float) $classified['capitalized_invoices']->filter(fn (RealEstateInvoice $invoice): bool => $invoice->invoice_date->year <= $until)->sum('amount');
+            $baseIn = fn (int $until): float => $buildingCost + (float) $classified['capitalized_invoices']->filter(fn (RealEstateInvoice $invoice): bool => $invoice->workDate()->year <= $until)->sum('amount');
             $depreciationBase = $baseIn($year);
             ['regular' => $depreciation, 'special' => $special] = BuildingDepreciation::in($realEstate, $year, $baseIn);
             $items = (float) $realEstate->assets->where('kind', RealEstateAsset::ITEM)->sum(fn (RealEstateAsset $asset): float => $asset->depreciationIn($year));
@@ -166,16 +169,16 @@ class RealEstateTax
         $acquisition = collect();
         $subsidised = 0;
 
-        // A kitchen or the work on a monument is depreciated on its own.
-        $ownDepreciation = $realEstate->assets->pluck('invoice_id')->filter()->all();
+        $improvements = collect();
 
-        foreach ($realEstate->invoices->whereNotIn('id', $ownDepreciation) as $invoice) {
+        foreach (self::withoutItems($realEstate) as $invoice) {
             $treatment = self::treatment($invoice);
             $isSubsidised = $invoice->budget_item_id && in_array($invoice->budget_item_id, $subsidisedItems, true);
 
             match ($treatment) {
                 'acquisition' => $acquisition->push($invoice),
-                'maintenance' => $maintenance->push($invoice),
+                'improvement' => $improvements->push($invoice),
+                'maintenance', 'running' => $maintenance->push($invoice),
                 'craftsman' => $isSubsidised ? null : $craftsman->push($invoice),
                 'energy' => $isSubsidised ? null : $energy->push($invoice),
                 default => null,
@@ -193,10 +196,12 @@ class RealEstateTax
 
         // 15 % rule: renovation within three years after the purchase, compared without VAT.
         // Work that comes back every year does not count (Satz 2).
-        $withinThreeYears = $maintenance->filter(fn (RealEstateInvoice $invoice) => $realEstate->purchase_date && ! self::isYearly($invoice)
-            && $invoice->invoice_date->between($realEstate->purchase_date, $realEstate->purchase_date->copy()->addYears(3)));
-        $capitalized = $buildingCost > 0 && $withinThreeYears->unique('id')->sum(fn (RealEstateInvoice $invoice): float => FifteenPercentLimit::net($invoice)) > $buildingCost * 0.15;
-        $capitalizedInvoices = $acquisition->concat($capitalized ? $withinThreeYears : [])->unique('id')->values();
+        $inTime = fn (RealEstateInvoice $invoice): bool => $realEstate->purchase_date && ! self::isYearly($invoice)
+            && $invoice->workDate()->between($realEstate->purchase_date, $realEstate->purchase_date->copy()->addYears(3));
+        $withinThreeYears = $maintenance->filter($inTime);
+        $counted = $withinThreeYears->concat($improvements->filter($inTime))->unique('id')->values();
+        $capitalized = $buildingCost > 0 && $counted->sum(fn (RealEstateInvoice $invoice): float => FifteenPercentLimit::net($invoice)) > $buildingCost * 0.15;
+        $capitalizedInvoices = $acquisition->concat($improvements)->concat($capitalized ? $withinThreeYears : [])->unique('id')->values();
 
         if ($capitalized) {
             $maintenance = $maintenance->reject(fn (RealEstateInvoice $invoice) => $withinThreeYears->contains($invoice));
@@ -209,9 +214,38 @@ class RealEstateTax
             'capitalized' => $capitalized,
             'capitalized_amount' => round((float) $capitalizedInvoices->sum('amount'), 2),
             'capitalized_invoices' => $capitalizedInvoices,
-            'limit_invoices' => $withinThreeYears->unique('id')->values(),
+            'limit_invoices' => $counted,
             'subsidised' => $subsidised,
         ];
+    }
+
+    /**
+     * The invoices without the part that is depreciated on its own (a kitchen, the work on a monument).
+     *
+     * @return Collection<int, RealEstateInvoice>
+     */
+    private static function withoutItems(RealEstate $realEstate): Collection
+    {
+        $items = $realEstate->assets->whereNotNull('invoice_id')->groupBy('invoice_id')->map(fn (Collection $assets): float => (float) $assets->sum('cost'));
+
+        return $realEstate->invoices->map(function (RealEstateInvoice $invoice) use ($items): ?RealEstateInvoice {
+            if (! $items->has($invoice->id)) {
+                return $invoice;
+            }
+
+            $rest = round($invoice->amount - $items->get($invoice->id), 2);
+
+            if ($rest < 0.01) {
+                return null;
+            }
+
+            $part = clone $invoice;
+            $part->net_amount = $invoice->net_amount === null ? null : round($invoice->net_amount * $rest / $invoice->amount, 2);
+            $part->labor_amount = min($invoice->labor_amount, $rest);
+            $part->amount = $rest;
+
+            return $part;
+        })->filter()->values();
     }
 
     /**
@@ -291,7 +325,7 @@ class RealEstateTax
 
     private static function isYearly(RealEstateInvoice $invoice): bool
     {
-        return $invoice->upkeep === RealEstateInvoice::MAINTENANCE && ($invoice->maintenance === null || $invoice->maintenance->interval_months <= 12);
+        return $invoice->tax_treatment === 'running' || $invoice->upkeep === RealEstateInvoice::MAINTENANCE && ($invoice->maintenance === null || $invoice->maintenance->interval_months <= 12);
     }
 
     /**

@@ -325,7 +325,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->editingInvoiceId = null;
         $this->receipt = null;
         $this->receiptMessage = null;
-        $this->invoice = ['budget_item_id' => '', 'vendor' => '', 'number' => '', 'invoice_date' => today()->toDateString(), 'due_on' => '', 'amount' => '', 'labor_amount' => '', 'paid_on' => '', 'tax_treatment' => 'auto', 'notes' => '', 'net_amount' => '', 'spread_years' => ''];
+        $this->invoice = ['budget_item_id' => '', 'vendor' => '', 'number' => '', 'invoice_date' => today()->toDateString(), 'due_on' => '', 'amount' => '', 'labor_amount' => '', 'paid_on' => '', 'tax_treatment' => 'auto', 'notes' => '', 'net_amount' => '', 'spread_years' => '', 'work_done_on' => ''];
     }
 
     /**
@@ -365,6 +365,7 @@ new #[Layout('layouts.app')] class extends Component
             'notes' => (string) $invoice->notes,
             'net_amount' => (string) $invoice->net_amount,
             'spread_years' => (string) $invoice->spread_years,
+            'work_done_on' => (string) $invoice->work_done_on?->toDateString(),
         ];
     }
 
@@ -420,6 +421,7 @@ new #[Layout('layouts.app')] class extends Component
             'invoice.number' => ['nullable', 'string', 'max:100'],
             'invoice.invoice_date' => ['required', 'date'],
             'invoice.due_on' => ['nullable', 'date'],
+            'invoice.work_done_on' => ['nullable', 'date'],
             'invoice.amount' => ['required', 'numeric', 'min:-100000000', 'max:100000000'],
             'invoice.labor_amount' => ['nullable', 'numeric', 'min:0', 'lte:invoice.amount'],
             'invoice.paid_on' => ['nullable', 'date'],

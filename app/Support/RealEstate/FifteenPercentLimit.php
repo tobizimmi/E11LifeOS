@@ -39,8 +39,8 @@ class FifteenPercentLimit
             'limit' => $limit, 'used' => $used, 'left' => round(max(0, $limit - $used), 2), 'percent' => round($used / $building * 100, 1),
             'ends_on' => $endsOn, 'over' => $used > $limit, 'open' => ! $endsOn->isPast(),
             'planned' => $planned, 'over_with_plan' => $used <= $limit && $used + $planned > $limit,
-            'invoices' => $counted->sortBy('invoice_date')->map(fn (RealEstateInvoice $invoice): array => [
-                'id' => $invoice->id, 'vendor' => (string) $invoice->vendor, 'date' => $invoice->invoice_date->toDateString(), 'gross' => $invoice->amount,
+            'invoices' => $counted->sortBy(fn (RealEstateInvoice $invoice): string => $invoice->workDate()->toDateString())->map(fn (RealEstateInvoice $invoice): array => [
+                'id' => $invoice->id, 'vendor' => (string) $invoice->vendor, 'date' => $invoice->workDate()->toDateString(), 'gross' => $invoice->amount,
                 'net' => self::net($invoice), 'assumed' => $invoice->net_amount === null && ! $invoice->helper_id,
             ])->values()->all(),
         ];

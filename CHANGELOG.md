@@ -3,6 +3,16 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.251.0] – 2026-12-25
+
+### Neu (Steuer bei Immobilien)
+- **Was zählt wie?** Eine Liste zeigt für Küche, Bad, Heizung, Anbau und mehr, was sofort zählt, was abgeschrieben wird und was zur 15-%-Grenze gehört.
+- **Tag der Arbeiten**: Trage ihn bei der Rechnung ein, wenn sie später kam. Für die 15-%-Grenze zählt dieser Tag.
+- **Neue Einordnungen für Rechnungen**: „Jährliche Arbeiten“ zählen nie zur 15-%-Grenze. „Deutliche Verbesserung“ wird immer mit dem Gebäude abgeschrieben.
+- **Rechnung aufteilen**: Steckt eine Küche in einer größeren Rechnung, wird nur ihr Teil einzeln abgeschrieben. Der Rest bleibt Instandhaltung.
+- **Küche im Kaufpreis**: Sie wird aus dem Gebäudewert herausgerechnet und schneller abgeschrieben.
+- **Abgegebene Zahlen festhalten**: Danach siehst du sofort, wenn sich in dem Jahr noch etwas geändert hat.
+
 ## [1.250.0] – 2026-12-25
 
 ### Neu (Steuer bei Immobilien)

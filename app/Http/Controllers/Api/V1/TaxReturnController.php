@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\TaxReturnPdfController;
 use App\Models\Kid;
 use App\Models\TaxReturn;
+use App\Support\AiException;
 use App\Support\Tax\BusinessTax;
 use App\Support\Tax\TaxParameters;
 use App\Support\Tax\TaxReturnData;
@@ -13,6 +14,7 @@ use App\Support\Tax\TaxReturnInput;
 use App\Support\Tax\TaxReturnPdf;
 use App\Support\Tax\TaxReturnResult;
 use App\Support\Tax\TaxTips;
+use App\Support\Tax\WageCertificateAi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -90,6 +92,27 @@ class TaxReturnController extends ApiController
         }
 
         return $this->answer($return);
+    }
+
+    /**
+     * Reads the wage tax certificate; the app shows the values and saves them one by one as entries.
+     */
+    public function readCertificate(Request $request, WageCertificateAi $ai, int $year): JsonResponse
+    {
+        $this->existing($year);
+        $request->validate(['file' => ['required', 'file', 'max:10240']]);
+        $file = $request->file('file');
+        $type = (string) $file->getMimeType();
+
+        if (! in_array($type, WageCertificateAi::MEDIA_TYPES, true)) {
+            throw ValidationException::withMessages(['file' => __('Please choose a photo or a PDF.')]);
+        }
+
+        try {
+            return $this->ok($ai->read((string) file_get_contents($file->getRealPath()), $type));
+        } catch (AiException $exception) {
+            throw ValidationException::withMessages(['file' => $exception->getMessage()]);
+        }
     }
 
     public function setFiled(Request $request, int $year): JsonResponse

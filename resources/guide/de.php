@@ -243,13 +243,13 @@ return [
         'example' => 'Am Monatsende sehen, dass Essen gehen mehr gekostet hat als der Strom.',
         'steps' => [
             ['Importiere einen Kontoauszug oder verbinde deine Bank.', 'portfolio.banking', 'Bank verbinden'],
-            ['Ordne unklare Buchungen einer Kategorie zu. Die App merkt sich das.'],
+            ['Mach einmal im Monat den Monatsabschluss: Unklare Buchungen zuordnen, Ergebnis ansehen, fertig.', 'finance.closing', 'Monat abschließen'],
             ['Setze für ein bis zwei Kategorien ein Budget.'],
         ],
-        'tips' => ['Umbuchungen zwischen eigenen Konten zählen nicht als Ausgabe. Markiere sie, falls die App eine übersieht.', 'Barausgaben und Belege kannst du per Foto erfassen.', 'Perfekte Kategorien braucht niemand: Die fünf größten genügen.'],
+        'tips' => ['Unter „Prognose“ steht, was bis zum nächsten Gehalt wirklich frei ist.', 'Umbuchungen zwischen eigenen Konten zählen nicht als Ausgabe. Markiere sie, falls die App eine übersieht.', 'Barausgaben und Belege kannst du per Foto erfassen.', 'Perfekte Kategorien braucht niemand: Die fünf größten genügen.'],
         'with' => ['contracts', 'cashflow', 'tax_return'],
-        'faq' => ['Wer sieht meine Buchungen?' => 'Nur du, auch nicht dein Haushalt.', 'Warum muss ich die Bank immer wieder bestätigen?' => 'Das schreibt das Gesetz vor. Banken verlangen spätestens nach einigen Monaten eine neue Freigabe.'],
-        'words' => 'konto bank umsätze ausgaben budget kategorien haushaltsbuch',
+        'faq' => ['Wer sieht meine Buchungen?' => 'Nur du, auch nicht dein Haushalt.', 'Warum muss ich die Bank immer wieder bestätigen?' => 'Das schreibt das Gesetz vor. Banken verlangen spätestens nach einigen Monaten eine neue Freigabe. Die App erinnert dich eine Woche vorher.'],
+        'words' => 'konto bank umsätze ausgaben budget kategorien haushaltsbuch monatsabschluss gehalt frei',
     ],
     'portfolio' => [
         'why' => 'Deine Depots mit Kursen, Aufteilung, Dividenden und Nachrichten.',
@@ -320,7 +320,7 @@ return [
         'why' => 'Sammelt die Zahlen für deine Steuererklärung und füllt die Formulare vor.',
         'example' => 'Statt Belege zu suchen, prüfst du Vorschläge und ergänzt, was fehlt.',
         'steps' => [
-            ['Trage Bruttolohn und Steuern aus der Lohnsteuerbescheinigung ein.'],
+            ['Fotografiere die Lohnsteuerbescheinigung oder trage Bruttolohn und Steuern selbst ein.'],
             ['Prüfe die grünen Zahlen. Sie kommen aus der App und lassen sich überschreiben.'],
             ['Lade die Formulare oder die Übersicht zum Abtippen in ELSTER als PDF.'],
         ],

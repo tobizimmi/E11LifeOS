@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <title>{{ $recipe->title }}</title>
     <style>
-        @include('recipes.partials.pdf-styles')
+        {!! \App\Support\RecipePdfLayout::scale(view('recipes.partials.pdf-styles', ['theme' => $theme, 'layout' => $layout])->render(), (float) ($layout['fit'] ?? 1)) !!}
     </style>
 </head>
 <body>

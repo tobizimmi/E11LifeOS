@@ -5,6 +5,7 @@ use App\Models\Item;
 use App\Models\Recipe;
 use App\Models\RecipeCategory;
 use App\Support\RecipeImages;
+use App\Support\RecipeMeals;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -35,6 +36,9 @@ new #[Layout('layouts.app')] class extends Component
     public ?int $servings = null;
 
     public string $difficulty = '';
+
+    /** @var list<string> meals the recipe suits; empty = read from title and categories */
+    public array $mealTypes = [];
 
     public string $sourceUrl = '';
 
@@ -116,6 +120,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->cookTime = $model->cook_time;
         $this->servings = $model->servings;
         $this->difficulty = (string) $model->difficulty;
+        $this->mealTypes = RecipeMeals::of($model);
         $this->sourceUrl = (string) $model->source_url;
         $this->isPrivate = $model->isPrivate();
         $this->tagsInput = $model->tags->sortBy('name')->pluck('name')->implode(', ');
@@ -272,6 +277,8 @@ new #[Layout('layouts.app')] class extends Component
             'cookTime' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'servings' => ['nullable', 'integer', 'min:1', 'max:999'],
             'difficulty' => ['nullable', 'string', 'max:50'],
+            'mealTypes' => ['array'],
+            'mealTypes.*' => [Rule::in(RecipeMeals::TYPES)],
             'sourceUrl' => ['nullable', 'string', 'max:2000'],
             'tagsInput' => ['nullable', 'string', 'max:1000'],
             'ingredients' => ['array', 'max:200'],
@@ -301,6 +308,7 @@ new #[Layout('layouts.app')] class extends Component
             'cook_time' => $validated['cookTime'] ?: null,
             'servings' => $validated['servings'] ?: null,
             'difficulty' => trim((string) $validated['difficulty']) ?: null,
+            'meal_types' => RecipeMeals::clean($validated['mealTypes']) ?: null,
             'source_url' => trim((string) $validated['sourceUrl']) ?: null,
             'ingredients' => collect($validated['ingredients'])
                 ->map(fn (array $ingredient, int $index) => [
@@ -430,6 +438,19 @@ new #[Layout('layouts.app')] class extends Component
                         </select>
                     </div>
                 </div>
+
+                <fieldset>
+                    <legend class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Suits which meal?') }}</legend>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        @foreach (\App\Support\RecipeMeals::TYPES as $mealType)
+                            <label class="cursor-pointer">
+                                <input type="checkbox" wire:model="mealTypes" value="{{ $mealType }}" class="peer sr-only">
+                                <span class="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-medium text-gray-700 ring-1 ring-gray-300 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:ring-indigo-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-500 dark:text-gray-200 dark:ring-gray-600">{{ \App\Support\RecipeMeals::label($mealType) }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                    <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{{ __('The week suggestions and the AI planner go by this. Nothing chosen: the app reads it from title and category.') }}</p>
+                </fieldset>
 
                 {{-- Photo --}}
                 <div>

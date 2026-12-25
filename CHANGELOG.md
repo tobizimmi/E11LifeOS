@@ -3,6 +3,19 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.234.0] – 2026-12-25
+
+### Neu (Rezepte & Wochenplan)
+- **Meine Notizen** beim Rezept: eigene Kommentare, die nur du siehst.
+- **Passt zu welcher Mahlzeit?** Frühstück, Mittagessen, Abendessen, Snack oder Beilage / Dip. Ohne Auswahl erkennt die App es an Titel und Kategorie.
+- **Wochenvorschläge** nehmen nur Rezepte, die zur Mahlzeit passen. Beilagen und Dips stehen nie allein auf dem Plan.
+- **KI-Essensplaner** plant auf Wunsch auch deine eigenen Rezepte ein, jeweils zur passenden Mahlzeit.
+
+### Behoben
+- **Wochenplan**: Gerichte lassen sich am Handy wieder verschieben. Gedrückt halten, auf einen anderen Tag ziehen, mit „Rückgängig“.
+- **Rezept-PDF**: Zahlen sitzen mittig, Zutaten und Schritte rutschen nicht mehr geschlossen auf die zweite Seite. Was knapp übersteht, wird etwas enger gesetzt und passt auf eine Seite.
+- **KI-Essensplaner**: „Im Kochbuch behalten“ galt bei mehreren Tagen manchmal für das falsche Rezept.
+
 ## [1.233.0] – 2026-12-25
 
 ### Neu (Heute, Aufgaben, Benachrichtigungen)

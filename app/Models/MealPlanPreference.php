@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[Fillable([
     'user_id', 'people', 'days_per_week', 'weekly_budget', 'postal_code', 'diet', 'meal_prep',
-    'meals', 'supermarkets', 'allergens', 'dish_types', 'cuisines', 'disliked_ingredients', 'appliances',
+    'meals', 'supermarkets', 'allergens', 'dish_types', 'cuisines', 'disliked_ingredients', 'appliances', 'use_cookbook',
 ])]
 class MealPlanPreference extends Model
 {
@@ -22,6 +22,7 @@ class MealPlanPreference extends Model
             'days_per_week' => 'integer',
             'weekly_budget' => 'decimal:2',
             'meal_prep' => 'boolean',
+            'use_cookbook' => 'boolean',
             'meals' => 'array',
             'supermarkets' => 'array',
             'allergens' => 'array',
@@ -41,6 +42,7 @@ class MealPlanPreference extends Model
             'people' => 2,
             'days_per_week' => 5,
             'meal_prep' => false,
+            'use_cookbook' => true,
             'meals' => ['dinner'],
         ]);
     }

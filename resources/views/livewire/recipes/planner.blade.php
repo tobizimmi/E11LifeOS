@@ -27,6 +27,9 @@ new #[Layout('layouts.app')] class extends Component
 
     public bool $mealPrep = false;
 
+    /** Plan recipes of the own cookbook, too. */
+    public bool $useCookbook = true;
+
     /** @var array<int, string> */
     public array $meals = ['dinner'];
 
@@ -95,6 +98,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->postalCode = (string) ($preference->postal_code ?? '');
         $this->diet = (string) ($preference->diet ?? '');
         $this->mealPrep = (bool) $preference->meal_prep;
+        $this->useCookbook = $preference->use_cookbook !== false;
         $this->meals = $preference->meals ?: ['dinner'];
         $this->dishTypes = $preference->dish_types ?: [];
         $this->allergens = $preference->allergens ?: [];
@@ -131,6 +135,7 @@ new #[Layout('layouts.app')] class extends Component
             'postal_code' => $this->postalCode ?: null,
             'diet' => $this->diet ?: null,
             'meal_prep' => $this->mealPrep,
+            'use_cookbook' => $this->useCookbook,
             'meals' => $this->meals,
             'dish_types' => $this->dishTypes,
             'allergens' => $this->allergens,
@@ -155,6 +160,7 @@ new #[Layout('layouts.app')] class extends Component
             'postal_code' => $this->postalCode ?: null,
             'diet' => $this->diet ?: null,
             'meal_prep' => $this->mealPrep,
+            'use_cookbook' => $this->useCookbook,
             'meals' => $this->meals,
             'dish_types' => $this->dishTypes,
             'allergens' => $this->allergens,
@@ -174,7 +180,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->cancelDuplicates();
 
         try {
-            $this->result = $ai->generate($this->prefsArray(), $this->offersText !== '' ? $this->offersText : null);
+            $this->result = $ai->generate($this->prefsArray() + ['cookbook' => $this->useCookbook ? MealPlanBuilder::cookbookFor($this->currentUser(), (int) $this->householdId, $this->meals) : []], $this->offersText !== '' ? $this->offersText : null);
         } catch (AiException $exception) {
             $this->error = $exception->getMessage();
         }
@@ -268,7 +274,7 @@ new #[Layout('layouts.app')] class extends Component
         $saved = MealPlanBuilder::createRecipes($user, (int) $this->householdId, $this->result, $expiresAt, $keepIndexes, $skipIndexes);
         $count = MealPlanBuilder::addToPlan($user, (int) $this->householdId, $this->weekStart(), $this->result, $saved, $skipIndexes);
 
-        $keptCount = count($saved) - count(array_filter($saved, fn (Recipe $recipe) => $recipe->isTemporary()));
+        $keptCount = MealPlanBuilder::keptCount($saved);
         $this->dispatch('toast', message: $keptCount > 0
             ? __(':count meals added to the plan, :kept recipe(s) saved to the cookbook.', ['count' => $count, 'kept' => $keptCount])
             : __(':count meals added to the plan (recipes are kept for this week).', ['count' => $count]));
@@ -305,7 +311,7 @@ new #[Layout('layouts.app')] class extends Component
     $mealLabel = fn ($type) => $mealOptions[$type] ?? $type;
     $euro = fn ($value) => number_format((float) $value, 2, ',', '.').' €';
     // Group by day while keeping the canonical index (the key the "keep" checkboxes use).
-    $recipesByDay = collect($planRecipes)->groupBy('day')->sortKeys();
+    $recipesByDay = collect($planRecipes)->groupBy('day', preserveKeys: true)->sortKeys();
 @endphp
 
 <div>
@@ -355,6 +361,10 @@ new #[Layout('layouts.app')] class extends Component
                     <label class="flex items-end gap-2 pb-2 text-sm text-gray-700 dark:text-gray-200">
                         <input type="checkbox" wire:model="mealPrep" class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900">
                         {{ __('Meal-prep mode (batch-cookable)') }}
+                    </label>
+                    <label class="flex items-start gap-2 text-sm text-gray-700 sm:col-span-2 lg:col-span-3 dark:text-gray-200">
+                        <input type="checkbox" wire:model="useCookbook" class="mt-0.5 rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900">
+                        <span>{{ __('Plan my own recipes, too') }}<span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('Each only for the meal it suits. Sides and dips only go with a main dish.') }}</span></span>
                     </label>
                 </div>
 
@@ -493,10 +503,14 @@ new #[Layout('layouts.app')] class extends Component
                                             @if (! empty($recipe['prep_time'])) · {{ __('prep') }} {{ $recipe['prep_time'] }} min @endif
                                             @if (! empty($recipe['cook_time'])) · {{ __('cook') }} {{ $recipe['cook_time'] }} min @endif
                                         </p>
+                                        @if (! empty($recipe['cookbook_id']))
+                                            <p class="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">📖 {{ __('From your cookbook') }}</p>
+                                        @else
                                         <label class="mt-2 flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
                                             <input type="checkbox" wire:model="keep" value="{{ $index }}" class="rounded-sm border-gray-300 text-amber-500 dark:border-gray-600 dark:bg-gray-900">
                                             ⭐ {{ __('Keep in cookbook') }}
                                         </label>
+                                        @endif
                                     </div>
                                 @endforeach
                             </div>

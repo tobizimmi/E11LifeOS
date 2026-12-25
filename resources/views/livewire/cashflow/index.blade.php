@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Models\CashflowEntry;
 use App\Support\Addons;
 use App\Models\SavingTipState;
@@ -19,6 +20,8 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
+    use DeletesWithUndo;
+
     public bool $showForm = false;
 
     public ?int $editingId = null;
@@ -102,7 +105,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function delete(int $id): void
     {
-        $this->findEntry($id)->delete();
+        $this->deleteWithUndo($this->findEntry($id));
         $this->showForm = false;
         $this->editingId = null;
     }
@@ -624,7 +627,7 @@ new #[Layout('layouts.app')] class extends Component
                     <x-primary-button form="cashflow-form">{{ __('Save') }}</x-primary-button>
                     <x-secondary-button type="button" wire:click="closeForm">{{ __('Cancel') }}</x-secondary-button>
                     @if ($editingId)
-                        <button type="button" wire:click="delete({{ $editingId }})" wire:confirm="{{ __('Delete this entry?') }}" class="ms-auto text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
+                        <button type="button" wire:click="delete({{ $editingId }})" class="ms-auto text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
                     @endif
                 </div>
             </x-slot>

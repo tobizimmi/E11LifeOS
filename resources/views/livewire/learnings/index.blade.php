@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Item;
 use App\Models\Learning;
@@ -15,7 +16,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     /** review or library */
     #[Url(except: 'review')]
@@ -121,7 +122,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function delete(int $id): void
     {
-        $this->findLearning($id)->delete();
+        $this->deleteWithUndo($this->findLearning($id));
         $this->reset(['editingId', 'learning', 'showForm']);
     }
 
@@ -192,7 +193,7 @@ new #[Layout('layouts.app')] class extends Component
                         <x-primary-button>{{ $editingId ? __('Save changes') : __('Save') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="$set('showForm', false)">{{ __('Cancel') }}</x-secondary-button>
                         @if ($editingId)
-                            <button type="button" wire:click="delete({{ $editingId }})" wire:confirm="{{ __('Delete this lesson?') }}" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
+                            <button type="button" wire:click="delete({{ $editingId }})" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
                         @endif
                     </div>
                 </form>
@@ -272,7 +273,7 @@ new #[Layout('layouts.app')] class extends Component
 
                 <ul class="space-y-3">
                     @forelse ($library as $item)
-                        <li wire:key="lesson-{{ $item->id }}" @class(['rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800', 'opacity-60' => $item->archived_at])>
+                        <x-swipe-delete tag="li" :call="'delete('.$item->id.')'" :class="'rounded-2xl shadow-xs'.($item->archived_at ? ' opacity-60' : '')" inner="bg-white p-4 dark:bg-gray-800" wire:key="lesson-{{ $item->id }}">
                             <div class="flex flex-wrap items-start justify-between gap-2">
                                 <p class="font-semibold text-gray-900 dark:text-gray-100">{{ $kinds[$item->kind]['icon'] ?? '' }} {{ $item->title }}
                                     @unless ($item->isPrivate())
@@ -298,7 +299,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <button type="button" wire:click="edit({{ $item->id }})" class="text-gray-600 underline dark:text-gray-300">{{ __('Edit') }}</button>
                                 <button type="button" wire:click="toggleArchive({{ $item->id }})" class="text-gray-600 underline dark:text-gray-300">{{ $item->archived_at ? __('Review again') : __('Stop reviewing') }}</button>
                             </div>
-                        </li>
+                        </x-swipe-delete>
                     @empty
                         <li class="rounded-2xl bg-white p-6 text-center text-sm text-gray-500 shadow-xs dark:bg-gray-800 dark:text-gray-400">{{ $total ? __('No lesson matches the filter.') : __('No lessons yet.') }}</li>
                     @endforelse

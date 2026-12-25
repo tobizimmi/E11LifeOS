@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\HomeTask;
 use App\Models\Meter;
@@ -19,7 +20,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     /** maintenance, meters or warranties */
     #[Url(except: 'maintenance')]
@@ -152,7 +153,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteTask(int $id): void
     {
-        $this->findTask($id)->delete();
+        $this->deleteWithUndo($this->findTask($id));
     }
 
     private function findTask(int $id): HomeTask
@@ -214,7 +215,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteMeter(int $id): void
     {
-        $this->findMeter($id)->delete();
+        $this->deleteWithUndo($this->findMeter($id));
         $this->showMeterForm = false;
     }
 
@@ -304,17 +305,20 @@ new #[Layout('layouts.app')] class extends Component
 
                 <section class="overflow-hidden rounded-2xl bg-white shadow-xs dark:bg-gray-800">
                     <ul class="divide-y divide-gray-100 dark:divide-gray-700">
+                        @php
+                            $withFiles = \App\Support\UndoDelete::withFiles($tasks);
+                        @endphp
                         @forelse ($tasks as $task)
-                            <li wire:key="home-task-{{ $task->id }}" class="flex flex-wrap items-center gap-3 px-5 py-3">
+                            <x-swipe-delete tag="li" :call="in_array($task->id, $withFiles, true) ? null : 'deleteTask('.$task->id.')'" inner="flex flex-wrap items-center gap-3 bg-white px-5 py-3 dark:bg-gray-800" wire:key="home-task-{{ $task->id }}">
                                 <button type="button" wire:click="done({{ $task->id }})" class="rounded-full p-1 text-gray-400 hover:text-emerald-600 pointer-coarse:min-h-11 pointer-coarse:min-w-11" title="{{ __('Mark as done') }}" aria-label="{{ __('Mark as done') }}"><x-icon name="check-circle" class="h-6 w-6" /></button>
                                 <div class="min-w-0 flex-1">
                                     <p class="font-medium text-gray-900 dark:text-gray-100">{{ $task->icon }} {{ $task->title }}</p>
                                     <p class="text-xs text-gray-500 dark:text-gray-400">{{ trans_choice('every month|every :count months', $task->interval_months) }}@if ($task->last_done_on) · {{ __('last on :date', ['date' => $task->last_done_on->format('d.m.Y')]) }}@endif @if ($task->notes) · {{ $task->notes }}@endif</p>
                                 </div>
                                 <span @class(['shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums', 'bg-red-50 text-red-800 dark:bg-red-900/40 dark:text-red-200' => $task->isOverdue(), 'bg-amber-50 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' => $task->isDueSoon(), 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => ! $task->isOverdue() && ! $task->isDueSoon()])>{{ $task->next_due_on->format('d.m.Y') }}</span>
-                                <button type="button" wire:click="deleteTask({{ $task->id }})" wire:confirm="{{ __('Remove this job from the plan?') }}" class="text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                <button type="button" wire:click="deleteTask({{ $task->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question($task, __('Remove this job from the plan?'))) wire:confirm="{{ $undoQuestion }}" @endif class="text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                                 <x-documents type="home_task" :id="$task->id" />
-                            </li>
+                            </x-swipe-delete>
                         @empty
                             <li class="px-5 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{{ __('No maintenance plan yet – pick the jobs that fit your home from the library.') }}</li>
                         @endforelse
@@ -350,7 +354,7 @@ new #[Layout('layouts.app')] class extends Component
                             <x-primary-button>{{ __('Save') }}</x-primary-button>
                             <x-secondary-button type="button" wire:click="$set('showMeterForm', false)">{{ __('Cancel') }}</x-secondary-button>
                             @if ($editingMeterId)
-                                <button type="button" wire:click="deleteMeter({{ $editingMeterId }})" wire:confirm="{{ __('Delete this meter with all readings?') }}" class="ms-auto text-sm text-red-600 hover:underline">{{ __('Delete meter') }}</button>
+                                <button type="button" wire:click="deleteMeter({{ $editingMeterId }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\Meter::find($editingMeterId), __('Delete this meter with all readings?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto text-sm text-red-600 hover:underline">{{ __('Delete meter') }}</button>
                             @endif
                         </div>
                     </form>

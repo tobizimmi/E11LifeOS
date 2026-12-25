@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithBusiness;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\RecurringInvoice;
@@ -10,7 +11,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithBusiness;
+    use DeletesWithUndo, InteractsWithBusiness;
     use InteractsWithHousehold;
 
     #[Url(as: 'edit', except: 0)]
@@ -87,7 +88,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function delete(int $templateId): void
     {
-        ($this->templates()->find($templateId) ?? abort(404))->delete();
+        $this->deleteWithUndo($this->templates()->find($templateId) ?? abort(404));
         $this->editingId = 0;
     }
 
@@ -200,7 +201,7 @@ new #[Layout('layouts.app')] class extends Component
 
             <x-slot:footer>
                 <x-primary-button form="recurring-form">{{ __('Save') }}</x-primary-button>
-                <button type="button" wire:click="delete({{ $editing->id }})" wire:confirm="{{ __('Delete this recurring invoice? Invoices already created stay.') }}" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete') }}</button>
+                <button type="button" wire:click="delete({{ $editing->id }})" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete') }}</button>
             </x-slot:footer>
         </x-sheet>
     @endif

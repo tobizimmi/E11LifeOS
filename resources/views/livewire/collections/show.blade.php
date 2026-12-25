@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Events\HouseholdItemsChanged;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Livewire\Concerns\ProvidesLinkTargets;
@@ -36,7 +37,7 @@ use Livewire\WithFileUploads;
 
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
     use ProvidesLinkTargets;
     use StoresAttachments;
     use SuggestsTags;
@@ -534,7 +535,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteEntry(int $entryId): void
     {
-        $this->findEntry($entryId)->delete();
+        $this->deleteWithUndo($this->findEntry($entryId));
 
         if ((int) $this->openEntryId === $entryId) {
             $this->closeEntry();
@@ -1077,7 +1078,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteView(int $viewId): void
     {
-        $this->findView($viewId)->delete();
+        $this->deleteWithUndo($this->findView($viewId));
 
         if ($this->activeView === (string) $viewId) {
             $this->reset('activeView');
@@ -1781,7 +1782,7 @@ new #[Layout('layouts.app')] class extends Component
                 @foreach ($savedViews as $savedView)
                     <span wire:key="view-{{ $savedView->id }}" class="group inline-flex items-center">
                         <button type="button" role="tab" aria-selected="{{ $activeView === (string) $savedView->id ? 'true' : 'false' }}" wire:click="applyView({{ $savedView->id }})" @class(['rounded-md px-3 py-1 text-sm', 'bg-indigo-600 text-white dark:bg-indigo-500' => $activeView === (string) $savedView->id, 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700' => $activeView !== (string) $savedView->id])>{{ $savedView->name }}</button>
-                        <button type="button" wire:click="deleteView({{ $savedView->id }})" wire:confirm="{{ __('Delete this view?') }}" class="px-1 text-xs text-gray-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-red-600" aria-label="{{ __('Delete view :name', ['name' => $savedView->name]) }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                        <button type="button" wire:click="deleteView({{ $savedView->id }})" class="px-1 text-xs text-gray-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-red-600" aria-label="{{ __('Delete view :name', ['name' => $savedView->name]) }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                     </span>
                 @endforeach
                 <span class="flex-1"></span>
@@ -2671,7 +2672,7 @@ new #[Layout('layouts.app')] class extends Component
                 <x-primary-button type="button" wire:click="editEntry({{ $openEntry->id }})">✎ {{ __('Edit') }}</x-primary-button>
                 <x-secondary-button type="button" wire:click="addToShoppingList({{ $openEntry->id }})" title="{{ __('Add to shopping list') }}">🛒 <span class="hidden sm:inline ms-1">{{ __('Shopping list') }}</span></x-secondary-button>
                 <x-secondary-button type="button" wire:click="convertEntryToTask({{ $openEntry->id }})" wire:confirm="{{ __('Turn this entry into a task? It leaves this collection.') }}" title="{{ __('Turn into a task') }}">✅ <span class="hidden sm:inline ms-1">{{ __('Task') }}</span></x-secondary-button>
-                <button type="button" wire:click="deleteEntry({{ $openEntry->id }})" wire:confirm="{{ __('Delete this entry?') }}" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30">🗑 {{ __('Delete') }}</button>
+                <button type="button" wire:click="deleteEntry({{ $openEntry->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\Item::find($openEntry->id), __('Delete this entry?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30">🗑 {{ __('Delete') }}</button>
             </x-slot:footer>
         </x-sheet>
     @endif

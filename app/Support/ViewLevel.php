@@ -49,7 +49,7 @@ class ViewLevel
     ];
 
     /** Areas whose pages have parts with data-level but no listed section. */
-    private const MARKED = ['pages', 'automations'];
+    private const MARKED = ['pages', 'automations', 'tasks', 'calendar', 'recipes', 'meal_plan', 'shopping'];
 
     /**
      * @return array<string, array{label: string, text: string}>

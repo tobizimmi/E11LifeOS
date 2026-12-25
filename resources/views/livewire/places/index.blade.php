@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Item;
 use App\Models\Place;
@@ -15,7 +16,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     #[Url(as: 'q', except: '')]
     public string $search = '';
@@ -137,7 +138,7 @@ new #[Layout('layouts.app')] class extends Component
         $place = $this->findPlace($id);
         // Group members from other households may edit, but not delete.
         abort_unless($place->household_id === $this->householdId, 403);
-        $place->delete();
+        $this->deleteWithUndo($place);
         $this->reset(['editingId', 'place', 'showForm']);
     }
 
@@ -286,7 +287,7 @@ new #[Layout('layouts.app')] class extends Component
                         <x-primary-button>{{ $editingId ? __('Save changes') : __('Add') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="$set('showForm', false)">{{ __('Cancel') }}</x-secondary-button>
                         @if ($editingId && ! $editingForeign)
-                            <button type="button" wire:click="delete({{ $editingId }})" wire:confirm="{{ __('Delete this place?') }}" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
+                            <button type="button" wire:click="delete({{ $editingId }})" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
                         @endif
                     </div>
                 </form>

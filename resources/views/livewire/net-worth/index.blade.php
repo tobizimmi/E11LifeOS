@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Models\BankAccount;
 use App\Models\NetWorthItem;
 use App\Models\SavingsGoal;
@@ -16,6 +17,8 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
+    use DeletesWithUndo;
+
     /**
      * @var array{name: string, kind: string, value: string}
      */
@@ -80,7 +83,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteItem(int $id): void
     {
-        $this->findItem($id)->delete();
+        $this->deleteWithUndo($this->findItem($id));
         $this->reset('editingItemId', 'itemValue');
         $this->refreshSnapshot();
     }
@@ -150,7 +153,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteGoal(int $id): void
     {
-        $this->findGoal($id)->delete();
+        $this->deleteWithUndo($this->findGoal($id));
         $this->reset('editingGoalId', 'goalSaved');
     }
 
@@ -247,7 +250,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @if (! $savingsGoal->bankAccount)
                                     <button type="button" wire:click="editGoal({{ $savingsGoal->id }})" class="text-indigo-600 underline dark:text-indigo-400">{{ __('Update amount') }}</button>
                                 @endif
-                                <button type="button" wire:click="deleteGoal({{ $savingsGoal->id }})" wire:confirm="{{ __('Delete this goal?') }}" class="text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
+                                <button type="button" wire:click="deleteGoal({{ $savingsGoal->id }})" class="text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
                             </div>
                             @if ($editingGoalId === $savingsGoal->id)
                                 <form wire:submit="saveGoal" class="mt-2 flex flex-wrap items-center gap-2">
@@ -328,7 +331,7 @@ new #[Layout('layouts.app')] class extends Component
                                             <input type="number" step="0.01" min="0" wire:model="itemValue" class="{{ $input }} w-36" aria-label="{{ __('Value') }}">
                                             <x-primary-button type="submit">{{ __('Save') }}</x-primary-button>
                                             <x-secondary-button type="button" wire:click="cancelEdit">{{ __('Cancel') }}</x-secondary-button>
-                                            <button type="button" wire:click="deleteItem({{ $row['id'] }})" wire:confirm="{{ __('Delete this entry?') }}" class="ms-auto text-xs text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
+                                            <button type="button" wire:click="deleteItem({{ $row['id'] }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\NetWorthItem::find($row['id']), __('Delete this entry?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto text-xs text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
                                             <x-input-error class="w-full" :messages="$errors->get('itemValue')" />
                                         </form>
                                         <x-documents type="net_worth_item" :id="$row['id']" class="mt-2" />

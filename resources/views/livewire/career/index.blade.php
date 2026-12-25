@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\CareerEntry;
 use App\Models\ExternalLink;
@@ -17,7 +18,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     private const TABS = ['overview', 'trainings', 'contracts', 'cv', 'applications'];
 
@@ -149,7 +150,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function delete(int $id): void
     {
-        $this->findEntry($id)->delete();
+        $this->deleteWithUndo($this->findEntry($id));
         $this->closeSheet();
     }
 
@@ -474,7 +475,7 @@ new #[Layout('layouts.app')] class extends Component
                     <x-primary-button form="career-form">{{ __('Save') }}</x-primary-button>
                     <x-secondary-button type="button" wire:click="closeSheet">{{ __('Cancel') }}</x-secondary-button>
                     @if ($editingId)
-                        <button type="button" wire:click="delete({{ $editingId }})" wire:confirm="{{ __('Delete this entry?') }}" class="ms-auto text-sm text-red-600 hover:underline dark:text-red-400">{{ __('Delete') }}</button>
+                        <button type="button" wire:click="delete({{ $editingId }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\CareerEntry::find($editingId), __('Delete this entry?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto text-sm text-red-600 hover:underline dark:text-red-400">{{ __('Delete') }}</button>
                     @endif
                 </div>
             </x-slot:footer>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\CalendarSubscription;
 use App\Models\Collection;
@@ -19,7 +20,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     public const VIEWS = ['month', 'week', 'agenda'];
 
@@ -170,7 +171,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteSubscription(int $id): void
     {
-        (CalendarSubscription::where('user_id', Auth::id())->find($id) ?? abort(404))->delete();
+        $this->deleteWithUndo(CalendarSubscription::where('user_id', Auth::id())->find($id) ?? abort(404));
     }
 
     /**
@@ -385,7 +386,7 @@ new #[Layout('layouts.app')] class extends Component
                         @endforelse
                     </ul>
 
-                    <details class="border-t border-gray-100 pt-3 text-sm dark:border-gray-700" @if ($errors->has('subscriptionUrl') || $errors->has('subscriptionName')) open @endif>
+                    <details data-level="normal" class="border-t border-gray-100 pt-3 text-sm dark:border-gray-700" @if ($errors->has('subscriptionUrl') || $errors->has('subscriptionName')) open @endif>
                         <summary class="cursor-pointer font-medium text-gray-700 dark:text-gray-300">🗓️ {{ __('Show other calendars') }} @if ($subscriptions->isNotEmpty())({{ $subscriptions->count() }})@endif</summary>
                         <ul class="mt-2 space-y-1">
                             @foreach ($subscriptions as $subscription)
@@ -400,7 +401,7 @@ new #[Layout('layouts.app')] class extends Component
                                     </span>
                                     @if ($subscription->user_id === auth()->id())
                                         <button type="button" wire:click="toggleSubscriptionVisibility({{ $subscription->id }})" class="shrink-0 rounded-full px-2 py-0.5 text-xs ring-1 {{ $subscription->isPrivate() ? 'text-gray-600 ring-gray-200 dark:text-gray-300 dark:ring-gray-600' : 'text-indigo-700 ring-indigo-200 dark:text-indigo-300 dark:ring-indigo-800' }}" title="{{ $subscription->isPrivate() ? __('Only you see this calendar – click to share it with the household') : __('The household sees this calendar – click to make it private') }}">{{ $subscription->isPrivate() ? '🔒 '.__('Private') : '👥 '.__('Shared') }}</button>
-                                        <button type="button" wire:click="deleteSubscription({{ $subscription->id }})" wire:confirm="{{ __('Remove this calendar?') }}" class="text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
+                                        <button type="button" wire:click="deleteSubscription({{ $subscription->id }})" class="text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
                                     @else
                                         <span class="shrink-0 text-xs text-gray-400">👥 {{ $subscription->user?->name }}</span>
                                     @endif

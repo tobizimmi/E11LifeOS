@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Livewire\Concerns\InteractsWithPortfolio;
 use App\Models\InvestmentThesis;
@@ -22,7 +23,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
     use InteractsWithPortfolio;
 
     #[Locked]
@@ -107,7 +108,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteThesis(): void
     {
-        $this->currentThesis()?->delete();
+        $this->deleteWithUndo($this->currentThesis());
         $this->editingThesis = false;
     }
 
@@ -138,7 +139,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteNote(int $id): void
     {
-        (SecurityNote::where('user_id', $this->currentUser()->id)->where('symbol', $this->symbol)->find($id) ?? abort(404))->delete();
+        $this->deleteWithUndo(SecurityNote::where('user_id', $this->currentUser()->id)->where('symbol', $this->symbol)->find($id) ?? abort(404));
     }
 
     public function loadFundamentals(MarketData $market): void
@@ -584,7 +585,7 @@ new #[Layout('layouts.app')] class extends Component
                             <x-primary-button>{{ __('Save') }}</x-primary-button>
                             <x-secondary-button type="button" wire:click="$set('editingThesis', false)">{{ __('Cancel') }}</x-secondary-button>
                             @if ($savedThesis)
-                                <button type="button" wire:click="deleteThesis" wire:confirm="{{ __('Delete this thesis?') }}" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
+                                <button type="button" wire:click="deleteThesis" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
                             @endif
                         </div>
                     </form>
@@ -616,7 +617,7 @@ new #[Layout('layouts.app')] class extends Component
                     @foreach ($notes as $savedNote)
                         <li wire:key="note-{{ $savedNote->id }}" class="flex gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900/40">
                             <span class="min-w-0 flex-1"><span class="block text-xs text-gray-500 dark:text-gray-400">{{ $savedNote->created_at->format('d.m.Y') }}</span><span class="whitespace-pre-line text-gray-800 dark:text-gray-200">{{ $savedNote->body }}</span></span>
-                            <button type="button" wire:click="deleteNote({{ $savedNote->id }})" wire:confirm="{{ __('Delete this note?') }}" class="self-start text-xs text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}">✕</button>
+                            <button type="button" wire:click="deleteNote({{ $savedNote->id }})" class="self-start text-xs text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}">✕</button>
                         </li>
                     @endforeach
                 </ul>

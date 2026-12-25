@@ -14,6 +14,19 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 ### Verbessert
 - **Kopfzeile auf dem Handy**: Bei Aufgaben und Rezepten liegen weitere Ansichten und Seiten hinter einem Knopf, der Titel hat wieder Platz.
 
+### Neu (App)
+- **Rezepte und Wochenplan**: eigene Notizen, Vorschläge für offene Tage, feste Muster und „Rückgängig“ beim Verschieben.
+- **Familie**: Zuständigkeiten und die Wochenabsprache Schritt für Schritt.
+- **Einkauf**: Markt wählen, die Liste folgt deinem Weg durch die Gänge.
+- **Geld**: Monatsabschluss, „Frei bis zum Gehalt“, Stand der Banken und Lohnsteuerbescheinigung per Foto.
+- **Suche** in allem, mit Zeitraum und Reihenfolge, auch in Archiv, Laufwerken und Mails.
+- **Smart Home und Gewohnheiten**: „Alle Lichter aus“, „Warum ist das so?“, einfache Ansicht, Pausen und der Weg durch Tag, Woche und Ziele.
+- **Notizen und Mail**: Ablegen mit einem Tipp, Verwandtes, Aufräumen, Termine aus Mails.
+- **Mitteilungen auf dem iPhone**: Übergebene Aufgaben direkt annehmen, zurückgeben oder erledigen, ohne die App zu öffnen.
+
+### Behoben (Notizen)
+- **Aufräumhilfe**: „Alle löschen“ bei leeren Seiten funktioniert wieder.
+
 ## [1.241.0] – 2026-12-25
 
 ### Neu (Termine aus Mails & feste Essensmuster)

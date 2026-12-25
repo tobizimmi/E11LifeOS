@@ -114,8 +114,10 @@ class PageHelpController extends ApiController
     {
         $ids = $request->validate(['ids' => ['required', 'array', 'max:500'], 'ids.*' => ['integer']])['ids'];
         $tidy = $this->tidyUp();
+        $pages = $tidy->empty()->concat($tidy->unfiled())->unique('id')->whereIn('id', $ids);
+        $pages->each(fn (Item $page) => $page->delete());
 
-        return $this->ok(['deleted' => count(array_filter($ids, fn (int|string $id): bool => $tidy->delete((int) $id)))]);
+        return $this->ok(['deleted' => $pages->count()]);
     }
 
     /**

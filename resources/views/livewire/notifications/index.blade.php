@@ -1,9 +1,11 @@
 <?php
 
 use App\Enums\NotificationCategory;
+use App\Support\NotificationTopics;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Volt\Component;
 
 /**
@@ -50,6 +52,35 @@ new #[Layout('layouts.app')] class extends Component
         $this->dispatch('notifications-read');
     }
 
+    /**
+     * "Less of this": the topic of this entry only appears here from now on, without a push.
+     */
+    public function less(string $id): void
+    {
+        $data = $this->find($id)->data;
+        $topic = NotificationTopics::fromUrl($data['url'] ?? null, NotificationCategory::fromValue($data['category'] ?? null));
+        $before = NotificationTopics::level(Auth::user(), $topic);
+        NotificationTopics::less(Auth::user(), $topic);
+        $this->dispatch('toast', message: __('No more pushes about “:topic”. You find them in the app under notifications.', ['topic' => NotificationTopics::topics()[$topic]['label']]), action: ['label' => __('Undo'), 'event' => 'topic-undo', 'params' => ['topic' => $topic, 'level' => $before]]);
+    }
+
+    #[On('topic-undo')]
+    public function undoLess(string $topic, string $level): void
+    {
+        NotificationTopics::save(Auth::user(), [$topic => $level]);
+    }
+
+    public function calm(): void
+    {
+        NotificationTopics::saveTimes(Auth::user(), NotificationTopics::DEFAULT_TIMES);
+        $this->dispatch('toast', message: __('What can wait now arrives at 8, 13 and 18 o’clock.'));
+    }
+
+    public function noCalm(): void
+    {
+        NotificationTopics::saveTimes(Auth::user(), []);
+    }
+
     public function clearRead(): void
     {
         Auth::user()->readNotifications()->delete();
@@ -71,6 +102,8 @@ new #[Layout('layouts.app')] class extends Component
             }),
             'unreadCount' => Auth::user()->unreadNotifications()->count(),
             'hasRead' => Auth::user()->readNotifications()->exists(),
+            'offerCalm' => ! (Auth::user()->notification_prefs['times_asked'] ?? false),
+            'pushed' => fn (DatabaseNotification $notification): bool => in_array(NotificationTopics::level(Auth::user(), NotificationTopics::fromUrl($notification->data['url'] ?? null, NotificationCategory::fromValue($notification->data['category'] ?? null))), [NotificationTopics::ALL, NotificationTopics::NOW], true),
             'lanes' => [NotificationCategory::Mail, NotificationCategory::Important],
         ];
     }
@@ -83,6 +116,20 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-6">
         <div class="mx-auto max-w-3xl space-y-4 px-4 sm:px-6 lg:px-8">
+            @if ($offerCalm)
+                <section class="rounded-2xl bg-indigo-50 p-4 text-sm text-indigo-950 dark:bg-indigo-900/30 dark:text-indigo-100">
+                    <p class="font-semibold">{{ __('Fewer interruptions?') }}</p>
+                    <p class="mt-0.5">{{ __('What can wait then arrives as one push at 8, 13 and 18 o’clock. Urgent things still come at once.') }}</p>
+                    <div class="mt-1 flex flex-wrap gap-x-5">
+                        <button type="button" wire:click="calm" class="min-h-9 font-semibold underline">{{ __('Yes, three times a day') }}</button>
+                        <a href="{{ route('profile') }}#tab-notifications" wire:navigate class="inline-flex min-h-9 items-center underline">{{ __('Choose myself') }}</a>
+                        <button type="button" wire:click="noCalm" class="min-h-9 underline opacity-80">{{ __('Leave as is') }}</button>
+                    </div>
+                </section>
+            @else
+                <a href="{{ route('profile') }}#tab-notifications" wire:navigate class="inline-flex min-h-9 items-center text-sm text-indigo-600 underline dark:text-indigo-300">{{ __('Times and topics') }}</a>
+            @endif
+
             <div class="flex flex-wrap items-center gap-2 text-sm">
                 <div class="me-auto inline-flex rounded-lg bg-white p-0.5 ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700" role="group">
                     <button type="button" wire:click="$set('unreadOnly', false)" aria-pressed="{{ $unreadOnly ? 'false' : 'true' }}" @class(['rounded-md px-3 py-1', 'bg-indigo-600 text-white' => ! $unreadOnly, 'text-gray-600 dark:text-gray-300' => $unreadOnly])>{{ __('All') }}</button>
@@ -121,7 +168,10 @@ new #[Layout('layouts.app')] class extends Component
                                         {{ $notification->created_at->diffForHumans() }}
                                     </span>
                                 </button>
+                                <span class="flex shrink-0 flex-col items-end">
                                 <button type="button" wire:click="toggleRead('{{ $notification->id }}')" class="shrink-0 rounded-md px-2 py-1 text-xs text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="{{ $notification->unread() ? __('Mark as read') : __('Mark as unread') }}" aria-label="{{ $notification->unread() ? __('Mark as read') : __('Mark as unread') }}">{{ $notification->unread() ? '✓' : '↺' }}</button>
+                                @if ($pushed($notification))<button type="button" wire:click="less('{{ $notification->id }}')" class="min-h-8 px-2 text-xs text-gray-500 underline dark:text-gray-400">{{ __('Less of this') }}</button>@endif
+                                </span>
                             </li>
                         @endforeach
                     </ul>

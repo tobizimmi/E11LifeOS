@@ -7,10 +7,12 @@ use App\Models\DevicePushToken;
 use App\Models\PushMessage;
 use App\Models\PushSubscription;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 use RuntimeException;
 use Throwable;
 
@@ -51,18 +53,19 @@ class WebPush
      * except urgent ones (medication, reminders at a chosen time), which also go out with high
      * priority so the phone shows them at once. With "all notifications via Pushover" in the
      * profile they also go to Pushover ($pushover = false when the caller sends there itself).
-     */
-    /**
+     *
      * @param  list<array{label: string, url: string}>  $actions  buttons in the notification (answered by a POST to the url)
      * @param  ?string  $category  the lane (see {@see NotificationCategory}); defaults to "important" for
      *                             urgent pushes and "general" otherwise, so mails keep their own lane
+     * @param  bool  $onTime  the member chose this moment or value (briefing, price alert): not held back for the next bundle
      */
-    public function send(User $user, string $title, string $body, ?string $url = null, bool $urgent = false, bool $pushover = true, array $actions = [], ?string $category = null): int
+    public function send(User $user, string $title, string $body, ?string $url = null, bool $urgent = false, bool $pushover = true, array $actions = [], ?string $category = null, bool $onTime = false): int
     {
         $lane = NotificationCategory::fromValue($category ?? ($urgent ? NotificationCategory::Important->value : NotificationCategory::General->value));
 
         // What the member chose for this topic: everything, only the bell in the app, or nothing.
-        $level = NotificationTopics::level($user, NotificationTopics::fromUrl($url, $lane));
+        $topic = NotificationTopics::fromUrl($url, $lane);
+        $level = NotificationTopics::level($user, $topic);
 
         if ($level === NotificationTopics::OFF) {
             return 0;
@@ -75,23 +78,33 @@ class WebPush
         }
 
         $quiet = ! $urgent && self::inQuietHours($user);
-        $devices = $quiet ? 0 : $this->sendToDevices($user, $title, $body, $url, $urgent, $lane);
+        // With fixed times everything that can wait arrives as one push at the next of them.
+        $waits = $quiet || (! $urgent && ! $onTime && $level !== NotificationTopics::NOW && NotificationTopics::times($user) !== []);
+        $devices = $waits ? 0 : $this->sendToDevices($user, $title, $body, $url, $urgent, $lane);
 
-        if ($pushover && $user->pushover_all && ! $quiet) {
+        if ($pushover && $user->pushover_all && ! $waits) {
             ($this->pushover ?? app(Pushover::class))->send($user, $title, $body, $url, $urgent);
         }
 
         $subscriptions = $user->pushSubscriptions()->get();
 
-        if (! self::isConfigured() || $subscriptions->isEmpty()) {
+        $apps = $waits && ApnsClient::isConfigured() ? DevicePushToken::where('user_id', $user->id)->count() : 0;
+        $reachable = self::isConfigured() ? $subscriptions->count() : 0;
+
+        if ($reachable === 0 && $apps === 0) {
             return $devices;
+        }
+
+        // One tap on the notification itself is enough to hear less of it.
+        if ($actions === [] && ! $urgent && ! $waits) {
+            $actions = [self::lessAction($user, $topic)];
         }
 
         $message = PushMessage::create(['user_id' => $user->id, 'category' => $lane->value, 'title' => mb_substr($title, 0, 255), 'body' => $body, 'url' => $url, 'actions' => $actions ?: null]);
 
-        if ($quiet) {
-            // Queued for the devices; "push:release-quiet" wakes them when the quiet hours end.
-            return $subscriptions->count();
+        if ($waits) {
+            // Queued; "push:release-quiet" wakes the devices at the next time or when the quiet hours end.
+            return $reachable + $apps;
         }
 
         return $devices + $this->deliver($subscriptions, collect([$message]), $urgent ? 'high' : 'normal', self::present($user, collect([$message]), bundle: false));
@@ -182,31 +195,102 @@ class WebPush
     }
 
     /**
-     * Wakes the devices of users whose quiet hours are over and who have pushes waiting (once a day).
+     * Delivers what was waiting: at the member's fixed times as one push, otherwise once a day when
+     * the quiet hours are over.
      */
     public function releaseQuiet(): int
     {
         $released = 0;
 
-        User::whereNotNull('push_quiet_from')->whereNotNull('push_quiet_until')
-            ->whereHas('pushSubscriptions')
-            ->get()
+        User::query()->where(fn (Builder $query) => $query->whereNotNull('push_quiet_from')->whereNotNull('push_quiet_until'))->orWhereNotNull('notification_prefs')->get()
             ->each(function (User $user) use (&$released) {
-                $key = 'push:released:'.$user->id.':'.today()->toDateString();
+                $times = NotificationTopics::times($user);
 
-                if (self::inQuietHours($user) || Cache::has($key)
-                    || ! PushMessage::where('user_id', $user->id)->whereNull('delivered_at')->where('created_at', '>=', now()->subDay())->exists()) {
+                if (self::inQuietHours($user) || ($times === [] && $user->push_quiet_from === null)) {
                     return;
                 }
 
-                Cache::put($key, true, now()->endOfDay());
-                $messages = PushMessage::where('user_id', $user->id)->whereNull('delivered_at')
-                    ->where('created_at', '>=', now()->subDay())->oldest()->limit(20)->get();
-                $this->deliver(PushSubscription::where('user_id', $user->id)->get(), $messages, 'normal', self::present($user, $messages));
+                $waiting = fn () => PushMessage::where('user_id', $user->id)->whereNull('delivered_at')->where('created_at', '>=', now()->subDay());
+
+                if ($times !== []) {
+                    $slot = collect($times)->last(fn (int $hour): bool => $hour <= now()->hour);
+                    $key = 'push:slot:'.$user->id.':'.today()->toDateString().':'.$slot;
+
+                    // Each time counts once, also when nothing was waiting: the next message waits for the next time.
+                    if ($slot === null || Cache::has($key)) {
+                        return;
+                    }
+
+                    Cache::put($key, true, now()->endOfDay());
+                } else {
+                    $key = 'push:released:'.$user->id.':'.today()->toDateString();
+
+                    if (Cache::has($key) || ! $waiting()->exists()) {
+                        return;
+                    }
+
+                    Cache::put($key, true, now()->endOfDay());
+                }
+
+                $messages = $waiting()->oldest()->limit($times !== [] ? 100 : 20)->get();
+
+                if ($messages->isEmpty()) {
+                    return;
+                }
+
+                $shown = $times !== [] ? self::digest($messages) : self::present($user, $messages);
+                $subscriptions = PushSubscription::where('user_id', $user->id)->get();
+
+                if (self::isConfigured() && $subscriptions->isNotEmpty()) {
+                    $this->deliver($subscriptions, $messages, 'normal', $shown);
+                } else {
+                    PushMessage::whereIn('id', $messages->pluck('id'))->update(['delivered_at' => now()]);
+                }
+
+                foreach ($shown as $message) {
+                    $this->sendToDevices($user, $message['title'], $message['body'], $message['url'], false, NotificationCategory::General);
+
+                    if ($times !== [] && $user->pushover_all) {
+                        ($this->pushover ?? app(Pushover::class))->send($user, $message['title'], $message['body'], $message['url'], false);
+                    }
+                }
+
                 $released++;
             });
 
         return $released;
+    }
+
+    /**
+     * Everything that was waiting as a single notification; one message alone shows itself.
+     *
+     * @param  Collection<int, PushMessage>  $messages
+     * @return list<array{title: string, body: string, url: string, tag: string, actions?: list<array{label: string, url: string}>}>
+     */
+    public static function digest(Collection $messages): array
+    {
+        if ($messages->count() === 1) {
+            return [self::card($messages->firstOrFail())];
+        }
+
+        $lines = $messages->take(8)->map(fn (PushMessage $message): string => '• '.$message->title);
+
+        return [[
+            'title' => trans_choice(':count thing for you|:count things for you', $messages->count()),
+            'body' => $lines->implode("\n").($messages->count() > 8 ? "\n".__('and :count more', ['count' => $messages->count() - 8]) : ''),
+            'url' => route('notifications.index'),
+            'tag' => 'e11-digest',
+        ]];
+    }
+
+    /**
+     * The button "Less of this" of a push; its signed link works without a session.
+     *
+     * @return array{label: string, url: string}
+     */
+    private static function lessAction(User $user, string $topic): array
+    {
+        return ['label' => __('Less of this'), 'url' => URL::temporarySignedRoute('push.less', now()->addWeek(), ['user' => $user->id, 'topic' => $topic])];
     }
 
     /**

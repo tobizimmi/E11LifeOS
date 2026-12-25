@@ -69,7 +69,7 @@ class MailSnooze
             $user = $message->account->user;
 
             if ($user instanceof User) {
-                $push->send($user, '⏰ '.($message->subject ?: __('Mail without subject')), $message->fromLabel(), route('mail.index', $message->message_id ? ['ref' => $message->message_id] : []), category: NotificationCategory::Mail->value);
+                $push->send($user, '⏰ '.($message->subject ?: __('Mail without subject')), $message->fromLabel(), route('mail.index', $message->message_id ? ['ref' => $message->message_id] : []), category: NotificationCategory::Mail->value, onTime: true);
             }
         }
 

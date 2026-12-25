@@ -89,6 +89,12 @@
             <div x-show="tab === 'notifications'" @if ($start !== 'notifications') x-cloak @endif data-tab="notifications" class="space-y-4">
             <div class="p-4 sm:p-6 bg-white dark:bg-gray-800 shadow-xs rounded-2xl">
                 <div class="max-w-xl">
+                    <livewire:profile.calm-notifications-form />
+                </div>
+            </div>
+
+            <div class="p-4 sm:p-6 bg-white dark:bg-gray-800 shadow-xs rounded-2xl">
+                <div class="max-w-xl">
                     <livewire:profile.push-notifications-form />
                 </div>
             </div>

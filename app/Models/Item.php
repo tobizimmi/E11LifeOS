@@ -158,6 +158,43 @@ class Item extends Model
 
         $this->rescheduleIfRepeating($statusProperty);
         $this->syncRepeatAnchorWithManualDueChange();
+        $this->countPostponement();
+    }
+
+    /**
+     * Counts how often a task that was due got a later day, so the app can ask what to do with it.
+     * Starts anew once the task is done.
+     */
+    private function countPostponement(): void
+    {
+        if ($this->done || $this->rescheduledTo !== null) {
+            $this->setPostponed(0);
+
+            return;
+        }
+
+        $before = $this->originalDueDate();
+        $due = $this->dueDate();
+
+        if ($before !== null && $due !== null && $due > $before && $before <= today()->toDateString() && $due > today()->toDateString()) {
+            $this->setPostponed($this->postponed() + 1);
+        }
+    }
+
+    public function postponed(): int
+    {
+        return (int) ($this->content['postponed'] ?? 0);
+    }
+
+    public function setPostponed(int $times): void
+    {
+        if ($times === $this->postponed()) {
+            return;
+        }
+
+        $content = $this->content ?? [];
+        unset($content['postponed']);
+        $this->content = $times > 0 ? [...$content, 'postponed' => $times] : $content;
     }
 
     /**

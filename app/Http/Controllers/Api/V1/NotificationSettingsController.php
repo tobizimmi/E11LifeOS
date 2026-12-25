@@ -30,6 +30,8 @@ class NotificationSettingsController extends ApiController
             'quiet_from' => ['sometimes', 'nullable', 'integer', 'between:0,23'],
             'quiet_until' => ['sometimes', 'nullable', 'integer', 'between:0,23'],
             'bundle' => ['sometimes', 'boolean'],
+            'times' => ['sometimes', 'array', 'max:3'],
+            'times.*' => ['integer', 'between:0,23'],
         ]);
 
         if (isset($data['topics'])) {
@@ -41,6 +43,10 @@ class NotificationSettingsController extends ApiController
             $until = $data['quiet_until'] ?? null;
             $off = $from === null || $until === null;
             $user->forceFill(['push_quiet_from' => $off ? null : (int) $from, 'push_quiet_until' => $off ? null : (int) $until])->save();
+        }
+
+        if (isset($data['times'])) {
+            NotificationTopics::saveTimes($user, array_values(array_map(intval(...), $data['times'])));
         }
 
         if (isset($data['bundle'])) {
@@ -110,6 +116,7 @@ class NotificationSettingsController extends ApiController
             ])->values()->all(),
             'quiet_from' => $user->push_quiet_from,
             'quiet_until' => $user->push_quiet_until,
+            'times' => NotificationTopics::times($user),
             'bundle' => $user->push_bundle !== false,
             'mail_accounts' => MailAccount::query()->where('user_id', $user->id)->orderBy('label')->get()->map(fn (MailAccount $account): array => ['id' => $account->id, 'label' => $account->label, 'notify' => (bool) $account->notify_new_mail])->all(),
             'server_ready' => ApnsClient::isConfigured(),

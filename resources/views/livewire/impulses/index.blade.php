@@ -179,6 +179,7 @@ new #[Layout('layouts.app')] class extends Component
     </x-slot>
 
     <div class="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
+        <x-focus-way module="impulses" />
         @php($intro = \App\Support\Birkenbihl::intro())
         <details class="group rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
             <summary class="flex cursor-pointer items-center justify-between text-sm font-medium text-gray-800 marker:content-none dark:text-gray-100">

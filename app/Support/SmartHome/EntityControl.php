@@ -20,10 +20,6 @@ class EntityControl
     public const CRITICAL = ['lock', 'cover', 'alarm_control_panel', 'valve'];
 
     /**
-     * Whether the member may switch devices (owners always; others unless switched off on the
-     * household page).
-     */
-    /**
      * Runs a tap or slider action of a page: Home Assistant errors come back as a message for a
      * toast, missing rights (403) and unknown devices (404) are thrown on.
      */
@@ -40,6 +36,10 @@ class EntityControl
         }
     }
 
+    /**
+     * Whether the member may switch devices (owners always; others unless switched off on the
+     * household page).
+     */
     public static function mayControl(User $user, int $householdId): bool
     {
         $membership = HouseholdMember::where('household_id', $householdId)->where('user_id', $user->id)->first();
@@ -73,6 +73,9 @@ class EntityControl
             default => $client->toggle($entity->entity_id, $entity->isSwitchable() ? ! $entity->isOn() : null),
         };
 
+        // Who switched it: answers "why is this on?" (DeviceStory).
+        $entity->forceFill(['switched_at' => now(), 'switched_by' => $user->id])->save();
+
         if (self::isCritical($entity)) {
             SecurityLog::record($user, 'smart_home_critical', details: $entity->name.' ('.$entity->entity_id.')');
         }
@@ -97,6 +100,8 @@ class EntityControl
             'cover' => $client->callService('cover', 'set_cover_position', ['entity_id' => $entity->entity_id, 'position' => (int) max(0, min(100, $value))]),
             default => abort(422),
         };
+
+        $entity->forceFill(['switched_at' => now(), 'switched_by' => $user->id])->save();
 
         $state = $client->state($entity->entity_id);
         EntityStates::remember($entity->connection, $entity->entity_id, $state['state'], $state['attributes']);

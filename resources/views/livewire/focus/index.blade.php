@@ -281,6 +281,7 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-6 sm:py-8">
         <div class="mx-auto max-w-5xl space-y-5 px-4 sm:px-6 lg:px-8">
+            <x-focus-way module="focus" />
             {{-- Day navigation --}}
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" wire:click="changeDay(-1)" class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200" aria-label="{{ __('Previous day') }}">&larr;</button>

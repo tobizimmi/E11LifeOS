@@ -3,6 +3,16 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.238.0] – 2026-12-25
+
+### Neu (Smart Home & Gewohnheiten)
+- **Warum ist das passiert?** Das Fragezeichen an jedem Gerät erklärt, wer oder was es geschaltet hat und welche Automation nicht gelaufen ist. Automationen zeigen Auslöser, Bedingung und Ergebnis in Alltagssprache.
+- **Einfache Ansicht** für Gäste und Kinder: wenige große Knöpfe mit deinen ★ Geräten, ohne Schlösser und Einstellungen.
+- **Stumme Geräte und leere Batterien**: Du bekommst einmal Bescheid, die Liste steht oben im Smart Home. Einzelne Geräte lassen sich abschalten.
+- **Pausen für Gewohnheiten**: Krank, im Urlaub oder Auszeit. An diesen Tagen zählt nichts als verpasst, und es kommt keine Erinnerung.
+- **Erfolgsanteil statt Serie**: Hauptzahl ist, wie viel du in den letzten 30 Tagen geschafft hast. Die Serie steht nur noch nebenbei.
+- **Ein Weg durch Fokus & Zukunft**: Tag, Woche und Ziele als Schritte. Jede Seite führt zum nächsten offenen Schritt.
+
 ## [1.237.0] – 2026-12-25
 
 ### Neu (Familie & Essen)

@@ -4,6 +4,7 @@ namespace App\Support\Today;
 
 use App\Enums\MailCategory;
 use App\Models\Household;
+use App\Models\HouseholdMember;
 use App\Models\Item;
 use App\Models\KidChoreCompletion;
 use App\Models\MailMessage;
@@ -15,6 +16,7 @@ use App\Support\Finance\MonthClosing;
 use App\Support\Life\PocketMoney;
 use App\Support\Life\WeekSync;
 use App\Support\Navigation;
+use App\Support\SmartHome\DeviceHealth;
 use App\Support\TaskContext;
 use Illuminate\Support\Facades\Cache;
 
@@ -87,6 +89,14 @@ class Decisions
                 $unclear = $closing->unclear($month)->count();
                 $url = route('finance.closing', ['month' => $month->format('Y-m')]);
                 $entries[] = ['key' => 'closing', 'icon' => 'banknotes', 'title' => __('Close :month', ['month' => $month->translatedFormat('F')]), 'hint' => $unclear > 0 ? trans_choice(':count booking to sort|:count bookings to sort', $unclear) : __('Everything is sorted, just a look at the result'), 'url' => $url, 'task_id' => null, 'actions' => [['do' => 'open', 'label' => __('Begin now'), 'url' => $url], $later]];
+            }
+        }
+
+        if (isset($modules['smart_home']) && $user->canUseAddon(Addons::SMART_HOME) && HouseholdMember::where('household_id', $householdId)->where('user_id', $user->id)->where('role', 'owner')->exists()) {
+            $devices = DeviceHealth::findings($householdId);
+
+            if ($devices->isNotEmpty()) {
+                $entries[] = ['key' => 'devices', 'icon' => 'bolt', 'title' => $devices->count() === 1 ? $devices[0]['name'] : trans_choice(':count device needs a hand|:count devices need a hand', $devices->count()), 'hint' => $devices->count() === 1 ? DeviceHealth::text($devices[0]) : self::titles($devices->pluck('name')->all()), 'url' => route('smart-home.index'), 'task_id' => null, 'actions' => [['do' => 'open', 'label' => __('Have a look'), 'url' => route('smart-home.index')], $later]];
             }
         }
 

@@ -11,6 +11,9 @@ use Illuminate\Support\Carbon;
  * @property-read SmartHomeConnection $connection
  * @property array<string, mixed>|null $ha_attributes
  * @property Carbon|null $state_changed_at
+ * @property Carbon|null $switched_at when a member last switched it from the tool
+ * @property int|null $switched_by
+ * @property-read User|null $switchedBy
  *
  * A Home Assistant entity the household picked for the Smart Home page and automations, with its
  * last known state (from polling or the webhook).
@@ -29,6 +32,7 @@ class SmartHomeEntity extends Model
         return [
             'ha_attributes' => 'array',
             'state_changed_at' => 'datetime',
+            'switched_at' => 'datetime',
             'favorite' => 'boolean',
         ];
     }
@@ -39,6 +43,14 @@ class SmartHomeEntity extends Model
     public function connection(): BelongsTo
     {
         return $this->belongsTo(SmartHomeConnection::class, 'smart_home_connection_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function switchedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'switched_by');
     }
 
     public function domain(): string

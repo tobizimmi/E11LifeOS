@@ -15,11 +15,12 @@ use Illuminate\Support\Str;
 
 /**
  * @property Carbon|null $last_contact_at
+ * @property array{found?: list<array{entity_id: string, name: string, kind: string, level: ?int, since: int, told: bool}>, muted?: list<string>}|null $device_health
  *
  * A Home Assistant or evcc installation of a household: reached in the home network through the
  * VPN, or through an external address (Nabu Casa) when the VPN is down.
  */
-#[Fillable(['household_id', 'type', 'name', 'url', 'external_url', 'token', 'webhook_secret', 'last_contact_at', 'last_route', 'last_error', 'vehicle_map'])]
+#[Fillable(['household_id', 'type', 'name', 'url', 'external_url', 'token', 'webhook_secret', 'last_contact_at', 'last_route', 'last_error', 'vehicle_map', 'device_health'])]
 #[Hidden(['token', 'webhook_secret', 'webhook_secret_encrypted'])]
 class SmartHomeConnection extends Model
 {
@@ -35,6 +36,7 @@ class SmartHomeConnection extends Model
             'token' => 'encrypted',
             'last_contact_at' => 'datetime',
             'vehicle_map' => 'array',
+            'device_health' => 'array',
         ];
     }
 

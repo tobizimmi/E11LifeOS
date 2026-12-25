@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Dashboard;
 use App\Models\Habit;
+use App\Models\HabitBreak;
 use App\Models\Item;
 use App\Models\MealPlan;
 use App\Models\ShoppingListEntry;
@@ -275,11 +276,11 @@ class DashboardController extends ApiController
         foreach ($habits as $habit) {
             $fulfilled = $habit->isFulfilledBy($logs[$habit->id][today()->toDateString()] ?? 0);
             $done += $fulfilled ? 1 : 0;
-            $streak = HabitTracker::stats($habit, $logs[$habit->id] ?? [])['streak'];
-            $rows[] = $this->row(($fulfilled ? '✓ ' : '○ ').$habit->name, $streak > 0 ? '🔥 '.$streak : null, $fulfilled ? 'good' : null);
+            $stats = HabitTracker::stats($habit, $logs[$habit->id] ?? []);
+            $rows[] = $this->row(($fulfilled ? '✓ ' : '○ ').$habit->name, $stats['planned'] > 0 ? $stats['rate'].' %' : null, $fulfilled ? 'good' : null);
         }
 
-        return $this->build(value: $rows === [] ? null : $done.' / '.count($rows), rows: $rows, link: '/habits', empty: __('No habits for today yet.'));
+        return $this->build(value: $rows === [] ? null : $done.' / '.count($rows), rows: $rows, link: '/habits', empty: HabitBreak::covering($user->id, today()) ? __('Your habits pause today.') : __('No habits for today yet.'));
     }
 
     /**

@@ -44,7 +44,7 @@ class FocusImpulsesTest extends TestCase
         [$user] = $this->memberWithHousehold();
         $this->actingAs($user);
 
-        Volt::test('focus.hub')->assertOk()
+        Volt::test('focus.hub')->assertOk()->set('way', 'goals')
             ->set('newValue', 'Ehrlichkeit')->call('addValue')
             ->assertSee('Ehrlichkeit');
 
@@ -258,6 +258,6 @@ class FocusImpulsesTest extends TestCase
         $this->actingAs($user);
         ReflectionEntry::create(['user_id' => $user->id, 'household_id' => $household->id, 'kind' => ReflectionEntry::KIND_GRATITUDE, 'title' => 'Sonne genossen', 'data' => ['items' => ['Sonne']]]);
 
-        Volt::test('focus.hub')->assertSee(__('Recent reflections'))->assertSee('Sonne genossen');
+        Volt::test('focus.hub')->set('way', 'week')->assertSee(__('Recent reflections'))->assertSee('Sonne genossen');
     }
 }

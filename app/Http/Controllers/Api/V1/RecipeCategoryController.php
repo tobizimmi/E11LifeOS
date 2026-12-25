@@ -34,12 +34,14 @@ class RecipeCategoryController extends ApiController
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100', Rule::unique('recipe_categories', 'name')->where('household_id', $householdId)],
             'icon' => ['nullable', 'string', 'max:16'],
+            'color' => ['nullable', Rule::in(RecipeCategory::COLORS)],
         ]);
 
         $category = RecipeCategory::create([
             'household_id' => $householdId,
             'name' => trim((string) $validated['name']),
             'icon' => trim((string) ($validated['icon'] ?? '')) ?: null,
+            'color' => $validated['color'] ?? null,
             'position' => (int) RecipeCategory::where('household_id', $householdId)->max('position') + 1,
         ]);
 
@@ -52,6 +54,7 @@ class RecipeCategoryController extends ApiController
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:100', Rule::unique('recipe_categories', 'name')->where('household_id', $this->household()->id)->ignore($model->id)],
             'icon' => ['sometimes', 'nullable', 'string', 'max:16'],
+            'color' => ['sometimes', 'nullable', Rule::in(RecipeCategory::COLORS)],
         ]);
 
         if (array_key_exists('name', $validated)) {
@@ -59,6 +62,9 @@ class RecipeCategoryController extends ApiController
         }
         if (array_key_exists('icon', $validated)) {
             $model->icon = trim((string) ($validated['icon'] ?? '')) ?: null;
+        }
+        if (array_key_exists('color', $validated)) {
+            $model->color = $validated['color'];
         }
         $model->save();
 

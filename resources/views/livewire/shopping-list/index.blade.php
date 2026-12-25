@@ -83,6 +83,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $this->resolveHousehold();
         $this->listId = $this->currentList()->id;
+        $this->storesOpen = request()->boolean('stores');
     }
 
     private function currentList(): ShoppingList

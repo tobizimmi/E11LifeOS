@@ -252,7 +252,7 @@ class RecipesTest extends TestCase
         [$user, $household] = $this->memberWithHousehold();
         $this->actingAs($user);
 
-        $component = Volt::test('recipes.categories')
+        $component = Volt::test('recipes.category-list')
             ->set('name', 'Desserts')->set('icon', '🍰')->call('create')
             ->set('name', 'Salate')->call('create')
             ->set('name', 'Salate')->call('create')

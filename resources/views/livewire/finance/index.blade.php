@@ -936,7 +936,7 @@ new #[Layout('layouts.app')] class extends Component
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
             {{-- Tabs + filters --}}
             <div class="flex flex-wrap items-center gap-3">
-                <x-section-nav class="w-full md:w-auto" :label="__('Finances')" :active="$tab" :groups="[
+                <x-section-nav area="finance" class="w-full md:w-auto" :label="__('Finances')" :active="$tab" :groups="[
                     __('Overview') => ['report' => ['📊', __('Report')], 'accounts' => ['🏦', __('Accounts')], 'forecast' => ['🔮', __('Forecast')], 'budgets' => ['🎯', __('Budgets')]],
                     __('Data') => ['transactions' => ['📄', __('Bookings')], 'tax' => ['🏛', __('Tax')], 'import' => ['⬆', __('Import')]],
                 ]" />

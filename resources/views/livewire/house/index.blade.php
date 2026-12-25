@@ -272,7 +272,7 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-6">
         <div class="mx-auto max-w-4xl space-y-5 px-4 sm:px-6 lg:px-8">
-            <x-section-nav :label="__('Home')" :active="$tab" :groups="['' => ['maintenance' => ['🔧', __('Maintenance')], 'meters' => ['🔢', __('Meters & consumption')], 'warranties' => ['🧾', __('Warranties')]]]" />
+            <x-section-nav area="house" :label="__('Home')" :active="$tab" :groups="['' => ['maintenance' => ['🔧', __('Maintenance')], 'meters' => ['🔢', __('Meters & consumption')], 'warranties' => ['🧾', __('Warranties')]]]" />
 
             @if ($tab === 'maintenance')
                 <div class="flex flex-wrap justify-end gap-2">

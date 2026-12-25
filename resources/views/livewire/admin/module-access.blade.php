@@ -78,10 +78,10 @@ new class extends Component
                 <span class="min-w-0 flex-1 text-sm text-gray-900 hyphens-auto dark:text-gray-100">
                     {{ $module['icon'] }} {{ $module['label'] }}
                     @if (\App\Support\Modules\ModuleAccess::plan($key) === \App\Support\Modules\ModuleAccess::LICENSED)
-                        <span class="ms-1 whitespace-nowrap rounded-sm bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">{{ __('Licensed') }}</span>
+                        <span class="ms-1 whitespace-nowrap rounded-sm bg-amber-50 px-1.5 py-0.5 text-[0.6875rem] text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">{{ __('Licensed') }}</span>
                     @endif
                     @foreach ($entry['others'] as $other)
-                        <span class="ms-1 whitespace-nowrap rounded-sm bg-emerald-50 px-1.5 py-0.5 text-[11px] text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200">{{ $other->source === 'trial' ? __('Trial') : __('License') }}@if ($other->ends_at) {{ __('until :date', ['date' => $other->ends_at->format('d.m.Y')]) }}@endif</span>
+                        <span class="ms-1 whitespace-nowrap rounded-sm bg-emerald-50 px-1.5 py-0.5 text-[0.6875rem] text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200">{{ $other->source === 'trial' ? __('Trial') : __('License') }}@if ($other->ends_at) {{ __('until :date', ['date' => $other->ends_at->format('d.m.Y')]) }}@endif</span>
                     @endforeach
                     <span @class(['ms-1 whitespace-nowrap text-xs', 'text-emerald-600 dark:text-emerald-400' => $effective[$key]['allowed'], 'text-red-600 dark:text-red-400' => ! $effective[$key]['allowed']])>{{ $effective[$key]['allowed'] ? '● '.__('usable') : '● '.__('locked') }}</span>
                 </span>

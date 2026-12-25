@@ -1,13 +1,13 @@
-// Service worker: offline view of the shopping list, dashboard, tasks, inbox and travel plans, and push notifications.
+// Service worker: offline view of the shopping list, dashboard, tasks, inbox, meal plan, opened recipes and travel plans, and push notifications.
 // - Built assets (/build/…) are cached on first use (their file names change with every build).
 // - These pages are fetched from the network first; without a connection the last
 //   loaded version is shown. Everything else always goes to the network.
 // The page cache is cleared on the login/welcome pages (see resources/js/app.js).
 const ASSET_CACHE = 'e11lifeos-assets-v1';
 const PAGE_CACHE = 'e11lifeos-pages';
-const OFFLINE_PAGES = ['shopping-list', 'dashboard', 'tasks', 'inbox'];
-// Travel plans of trips ("Offline plan"): kept once opened, to read on the road without a connection.
-const OFFLINE_PATTERNS = [/^trips\/\d+\/itinerary$/];
+const OFFLINE_PAGES = ['shopping-list', 'dashboard', 'tasks', 'inbox', 'recipes', 'recipes/plan'];
+// Travel plans of trips ("Offline plan") and recipes: kept once opened, to read on the road or in the kitchen without a connection.
+const OFFLINE_PATTERNS = [/^recipes\/\d+$/, /^trips\/\d+\/itinerary$/];
 
 self.addEventListener('install', () => self.skipWaiting());
 

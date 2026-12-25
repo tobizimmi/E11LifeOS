@@ -278,7 +278,7 @@ new #[Layout('layouts.app')] class extends Component
             </section>
 
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <x-section-nav class="w-full sm:w-auto" :label="__('Cost sharing')" :active="$tab" :groups="['' => ['expenses' => ['🧾', __('Expenses')], 'balances' => ['⚖️', __('Balances')], 'stats' => ['📊', __('Evaluation')], 'people' => ['👥', __('Participants')]]]" />
+                <x-section-nav area="splits" class="w-full sm:w-auto" :label="__('Cost sharing')" :active="$tab" :groups="['' => ['expenses' => ['🧾', __('Expenses')], 'balances' => ['⚖️', __('Balances')], 'stats' => ['📊', __('Evaluation')], 'people' => ['👥', __('Participants')]]]" />
                 <x-primary-button type="button" wire:click="newExpense">+ {{ __('Expense') }}</x-primary-button>
             </div>
 

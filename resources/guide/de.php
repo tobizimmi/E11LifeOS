@@ -154,7 +154,8 @@ return [
         'example' => 'Die Maße vom Fenster, der Name des Handwerkers, die Idee fürs Wohnzimmer.',
         'steps' => [
             ['Schreib los. Die erste Zeile wird zur Überschrift.'],
-            ['Ordne eine Notiz später in deine Seiten ein, wenn sie wichtig bleibt.', 'pages.index', 'Zu den Seiten'],
+            ['Unter jeder Notiz stehen Vorschläge: passende Seite, Schlagwort oder Verknüpfung. Ein Tipp übernimmt sie.'],
+            ['Unter „Aufräumen“ findest du leere, doppelte und liegen gebliebene Seiten.', 'notes.cleanup', 'Aufräumen'],
         ],
         'tips' => ['Tippe „/“ für Überschriften, Listen, Checklisten und Tabellen.', 'Mit [[ verlinkst du andere Seiten.', 'Markierst du Text, erscheint die Formatierungsleiste.'],
         'with' => ['inbox', 'brain'],
@@ -169,7 +170,7 @@ return [
             ['Lege links im Menü unter „Seiten“ eine neue Seite an.'],
             ['Ziehe Seiten ineinander, um sie zu gliedern.'],
         ],
-        'tips' => ['Unter „Privat“ liegen Seiten, die nur du siehst.', 'Frühere Fassungen einer Seite lassen sich wiederherstellen.', 'Eine Seite kannst du mit einer Gruppe außerhalb des Haushalts teilen.'],
+        'tips' => ['Unter „Privat“ liegen Seiten, die nur du siehst.', '„Verwandtes“ zeigt Passendes aus dem Haushalt, auf Wunsch auch aus Paperless und Mails.', 'Frühere Fassungen einer Seite lassen sich wiederherstellen.', 'Eine Seite kannst du mit einer Gruppe außerhalb des Haushalts teilen.'],
         'with' => ['notes', 'brain', 'groups'],
         'faq' => [],
         'words' => 'wiki seite notion nachschlagen dokumentieren',

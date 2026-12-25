@@ -59,7 +59,7 @@
                                         />
                                         <span class="text-xs text-gray-500 dark:text-gray-400">{{ $propertyTypes[$property->type] ?? $property->type }}</span>
                                         @if ($property->required)
-                                            <span class="rounded-full bg-amber-50 px-1.5 text-[11px] text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{{ __('required') }}</span>
+                                            <span class="rounded-full bg-amber-50 px-1.5 text-[0.6875rem] text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{{ __('required') }}</span>
                                         @endif
                                         <span class="ms-auto inline-flex">
                                             <button type="button" wire:click="moveProperty({{ $property->id }}, -1)" @disabled($loop->first) class="rounded-sm px-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30 dark:hover:bg-gray-700" aria-label="{{ __('Move up') }}">↑</button>

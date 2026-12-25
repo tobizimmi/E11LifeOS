@@ -863,7 +863,7 @@ new #[Layout('layouts.app')] class extends Component
                         </div>
                         <h3 class="mt-2 text-base font-semibold">{{ $impulse['icon'] }} {{ $impulse['title'] }}</h3>
                         <p class="mt-1 text-sm text-indigo-50">{{ $impulse['tip'] }}</p>
-                        <p class="mt-2 text-[11px] text-indigo-200">{{ __('after Vera F. Birkenbihl') }}</p>
+                        <p class="mt-2 text-[0.6875rem] text-indigo-200">{{ __('after Vera F. Birkenbihl') }}</p>
                     </section>
                                 @break
                             @case('pages')

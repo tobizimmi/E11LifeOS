@@ -19,7 +19,7 @@
                         <span class="block break-words text-sm font-medium text-gray-900 dark:text-gray-100">{{ $entry['title'] }}</span>
                         @if ($entry['hint'])<span class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ $entry['hint'] }}</span>@endif
                     </a>
-                    <span class="flex shrink-0 gap-2 text-sm max-sm:ms-8">
+                    <span class="flex flex-wrap gap-2 text-sm max-sm:ms-8 sm:shrink-0">
                         @foreach ($entry['actions'] as $action)
                             @php($look = $loop->first ? 'bg-indigo-50 font-medium text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/40 dark:text-indigo-200 dark:hover:bg-indigo-900/70' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700')
                             @if (isset($action['url']))

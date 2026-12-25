@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Volt\Component;
 
 /**
@@ -110,6 +111,20 @@ new #[Layout('layouts.app')] class extends Component
         $this->redirectRoute('pages.index', ['item' => $note->id], navigate: true);
     }
 
+    /**
+     * Takes back a filing done from a suggestion.
+     */
+    #[On('note-unfile')]
+    public function unfile(int $id, ?int $space = null): void
+    {
+        $note = Item::query()->ofType(Item::TYPE_NOTE)->forHousehold((int) $this->householdId)->visibleTo(Auth::user())->find($id) ?? abort(404);
+        abort_unless($space === null || $space === $this->spaceId, 422);
+        $note->update(['space_id' => $this->spaceId, 'parent_id' => null]);
+    }
+
+    #[On('note-filed')]
+    public function noteFiled(): void {}
+
     public function delete(int $id): void
     {
         $this->findNote($id)->delete();
@@ -144,12 +159,13 @@ new #[Layout('layouts.app')] class extends Component
     public function with(): array
     {
         $notes = Item::query()->ofType(Item::TYPE_NOTE)->forHousehold((int) $this->householdId)->visibleTo(Auth::user())
-            ->where('space_id', $this->spaceId)->latest()->get();
+            ->where('space_id', $this->spaceId)->with('tags')->latest()->get();
 
         return [
             'notes' => $notes->map(fn (Item $note) => [
                 'id' => $note->id,
                 'title' => $note->title,
+                'tags' => $note->tags->pluck('name')->sort()->values()->all(),
                 'html' => trim((string) ($note->content['body'] ?? '')) !== '' ? NoteMarkdown::toHtml($note, Auth::user()) : '',
                 'updated' => $note->updated_at,
             ]),
@@ -161,14 +177,16 @@ new #[Layout('layouts.app')] class extends Component
 
 <div>
     <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">🗒️ {{ __('Notes') }}</h2>
-            <a href="{{ route('pages.index') }}" wire:navigate class="text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ __('To the pages') }} →</a>
-        </div>
+        <x-page-header :title="__('Notes')" />
     </x-slot>
 
     <div class="py-6">
         <div class="mx-auto max-w-3xl space-y-5 px-4 sm:px-6 lg:px-8">
+            <nav class="flex justify-between gap-4 text-sm sm:justify-end sm:gap-6" aria-label="{{ __('More') }}">
+                <a href="{{ route('pages.index') }}" wire:navigate class="py-1 text-indigo-600 hover:underline dark:text-indigo-400">{{ __('To the pages') }}</a>
+                <a href="{{ route('notes.cleanup') }}" wire:navigate class="py-1 text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Tidy up') }}</a>
+            </nav>
+
             {{-- Quick capture --}}
             <form wire:submit="addNote" class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
                 <label class="sr-only" for="note-draft">{{ __('New note') }}</label>
@@ -249,7 +267,9 @@ new #[Layout('layouts.app')] class extends Component
                         @if ($note['html'] !== '')
                             <div class="prose prose-sm mt-2 max-w-none dark:prose-invert">{!! $note['html'] !!}</div>
                         @endif
+                        @if ($note['tags'] !== [])<p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ collect($note['tags'])->map(fn ($tag) => '#'.$tag)->implode(' ') }}</p>@endif
                         <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">{{ $note['updated']?->diffForHumans() }}</p>
+                        <livewire:notes.suggestions :note-id="$note['id']" lazy :key="'suggest-'.$note['id'].'-'.$note['updated']?->timestamp" />
                     @endif
                 </section>
             @empty

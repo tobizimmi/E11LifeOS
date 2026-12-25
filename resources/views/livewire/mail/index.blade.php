@@ -1839,9 +1839,9 @@ new #[Layout('layouts.app')] class extends Component
                                     <span class="min-w-0 flex-1">
                                         <span @class(['flex items-center gap-2', 'pe-9' => $message->folder === 'INBOX'])>
                                             <span class="min-w-0 flex-1 truncate text-sm {{ $message->is_read ? 'text-gray-700 dark:text-gray-300' : 'font-semibold text-gray-900 dark:text-gray-100' }}">{{ $message->fromLabel() }}</span>
-                                            @if ($message->woken_at)<span class="shrink-0 rounded-full bg-teal-100 px-1.5 text-[11px] text-teal-800 dark:bg-teal-900/50 dark:text-teal-200">⏰ {{ __('Back again') }}</span>@endif
-                                            @if ($message->snoozed_until?->isFuture())<span class="shrink-0 rounded-full bg-teal-100 px-1.5 text-[11px] text-teal-800 dark:bg-teal-900/50 dark:text-teal-200">⏰ {{ $message->snoozed_until->isoFormat('dd D.M. LT') }}</span>@endif
-                                            @if ($message->mark === \App\Enums\MailMark::Todo && $message->task?->done)<span class="shrink-0 rounded-full bg-emerald-100 px-1.5 text-[11px] text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">✓ {{ __('Task done') }}</span>@endif
+                                            @if ($message->woken_at)<span class="shrink-0 rounded-full bg-teal-100 px-1.5 text-[0.6875rem] text-teal-800 dark:bg-teal-900/50 dark:text-teal-200">⏰ {{ __('Back again') }}</span>@endif
+                                            @if ($message->snoozed_until?->isFuture())<span class="shrink-0 rounded-full bg-teal-100 px-1.5 text-[0.6875rem] text-teal-800 dark:bg-teal-900/50 dark:text-teal-200">⏰ {{ $message->snoozed_until->isoFormat('dd D.M. LT') }}</span>@endif
+                                            @if ($message->mark === \App\Enums\MailMark::Todo && $message->task?->done)<span class="shrink-0 rounded-full bg-emerald-100 px-1.5 text-[0.6875rem] text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">✓ {{ __('Task done') }}</span>@endif
                                             @if ($message->is_flagged)<span class="shrink-0 text-xs">⭐</span>@endif
                                             @if ($message->has_attachments)<span class="shrink-0 text-xs text-gray-400">📎</span>@endif
                                             @if ($message->processed_as && $message->mark !== \App\Enums\MailMark::Todo)<span class="shrink-0 text-xs text-emerald-500" title="{{ __('Already taken over') }}">✓</span>@endif
@@ -1850,7 +1850,7 @@ new #[Layout('layouts.app')] class extends Component
                                         </span>
                                         <span class="mt-0.5 block truncate text-sm {{ $message->is_read ? 'text-gray-600 dark:text-gray-400' : 'font-medium text-gray-900 dark:text-gray-100' }}">
                                             {{ $message->subject ?: __('Mail without subject') }}
-                                            @if (trim($this->search) !== '')<span class="ms-1 rounded-full bg-gray-100 px-1.5 text-[11px] text-gray-500 dark:bg-gray-800 dark:text-gray-400">{{ __($message->folder) }}</span>@endif
+                                            @if (trim($this->search) !== '')<span class="ms-1 rounded-full bg-gray-100 px-1.5 text-[0.6875rem] text-gray-500 dark:bg-gray-800 dark:text-gray-400">{{ __($message->folder) }}</span>@endif
                                         </span>
                                         @if ($preview !== '')<span class="mt-0.5 block truncate text-xs text-gray-400 dark:text-gray-500">{{ $preview }}</span>@endif
                                         @if ($box)<span class="mt-1 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400"><span class="h-2 w-2 shrink-0 rounded-full" style="background-color: {{ $box->displayColor() }}" aria-hidden="true"></span><span class="truncate">{{ $box->label }}</span></span>@endif

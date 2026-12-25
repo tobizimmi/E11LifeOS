@@ -9,9 +9,11 @@
     $groups: [group label ('' for none) => [key => [icon, label, href?, badge?, click?]]].
     Without href an item sets the Livewire property $tabProperty to its key, or runs `click`.
 --}}
-@props(['groups', 'active', 'label', 'tabProperty' => 'tab', 'sticky' => false])
+@props(['groups', 'active', 'label', 'tabProperty' => 'tab', 'sticky' => false, 'area' => null])
 
 @php
+    // With an area, the member's level leaves out what goes beyond it (App\Support\ViewLevel).
+    [$groups, $leftOut] = \App\Support\ViewLevel::filter(auth()->user(), $area, collect($groups)->map(fn ($items) => collect($items)->all())->all(), (string) $active);
     $all = collect($groups)->flatMap(fn ($items) => $items);
     $current = $all->get($active) ?? ['', ''];
     $count = $all->count();
@@ -34,8 +36,8 @@
         <div class="flex gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
             @foreach ($all as $key => $item)
                 <a {!! $link((string) $key, $item) !!} @if ((string) $key === (string) $active) aria-current="page" @endif
-                    @class(['flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-lg py-1.5 text-center font-medium transition-colors', 'flex-col gap-0.5 px-1 sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm' => $count >= 3, 'text-xs' => $count === 3, 'text-[11px] tracking-tight' => $count === 4, 'gap-1.5 px-3 text-sm' => $count < 3, 'bg-white text-gray-900 shadow-xs dark:bg-gray-700 dark:text-gray-100' => (string) $key === (string) $active, 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100' => (string) $key !== (string) $active])>
-                    <span aria-hidden="true">{{ $item[0] }}</span><span class="max-w-full leading-tight hyphens-auto">{{ $item[1] }}</span>@if ($badge($item))<span class="text-xs opacity-70">{{ $badge($item) }}</span>@endif
+                    @class(['flex min-h-10 min-w-0 flex-1 md:flex-auto items-center justify-center rounded-lg py-1.5 text-center font-medium transition-colors', 'flex-col gap-0.5 px-1 sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm' => $count >= 3, 'text-xs' => $count === 3, 'text-[0.6875rem] tracking-tight' => $count === 4, 'gap-1.5 px-3 text-sm' => $count < 3, 'bg-white text-gray-900 shadow-xs dark:bg-gray-700 dark:text-gray-100' => (string) $key === (string) $active, 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100' => (string) $key !== (string) $active])>
+                    <span aria-hidden="true">{{ $item[0] }}</span><span class="max-w-full leading-tight hyphens-auto md:whitespace-nowrap">{{ $item[1] }}</span>@if ($badge($item))<span class="text-xs opacity-70">{{ $badge($item) }}</span>@endif
                 </a>
             @endforeach
         </div>
@@ -76,7 +78,7 @@
                         @foreach ($items as $key => $item)
                             <li class="border-b border-gray-200/70 last:border-0 dark:border-gray-700/70">
                                 <a {!! $link((string) $key, $item) !!} x-on:click="open = false" @if ((string) $key === (string) $active) aria-current="page" @endif
-                                    class="flex min-h-11 items-center gap-3 px-4 py-2.5 text-[15px] text-gray-900 active:bg-gray-200 dark:text-gray-100 dark:active:bg-gray-700">
+                                    class="flex min-h-11 items-center gap-3 px-4 py-2.5 text-[0.9375rem] text-gray-900 active:bg-gray-200 dark:text-gray-100 dark:active:bg-gray-700">
                                     <span class="w-6 text-center" aria-hidden="true">{{ $item[0] }}</span>
                                     <span class="flex-1">{{ $item[1] }}</span>
                                     @if ($badge($item))<span class="text-sm text-gray-500 dark:text-gray-400">{{ $badge($item) }}</span>@endif
@@ -105,5 +107,8 @@
                 @endforeach
             @endforeach
         </div>
+    @endif
+    @if ($leftOut > 0)
+        <button type="button" x-on:click="$dispatch('open-view-level')" class="mt-1 px-1 py-2 text-xs text-gray-500 underline decoration-gray-300 underline-offset-4 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100">{{ trans_choice(':count more section|:count more sections', $leftOut) }}</button>
     @endif
 </nav>

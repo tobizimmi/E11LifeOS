@@ -442,7 +442,7 @@ new #[Layout('layouts.app')] class extends Component
                                     @endif
                                     <span class="truncate">{{ $bookmark->host() }}</span>
                                     @if ($bookmark->category)
-                                        <span class="ms-auto rounded-full px-1.5 py-0.5 text-[10px] text-white" style="background: {{ $bookmark->category->color ?? '#4b5563' }}">{{ $bookmark->category->icon }} {{ $bookmark->category->name }}</span>
+                                        <span class="ms-auto rounded-full px-1.5 py-0.5 text-[0.625rem] text-white" style="background: {{ $bookmark->category->color ?? '#4b5563' }}">{{ $bookmark->category->icon }} {{ $bookmark->category->name }}</span>
                                     @endif
                                 </div>
                                 <a href="{{ $bookmark->url }}" target="_blank" rel="noopener noreferrer" class="font-medium text-gray-900 hover:underline dark:text-gray-100 line-clamp-2">{{ $bookmark->title ?: $bookmark->url }}</a>

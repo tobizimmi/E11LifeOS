@@ -327,20 +327,20 @@ new #[Layout('layouts.app')] class extends Component
                                         <div class="flex items-center justify-between px-0.5">
                                             <span @class(['flex h-6 w-6 items-center justify-center rounded-full text-xs', 'bg-indigo-600 font-semibold text-white' => $day->isToday(), 'text-gray-400' => ! $day->isToday() && $view === 'month' && $day->month !== $month, 'text-gray-700 dark:text-gray-300' => ! $day->isToday() && ($view === 'week' || $day->month === $month)])>{{ $day->day }}</span>
                                             @if ($dayEvents->count() > 0)
-                                                <span class="text-[10px] text-gray-400 sm:hidden">{{ $dayEvents->count() }}</span>
+                                                <span class="text-[0.625rem] text-gray-400 sm:hidden">{{ $dayEvents->count() }}</span>
                                             @endif
                                         </div>
                                         {{-- Drop target for tasks; other dates stay where they are --}}
                                         <ul class="mt-0.5 hidden min-h-6 space-y-0.5 sm:block" x-sort="$wire.moveTask($item, '{{ $date }}')" x-sort:config="{{ $sortConfig }}" x-on:click.stop>
                                             @foreach ($dayEvents->take($view === 'month' ? 4 : 20) as $event)
                                                 <li wire:key="event-{{ $date }}-{{ $event['task_id'] ?? 'x'.$loop->index }}" @if ($event['task_id']) x-sort:item="{{ $event['task_id'] }}" @endif @class(['static-event' => ! $event['task_id'], 'cursor-grab' => $event['task_id']])>
-                                                    <a href="{{ $event['url'] }}" wire:navigate title="{{ $event['title'] }}" @class(['block truncate rounded-sm px-1.5 py-0.5 text-[11px] ring-1', $chip($event), 'ring-rose-300 dark:ring-rose-700' => $event['overdue']])>
+                                                    <a href="{{ $event['url'] }}" wire:navigate title="{{ $event['title'] }}" @class(['block truncate rounded-sm px-1.5 py-0.5 text-[0.6875rem] ring-1', $chip($event), 'ring-rose-300 dark:ring-rose-700' => $event['overdue']])>
                                                         @if ($event['time'])<span class="opacity-70">{{ $event['time'] }}</span>@endif {{ $event['title'] }}
                                                     </a>
                                                 </li>
                                             @endforeach
                                             @if ($view === 'month' && $dayEvents->count() > 4)
-                                                <li class="static-event px-1 text-[11px] text-gray-500"><button type="button" wire:click="selectDay('{{ $date }}')">+ {{ $dayEvents->count() - 4 }} {{ __('more') }}</button></li>
+                                                <li class="static-event px-1 text-[0.6875rem] text-gray-500"><button type="button" wire:click="selectDay('{{ $date }}')">+ {{ $dayEvents->count() - 4 }} {{ __('more') }}</button></li>
                                             @endif
                                         </ul>
                                         {{-- Phones: dots instead of titles --}}

@@ -145,7 +145,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <span class="block font-medium text-gray-900 hover:underline dark:text-gray-100">{{ $row['security']->name }}</span>
                                         <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $row['security']->symbol }}{{ $row['held'] ? ' · '.__('in the portfolio') : ' · '.__('watchlist') }}{{ $row['security']->sector ? ' · '.$row['security']->sector : '' }}</span>
                                     </a>
-                                    <span class="w-24 text-end tabular-nums text-gray-700 dark:text-gray-300">{{ $row['score']['points'] }} / {{ $row['score']['max'] }}@if ($row['score']['open'] > 0)<span class="block text-[11px] text-amber-700 dark:text-amber-300">{{ trans_choice(':count factor still to rate|:count factors still to rate', $row['score']['open']) }}</span>@endif</span>
+                                    <span class="w-24 text-end tabular-nums text-gray-700 dark:text-gray-300">{{ $row['score']['points'] }} / {{ $row['score']['max'] }}@if ($row['score']['open'] > 0)<span class="block text-[0.6875rem] text-amber-700 dark:text-amber-300">{{ trans_choice(':count factor still to rate|:count factors still to rate', $row['score']['open']) }}</span>@endif</span>
                                     <span class="rounded-full px-2.5 py-0.5 text-xs font-medium {{ $verdicts[$row['score']['verdict']]['color'] }}">{{ $verdicts[$row['score']['verdict']]['label'] }}</span>
                                 </li>
                             @endforeach

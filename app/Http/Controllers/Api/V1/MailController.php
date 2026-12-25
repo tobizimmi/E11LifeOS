@@ -12,6 +12,7 @@ use App\Models\PaperlessInstance;
 use App\Models\ShoppingList;
 use App\Support\Mail\MailAttachmentImport;
 use App\Support\Mail\Mailbox;
+use App\Support\Mail\MailDates;
 use App\Support\Mail\MailHtml;
 use App\Support\Mail\MailSender;
 use App\Support\Mail\MailSorter;
@@ -288,6 +289,26 @@ class MailController extends ApiController
     public function toTask(Request $request, int $message): JsonResponse
     {
         return $this->takeOver($request, $message, 'task', fn (string $title): ?Item => QuickCapture::task($this->user(), $this->householdId(), $title));
+    }
+
+    /**
+     * Appointments and deadlines named in the mail, as suggestions for the calendar.
+     */
+    public function dates(int $message): JsonResponse
+    {
+        return $this->ok(MailDates::in($this->message($message), $this->householdId()));
+    }
+
+    public function takeDate(Request $request, int $message, string $key): JsonResponse
+    {
+        $data = $request->validate(['private' => ['sometimes', 'boolean']]);
+        $mail = $this->message($message);
+        $row = collect(MailDates::in($mail, $this->householdId()))->firstWhere('key', $key) ?? abort(404);
+        abort_if($row['taken'], 409, __('In the calendar'));
+        $item = MailDates::take($this->user(), $this->householdId(), $mail, $row, (bool) ($data['private'] ?? false)) ?? abort(422);
+        $mail->update(['processed_as' => 'task']);
+
+        return $this->ok(['id' => $item->id, 'title' => $item->title, 'date' => $row['date'], 'time' => $row['time']], 201);
     }
 
     public function toInbox(Request $request, int $message): JsonResponse

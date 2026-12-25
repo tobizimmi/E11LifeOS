@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.241.0] – 2026-12-25
+
+### Neu (Termine aus Mails & feste Essensmuster)
+- **Termine und Fristen aus Mails**: Nennt eine Mail einen Elternabend, eine Klassenfahrt oder eine Frist, steht das über dem Text. Ein Tipp trägt es in den Kalender ein, für alle oder nur für dich. Wer sich um „Schule“ kümmert, bekommt es zugeteilt. Die Erkennung läuft auf deinem Server, ohne KI.
+- **Feste Muster im Wochenplan**: „Freitags Pizza“ oder „zweimal pro Woche vegetarisch“. Die Vorschläge und der KI-Planer halten sich daran.
+
 ## [1.240.0] – 2026-12-25
 
 ### Neu (Detailseiten)

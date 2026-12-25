@@ -116,6 +116,10 @@ class MealPlanAi extends StructuredAi
             $lines[] = 'MEAL-PREP-Modus: bevorzuge vorkochbare, gut lagerbare Gerichte, die sich für mehrere Portionen und Aufbewahrung eignen.';
         }
 
+        if (is_string($prefs['patterns'] ?? null)) {
+            $lines[] = $prefs['patterns'];
+        }
+
         if ($list('busy_days')) {
             $lines[] = 'Volle Abende (Termine) an Tag '.$list('busy_days').' (Tag 1 = Montag): Plane dort zum Abendessen nur Gerichte mit höchstens 30 Minuten Gesamtzeit oder Vorgekochtes.';
         }

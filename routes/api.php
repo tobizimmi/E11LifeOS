@@ -212,6 +212,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('mail/messages/{message}/flag', [MailController::class, 'toggleFlag'])->whereNumber('message')->middleware('throttle:api-60')->name('mail.messages.flag');
         Route::post('mail/messages/{message}/archive', [MailController::class, 'archive'])->whereNumber('message')->middleware('throttle:api-60')->name('mail.messages.archive');
         Route::post('mail/messages/{message}/trash', [MailController::class, 'trash'])->whereNumber('message')->middleware('throttle:api-60')->name('mail.messages.trash');
+        Route::get('mail/messages/{message}/dates', [MailController::class, 'dates'])->whereNumber('message')->name('mail.messages.dates');
+        Route::post('mail/messages/{message}/dates/{key}', [MailController::class, 'takeDate'])->whereNumber('message')->where('key', '[0-9a-f]{12}')->name('mail.messages.dates.take');
         Route::post('mail/messages/{message}/note', [MailController::class, 'toNote'])->whereNumber('message')->name('mail.messages.note');
         Route::get('mail/messages/{message}/attachments/{index}', [MailController::class, 'attachment'])->whereNumber(['message', 'index'])->middleware('throttle:api-30')->name('mail.messages.attachment');
         Route::post('mail/messages/{message}/attachments/{index}/paperless', [MailController::class, 'toPaperless'])->whereNumber(['message', 'index'])->middleware('throttle:api-20')->name('mail.messages.paperless');
@@ -938,6 +940,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
             Route::get('meal-plan', [MealPlanController::class, 'index'])->name('meal-plan.index');
             Route::post('meal-plan', [MealPlanController::class, 'store'])->name('meal-plan.store');
+            Route::get('meal-planner/rules', [MealPlannerController::class, 'rules'])->name('meal-planner.rules');
+            Route::put('meal-planner/rules', [MealPlannerController::class, 'saveRules'])->name('meal-planner.rules.save');
             Route::get('meal-planner', [MealPlannerController::class, 'show'])->name('meal-planner.show');
             Route::put('meal-planner/preferences', [MealPlannerController::class, 'savePreferences'])->name('meal-planner.preferences');
             Route::post('meal-planner/generate', [MealPlannerController::class, 'generate'])->middleware('throttle:api-20')->name('meal-planner.generate');

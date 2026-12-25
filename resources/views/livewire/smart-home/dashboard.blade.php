@@ -332,12 +332,15 @@ new class extends Component
     <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $dashboard->icon }} {{ $dashboard->name }}@if ($dashboard->personal) <span class="ms-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-normal text-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ __('Only for me') }}</span>@endif</h3>
         @unless ($wall)
-            <div class="flex flex-wrap items-center gap-2">
-                <button type="button" wire:click="toggleOverview" aria-pressed="{{ $onOverview ? 'true' : 'false' }}" class="rounded-full bg-white px-3 py-1.5 text-sm text-gray-700 ring-1 ring-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700">{{ $onOverview ? '★ '.__('On the overview') : '☆ '.__('Show on overview') }}</button>
-                <a href="{{ route('smart-home.wall', $dashboard) }}" target="_blank" class="rounded-full bg-white px-3 py-1.5 text-sm text-gray-700 ring-1 ring-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700">🖥️ {{ __('Wall tablet') }}</a>
-                @if ($mayEdit)
-                    <button type="button" wire:click="toggleEditing" @class(['rounded-full px-4 py-1.5 text-sm', 'bg-indigo-600 text-white' => $editing, 'bg-white text-gray-700 ring-1 ring-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700' => ! $editing])>{{ $editing ? '✓ '.__('Finish editing') : '✏️ '.__('Edit') }}</button>
+            <div class="flex items-center gap-2">
+                @if ($editing)
+                    <button type="button" wire:click="toggleEditing" class="inline-flex min-h-10 items-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white">{{ __('Done') }}</button>
                 @endif
+                <x-more-menu>
+                    @if ($mayEdit && ! $editing)<x-more-item icon="pencil" wire:click="toggleEditing">{{ __('Edit') }}</x-more-item>@endif
+                    <x-more-item icon="star" wire:click="toggleOverview" aria-pressed="{{ $onOverview ? 'true' : 'false' }}">{{ $onOverview ? __('Remove from overview') : __('Show on overview') }}</x-more-item>
+                    <x-more-item icon="viewfinder-circle" :href="route('smart-home.wall', $dashboard)" target="_blank">{{ __('Wall tablet') }}</x-more-item>
+                </x-more-menu>
             </div>
         @endunless
     </div>

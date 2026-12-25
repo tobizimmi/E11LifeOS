@@ -15,6 +15,7 @@ use App\Support\SmartHome\EntityControl;
 use App\Support\Drives\WebDavClient;
 use App\Support\SmartHome\EntityStates;
 use App\Support\SmartHome\EvccClient;
+use App\Support\SmartHome\HomeSummary;
 use App\Support\Vpn;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -232,6 +233,20 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
+     * Switches off every light that is on.
+     */
+    public function lightsOff(): void
+    {
+        foreach (HomeSummary::of(SmartHomeEntity::where('household_id', $this->householdId)->with('connection')->get()->toBase())['lights'] as $light) {
+            if ($error = EntityControl::attempt(fn () => EntityControl::press(Auth::user(), $light))) {
+                $this->dispatch('toast', message: $error);
+
+                return;
+            }
+        }
+    }
+
+    /**
      * Slider of a tile: brightness, target temperature or cover position.
      */
     public function setEntityValue(int $id, float $value): void
@@ -357,6 +372,7 @@ new #[Layout('layouts.app')] class extends Component
         return [
             'storyEntity' => $storyEntity,
             'story' => $storyEntity ? DeviceStory::for($storyEntity) : null,
+            'home' => HomeSummary::of($entities->toBase()),
             'findings' => $this->tab === 'overview' ? DeviceHealth::findings((int) $this->householdId) : collect(),
             'mutedDevices' => $this->tab === 'settings' ? DeviceHealth::mutedCount((int) $this->householdId) : 0,
             'connections' => $connections,
@@ -394,18 +410,11 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-6">
         <div class="mx-auto max-w-5xl space-y-5 px-4 sm:px-6 lg:px-8">
-            <nav class="flex justify-between gap-4 text-sm sm:justify-end sm:gap-6" aria-label="{{ __('More') }}">
-                <a href="{{ route('smart-home.simple') }}" wire:navigate class="py-1 text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Simple view') }}</a>
-                <a href="{{ route('automations.index') }}" wire:navigate class="py-1 text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Automations') }}</a>
-            </nav>
             <div class="flex flex-wrap items-center gap-2">
                 <x-section-nav area="smart_home" class="w-full md:w-auto" :label="__('Smart home')" :active="$tab === 'board' ? 'board-'.$board : $tab" :groups="[
                     __('Dashboards') => ['overview' => ['🏠', __('Overview')]] + $dashboards->mapWithKeys(fn ($item) => ['board-'.$item->id => [$item->icon ?: '📋', $item->name, null, null, 'openBoard('.$item->id.')']])->all(),
                     __('Setup') => array_filter(['energy' => $connections->contains('type', 'evcc') ? ['⚡', __('Energy flow')] : null, 'settings' => ['🔧', __('Connections & devices')]]),
                 ]" />
-                @if ($entities->isNotEmpty())
-                    <button type="button" wire:click="addDashboard" class="rounded-full border border-dashed border-indigo-300 px-3 py-1.5 text-sm text-indigo-600 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-400 dark:hover:bg-indigo-950/40" title="{{ __('New dashboard') }}">+ {{ __('Add dashboard') }}</button>
-                @endif
             </div>
 
             @if ($error)
@@ -424,6 +433,20 @@ new #[Layout('layouts.app')] class extends Component
                             <x-primary-button type="button" wire:click="$set('tab', 'settings')" class="mt-4">{{ __('Set up connection') }}</x-primary-button>
                         @endif
                     </div>
+                @endif
+
+                @if ($entities->isNotEmpty())
+                    <x-detail-head :value="$home['headline']" :sentence="$home['sentence']" :sentence-tone="$home['tone']">
+                        @if ($mayControl && $home['lights']->isNotEmpty())
+                            <x-slot name="actions"><button type="button" wire:click="lightsOff" wire:loading.attr="disabled" class="inline-flex min-h-10 items-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-500">{{ __('All lights off') }}</button></x-slot>
+                        @endif
+                        <x-slot name="more">
+                            <x-more-item icon="squares-2x2" :href="route('smart-home.simple')" wire:navigate>{{ __('Simple view') }}</x-more-item>
+                            <x-more-item icon="arrow-path" :href="route('automations.index')" wire:navigate>{{ __('Automations') }}</x-more-item>
+                            <x-more-item icon="arrow-path" wire:click="reloadStates">{{ __('Refresh') }}</x-more-item>
+                            <x-more-item icon="plus" wire:click="addDashboard">{{ __('Add dashboard') }}</x-more-item>
+                        </x-slot>
+                    </x-detail-head>
                 @endif
 
                 @if ($findings->isNotEmpty())
@@ -480,7 +503,6 @@ new #[Layout('layouts.app')] class extends Component
                 @endif
 
                 @if ($entities->isNotEmpty())
-                    <div class="flex justify-end"><button type="button" wire:click="reloadStates" class="text-sm text-indigo-600 hover:underline dark:text-indigo-400">↻ {{ __('Refresh') }}</button></div>
                     @foreach ($groups as $area => $items)
                         <section wire:key="area-{{ md5($area) }}">
                             <h3 class="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $area }}</h3>

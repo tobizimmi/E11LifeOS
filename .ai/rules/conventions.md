@@ -61,6 +61,7 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
 - Globale Erfassung: Events `open-create` / `open-search` öffnen die `search-palette` (⌘K/Strg+K; Handy: untere Leiste „+"; Desktop: „+" oben in der Seitenleiste).
 
 ## Bedienung & Seitenaufbau (einheitlich halten)
+- Detailseiten einheitlich: `<x-page-header :back="[url, label]">`, dann `<x-detail-head>` (EINE Zahl, EIN Satz, eine Hauptaktion, Rest als `<x-more-item>` unter „Mehr“, max. 4 Fakten), darunter `<x-detail-section title hint level>` zum Aufklappen.
 - Seitenkopf: `<x-page-header title action|action-href>`; EINE Hauptaktion oben rechts, Nebenaktionen als `<x-header-link>` im Slot.
   Der Kopf liegt außerhalb der Komponente → Knopf sendet `page-primary`, die Seite hört mit `x-on:page-primary.window`.
 - Filter: `<x-filter-panel count>` (am Handy eingeklappt). Leere Listen: `<x-empty-state icon title text>` mit nächstem Schritt.

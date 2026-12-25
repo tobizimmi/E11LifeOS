@@ -3,7 +3,10 @@
 namespace App\Support\Tax;
 
 use App\Models\TaxReturn;
+use App\Support\RealEstate\BuildingDepreciation;
+use App\Support\RealEstate\LetShare;
 use App\Support\RealEstate\RealEstateTax;
+use App\Support\RealEstate\TaxProfile;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Support\Carbon;
@@ -248,20 +251,25 @@ class TaxReturnPdf
         $property = $this->data->properties[$id];
         $sum = $this->result['rental'][$id] ?? ['income' => 0.0, 'costs' => 0.0, 'result' => 0.0];
         $value = fn (string $key): string => $this->money($this->value('v.'.$id.'.'.$key));
-        $rate = RealEstateTax::depreciationRate($property->construction_year);
+        $profile = TaxProfile::for($property);
+        $row = RealEstateTax::forYear($property, $this->return->year)['depreciation'];
+        $isDeclining = ($row['method'] ?? '') === 'declining';
+        $rate = $isDeclining ? BuildingDepreciation::DECLINING_RATE : BuildingDepreciation::rate($property);
+        $share = LetShare::for($property, $this->return->year)->let;
+        $uses = $property->units->map(fn ($unit) => $unit->useIn($this->return->year)?->kind);
 
         $this->form('v', $this->header() + $this->amounts('v.'.$id.'.') + array_filter([
             'index' => (string) $number, 'street' => (string) $property->street, 'zip' => (string) $property->postal_code, 'city' => (string) $property->city,
-            'contract' => Carbon::make($property->purchase_date)?->format('d.m.Y') ?? '', 'transfer' => Carbon::make($property->purchase_date)?->format('d.m.Y') ?? '',
-            'holiday' => '2', 'short' => '2', 'family' => '2',
+            'contract' => ($profile->date('contract_on') ?? Carbon::make($property->purchase_date))?->format('d.m.Y') ?? '', 'transfer' => Carbon::make($property->purchase_date)?->format('d.m.Y') ?? '',
+            'holiday' => $uses->contains('holiday') ? '1' : '2', 'short' => '2', 'family' => $value('rent_relatives') !== '' ? '1' : '2',
             'area' => $property->living_area ? $this->number((float) $property->living_area) : '',
-            'own_area' => $property->living_area && $property->rentalShare() < 100 ? $this->number($property->living_area * (1 - $property->rentalShare() / 100)) : '',
-            'unit' => 'Wohnung', 'unit_area' => $property->living_area ? $this->number($property->living_area * $property->rentalShare() / 100) : '',
+            'own_area' => $property->living_area && $share < 1 ? $this->number($property->living_area * (1 - $share)) : '',
+            'unit' => 'Wohnung', 'unit_area' => $property->living_area ? $this->number($property->living_area * $share) : '',
             'rent_1' => $value('rent'), 'income' => $this->money($sum['income'], true),
-            'afa_kind' => $value('afa') !== '' ? '1' : '', 'afa_rate' => $value('afa') !== '' ? number_format($rate, 1, ',', '') : '', 'afa_1' => $value('afa'),
+            'afa_kind' => $value('afa') !== '' ? ($isDeclining ? '2' : '1') : '', 'afa_rate' => $value('afa') !== '' ? number_format($rate, 1, ',', '') : '', 'afa_1' => $value('afa'),
             'bank' => $value('interest') !== '' ? (string) $property->loans->pluck('lender')->filter()->unique()->take(2)->implode(', ') : '', 'interest_1' => $value('interest'),
             'shared_1' => $value('shared'), 'unshared_1' => $value('unshared'), 'other_1' => $value('other'),
-            'costs' => $this->money($sum['costs'], true), 'result' => $this->money($sum['result'], true), 'result_a' => $this->money($sum['result'], true),
+            'costs' => $this->money($sum['costs'] + $this->value('v.'.$id.'.reduction'), true), 'result' => $this->money($sum['result'], true), 'result_a' => $this->money($sum['result'], true),
         ], filled(...)));
     }
 

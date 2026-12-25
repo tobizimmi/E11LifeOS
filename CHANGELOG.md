@@ -3,6 +3,23 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.250.0] – 2026-12-25
+
+### Neu (Immobilien: Steuer)
+- **Anlage V Zeile für Zeile**: Unter „Steuer“ steht jede Immobilie so, wie sie ins Formular gehört, mit Zeilennummer und kurzer Erklärung. Die Ausfüllhilfe gibt es auch als PDF, und die Steuererklärung übernimmt alle Zeilen.
+- **Was ist es?** Wähle bei einer Rechnung „Einbauküche“, „Heizung“ oder „Wartung“ und die App schlägt vor, wie sie bei der Steuer zählt: sofort, über mehrere Jahre verteilt oder abgeschrieben.
+- **Küche, Möbel und Geräte** werden über ihre eigene Nutzungsdauer abgeschrieben, kleine Anschaffungen bis 800 € netto zählen sofort.
+- **15-%-Grenze**: Du siehst, wie viel du in den ersten drei Jahren noch renovieren kannst. Es zählt der Tag der Arbeiten, nicht das Rechnungsdatum.
+- **Sonderfälle**: Erbschaft und Schenkung, Neubau mit degressiver AfA und § 7b, Denkmal, Disagio, Ferienwohnung, selbst genutzte Wohnungen und günstige Vermietung an Angehörige.
+- **Verkauf**: Gewinn, Zehnjahresfrist und die Werte für die Anlage SO.
+- **Prognose bis Jahresende** mit offenen Mieten und Rechnungen.
+- **Steuerjahr aller Immobilien**: Vorauszahlungen vergleichen, den Steuerbescheid prüfen und die Einspruchsfrist im Kalender sehen.
+- **Jahr abschließen**: Ändert sich nach der Abgabe ein Wert, zeigt die App den Unterschied.
+
+### Geändert
+- Miete, die ab dem 22. Dezember für den Januar eingeht, zählt bei der Steuer zum neuen Jahr.
+- Verkaufte Immobilien zählen nicht mehr zum Vermögen.
+
 ## [1.249.0] – 2026-12-25
 
 ### Neu (Immobilien: Finanzierung)

@@ -13,8 +13,9 @@ use Illuminate\Support\Carbon;
  * A loan financing a property (annuity loan, KfW loan, building society, private loan).
  *
  * @property ?Carbon $start_on
+ * @property ?Carbon $discount_on
  */
-#[Fillable(['real_estate_id', 'lender', 'kind', 'amount', 'interest_rate', 'repayment_rate', 'fixed_years', 'start_on', 'monthly_payment', 'follow_up_rate', 'follow_up_repayment', 'payment_key'])]
+#[Fillable(['real_estate_id', 'lender', 'kind', 'amount', 'interest_rate', 'repayment_rate', 'fixed_years', 'start_on', 'monthly_payment', 'follow_up_rate', 'follow_up_repayment', 'payment_key', 'discount', 'discount_on'])]
 class RealEstateLoan extends Model
 {
     public const KINDS = ['annuity', 'kfw', 'building_society', 'private'];
@@ -39,6 +40,8 @@ class RealEstateLoan extends Model
             'monthly_payment' => 'float',
             'follow_up_rate' => 'float',
             'follow_up_repayment' => 'float',
+            'discount' => 'float',
+            'discount_on' => 'date',
         ];
     }
 

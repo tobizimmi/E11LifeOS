@@ -230,6 +230,8 @@ class RealEstateFinanceController extends ApiController
                 'monthly_payment' => $loan->monthly_payment,
                 'follow_up_rate' => $loan->follow_up_rate,
                 'follow_up_repayment' => $loan->follow_up_repayment,
+                'discount' => $loan->discount,
+                'discount_on' => $this->date($loan->discount_on),
                 'fixed_until' => $this->date($loan->fixedUntil()),
                 'ends_on' => $this->date($loan->plan()->endsOn()),
                 'balance' => $balance,

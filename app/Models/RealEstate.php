@@ -18,13 +18,15 @@ use Illuminate\Support\Carbon;
  * invoices, subsidies and tax (addon "real_estate"). Shared with the household unless private.
  *
  * @property ?Carbon $purchase_date
+ * @property ?Carbon $sold_on
+ * @property ?array<string, mixed> $tax_profile
  */
 #[Fillable([
     'household_id', 'created_by', 'visibility', 'name', 'street', 'postal_code', 'city', 'state', 'usage', 'rental_share', 'status',
     'purchase_price', 'purchase_date', 'land_share', 'transfer_tax_rate', 'notary_rate', 'land_registry_rate', 'broker_rate',
     'living_area', 'plot_area', 'construction_year', 'equity', 'monthly_rent', 'monthly_costs', 'tax_rate', 'notes',
     'applicant_token', 'applicant_intro', 'applicant_rent', 'landlord_name', 'landlord_address', 'landlord_iban',
-    'clock_token', 'clock_registration', 'clock_ranking', 'tight_market', 'savings_rate', 'liquid_funds',
+    'clock_token', 'clock_registration', 'clock_ranking', 'tight_market', 'savings_rate', 'liquid_funds', 'tax_profile', 'sold_on',
 ])]
 #[Hidden(['applicant_token', 'applicant_token_encrypted', 'clock_token', 'clock_token_encrypted'])]
 class RealEstate extends Model
@@ -89,6 +91,8 @@ class RealEstate extends Model
             'tight_market' => 'boolean',
             'savings_rate' => 'float',
             'liquid_funds' => 'float',
+            'tax_profile' => 'array',
+            'sold_on' => 'date',
         ];
     }
 
@@ -316,6 +320,22 @@ class RealEstate extends Model
     public function draws(): HasMany
     {
         return $this->hasMany(RealEstateDraw::class)->orderBy('source')->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<RealEstateTaxYear, $this>
+     */
+    public function taxYears(): HasMany
+    {
+        return $this->hasMany(RealEstateTaxYear::class)->orderBy('year');
+    }
+
+    /**
+     * Handed over to a buyer.
+     */
+    public function isSold(): bool
+    {
+        return $this->sold_on !== null && $this->sold_on->lte(today());
     }
 
     public function isPrivate(): bool

@@ -3,6 +3,7 @@
 namespace App\Support\Tax;
 
 use App\Models\TaxReturn;
+use App\Support\RealEstate\AnlageV;
 
 /**
  * The fields of the prepared tax return in the order of the official annexes. `line` and `code` are the
@@ -11,6 +12,9 @@ use App\Models\TaxReturn;
  */
 class TaxReturnFields
 {
+    /** Lines of Anlage V every property has. */
+    private const LETTING = ['rent', 'utilities', 'afa', 'interest', 'maintenance', 'shared', 'unshared', 'other'];
+
     /**
      * @return array<string, array{title: string, form: string, icon: string, hint: string}>
      */
@@ -32,8 +36,8 @@ class TaxReturnFields
     }
 
     /**
-     * @param  list<array{id: int, name: string}>  $properties  let properties
-     * @param  list<array{id: int, name: string}>  $energy  properties with an energy renovation
+     * @param  list<array{id: int, name: string, lines?: list<string>}>  $properties  let properties
+     * @param  list<array{id: int, name: string, lines?: list<string>}>  $energy  properties with an energy renovation
      * @return array<string, array{section: string, label: string, type: string, line: string, code: string, pdf: string, group: string, hint: string}>
      */
     public static function all(TaxReturn $return, array $properties = [], array $energy = [], bool $business = false): array
@@ -96,16 +100,17 @@ class TaxReturnFields
             $add('kind.'.($index + 1).'.care', __('Childcare costs'), '67', '51', 'care', group: $child['first'] ?: __('Child :number', ['number' => $index + 1]), hint: __('Total amount without meals; under 14 years'));
         }
 
+        $labels = AnlageV::labels($return->year);
+
         foreach ($properties as $property) {
             $prefix = 'v.'.$property['id'].'.';
-            $add($prefix.'rent', __('Rent without utilities'), '15', '01', 'rent', group: $property['name']);
-            $add($prefix.'utilities', __('Utilities paid by tenants'), '20', '04', 'utilities', group: $property['name']);
-            $add($prefix.'afa', __('Depreciation of the building'), '35', '30', 'afa', group: $property['name']);
-            $add($prefix.'interest', __('Loan interest'), '48', '33', 'interest', group: $property['name']);
-            $add($prefix.'maintenance', __('Maintenance deducted in full'), '55', '36', 'maintenance', group: $property['name']);
-            $add($prefix.'shared', __('Running costs passed on to tenants'), '75', '52', 'shared', group: $property['name'], hint: __('Property tax, water, insurance, heating …'));
-            $add($prefix.'unshared', __('Costs not passed on'), '78', '48', 'unshared', group: $property['name'], hint: __('Administration, bank fees'));
-            $add($prefix.'other', __('Other costs'), '82', '49', 'other', group: $property['name'], hint: __('Trips to the property, adverts, tax advice for it'));
+            $hints = ['shared' => __('Property tax, water, insurance, heating …'), 'unshared' => __('Administration, bank fees'), 'other' => __('Trips to the property, adverts, tax advice for it')];
+
+            foreach (AnlageV::LINES as $key => [$line, $code]) {
+                if (in_array($key, self::LETTING, true) || in_array($key, $property['lines'] ?? [], true)) {
+                    $add($prefix.$key, $labels[$key], $line, $code, $key, group: $property['name'], hint: $hints[$key] ?? '');
+                }
+            }
         }
 
         foreach ($energy as $property) {

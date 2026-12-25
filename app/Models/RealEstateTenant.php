@@ -33,7 +33,7 @@ use Illuminate\Support\Carbon;
     'real_estate_id', 'created_by', 'unit', 'name', 'email', 'phone', 'previous_address', 'persons', 'area', 'move_in_on', 'move_out_on',
     'cold_rent', 'utilities_advance', 'deposit', 'deposit_paid_on', 'payment_reference', 'lease_end_on', 'notice_months', 'rent_adjustment',
     'index_base', 'index_base_month', 'last_rent_change_on', 'portal_token', 'due_day', 'special_terms', 'notes',
-    'unit_id', 'notice_received_on', 'notice_by', 'new_address', 'lease_texts',
+    'unit_id', 'notice_received_on', 'notice_by', 'new_address', 'lease_texts', 'usual_rent', 'is_relative',
 ])]
 #[Hidden(['portal_token', 'portal_token_encrypted'])]
 class RealEstateTenant extends Model
@@ -79,6 +79,8 @@ class RealEstateTenant extends Model
             'last_rent_change_on' => 'date',
             'notice_received_on' => 'date',
             'lease_texts' => 'array',
+            'usual_rent' => 'float',
+            'is_relative' => 'boolean',
         ];
     }
 

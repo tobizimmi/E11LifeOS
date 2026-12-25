@@ -40,13 +40,46 @@
         <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Amount (gross, €)') }}<input type="number" step="0.01" wire:model="invoice.amount" class="{{ $input }}"><x-input-error :messages="$errors->get('invoice.amount')" /></label>
         <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Labour costs (€)') }}<input type="number" step="0.01" min="0" wire:model="invoice.labor_amount" class="{{ $input }}" title="{{ __('Labour, machine and travel costs incl. VAT – shown separately on the invoice; relevant for § 35a.') }}"><x-input-error :messages="$errors->get('invoice.labor_amount')" /></label>
         <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Paid on') }}<input type="date" wire:model="invoice.paid_on" class="{{ $input }}"></label>
+        <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('What is it?') }}
+            <select wire:model.live="invoiceKind" class="{{ $input }}">
+                <option value="">{{ __('Choose for a suggestion') }}</option>
+                @foreach (\App\Support\RealEstate\InvoiceKinds::all() as $key => $kind)
+                    <option value="{{ $key }}">{{ $kind['label'] }}</option>
+                @endforeach
+            </select>
+        </label>
         <label class="text-sm text-gray-700 lg:col-span-2 dark:text-gray-300">{{ __('Tax treatment') }}
-            <select wire:model="invoice.tax_treatment" class="{{ $input }}">
+            <select wire:model.live="invoice.tax_treatment" class="{{ $input }}">
                 @foreach (\App\Models\RealEstateInvoice::taxTreatmentLabels() as $key => $label)
                     <option value="{{ $key }}">{{ $label }}</option>
                 @endforeach
             </select>
         </label>
+        @if ($invoiceKind !== '')
+            <p class="text-xs text-gray-500 sm:col-span-2 lg:col-span-4 dark:text-gray-400">{{ \App\Support\RealEstate\InvoiceKinds::all()[$invoiceKind]['hint'] ?? '' }}</p>
+        @endif
+        @if ($model->isLet())
+            @if ($invoice['tax_treatment'] === 'asset')
+                <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Useful life (years)') }}<input type="number" min="1" max="50" wire:model="invoice.useful_life" placeholder="10" class="{{ $input }}"><x-input-error :messages="$errors->get('invoice.useful_life')" /></label>
+            @endif
+            @if (in_array($invoice['tax_treatment'], ['auto', 'maintenance', 'craftsman', 'energy'], true))
+                <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Deduct over') }}
+                    <select wire:model="invoice.spread_years" class="{{ $input }}">
+                        <option value="">{{ __('at once') }}</option>
+                        @foreach ([2, 3, 4, 5] as $years)<option value="{{ $years }}">{{ trans_choice(':count year|:count years', $years) }}</option>@endforeach
+                    </select>
+                </label>
+            @endif
+            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Work done on') }}<input type="date" wire:model="invoice.work_done_on" class="{{ $input }}"><x-input-error :messages="$errors->get('invoice.work_done_on')" /></label>
+            @if ($model->units->isNotEmpty())
+                <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Flat') }}
+                    <select wire:model="invoice.unit_id" class="{{ $input }}">
+                        <option value="">{{ __('Whole property') }}</option>
+                        @foreach ($model->units as $unit)<option value="{{ $unit->id }}">{{ $unit->name }}</option>@endforeach
+                    </select>
+                </label>
+            @endif
+        @endif
         <label class="text-sm text-gray-700 lg:col-span-2 dark:text-gray-300">{{ __('Notes') }}<input type="text" wire:model="invoice.notes" class="{{ $input }}"></label>
         <p class="text-xs text-gray-500 sm:col-span-2 lg:col-span-4 dark:text-gray-400">{{ __('Pay craftsman invoices by bank transfer – cash payments are not recognised for § 35a and § 35c.') }}</p>
         @unless ($editingInvoiceId)

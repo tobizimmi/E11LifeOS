@@ -132,7 +132,7 @@ new class extends Component
     {
         $this->resetValidation();
         $this->loanId = null;
-        $this->loan = ['lender' => '', 'kind' => 'annuity', 'amount' => '', 'interest_rate' => '3,5', 'repayment_rate' => '2', 'monthly_payment' => '', 'fixed_years' => '10', 'start_on' => (string) $this->realEstate()->purchase_date?->toDateString(), 'follow_up_rate' => '', 'follow_up_repayment' => ''];
+        $this->loan = ['lender' => '', 'kind' => 'annuity', 'amount' => '', 'interest_rate' => '3,5', 'repayment_rate' => '2', 'monthly_payment' => '', 'fixed_years' => '10', 'start_on' => (string) $this->realEstate()->purchase_date?->toDateString(), 'follow_up_rate' => '', 'follow_up_repayment' => '', 'discount' => '', 'discount_on' => ''];
     }
 
     public function editLoan(int $id): void
@@ -144,6 +144,7 @@ new class extends Component
             'lender' => $loan->lender, 'kind' => $loan->kind, 'amount' => self::text($loan->amount), 'interest_rate' => self::text($loan->interest_rate, 3),
             'repayment_rate' => self::text($loan->repayment_rate, 3), 'monthly_payment' => self::text($loan->monthly_payment), 'fixed_years' => (string) $loan->fixed_years,
             'start_on' => (string) $loan->start_on?->toDateString(), 'follow_up_rate' => self::text($loan->follow_up_rate, 3), 'follow_up_repayment' => self::text($loan->follow_up_repayment, 3),
+            'discount' => self::text($loan->discount), 'discount_on' => (string) $loan->discount_on?->toDateString(),
         ];
     }
 
@@ -475,6 +476,22 @@ new class extends Component
                         </div>
                     </div>
                     <p class="mt-1 {{ $muted }}">{{ __('Without a repayment the instalment stays the same.') }}</p>
+                </fieldset>
+                <fieldset>
+                    <legend class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Discount kept back at the payout (optional)') }}</legend>
+                    <div class="mt-1 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                            <x-input-label for="loan-discount" :value="__('Discount (€)')" />
+                            <input id="loan-discount" inputmode="decimal" wire:model="loan.discount" class="{{ $input }}">
+                            <x-input-error :messages="$errors->get('loan.discount')" class="mt-1" />
+                        </div>
+                        <div>
+                            <x-input-label for="loan-discount-on" :value="__('Paid out on')" />
+                            <input id="loan-discount-on" type="date" wire:model="loan.discount_on" class="{{ $input }}">
+                            <x-input-error :messages="$errors->get('loan.discount_on')" class="mt-1" />
+                        </div>
+                    </div>
+                    <p class="mt-1 {{ $muted }}">{{ __('Counts as interest for the tax: up to 5 % of the loan at once, the rest over the fixed period.') }}</p>
                 </fieldset>
                 <div class="flex flex-wrap items-center gap-2">
                     <x-primary-button>{{ __('Save') }}</x-primary-button>

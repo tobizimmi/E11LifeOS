@@ -31,6 +31,8 @@ class Loans
             $prefix.'start_on' => ['nullable', 'date', 'after:1970-01-01', 'before:2100-01-01'],
             $prefix.'follow_up_rate' => ['nullable', 'numeric', 'min:0', 'max:20'],
             $prefix.'follow_up_repayment' => ['nullable', 'numeric', 'min:0', 'max:50'],
+            $prefix.'discount' => ['nullable', 'numeric', 'min:0', 'lt:'.$prefix.'amount'],
+            $prefix.'discount_on' => ['nullable', 'date', 'after:1970-01-01', 'before:2100-01-01'],
         ];
     }
 

@@ -8,6 +8,7 @@ use App\Models\RealEstateHandover;
 use App\Models\RealEstateRentChange;
 use App\Models\RealEstateTenant;
 use App\Models\RealEstateUtilityStatement;
+use App\Support\RealEstate\EstateTaxPage;
 use App\Support\RealEstate\HelperTime;
 use App\Support\RealEstate\RentalPdf;
 use Illuminate\Http\Request;
@@ -54,6 +55,16 @@ class RentalDocumentController extends Controller
         $this->authorizeFor($request, $tenant->real_estate_id);
 
         return $this->pdf(RentalPdf::housingConfirmation($tenant), 'wohnungsgeberbestaetigung-'.Str::slug($tenant->name).'.pdf');
+    }
+
+    /**
+     * Anlage V field by field.
+     */
+    public function tax(Request $request, RealEstate $realEstate, int $year): Response
+    {
+        $this->authorizeFor($request, $realEstate->id);
+
+        return $this->pdf(EstateTaxPage::pdf($realEstate, $year), 'anlage-v-'.$year.'-'.Str::slug($realEstate->name).'.pdf');
     }
 
     public function laborCertificate(Request $request, RealEstateUtilityStatement $statement, RealEstateTenant $tenant): Response

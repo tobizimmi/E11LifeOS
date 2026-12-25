@@ -7,8 +7,6 @@ use App\Models\PortfolioSetting;
 use App\Models\PortfolioTransaction;
 use App\Models\RealEstate;
 use App\Models\RealEstateInvoice;
-use App\Models\RealEstateRentPayment;
-use App\Models\RealEstateTenant;
 use App\Models\Security;
 use App\Models\TaxReturn;
 use App\Models\Transaction;
@@ -17,7 +15,7 @@ use App\Models\WorkDay;
 use App\Support\Addons;
 use App\Support\Finance\TaxYear;
 use App\Support\Portfolio\TaxReport;
-use App\Support\RealEstate\RealEstatePlan;
+use App\Support\RealEstate\AnlageV;
 use App\Support\RealEstate\RealEstateTax;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -73,7 +71,12 @@ class TaxReturnData
      */
     public function fields(): array
     {
-        $list = fn (array $properties) => array_values(array_map(fn (RealEstate $property) => ['id' => $property->id, 'name' => $property->name], $properties));
+        $used = array_flip([...array_keys($this->auto), ...array_keys($this->return->entries ?? [])]);
+        $list = fn (array $properties) => array_values(array_map(fn (RealEstate $property) => [
+            'id' => $property->id, 'name' => $property->name,
+            // Rare lines of Anlage V only appear when there is something in them.
+            'lines' => array_values(array_filter(array_keys(AnlageV::LINES), fn (string $key) => isset($used['v.'.$property->id.'.'.$key]))),
+        ], $properties));
         $entries = $this->return->entries ?? [];
         $fields = [];
 
@@ -179,22 +182,12 @@ class TaxReturnData
                 $this->notes[] = $property->name.': '.$warning;
             }
 
-            if ($tax['rental'] && ($tax['rental']['rent'] > 0 || $tax['rental']['depreciation'] > 0)) {
+            if ($tax['rental'] && ($tax['rental']['rent'] > 0 || $tax['rental']['expenses'] > 0)) {
                 $this->properties[$property->id] = $property;
                 $prefix = 'v.'.$property->id.'.';
-                $utilities = $this->utilities($property, $year);
-                $this->set($prefix.'rent', $tax['rental']['rent'] - $utilities, __('Real estate'), $url);
-                $this->set($prefix.'utilities', $utilities, __('Advance payments of the tenants'), $url);
-                $this->set($prefix.'afa', $tax['rental']['depreciation'], __(':rate % of :base', ['rate' => number_format(RealEstateTax::depreciationRate($property->construction_year), 1, ',', '.'), 'base' => number_format($tax['rental']['depreciation_base'], 0, ',', '.').' €']), $url);
-                $this->set($prefix.'interest', $tax['rental']['interest'], __('Loans of the property'), $url);
-                $this->set($prefix.'maintenance', $tax['rental']['maintenance'], __('Paid invoices'), $url);
-                $recoverable = $tax['rental']['costs_recoverable'];
 
-                if ($property->costs->isNotEmpty()) {
-                    $this->set($prefix.'shared', $recoverable, __('Running costs of the property'), $url);
-                    $this->set($prefix.'unshared', $tax['rental']['costs'] - $recoverable, __('Running costs of the property'), $url);
-                } else {
-                    $this->set($prefix.($utilities > 0 ? 'shared' : 'unshared'), $tax['rental']['costs'], __('Running costs of the property'), $url);
+                foreach (AnlageV::lines($property, $tax) as $line) {
+                    $this->set($prefix.$line['key'], $line['value'], $line['hint'] ?: __('Real estate'), $url);
                 }
             }
 
@@ -214,25 +207,6 @@ class TaxReturnData
         }
     }
 
-    /**
-     * The part of the received rent that is advance payment for utilities.
-     */
-    private function utilities(RealEstate $property, int $year): float
-    {
-        $sum = 0.0;
-
-        foreach (RealEstateTenant::where('real_estate_id', $property->id)->with('rentChanges')->get() as $tenant) {
-            // The rent of the month a payment is for decides how much of it is advance payment.
-            foreach (RealEstateRentPayment::where('tenant_id', $tenant->id)->whereBetween('paid_on', [$year.'-01-01', $year.'-12-31'])->get() as $payment) {
-                $rent = $tenant->rentOn($payment->month);
-                $total = $rent['cold'] + $rent['advance'];
-                $sum += $total > 0 ? $payment->amount * $rent['advance'] / $total : 0;
-            }
-        }
-
-        return round($sum, 2);
-    }
-
     private function fromEnergyRenovation(RealEstate $property, int $year, string $url): void
     {
         // The home must be older than ten years when the work starts.
@@ -240,8 +214,7 @@ class TaxReturnData
             return;
         }
 
-        $purchase = RealEstatePlan::purchase($property);
-        $energy = RealEstateTax::classify($property, $purchase['total'] * (1 - $property->land_share / 100))['energy'];
+        $energy = RealEstateTax::classify($property, RealEstateTax::buildingCost($property))['energy'];
         $share = 1 - $property->rentalShare() / 100;
 
         foreach (['costs' => 0, 'costs_1' => 1, 'costs_2' => 2] as $key => $ago) {

@@ -69,7 +69,7 @@ class Upkeep
     {
         DB::transaction(function () use ($repair, $data, $userId): void {
             $repair->contractor = ($data['contractor'] ?? null) ?: $repair->contractor;
-            $invoice = $repair->invoice ? null : self::invoice($repair->real_estate_id, $repair->title, $repair->contractor, RealEstateInvoice::REPAIR, $data, $userId);
+            $invoice = $repair->invoice ? null : self::invoice($repair->real_estate_id, $repair->title, $repair->contractor, RealEstateInvoice::REPAIR, $data, $userId, unitId: $repair->unit_id);
             $repair->fill(['status' => RealEstateRepair::DONE, 'done_on' => $data['done_on']] + ($invoice ? ['invoice_id' => $invoice->id] : []))->save();
         });
     }
@@ -94,7 +94,7 @@ class Upkeep
     /**
      * @param  array<string, mixed>  $data
      */
-    private static function invoice(int $realEstateId, string $title, ?string $contractor, string $kind, array $data, ?int $userId, ?int $maintenanceId = null): ?RealEstateInvoice
+    private static function invoice(int $realEstateId, string $title, ?string $contractor, string $kind, array $data, ?int $userId, ?int $maintenanceId = null, ?int $unitId = null): ?RealEstateInvoice
     {
         if ((float) ($data['amount'] ?? 0) <= 0) {
             return null;
@@ -111,6 +111,8 @@ class Upkeep
             'labor_amount' => round((float) ($data['labor_amount'] ?? 0), 2),
             'tax_treatment' => 'auto',
             'upkeep' => $kind,
+            'unit_id' => $unitId,
+            'work_done_on' => $data['done_on'],
             'maintenance_id' => $maintenanceId,
         ]);
     }

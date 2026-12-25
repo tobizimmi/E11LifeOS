@@ -192,7 +192,7 @@ new class extends Component
             'unit' => '', 'name' => '', 'email' => '', 'phone' => '', 'previous_address' => '', 'persons' => '1', 'area' => $realEstate->living_area ? (string) $realEstate->living_area : '',
             'move_in_on' => today()->addMonthNoOverflow()->startOfMonth()->toDateString(), 'move_out_on' => '',
             'cold_rent' => $realEstate->monthly_rent ? (string) $realEstate->monthly_rent : '', 'utilities_advance' => '', 'deposit' => '', 'deposit_paid_on' => '',
-            'payment_reference' => '', 'lease_end_on' => '', 'notice_months' => '3', 'rent_adjustment' => 'none', 'index_base' => '', 'index_base_month' => '', 'due_day' => '3', 'special_terms' => '', 'notes' => '',
+            'payment_reference' => '', 'lease_end_on' => '', 'notice_months' => '3', 'rent_adjustment' => 'none', 'index_base' => '', 'index_base_month' => '', 'due_day' => '3', 'usual_rent' => '', 'is_relative' => false, 'special_terms' => '', 'notes' => '',
         ];
     }
 
@@ -222,7 +222,7 @@ new class extends Component
         $this->resetValidation();
         $this->editingTenantId = $tenant->id;
         $this->tenant = collect($tenant->only(array_keys($this->tenant)))
-            ->map(fn ($value) => $value instanceof Carbon ? $value->toDateString() : ($value === null ? '' : (string) $value))->all();
+            ->map(fn ($value) => is_bool($value) ? $value : ($value instanceof Carbon ? $value->toDateString() : ($value === null ? '' : (string) $value)))->all();
         $this->tenantFormOpen = true;
     }
 
@@ -234,7 +234,7 @@ new class extends Component
 
     public function saveTenant(): void
     {
-        foreach (['cold_rent', 'utilities_advance', 'deposit', 'area', 'index_base'] as $field) {
+        foreach (['cold_rent', 'utilities_advance', 'deposit', 'area', 'index_base', 'usual_rent'] as $field) {
             $this->tenant[$field] = self::number($this->tenant[$field] ?? '');
         }
 
@@ -260,6 +260,8 @@ new class extends Component
             'tenant.index_base' => ['nullable', 'numeric', 'min:1', 'max:1000'],
             'tenant.index_base_month' => ['nullable', 'date_format:Y-m'],
             'tenant.due_day' => ['required', 'integer', 'min:1', 'max:28'],
+            'tenant.usual_rent' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'tenant.is_relative' => ['boolean'],
             'tenant.special_terms' => ['nullable', 'string', 'max:5000'],
             'tenant.notes' => ['nullable', 'string', 'max:5000'],
         ], attributes: [
@@ -817,6 +819,15 @@ new class extends Component
                             <x-input-label for="tenant-reference" :value="__('Reference in bank transfers')" />
                             <input id="tenant-reference" wire:model="tenant.payment_reference" placeholder="{{ $tenant['name'] ?: __('Name') }}" class="{{ $input }}">
                         </div>
+                        <div>
+                            <x-input-label for="tenant-usual-rent" :value="__('Usual rent of the area incl. utilities (€)')" />
+                            <input id="tenant-usual-rent" inputmode="decimal" wire:model="tenant.usual_rent" aria-describedby="tenant-usual-hint" class="{{ $input }}">
+                            <p id="tenant-usual-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Only for a cheap letting: below half of it the costs are cut.') }}</p>
+                            <x-input-error :messages="$errors->get('tenant.usual_rent')" class="mt-1" />
+                        </div>
+                        <label class="flex items-center gap-2 self-start pt-7 text-sm text-gray-700 dark:text-gray-300">
+                            <input type="checkbox" wire:model="tenant.is_relative" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Relative of the owner') }}
+                        </label>
                         <div>
                             <x-input-label for="tenant-adjustment" :value="__('Rent adjustment')" />
                             <select id="tenant-adjustment" wire:model.live="tenant.rent_adjustment" class="{{ $input }}">

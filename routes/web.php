@@ -219,6 +219,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('documents/{instance}/{document}/{variant}', [ExternalDocumentController::class, 'paperlessArchive'])->whereNumber(['instance', 'document'])->whereIn('variant', ['thumb', 'preview', 'download'])->name('paperless.archive')->middleware('throttle:120,1');
     Route::get('external-links/{link}/file', [ExternalDocumentController::class, 'file'])->whereNumber('link')->name('external-links.file');
     Volt::route('real-estate', 'real-estate.index')->name('real-estate.index')->middleware('addon:real_estate');
+    Volt::route('real-estate/taxes', 'real-estate.taxes')->name('real-estate.taxes')->middleware('addon:real_estate');
     Volt::route('real-estate/analysis', 'real-estate.analysis')->name('real-estate.analysis')->middleware('addon:real_estate');
     Volt::route('real-estate/{realEstate}', 'real-estate.show')->whereNumber('realEstate')->name('real-estate.show')->middleware('addon:real_estate');
     Volt::route('real-estate/tenants/{tenant}', 'real-estate.tenant')->whereNumber('tenant')->name('real-estate.tenant')->middleware('addon:real_estate');
@@ -236,6 +237,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('real-estate/tenants/{tenant}/dunning', 'dunning')->whereNumber('tenant')->name('real-estate.dunning');
         Route::get('real-estate/handovers/{handover}/pdf', 'handover')->whereNumber('handover')->name('real-estate.handover-pdf');
         Route::get('real-estate/handovers/{handover}/photos/{index}', 'handoverPhoto')->whereNumber(['handover', 'index'])->name('real-estate.handover-photo');
+        Route::get('real-estate/{realEstate}/tax/{year}/pdf', 'tax')->whereNumber('realEstate')->where('year', '20\d{2}')->name('real-estate.tax-pdf');
         Route::get('real-estate/{realEstate}/clock-poster', 'clockPoster')->whereNumber('realEstate')->name('real-estate.clock-poster');
         Route::get('real-estate/{realEstate}/times.csv', 'timesCsv')->whereNumber('realEstate')->name('real-estate.times-csv');
         Route::get('real-estate/{realEstate}/self-disclosure', 'blankSelfDisclosure')->whereNumber('realEstate')->name('real-estate.self-disclosure-form');

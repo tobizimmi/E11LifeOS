@@ -12,6 +12,8 @@ use App\Models\Transaction;
 use App\Support\AiException;
 use App\Support\Finance\FinanceReceiptAi;
 use App\Support\RealEstate\RealEstatePlan;
+use App\Support\RealEstate\EstateTaxPage;
+use App\Support\RealEstate\InvoiceKinds;
 use App\Support\RealEstate\RealEstateTax;
 use App\Support\RealEstate\SubsidyPrograms;
 use Illuminate\Support\Carbon;
@@ -59,6 +61,8 @@ new #[Layout('layouts.app')] class extends Component
      * @var array<string, mixed>
      */
     public array $invoice = [];
+
+    public string $invoiceKind = '';
 
     public $receipt = null;
 
@@ -329,7 +333,8 @@ new #[Layout('layouts.app')] class extends Component
         $this->editingInvoiceId = null;
         $this->receipt = null;
         $this->receiptMessage = null;
-        $this->invoice = ['budget_item_id' => '', 'vendor' => '', 'number' => '', 'invoice_date' => today()->toDateString(), 'due_on' => '', 'amount' => '', 'labor_amount' => '', 'paid_on' => '', 'tax_treatment' => 'auto', 'notes' => ''];
+        $this->invoice = ['budget_item_id' => '', 'vendor' => '', 'number' => '', 'invoice_date' => today()->toDateString(), 'due_on' => '', 'amount' => '', 'labor_amount' => '', 'paid_on' => '', 'tax_treatment' => 'auto', 'work_done_on' => '', 'spread_years' => '', 'useful_life' => '', 'unit_id' => '', 'notes' => ''];
+        $this->invoiceKind = '';
     }
 
     /**
@@ -366,8 +371,24 @@ new #[Layout('layouts.app')] class extends Component
             'labor_amount' => $invoice->labor_amount > 0 ? (string) $invoice->labor_amount : '',
             'paid_on' => (string) $invoice->paid_on?->toDateString(),
             'tax_treatment' => $invoice->tax_treatment,
+            'work_done_on' => (string) $invoice->work_done_on?->toDateString(),
+            'spread_years' => (string) $invoice->spread_years,
+            'useful_life' => (string) $invoice->useful_life,
+            'unit_id' => (string) $invoice->unit_id,
             'notes' => (string) $invoice->notes,
         ];
+    }
+
+    /**
+     * "What is it?" fills in the tax treatment and the useful life.
+     */
+    public function updatedInvoiceKind(): void
+    {
+        if ($this->invoiceKind !== '') {
+            $suggestion = InvoiceKinds::suggest($this->invoiceKind, (float) ($this->invoice['amount'] ?? 0));
+            $this->invoice['tax_treatment'] = $suggestion['treatment'];
+            $this->invoice['useful_life'] = (string) $suggestion['life'];
+        }
     }
 
     public function cancelInvoice(): void
@@ -425,10 +446,9 @@ new #[Layout('layouts.app')] class extends Component
             'invoice.amount' => ['required', 'numeric', 'min:-100000000', 'max:100000000'],
             'invoice.labor_amount' => ['nullable', 'numeric', 'min:0', 'lte:invoice.amount'],
             'invoice.paid_on' => ['nullable', 'date'],
-            'invoice.tax_treatment' => ['required', Rule::in(RealEstateInvoice::TAX_TREATMENTS)],
             'invoice.notes' => ['nullable', 'string', 'max:5000'],
             'receipt' => ['nullable', 'file', 'max:20480', 'mimes:jpg,jpeg,png,webp,gif,pdf,heic'],
-        ], attributes: ['invoice.vendor' => __('Vendor'), 'invoice.amount' => __('Amount (gross, €)'), 'invoice.labor_amount' => __('Labour costs')]);
+        ] + EstateTaxPage::invoiceRules($model, 'invoice.'), attributes: ['invoice.vendor' => __('Vendor'), 'invoice.amount' => __('Amount (gross, €)'), 'invoice.labor_amount' => __('Labour costs')]);
 
         $attributes = collect($data['invoice'])->map(fn ($value) => $value === '' ? null : $value)->all();
         $attributes['labor_amount'] = (float) ($attributes['labor_amount'] ?? 0);
@@ -437,6 +457,7 @@ new #[Layout('layouts.app')] class extends Component
         $invoice = $this->editingInvoiceId
             ? tap($model->invoices()->findOrFail($this->editingInvoiceId))->update($attributes)
             : $model->invoices()->create($attributes + ['created_by' => Auth::id()]);
+        EstateTaxPage::saveInvoice($invoice, []);
 
         $paperless = $this->receipt && $this->receiptToPaperless ? \App\Models\PaperlessInstance::defaultFor(Auth::user()) : null;
 
@@ -682,16 +703,14 @@ new #[Layout('layouts.app')] class extends Component
 
     public function with(): array
     {
-        $model = $this->findRealEstate()->load(['budgetItems.invoices', 'invoices.budgetItem', 'invoices.transaction', 'loans', 'subsidies.budgetItem', 'draws.loan']);
+        $model = $this->findRealEstate()->load(['budgetItems.invoices', 'invoices.budgetItem', 'invoices.transaction', 'units', 'loans', 'subsidies.budgetItem', 'draws.loan']);
         $summary = RealEstatePlan::summary($model);
-        $firstYear = $model->purchase_date?->year ?? (int) now()->year;
 
         return [
             'model' => $model,
             'summary' => $summary,
             'controlling' => $this->tab === 'controlling' ? RealEstatePlan::controlling($model, $summary) : null,
-            'tax' => in_array($this->tab, ['overview', 'tax'], true) ? RealEstateTax::forYear($model, $this->taxYear) : null,
-            'taxYears' => range(min($firstYear, (int) now()->year), (int) now()->year + 3),
+            'tax' => $this->tab === 'overview' ? RealEstateTax::forYear($model, $this->taxYear) : null,
             'suggestions' => $this->tab === 'subsidies' ? SubsidyPrograms::suggestionsFor($model) : [],
             'programs' => SubsidyPrograms::all(),
             'transactionMatches' => $this->tab === 'invoices' ? $this->transactionMatches($model->invoices) : [],

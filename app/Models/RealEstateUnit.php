@@ -63,4 +63,20 @@ class RealEstateUnit extends Model
     {
         return $this->hasMany(RealEstateTenant::class, 'unit_id')->orderByDesc('move_in_on');
     }
+
+    /**
+     * @return HasMany<RealEstateUnitUse, $this>
+     */
+    public function uses(): HasMany
+    {
+        return $this->hasMany(RealEstateUnitUse::class, 'unit_id')->orderBy('year');
+    }
+
+    /**
+     * What is entered about the use in a tax year; null: simply let.
+     */
+    public function useIn(int $year): ?RealEstateUnitUse
+    {
+        return $this->uses->firstWhere('year', $year);
+    }
 }

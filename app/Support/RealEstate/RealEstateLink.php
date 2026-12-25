@@ -9,6 +9,7 @@ use App\Models\RealEstateLoan;
 use App\Models\RealEstateMaintenance;
 use App\Models\RealEstateRentChange;
 use App\Models\RealEstateSubsidy;
+use App\Models\RealEstateTaxNotice;
 use App\Models\RealEstateTenant;
 use App\Models\User;
 use App\Support\Addons;
@@ -83,7 +84,37 @@ class RealEstateLink
             }
         }
 
+        foreach (RealEstateTaxNotice::where('user_id', $user->id)->where('household_id', $householdId)->get() as $notice) {
+            foreach (self::noticeDates($notice) as [$key, $date, $title]) {
+                if ($date->between($from, $until)) {
+                    $events[] = ['date' => $date->toDateString(), 'kind' => 'tax', 'title' => $title, 'url' => route('real-estate.taxes', ['year' => $notice->year]), 'uid' => 're-tax-'.$notice->id.'-'.$key, 'overdue' => false];
+                }
+            }
+        }
+
         return collect($events)->sortBy('date')->values()->all();
+    }
+
+    /**
+     * Days of the income tax prepayments and the last day for an objection.
+     *
+     * @return list<array{0: string, 1: Carbon, 2: string}>
+     */
+    private static function noticeDates(RealEstateTaxNotice $notice): array
+    {
+        $dates = [];
+
+        if ($notice->prepayment > 0) {
+            foreach (EstateTaxYear::prepaymentDates($notice->year) as $day) {
+                $dates[] = ['pay-'.$day, Carbon::parse($day), '🏛 '.__('Income tax prepayment: :amount', ['amount' => number_format($notice->prepayment, 2, ',', '.').' €'])];
+            }
+        }
+
+        if ($notice->notice_on !== null && $notice->objection_on === null) {
+            $dates[] = ['objection', Carbon::parse(EstateTaxYear::objectionUntil($notice)), '⚖️ '.__('Last day to object to the tax assessment :year', ['year' => $notice->year])];
+        }
+
+        return $dates;
     }
 
     /**

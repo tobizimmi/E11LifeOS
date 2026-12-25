@@ -96,6 +96,8 @@ class RealEstateRentalController extends ApiController
             'index_base_month' => ['nullable', 'date_format:Y-m'],
             'due_day' => ['sometimes', 'integer', 'min:1', 'max:28'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'usual_rent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000'],
+            'is_relative' => ['sometimes', 'boolean'],
         ]);
         // § 551 BGB: at most three monthly cold rents.
         abort_if((float) ($data['deposit'] ?? 0) > 3 * (float) $data['cold_rent'] + 0.001, 422, __('The deposit may be at most three monthly cold rents (§ 551 BGB).'));
@@ -120,7 +122,8 @@ class RealEstateRentalController extends ApiController
             'index_base_month' => $data['index_base_month'] ?? null,
             'due_day' => (int) ($data['due_day'] ?? 3),
             'notes' => $data['notes'] ?? null,
-        ];
+            // Only when sent: older app versions do not know them.
+        ] + array_intersect_key($data, ['usual_rent' => true, 'is_relative' => true]);
     }
 
     /**
@@ -170,6 +173,8 @@ class RealEstateRentalController extends ApiController
                 'notice_months' => $tenant->notice_months,
                 'rent_adjustment' => $tenant->rent_adjustment,
                 'due_day' => $tenant->due_day,
+                'usual_rent' => $tenant->usual_rent,
+                'is_relative' => $tenant->is_relative,
                 'notes' => $tenant->notes,
                 'active' => $tenant->isActiveOn(today()),
                 'index_base' => $tenant->index_base,

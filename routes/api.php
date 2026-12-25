@@ -90,6 +90,7 @@ use App\Http\Controllers\Api\V1\RealEstateFinancingController;
 use App\Http\Controllers\Api\V1\RealEstateHandoverController;
 use App\Http\Controllers\Api\V1\RealEstateLettingController;
 use App\Http\Controllers\Api\V1\RealEstateRentalController;
+use App\Http\Controllers\Api\V1\RealEstateTaxController;
 use App\Http\Controllers\Api\V1\RealEstateTenancyController;
 use App\Http\Controllers\Api\V1\RealEstateTimeController;
 use App\Http\Controllers\Api\V1\RecipeActionsController;
@@ -834,6 +835,19 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('helpers/{helper}/pin', 'renewPin')->name('helpers.pin.renew');
             Route::put('clock', 'clock')->name('clock');
             Route::get('poster', 'poster')->name('poster');
+        });
+        Route::controller(RealEstateTaxController::class)->prefix('real-estate')->name('real-estate.tax.')->whereNumber(['estate', 'unit', 'invoice'])->where(['year' => '20\d{2}'])->group(function () {
+            Route::get('taxes/{year}', 'year')->name('year');
+            Route::put('taxes/{year}', 'notice')->name('notice');
+            Route::get('tax-kinds', 'suggest')->name('suggest');
+            Route::get('{estate}/tax/{year}', 'show')->name('show');
+            Route::put('{estate}/tax/{year}/profile', 'profile')->name('profile');
+            Route::put('{estate}/tax/{year}/entries', 'entries')->name('entries');
+            Route::put('{estate}/tax/{year}/units/{unit}', 'unitUse')->name('units');
+            Route::put('{estate}/tax/{year}/invoices/{invoice}', 'invoice')->name('invoices');
+            Route::post('{estate}/tax/{year}/close', 'close')->name('close');
+            Route::delete('{estate}/tax/{year}/close', 'reopen')->name('reopen');
+            Route::get('{estate}/tax/{year}/pdf', 'pdf')->middleware('throttle:api-30')->name('pdf');
         });
         Route::get('real-estate/{estate}/finance', [RealEstateFinanceController::class, 'show'])->whereNumber('estate')->name('real-estate.finance.show');
         Route::post('real-estate/{estate}/loans', [RealEstateFinanceController::class, 'storeLoan'])->whereNumber('estate')->name('real-estate.loans.store');

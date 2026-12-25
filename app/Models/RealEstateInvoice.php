@@ -17,8 +17,9 @@ use Illuminate\Support\Facades\Storage;
  * @property ?Carbon $invoice_date
  * @property ?Carbon $due_on
  * @property ?Carbon $paid_on
+ * @property ?Carbon $work_done_on
  */
-#[Fillable(['real_estate_id', 'budget_item_id', 'created_by', 'vendor', 'number', 'invoice_date', 'due_on', 'amount', 'labor_amount', 'paid_on', 'tax_treatment', 'transaction_id', 'receipt_path', 'receipt_name', 'receipt_mime', 'notes', 'helper_id', 'helper_month', 'upkeep', 'maintenance_id'])]
+#[Fillable(['real_estate_id', 'budget_item_id', 'created_by', 'vendor', 'number', 'invoice_date', 'due_on', 'amount', 'labor_amount', 'paid_on', 'tax_treatment', 'transaction_id', 'receipt_path', 'receipt_name', 'receipt_mime', 'notes', 'helper_id', 'helper_month', 'upkeep', 'maintenance_id', 'work_done_on', 'spread_years', 'useful_life', 'unit_id'])]
 class RealEstateInvoice extends Model
 {
     /** @use HasFactory<RealEstateInvoiceFactory> */
@@ -29,7 +30,7 @@ class RealEstateInvoice extends Model
     /**
      * auto: derived from the budget line and the usage of the property.
      */
-    public const TAX_TREATMENTS = ['auto', 'acquisition', 'maintenance', 'craftsman', 'energy', 'none'];
+    public const TAX_TREATMENTS = ['auto', 'acquisition', 'maintenance', 'craftsman', 'energy', 'immediate', 'low_value', 'asset', 'extension', 'financing', 'other', 'none'];
 
     /** Repairs and maintenance: not part of the budget of purchase and renovation. */
     public const REPAIR = 'repair';
@@ -55,6 +56,9 @@ class RealEstateInvoice extends Model
             'paid_on' => 'date',
             'amount' => 'float',
             'labor_amount' => 'float',
+            'work_done_on' => 'date',
+            'spread_years' => 'integer',
+            'useful_life' => 'integer',
         ];
     }
 
@@ -69,6 +73,12 @@ class RealEstateInvoice extends Model
             'maintenance' => __('Maintenance (deductible for letting)'),
             'craftsman' => __('Craftsman services (§ 35a)'),
             'energy' => __('Energy renovation (§ 35c)'),
+            'immediate' => __('Yearly servicing (at once, without the 15 % limit)'),
+            'low_value' => __('Low-value item up to 800 € net (at once)'),
+            'asset' => __('Asset with its own depreciation (kitchen, furniture)'),
+            'extension' => __('Extension (depreciated with the building)'),
+            'financing' => __('Costs of the loan (land charge, valuation)'),
+            'other' => __('Other costs of letting (adviser, adverts, trips)'),
             'none' => __('Not tax-relevant'),
         ];
     }
@@ -103,6 +113,22 @@ class RealEstateInvoice extends Model
     public function maintenance(): BelongsTo
     {
         return $this->belongsTo(RealEstateMaintenance::class, 'maintenance_id');
+    }
+
+    /**
+     * @return BelongsTo<RealEstateUnit, $this>
+     */
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(RealEstateUnit::class, 'unit_id');
+    }
+
+    /**
+     * The day of the work or the delivery; without one the date of the invoice.
+     */
+    public function workDate(): Carbon
+    {
+        return $this->work_done_on ?? Carbon::parse($this->invoice_date);
     }
 
     public function isPaid(): bool

@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.254.0] – 2026-12-26
+
+### Neu (Immobilien)
+- **Projektordner für Bilder**: Jedes Objekt hat jetzt den Bereich „Bilder“. Lade viele auf einmal hoch und ordne sie nach Vorher, Baustelle, Leitungen und Fertig, dazu Wohnung und Raum. Der Tag kommt aus dem Bild, der Aufnahmeort wird entfernt.
+- **Leitungen**: Rohre und Kabel stehen nach Räumen sortiert. So siehst du vor dem Bohren, was in der Wand liegt.
+- **Vorher und nachher**: Bilder desselben Raums stehen nebeneinander.
+- **Für die Anzeige**: Markiere die besten Bilder mit einem Stern und lade sie als ZIP herunter. Ein Titelbild schmückt die Übersicht.
+
 ## [1.253.0] – 2026-12-26
 
 ### Neu (Immobilien)

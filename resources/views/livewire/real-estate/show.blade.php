@@ -31,7 +31,7 @@ new #[Layout('layouts.app')] class extends Component
     use InteractsWithHousehold;
     use WithFileUploads;
 
-    public const TABS = ['overview', 'purchase', 'financing', 'budget', 'controlling', 'invoices', 'time', 'subsidies', 'rental', 'costs', 'value', 'tax', 'account', 'documents'];
+    public const TABS = ['overview', 'purchase', 'financing', 'budget', 'controlling', 'invoices', 'time', 'subsidies', 'rental', 'costs', 'value', 'tax', 'account', 'documents', 'photos'];
 
     #[Locked]
     public int $realEstateId;
@@ -730,7 +730,7 @@ new #[Layout('layouts.app')] class extends Component
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
             <x-section-nav area="real_estate" :label="__('Sections')" :active="$tab" :groups="[
                 __('Purchase') => ['overview' => ['📊', __('Overview'), null], 'purchase' => ['🏷', __('Purchase details'), null], 'financing' => ['💳', __('Financing'), null], 'budget' => ['🧱', __('Budget & trades'), null], 'controlling' => ['🏦', __('Controlling'), null], 'invoices' => ['🧾', __('Invoices'), null], 'time' => ['⏱', __('Helper hours'), null], 'subsidies' => ['🎁', __('Subsidies'), null]],
-                __('Ownership') => ['rental' => ['🔑', __('Letting'), null], 'costs' => ['💶', __('Costs'), null], 'value' => ['📈', __('Value development'), null], 'account' => ['📒', __('Property account'), null], 'tax' => ['🏛', __('Tax'), null], 'documents' => ['🗂', __('Receipts and documents'), null]],
+                __('Ownership') => ['rental' => ['🔑', __('Letting'), null], 'costs' => ['💶', __('Costs'), null], 'value' => ['📈', __('Value development'), null], 'account' => ['📒', __('Property account'), null], 'tax' => ['🏛', __('Tax'), null], 'documents' => ['🗂', __('Receipts and documents'), null], 'photos' => ['📷', __('Pictures'), null]],
             ]" />
 
             @include('real-estate.partials.'.$tab)

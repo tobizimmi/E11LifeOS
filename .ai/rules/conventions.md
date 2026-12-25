@@ -65,6 +65,11 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
   Änderungen melden mit `navigation-changed`. Am Handy ist die Seitenleiste ein Einschub hinter ☰
   (`e11Drawer`, `sidebarOpen`), **zusätzlich** zur unteren Leiste – beides behalten.
 
+## Anleitung & Einstieg
+- `App\Support\Guide` (Texte: `resources/guide/de.php`, Kurzfassung `de-short.php`): „?“ im Seitenkopf kommt aus `layouts/app` (`<x-help-button>`), Karte und Hinweis für Neue aus `livewire/guide/panel`,
+  Seite `guide.index`, PDF `guide.pdf`, globale Suche und API `GET guide`. Seiten ohne `header`-Slot (Mail) setzen `<x-help-button>` selbst. Nur behaupten, was die Funktion wirklich kann.
+- `StartSetup` = drei Fragen → sichtbare Bereiche, Handy-Leiste, erste Schritte (`nav_preferences['start']`). `PracticeData` = Übungsdaten; entfernt nur, was in `practice_records` steht.
+
 ## Dokumente (Paperless zuerst)
 - Neue Dokument-Uploads **nie direkt ablegen**, sondern `PaperlessDocuments::attach()` (Datei wartet lokal, bis Paperless sie
   verarbeitet hat; `paperless:flush-uploads` sendet nach). Ohne Verbindung bleibt die Datei in der App. Bilder in Texten bleiben `Attachment`.

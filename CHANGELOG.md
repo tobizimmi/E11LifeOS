@@ -3,6 +3,16 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.232.0] – 2026-12-25
+
+### Neu (Anleitung & Einstieg)
+- **Hilfe in jedem Bereich**: Das Fragezeichen oben erklärt, wozu ein Bereich da ist, wie man anfängt, welche Kniffe es gibt und beantwortet häufige Fragen.
+- **Anleitung** als eigene Seite mit Suche und als PDF. Auch die Lupe findet Antworten, zum Beispiel auf „Wie teile ich eine Liste?“.
+- **Kurzanleitung für Mitglieder**: Einkaufsliste, Aufgaben und Kalender auf einen Blick, zum Ausdrucken oder Weiterschicken.
+- **In drei Fragen einrichten**: Für wen, was zuerst, was nutzt du schon? Danach zeigt das Menü nur, was du brauchst, und schlägt den nächsten Schritt vor. Alles andere bleibt unter „Alle Bereiche“.
+- **Mit Beispielen üben**: Ein paar Aufgaben, eine Notiz, ein Rezept und eine Einkaufsliste zum Ausprobieren, mit einem Tipp wieder weg.
+- Neue Mitglieder sehen beim ersten Besuch eines Bereichs kurz, wofür er gut ist, mit einem Beispiel aus dem Alltag.
+
 ## [1.231.1] – 2026-12-25
 
 ### Behoben

@@ -3,6 +3,17 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.244.0] – 2026-12-25
+
+### Neu (Kochbuch-Baukasten)
+- **Kochbuch selbst zusammenstellen**: „Als Kochbuch (PDF)“ öffnet jetzt einen Baukasten. Kapitel entstehen nach Kategorien, Mahlzeiten, Zubereitungszeit oder Schwierigkeit, dazu kommen eigene Kapitel wie „Omas Klassiker“.
+- **Deine Reihenfolge**: Kapitel ziehen, umbenennen oder weglassen, einzelne Rezepte verschieben oder herausnehmen. Neue Rezepte landen später von selbst im passenden Kapitel.
+- **Wie ein richtiges Buch**: Umschlag mit eigenen Worten, Titelseite je Kapitel, Inhaltsverzeichnis mit Seitenzahlen zum Antippen und ein Register von A bis Z.
+- **Mehrere Bücher**: Du kannst verschiedene Kochbücher anlegen, etwa eins zum Verschenken. Sie bleiben gespeichert.
+
+### Behoben
+- **Große Kochbücher sind vollständig**: Bisher fehlten im PDF alle Rezepte nach dem sechzigsten. Jetzt gibt es dafür weitere Teile.
+
 ## [1.243.0] – 2026-12-25
 
 ### Neu (KI für unklare Mails)

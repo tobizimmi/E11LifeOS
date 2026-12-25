@@ -107,10 +107,10 @@ return [
             ['Stelle die Portionen ein, die Mengen rechnen sich um.'],
             ['Koche mit der Kochansicht Schritt für Schritt.'],
         ],
-        'tips' => ['Unter „Meine Notizen“ hältst du fest, was du beim nächsten Mal anders machst. Nur du siehst es.', 'Zutaten kommen mit einem Tipp auf die Einkaufsliste.', 'Ein Link teilt das Rezept auch mit Leuten außerhalb des Haushalts, jederzeit abschaltbar.', 'Rezepte aus Mealie, Tandoor oder Paprika kannst du als Datei übernehmen.', 'Auf dem Handy liegen Wochenplan, KI-Planer und Import oben hinter den drei Punkten.'],
+        'tips' => ['Unter „Meine Notizen“ hältst du fest, was du beim nächsten Mal anders machst. Nur du siehst es.', '„Als Kochbuch (PDF)“ stellt ein Buch zusammen: Kapitel nach Kategorien, Mahlzeiten, Zeit oder ganz eigene, mit Inhaltsverzeichnis und Seitenzahlen.', 'Zutaten kommen mit einem Tipp auf die Einkaufsliste.', 'Ein Link teilt das Rezept auch mit Leuten außerhalb des Haushalts, jederzeit abschaltbar.', 'Rezepte aus Mealie, Tandoor oder Paprika kannst du als Datei übernehmen.', 'Auf dem Handy liegen Wochenplan, KI-Planer und Import oben hinter den drei Punkten.'],
         'with' => ['meal_plan', 'shopping', 'pantry'],
         'faq' => ['Warum fehlen Nährwerte?' => 'Nicht jede Seite gibt sie an. Du kannst sie beim Bearbeiten eintragen oder schätzen lassen, wenn die KI eingerichtet ist.'],
-        'words' => 'kochbuch kochen notizen kommentar frühstück mittagessen abendessen beilage dip pdf import nährwerte kalorien zutaten',
+        'words' => 'kochbuch kapitel drucken verschenken kochen notizen kommentar frühstück mittagessen abendessen beilage dip pdf import nährwerte kalorien zutaten',
     ],
     'pantry' => [
         'why' => 'Weiß, was zu Hause ist, was bald abläuft und was zur Neige geht.',

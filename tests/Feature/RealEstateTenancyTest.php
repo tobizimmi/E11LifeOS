@@ -292,7 +292,8 @@ class RealEstateTenancyTest extends TestCase
         $this->assertCount(11, LeaseTexts::for($realEstate)['clauses']);
         $this->assertSame('Hausordnung', LeaseTexts::for($realEstate)['annexes'][0]['title']);
         $this->assertSame([], LeaseTexts::forTenant($tenant->refresh())['annexes']);
-        $this->assertSame(LeaseTexts::defaultClauses(), LeaseTexts::forTenant($tenant)['clauses']);
+        // MySQL gives the keys of stored JSON back in its own order.
+        $this->assertEquals(LeaseTexts::defaultClauses(), LeaseTexts::forTenant($tenant)['clauses']);
 
         $new = RealEstateTenant::factory()->create(['real_estate_id' => $realEstate->id, 'name' => 'Neu & Co', 'move_in_on' => '2027-03-01']);
         $this->assertStringContainsString('Haustiere: Neu &amp; Co &lt;b&gt;fragt&lt;/b&gt; vorher.', LeaseTexts::html(LeaseTexts::forTenant($new)['clauses'][7]['body'], $new));

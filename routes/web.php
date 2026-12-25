@@ -230,6 +230,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('real-estate/tenants/{tenant}/housing-confirmation', 'housingConfirmation')->whereNumber('tenant')->name('real-estate.housing-confirmation');
         Route::get('real-estate/tenants/{tenant}/lease', 'lease')->whereNumber('tenant')->name('real-estate.lease');
         Route::get('real-estate/utility-statements/{statement}/tenants/{tenant}', 'utilityStatement')->whereNumber(['statement', 'tenant'])->name('real-estate.utility-statement');
+        Route::get('real-estate/utility-statements/{statement}/tenants/{tenant}/labor', 'laborCertificate')->whereNumber(['statement', 'tenant'])->name('real-estate.labor-certificate');
         Route::get('real-estate/applicants/{applicant}/pdf', 'applicant')->whereNumber('applicant')->name('real-estate.applicant-pdf');
         Route::get('real-estate/tenants/{tenant}/index-rent', 'indexRent')->whereNumber('tenant')->name('real-estate.index-rent');
         Route::get('real-estate/tenants/{tenant}/dunning', 'dunning')->whereNumber('tenant')->name('real-estate.dunning');

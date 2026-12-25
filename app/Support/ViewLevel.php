@@ -30,7 +30,7 @@ class ViewLevel
             'portfolio.rebalancing' => self::ALL, 'portfolio.strategy' => self::ALL, 'portfolio.taxes' => self::ALL, 'portfolio.market' => self::ALL, 'portfolio.recommendations' => self::ALL,
             'portfolio.insights' => self::ALL, 'portfolio.discover' => self::ALL, 'portfolio.instagram' => self::ALL,
         ],
-        'real_estate' => ['value' => self::NORMAL, 'rental' => self::NORMAL, 'invoices' => self::NORMAL, 'time' => self::NORMAL, 'controlling' => self::ALL, 'subsidies' => self::ALL, 'tax' => self::ALL, 'utilities' => self::NORMAL, 'handovers' => self::NORMAL, 'applicants' => self::ALL, 'contract' => self::NORMAL],
+        'real_estate' => ['value' => self::NORMAL, 'costs' => self::NORMAL, 'rental' => self::NORMAL, 'invoices' => self::NORMAL, 'time' => self::NORMAL, 'controlling' => self::ALL, 'subsidies' => self::ALL, 'tax' => self::ALL, 'utilities' => self::NORMAL, 'handovers' => self::NORMAL, 'applicants' => self::ALL, 'contract' => self::NORMAL],
         'business' => ['business.time' => self::NORMAL, 'business.products' => self::NORMAL, 'business.bookings' => self::NORMAL, 'business.recurring' => self::ALL, 'business.report' => self::ALL],
         'trips' => ['costs' => self::NORMAL, 'map' => self::NORMAL, 'group' => self::NORMAL, 'discover' => self::ALL],
         'mail' => ['rules' => self::NORMAL, 'moves' => self::ALL],

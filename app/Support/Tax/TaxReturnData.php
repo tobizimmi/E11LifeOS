@@ -188,7 +188,14 @@ class TaxReturnData
                 $this->set($prefix.'afa', $tax['rental']['depreciation'], __(':rate % of :base', ['rate' => number_format(RealEstateTax::depreciationRate($property->construction_year), 1, ',', '.'), 'base' => number_format($tax['rental']['depreciation_base'], 0, ',', '.').' €']), $url);
                 $this->set($prefix.'interest', $tax['rental']['interest'], __('Loans of the property'), $url);
                 $this->set($prefix.'maintenance', $tax['rental']['maintenance'], __('Paid invoices'), $url);
-                $this->set($prefix.($utilities > 0 ? 'shared' : 'unshared'), $tax['rental']['costs'], __('Running costs of the property'), $url);
+                $recoverable = $tax['rental']['costs_recoverable'];
+
+                if ($property->costs->isNotEmpty()) {
+                    $this->set($prefix.'shared', $recoverable, __('Running costs of the property'), $url);
+                    $this->set($prefix.'unshared', $tax['rental']['costs'] - $recoverable, __('Running costs of the property'), $url);
+                } else {
+                    $this->set($prefix.($utilities > 0 ? 'shared' : 'unshared'), $tax['rental']['costs'], __('Running costs of the property'), $url);
+                }
             }
 
             if ($tax['owner']) {

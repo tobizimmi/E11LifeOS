@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
  * An invoice for a property (purchase costs, craftsmen, material …), optionally with the
  * receipt, its budget line and the matching bank booking.
  */
-#[Fillable(['real_estate_id', 'budget_item_id', 'created_by', 'vendor', 'number', 'invoice_date', 'due_on', 'amount', 'labor_amount', 'paid_on', 'tax_treatment', 'transaction_id', 'receipt_path', 'receipt_name', 'receipt_mime', 'notes', 'helper_id', 'helper_month'])]
+#[Fillable(['real_estate_id', 'budget_item_id', 'created_by', 'vendor', 'number', 'invoice_date', 'due_on', 'amount', 'labor_amount', 'paid_on', 'tax_treatment', 'transaction_id', 'receipt_path', 'receipt_name', 'receipt_mime', 'notes', 'helper_id', 'helper_month', 'upkeep', 'maintenance_id'])]
 class RealEstateInvoice extends Model
 {
     /** @use HasFactory<RealEstateInvoiceFactory> */
@@ -25,6 +25,11 @@ class RealEstateInvoice extends Model
      * auto: derived from the budget line and the usage of the property.
      */
     public const TAX_TREATMENTS = ['auto', 'acquisition', 'maintenance', 'craftsman', 'energy', 'none'];
+
+    /** Repairs and maintenance: not part of the budget of purchase and renovation. */
+    public const REPAIR = 'repair';
+
+    public const MAINTENANCE = 'maintenance';
 
     protected static function booted(): void
     {
@@ -76,6 +81,14 @@ class RealEstateInvoice extends Model
     public function transaction(): BelongsTo
     {
         return $this->belongsTo(Transaction::class);
+    }
+
+    /**
+     * @return BelongsTo<RealEstateMaintenance, $this>
+     */
+    public function maintenance(): BelongsTo
+    {
+        return $this->belongsTo(RealEstateMaintenance::class, 'maintenance_id');
     }
 
     public function isPaid(): bool

@@ -56,6 +56,8 @@ class RealEstate extends Model
         // Invoices one by one, so their receipts and document links are removed too.
         static::deleting(function (RealEstate $realEstate): void {
             $realEstate->invoices()->get()->each->delete();
+            $realEstate->repairs()->get()->each->delete();
+            $realEstate->maintenances()->get()->each->delete();
             ExternalLink::where('linkable_type', 'real_estate')->where('linkable_id', $realEstate->id)->get()->each->delete();
         });
     }
@@ -203,6 +205,38 @@ class RealEstate extends Model
     public function invoices(): HasMany
     {
         return $this->hasMany(RealEstateInvoice::class)->orderByDesc('invoice_date')->orderByDesc('id');
+    }
+
+    /**
+     * @return HasMany<RealEstateCost, $this>
+     */
+    public function costs(): HasMany
+    {
+        return $this->hasMany(RealEstateCost::class)->orderBy('recoverable')->orderBy('label')->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<RealEstateRepair, $this>
+     */
+    public function repairs(): HasMany
+    {
+        return $this->hasMany(RealEstateRepair::class)->orderByDesc('reported_on')->orderByDesc('id');
+    }
+
+    /**
+     * @return HasMany<RealEstateMaintenance, $this>
+     */
+    public function maintenances(): HasMany
+    {
+        return $this->hasMany(RealEstateMaintenance::class)->orderBy('due_on')->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<RealEstateMeter, $this>
+     */
+    public function meters(): HasMany
+    {
+        return $this->hasMany(RealEstateMeter::class)->orderBy('name')->orderBy('id');
     }
 
     /**

@@ -61,7 +61,8 @@ class RealEstatePlan
             ];
         });
 
-        $unassigned = $realEstate->invoices->whereNull('budget_item_id');
+        // Repairs and maintenance come later and do not belong to the budget.
+        $unassigned = $realEstate->invoices->whereNull('budget_item_id')->whereNull('upkeep');
         $renovation = $items->filter(fn (array $row) => $row['item']->phase !== 'purchase');
         $extraPurchase = $items->filter(fn (array $row) => $row['item']->phase === 'purchase');
         $expected = round($purchase['total'] + $items->sum('expected') + (float) $unassigned->sum('amount'), 2);
@@ -72,7 +73,8 @@ class RealEstatePlan
         $pendingGrants = round((float) $grants->whereIn('status', ['idea', 'applied'])->sum('amount'), 2);
         $equity = (float) $realEstate->equity;
         $monthlyLoan = round((float) $realEstate->loans->sum(fn (RealEstateLoan $loan) => $loan->monthlyRate()), 2);
-        $invoices = $realEstate->invoices;
+        $invoices = $realEstate->invoices->whereNotNull('budget_item_id')->concat($unassigned);
+        $monthlyCosts = RunningCosts::monthlyOwn($realEstate);
         // The rent is entered for the let part only.
         $rent = $realEstate->rentalShare() > 0 ? (float) $realEstate->monthly_rent : 0.0;
 
@@ -89,7 +91,7 @@ class RealEstatePlan
             'expected_total' => $expected,
             'invoiced_total' => round((float) $invoices->sum('amount'), 2),
             'paid_total' => round((float) $invoices->filter(fn (RealEstateInvoice $invoice) => $invoice->isPaid())->sum('amount'), 2),
-            'open_invoices' => $invoices->reject(fn (RealEstateInvoice $invoice) => $invoice->isPaid())->values(),
+            'open_invoices' => $realEstate->invoices->reject(fn (RealEstateInvoice $invoice) => $invoice->isPaid())->values(),
             'funding' => [
                 'equity' => $equity,
                 'loans' => $loans,
@@ -100,8 +102,8 @@ class RealEstatePlan
             'monthly' => [
                 'loan' => $monthlyLoan,
                 'rent' => $rent,
-                'costs' => (float) $realEstate->monthly_costs,
-                'cashflow' => round($rent - (float) $realEstate->monthly_costs - $monthlyLoan, 2),
+                'costs' => $monthlyCosts,
+                'cashflow' => round($rent - $monthlyCosts - $monthlyLoan, 2),
             ],
             'yield' => $realEstate->purchase_price > 0 && $realEstate->monthly_rent > 0
                 ? round($realEstate->monthly_rent * 12 / $realEstate->purchase_price * 100, 2)

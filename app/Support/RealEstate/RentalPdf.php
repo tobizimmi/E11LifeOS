@@ -80,7 +80,20 @@ class RentalPdf
             'realEstate' => $statement->realEstate,
             'row' => $row,
             'periodDays' => $result['period_days'],
+            'co2' => $result['co2'],
         ])->render());
+    }
+
+    /**
+     * The tenant's part of labour costs for the tax return (§ 35a EStG), after the model of the tax authorities.
+     */
+    public static function laborCertificate(RealEstateUtilityStatement $statement, RealEstateTenant $tenant): string
+    {
+        $result = RentalAccounting::utilityStatement($statement);
+        $row = collect($result['tenants'])->first(fn (array $row) => $row['tenant']->id === $tenant->id);
+        abort_if($row === null || $row['labor_lines'] === [], 404);
+
+        return self::letter('labor-certificate', $tenant, ['statement' => $statement, 'row' => $row]);
     }
 
     public static function selfDisclosure(RealEstate $realEstate, ?RealEstateApplicant $applicant = null): string

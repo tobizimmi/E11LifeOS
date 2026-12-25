@@ -18,6 +18,8 @@ use App\Models\Quote;
 use App\Models\QuoteComparison;
 use App\Models\RealEstate;
 use App\Models\RealEstateInvoice;
+use App\Models\RealEstateMaintenance;
+use App\Models\RealEstateRepair;
 use App\Models\RealEstateTenant;
 use App\Models\Transaction;
 use App\Models\Trip;
@@ -32,7 +34,7 @@ use Illuminate\Support\Facades\Auth;
  */
 class ExternalLinks
 {
-    public const TYPES = ['item', 'real_estate', 'real_estate_invoice', 'transaction', 'bookkeeping_entry', 'quote', 'trip', 'career_entry', 'financing', 'vehicle', 'bank_account', 'contact', 'health_entry', 'home_task', 'meter', 'emergency_entry', 'real_estate_tenant', 'net_worth_item'];
+    public const TYPES = ['item', 'real_estate', 'real_estate_invoice', 'transaction', 'bookkeeping_entry', 'quote', 'trip', 'career_entry', 'financing', 'vehicle', 'bank_account', 'contact', 'health_entry', 'home_task', 'meter', 'emergency_entry', 'real_estate_tenant', 'net_worth_item', 'real_estate_repair', 'real_estate_maintenance'];
 
     /**
      * Mail links from the common mail apps; web mail uses https.
@@ -63,6 +65,8 @@ class ExternalLinks
             'home_task' => HomeTask::where('household_id', $householdId)->find($id),
             'meter' => Meter::where('household_id', $householdId)->find($id),
             'real_estate_tenant' => RealEstateTenant::query()->whereIn('real_estate_id', RealEstate::query()->visibleTo($user, $householdId)->select('id'))->find($id),
+            'real_estate_repair' => RealEstateRepair::query()->whereIn('real_estate_id', RealEstate::query()->visibleTo($user, $householdId)->select('id'))->find($id),
+            'real_estate_maintenance' => RealEstateMaintenance::query()->whereIn('real_estate_id', RealEstate::query()->visibleTo($user, $householdId)->select('id'))->find($id),
             default => null,
         };
     }

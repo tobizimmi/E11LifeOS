@@ -38,9 +38,6 @@ new #[Layout('layouts.app')] class extends Component
     #[Url(except: 'overview')]
     public string $tab = 'overview';
 
-    #[Url(as: 'year', except: 0)]
-    public int $taxYear = 0;
-
     /**
      * @var array<string, mixed>
      */
@@ -88,7 +85,6 @@ new #[Layout('layouts.app')] class extends Component
         $this->resolveHousehold();
         $this->realEstateId = $this->findRealEstate($realEstate)->id;
         $this->tab = in_array($this->tab, self::TABS, true) ? $this->tab : 'overview';
-        $this->taxYear = $this->taxYear >= 2000 && $this->taxYear <= 2100 ? $this->taxYear : (int) now()->year;
         $this->fillDetails();
         $this->resetItem();
         $this->resetInvoice();
@@ -329,7 +325,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->editingInvoiceId = null;
         $this->receipt = null;
         $this->receiptMessage = null;
-        $this->invoice = ['budget_item_id' => '', 'vendor' => '', 'number' => '', 'invoice_date' => today()->toDateString(), 'due_on' => '', 'amount' => '', 'labor_amount' => '', 'paid_on' => '', 'tax_treatment' => 'auto', 'notes' => ''];
+        $this->invoice = ['budget_item_id' => '', 'vendor' => '', 'number' => '', 'invoice_date' => today()->toDateString(), 'due_on' => '', 'amount' => '', 'labor_amount' => '', 'paid_on' => '', 'tax_treatment' => 'auto', 'notes' => '', 'net_amount' => '', 'spread_years' => ''];
     }
 
     /**
@@ -367,6 +363,8 @@ new #[Layout('layouts.app')] class extends Component
             'paid_on' => (string) $invoice->paid_on?->toDateString(),
             'tax_treatment' => $invoice->tax_treatment,
             'notes' => (string) $invoice->notes,
+            'net_amount' => (string) $invoice->net_amount,
+            'spread_years' => (string) $invoice->spread_years,
         ];
     }
 
@@ -425,10 +423,12 @@ new #[Layout('layouts.app')] class extends Component
             'invoice.amount' => ['required', 'numeric', 'min:-100000000', 'max:100000000'],
             'invoice.labor_amount' => ['nullable', 'numeric', 'min:0', 'lte:invoice.amount'],
             'invoice.paid_on' => ['nullable', 'date'],
+            'invoice.net_amount' => ['nullable', 'numeric', 'min:0', 'lte:invoice.amount'],
+            'invoice.spread_years' => ['nullable', 'integer', 'between:2,5'],
             'invoice.tax_treatment' => ['required', Rule::in(RealEstateInvoice::TAX_TREATMENTS)],
             'invoice.notes' => ['nullable', 'string', 'max:5000'],
             'receipt' => ['nullable', 'file', 'max:20480', 'mimes:jpg,jpeg,png,webp,gif,pdf,heic'],
-        ], attributes: ['invoice.vendor' => __('Vendor'), 'invoice.amount' => __('Amount (gross, €)'), 'invoice.labor_amount' => __('Labour costs')]);
+        ], attributes: ['invoice.vendor' => __('Vendor'), 'invoice.amount' => __('Amount (gross, €)'), 'invoice.labor_amount' => __('Labour costs'), 'invoice.net_amount' => __('Net amount (€)')]);
 
         $attributes = collect($data['invoice'])->map(fn ($value) => $value === '' ? null : $value)->all();
         $attributes['labor_amount'] = (float) ($attributes['labor_amount'] ?? 0);
@@ -684,14 +684,12 @@ new #[Layout('layouts.app')] class extends Component
     {
         $model = $this->findRealEstate()->load(['budgetItems.invoices', 'invoices.budgetItem', 'invoices.transaction', 'loans', 'subsidies.budgetItem', 'draws.loan']);
         $summary = RealEstatePlan::summary($model);
-        $firstYear = $model->purchase_date?->year ?? (int) now()->year;
 
         return [
             'model' => $model,
             'summary' => $summary,
             'controlling' => $this->tab === 'controlling' ? RealEstatePlan::controlling($model, $summary) : null,
-            'tax' => in_array($this->tab, ['overview', 'tax'], true) ? RealEstateTax::forYear($model, $this->taxYear) : null,
-            'taxYears' => range(min($firstYear, (int) now()->year), (int) now()->year + 3),
+            'tax' => $this->tab === 'overview' ? RealEstateTax::forYear($model, (int) now()->year) : null,
             'suggestions' => $this->tab === 'subsidies' ? SubsidyPrograms::suggestionsFor($model) : [],
             'programs' => SubsidyPrograms::all(),
             'transactionMatches' => $this->tab === 'invoices' ? $this->transactionMatches($model->invoices) : [],

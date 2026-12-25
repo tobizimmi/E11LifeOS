@@ -5,6 +5,8 @@ use App\Models\Kid;
 use App\Models\TaxReturn;
 use App\Support\AiException;
 use App\Support\Tax\BusinessTax;
+use App\Support\Tax\TaxAssessment;
+use App\Support\Tax\TaxFillIn;
 use App\Support\Tax\TaxParameters;
 use App\Support\Tax\TaxReturnData;
 use App\Support\Tax\TaxReturnFields;
@@ -28,7 +30,7 @@ new #[Layout('layouts.app')] class extends Component
     use InteractsWithHousehold;
     use WithFileUploads;
 
-    /** form, result, tips or export */
+    /** form, result, tips, export or notice */
     #[Url(except: 'form')]
     public string $tab = 'form';
 
@@ -59,7 +61,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $this->resolveHousehold();
         $this->year = TaxReturnInput::year($this->year);
-        $this->tab = in_array($this->tab, ['form', 'result', 'tips', 'export'], true) ? $this->tab : 'form';
+        $this->tab = in_array($this->tab, ['form', 'result', 'tips', 'export', 'notice'], true) ? $this->tab : 'form';
         $this->loadPerson();
     }
 
@@ -186,6 +188,23 @@ new #[Layout('layouts.app')] class extends Component
         $this->reset('certificate', 'certificateValues', 'certificateYear', 'certificateMessage', 'certificateFor');
     }
 
+    // ── Notice of the tax office ─────────────────────────────────────────
+    public function setNotice(string $key, string $value): void
+    {
+        $this->resetErrorBag('notice.'.$key);
+
+        if (! TaxAssessment::set($this->taxReturn(), $key, $value)) {
+            $this->addError('notice.'.$key, $key === 'notice_on' ? __('Please check the date.') : __('Please enter an amount.'));
+        }
+    }
+
+    public function remindOfObjection(): void
+    {
+        if (TaxAssessment::remind($this->taxReturn(), $this->currentUser())) {
+            $this->dispatch('toast', message: __('Added to your tasks.'));
+        }
+    }
+
     public function toggleFiled(): void
     {
         $return = $this->taxReturn();
@@ -211,6 +230,8 @@ new #[Layout('layouts.app')] class extends Component
                 ->filter(fn (array $section, string $key) => $section['fields'] !== [] || $key === 'kind')->all(),
             'tips' => $this->tab === 'tips' ? TaxTips::for($return, $data, $fields, $result) : [],
             'news' => $this->tab === 'tips' ? TaxTips::news() : [],
+            'notice' => $this->tab === 'notice' ? TaxAssessment::compare($return, $result, $data->properties) : null,
+            'fillIn' => $this->tab === 'export' ? TaxFillIn::forms($fields) : [],
             'deadlines' => TaxParameters::deadlines($this->year),
             'years' => range(max(2024, (int) now()->year), 2024),
             'hasForms' => TaxReturnPdf::hasForms($this->year),
@@ -259,7 +280,7 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
             </section>
 
-            <x-section-nav area="tax_return" :label="__('Tax return')" :active="$tab" :groups="['' => ['form' => ['✏️', __('Figures')], 'result' => ['🧮', __('Result')], 'tips' => ['💡', __('Tips')], 'export' => ['📄', __('Export')]]]" />
+            <x-section-nav area="tax_return" :label="__('Tax return')" :active="$tab" :groups="['' => ['form' => ['✏️', __('Figures')], 'result' => ['🧮', __('Result')], 'tips' => ['💡', __('Tips')], 'export' => ['📄', __('Export')], 'notice' => ['📬', __('Tax notice')]]]" />
 
             @if ($tab === 'form')
                 @if (\App\Support\Tax\WageCertificateAi::isConfigured())
@@ -374,7 +395,7 @@ new #[Layout('layouts.app')] class extends Component
                                             <div class="relative">
                                                 <input id="field-{{ $key }}" type="text" inputmode="decimal" value="{{ $field['own'] ? $show($field['value'], $field['type']) : '' }}" placeholder="{{ $field['auto'] !== null ? $show($field['auto'], $field['type']) : '0' }}" wire:change="setEntry(@js($key), $event.target.value)"
                                                     @class(['block w-full rounded-lg pe-12 text-end text-sm tabular-nums dark:bg-gray-900', 'border-indigo-400 text-gray-900 dark:border-indigo-500 dark:text-gray-100' => $field['own'], 'border-gray-300 dark:border-gray-700 dark:text-gray-200' => ! $field['own'], 'placeholder:text-gray-900 dark:placeholder:text-gray-100' => $field['auto'] !== null])>
-                                                <span class="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-gray-400">{{ ['days' => __('days'), 'km' => 'km'][$field['type']] ?? '€' }}</span>
+                                                <span class="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-gray-400">{{ ['days' => __('days'), 'km' => 'km', 'percent' => '%'][$field['type']] ?? '€' }}</span>
                                             </div>
                                             @if ($field['own'] && $field['auto'] !== null)
                                                 <button type="button" wire:click="setEntry(@js($key), '')" class="mt-0.5 min-h-8 text-start text-xs text-indigo-600 underline dark:text-indigo-400">{{ __('Take :value from the app again', ['value' => $show($field['auto'], $field['type'])]) }}</button>
@@ -445,6 +466,42 @@ new #[Layout('layouts.app')] class extends Component
                 <div class="flex flex-wrap gap-2">
                     @foreach ([[route('knowledge.index', ['category' => 'taxes']), __('Tax tips to read')], [route('knowledge.index', ['tab' => 'news', 'topic' => 'taxes']), __('Tax news')], [route('retirement.index', ['tab' => 'tips']), __('Building wealth')]] as [$link, $text])<a href="{{ $link }}" wire:navigate class="inline-flex min-h-10 items-center rounded-lg bg-white px-4 text-sm font-medium text-gray-700 shadow-xs dark:bg-gray-800 dark:text-gray-200">{{ $text }}</a>@endforeach
                 </div>
+            @elseif ($tab === 'notice')
+                <section class="{{ $card }}">
+                    <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Check the tax notice') }}</h3>
+                    <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ __('Type in what the tax office has fixed. You see at once where it differs from your return.') }}</p>
+                    <label class="mt-3 block max-w-xs text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Date of the notice') }}<input type="date" value="{{ $notice['notice_on'] }}" wire:key="notice-on-{{ $year }}" wire:change="setNotice('notice_on', $event.target.value)" class="{{ $input }}"><x-input-error :messages="$errors->get('notice.notice_on')" /></label>
+                    @if ($notice['deadline'])
+                        <div @class(['mt-3 rounded-xl p-3 text-sm', 'bg-gray-100 text-gray-800 dark:bg-gray-900/50 dark:text-gray-200' => $notice['days_left'] < 0, 'bg-amber-50 text-amber-900 dark:bg-amber-900/30 dark:text-amber-100' => $notice['days_left'] >= 0])>
+                            <p class="font-medium">{{ $notice['days_left'] >= 0 ? __('Objection possible until :date', ['date' => \Illuminate\Support\Carbon::parse($notice['deadline'])->format('d.m.Y')]) : __('The time for an objection ended on :date.', ['date' => \Illuminate\Support\Carbon::parse($notice['deadline'])->format('d.m.Y')]) }}</p>
+                            <p class="mt-0.5">{{ __('One month, counted from the fourth day after the date of the notice. Better send it a few days earlier.') }}</p>
+                            @if ($notice['days_left'] >= 0)
+                                <div class="mt-2 flex flex-wrap gap-2">
+                                    @if ($notice['task'])<span class="inline-flex min-h-10 items-center">✓ {{ __('A task reminds you.') }}</span>@else<x-secondary-button type="button" wire:click="remindOfObjection" class="min-h-10">{{ __('Remind me') }}</x-secondary-button>@endif
+                                    <a href="{{ route('letters.index', ['template' => 'objection']) }}" wire:navigate class="inline-flex min-h-10 items-center rounded-lg px-4 text-sm font-semibold ring-1 ring-current">{{ __('Write an objection') }}</a>
+                                </div>
+                            @endif
+                        </div>
+                    @endif
+                </section>
+                <section class="{{ $card }}">
+                    @if ($notice['checked'] > 0)
+                        <p @class(['mb-2 font-semibold', 'text-amber-800 dark:text-amber-200' => $notice['worse'] > 0, 'text-green-700 dark:text-green-400' => $notice['worse'] === 0])>{{ $notice['worse'] > 0 ? trans_choice(':count figure is to your disadvantage. The notes in the notice say why.|:count figures are to your disadvantage. The notes in the notice say why.', $notice['worse']) : __('No figure is to your disadvantage so far.') }}</p>
+                    @endif
+                    <ul class="divide-y divide-gray-100 dark:divide-gray-700">
+                        @foreach ($notice['rows'] as $row)
+                            <li wire:key="notice-{{ $year }}-{{ $row['key'] }}" class="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
+                                <label for="notice-{{ $row['key'] }}" class="min-w-0 flex-1 basis-48"><span class="block text-sm font-medium text-gray-900 dark:text-gray-100">{{ $row['label'] }}</span><span class="block text-xs tabular-nums text-gray-600 dark:text-gray-400">{{ __('In your return: :amount', ['amount' => $euro($row['own'], 2)]) }}</span></label>
+                                <div class="w-full sm:w-52">
+                                    <input id="notice-{{ $row['key'] }}" type="text" inputmode="decimal" value="{{ $row['office'] === null ? '' : $show($row['office'], 'cents') }}" placeholder="{{ __('in the notice') }}" wire:change="setNotice(@js($row['key']), $event.target.value)" class="block min-h-10 w-full rounded-lg border-gray-300 text-end text-sm tabular-nums dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                                    @if ($row['difference'] !== null)<span @class(['mt-0.5 block text-end text-xs tabular-nums', 'font-medium text-amber-800 dark:text-amber-200' => $row['worse'], 'text-gray-600 dark:text-gray-400' => ! $row['worse']])>{{ abs($row['difference']) <= 5 ? __('matches') : ($row['difference'] > 0 ? '+' : '').$euro($row['difference'], 2) }}</span>@endif
+                                    <x-input-error :messages="$errors->get('notice.'.$row['key'])" />
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <p class="mt-2 text-xs text-gray-600 dark:text-gray-400">{{ __('The figures of your return are an estimate; small differences are normal. Stored encrypted, visible to you only.') }}</p>
+                </section>
             @else
                 @if ($personMissing > 0)<p class="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{{ trans_choice(':count personal entry is still missing.|:count personal entries are still missing.', $personMissing) }} <button type="button" wire:click="$set('tab', 'form')" class="underline">{{ __('Add now') }}</button></p>@endif
                 <div class="grid gap-4 md:grid-cols-2">
@@ -466,6 +523,15 @@ new #[Layout('layouts.app')] class extends Component
                         </section>
                     @endif
                 </div>
+                @if ($fillIn !== [])
+                    <section class="{{ $card }}">
+                        <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ __('To type into WISO, ELSTER & Co.') }}</h3>
+                        <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ __('Sorted like the forms. Tap an amount to copy it.') }}</p>
+                        @foreach ($fillIn as $form)
+                            <details class="mt-2 border-t border-gray-100 pt-2 dark:border-gray-700" wire:key="fill-{{ $loop->index }}"><summary class="flex min-h-11 cursor-pointer items-center text-sm font-medium text-gray-900 dark:text-gray-100">{{ $form['form'] }}@if ($form['group'] !== '') · {{ $form['group'] }}@endif</summary>@include('tax.fill-in', ['rows' => $form['rows']])</details>
+                        @endforeach
+                    </section>
+                @endif
                 <section class="{{ $card }} text-sm text-gray-600 dark:text-gray-300">
                     <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ __('How to hand it in') }}</h3>
                     @if ($result['must_be_electronic'])

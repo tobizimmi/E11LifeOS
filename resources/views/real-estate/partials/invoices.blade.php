@@ -47,6 +47,15 @@
                 @endforeach
             </select>
         </label>
+        @if ($model->rentalShare() > 0)
+            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Net amount (€)') }}<input type="number" step="0.01" min="0" wire:model="invoice.net_amount" placeholder="{{ __('if not 19 % VAT') }}" class="{{ $input }}"><x-input-error :messages="$errors->get('invoice.net_amount')" /></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Deduct maintenance') }}
+                <select wire:model="invoice.spread_years" class="{{ $input }}">
+                    <option value="">{{ __('in the year of payment') }}</option>
+                    @foreach (range(2, 5) as $years)<option value="{{ $years }}">{{ __('spread over :count years', ['count' => $years]) }}</option>@endforeach
+                </select>
+            </label>
+        @endif
         <label class="text-sm text-gray-700 lg:col-span-2 dark:text-gray-300">{{ __('Notes') }}<input type="text" wire:model="invoice.notes" class="{{ $input }}"></label>
         <p class="text-xs text-gray-500 sm:col-span-2 lg:col-span-4 dark:text-gray-400">{{ __('Pay craftsman invoices by bank transfer – cash payments are not recognised for § 35a and § 35c.') }}</p>
         @unless ($editingInvoiceId)

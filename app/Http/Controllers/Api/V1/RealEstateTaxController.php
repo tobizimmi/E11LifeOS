@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Models\RealEstate;
+use App\Models\RealEstateAsset;
+use App\Models\RealEstateInvoice;
+use App\Support\RealEstate\AnnexV;
+use App\Support\RealEstate\BuildingDepreciation;
+use App\Support\RealEstate\FifteenPercentLimit;
+use App\Support\RealEstate\PropertyTaxInput;
+use App\Support\RealEstate\RealEstateTax;
+use App\Support\RealEstate\TaxEntries;
+use App\Support\Tax\TaxFillIn;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * The tax of a property for the mobile app; changes answer with the recalculated page.
+ */
+class RealEstateTaxController extends ApiController
+{
+    public function show(Request $request, int $estate): JsonResponse
+    {
+        return $this->ok($this->page($this->find($estate), $this->year($request)));
+    }
+
+    public function setEntry(Request $request, int $estate): JsonResponse
+    {
+        $data = $request->validate(['key' => ['required', 'string', 'max:40'], 'value' => ['present', 'nullable', 'string', 'max:30']]);
+        $year = $this->year($request);
+
+        if (! TaxEntries::set($this->find($estate), $year, $data['key'], (string) $data['value'])) {
+            throw ValidationException::withMessages(['value' => __('Please enter an amount.')]);
+        }
+
+        return $this->ok($this->page($this->find($estate), $year));
+    }
+
+    public function depreciation(Request $request, int $estate): JsonResponse
+    {
+        $this->find($estate)->update($request->validate(PropertyTaxInput::depreciationRules()));
+
+        return $this->ok($this->page($this->find($estate), $this->year($request)));
+    }
+
+    public function storeAsset(Request $request, int $estate): JsonResponse
+    {
+        $property = $this->find($estate);
+        PropertyTaxInput::saveAsset($property, $request->validate(PropertyTaxInput::assetRules($property)), $this->user()->id);
+
+        return $this->ok($this->page($this->find($estate), $this->year($request)), 201);
+    }
+
+    public function updateAsset(Request $request, int $estate, int $asset): JsonResponse
+    {
+        $property = $this->find($estate);
+        PropertyTaxInput::saveAsset($property, $request->validate(PropertyTaxInput::assetRules($property)), $this->user()->id, $asset);
+
+        return $this->ok($this->page($this->find($estate), $this->year($request)));
+    }
+
+    public function destroyAsset(int $estate, int $asset): JsonResponse
+    {
+        return $this->deleted($this->find($estate)->assets()->findOrFail($asset));
+    }
+
+    private function find(int $id): RealEstate
+    {
+        $household = $this->user()->currentHousehold() ?? abort(404, __('You are not a member of a household yet.'));
+
+        return RealEstate::query()->visibleTo($this->user(), $household->id)->find($id) ?? abort(404);
+    }
+
+    private function year(Request $request): int
+    {
+        $year = $request->integer('year');
+
+        return $year >= 2000 && $year <= 2100 ? $year : (int) now()->year;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function page(RealEstate $property, int $year): array
+    {
+        $tax = RealEstateTax::forYear($property, $year);
+        $limit = FifteenPercentLimit::of($property);
+        $entries = TaxEntries::of($property, $year);
+
+        return [
+            'year' => $year,
+            'years' => range(min($property->purchase_date->year ?? (int) now()->year, (int) now()->year), (int) now()->year + 3),
+            'rental_share' => $tax['rental_share'],
+            'tax_rate' => $property->tax_rate,
+            'warnings' => $tax['warnings'],
+            'rental' => $tax['rental'] === null ? null : ['result' => $tax['rental']['result'], 'effect' => $tax['rental']['effect'], 'rent' => $tax['rental']['rent']],
+            'owner' => $tax['owner'],
+            'lines' => $tax['rental'] === null ? [] : array_map(fn (array $row): array => $row + ['text' => TaxFillIn::text($row['value'], $row['type'])], AnnexV::filled($property, $year, $tax['rental'])),
+            'limit' => $limit === null ? null : ['ends_on' => $limit['ends_on']->toDateString()] + $limit,
+            'entries' => collect(TaxEntries::all())->map(fn (array $field, string $key): array => ['key' => $key, 'value' => $entries[$key] ?? null] + $field)->values()->all(),
+            'depreciation' => [
+                'depreciation_method' => $property->depreciation_method, 'depreciation_rate' => $property->depreciation_rate, 'special_depreciation_base' => $property->special_depreciation_base,
+                'rate' => BuildingDepreciation::rate($property), 'methods' => collect(BuildingDepreciation::labels())->map(fn (string $label, string $key): array => ['key' => $key, 'label' => $label])->values()->all(),
+            ],
+            'assets' => $property->assets->map(fn (RealEstateAsset $asset): array => [
+                'id' => $asset->id, 'kind' => $asset->kind, 'label' => $asset->label, 'acquired_on' => $asset->acquired_on->toDateString(), 'cost' => $asset->cost, 'useful_years' => $asset->useful_years,
+                'ends_on' => $asset->ends_on?->toDateString(), 'invoice_id' => $asset->invoice_id, 'low_value' => $asset->isLowValue(), 'amount' => $asset->depreciationIn($year),
+            ])->values()->all(),
+            'invoices' => $property->invoices->sortByDesc('invoice_date')->map(fn (RealEstateInvoice $invoice): array => ['id' => $invoice->id, 'vendor' => $invoice->vendor, 'amount' => $invoice->amount, 'date' => $invoice->invoice_date->toDateString()])->values()->all(),
+            'forecast' => $tax['rental'] === null ? [] : RealEstateTax::forecast($property),
+        ];
+    }
+}

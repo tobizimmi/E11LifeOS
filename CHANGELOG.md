@@ -3,6 +3,20 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.250.0] – 2026-12-25
+
+### Neu (Steuer bei Immobilien)
+- **Anlage V vollständig**: Zu jeder Immobilie siehst du alle Zeilen mit Kennzahl und Betrag. Neu dabei sind Nachzahlungen bei Nebenkosten, Garagen, Zuschüsse, Kosten der Finanzierung und Fahrten. Auch das amtliche Formular füllt sich damit.
+- **Zum Abtippen**: Tippe auf einen Betrag, und er ist kopiert, für WISO, ELSTER oder ein anderes Programm. Das gibt es unter „Steuererklärung“, „Export“ für alle Anlagen.
+- **Küche, Möbel und Denkmal** werden einzeln abgeschrieben, auch direkt aus einer Rechnung. Kleine Anschaffungen zählen sofort.
+- **15-%-Grenze**: Du siehst, wie viel Renovierung noch sofort absetzbar ist, bis wann die drei Jahre laufen und ob dein Budget die Grenze sprengt.
+- **Sonderfälle**: Instandhaltung auf zwei bis fünf Jahre verteilen, Neubau degressiv oder mit Sonderabschreibung, eigener Satz nach Gutachten, günstige Vermietung an Angehörige.
+- **Zehn Jahre voraus**: Ergebnis und Steuerwirkung Jahr für Jahr.
+- **Steuerbescheid prüfen**: Trage die Werte vom Finanzamt ein. Die App zeigt Abweichungen, rechnet die Einspruchsfrist aus und erinnert dich auf Wunsch.
+
+### Geändert
+- **Abschreibung bei späteren Kosten**: Kosten, die zum Gebäude zählen, erhöhen die Abschreibung jetzt erst ab dem Jahr der Rechnung. Schätzungen für frühere Jahre können dadurch etwas anders ausfallen.
+
 ## [1.249.0] – 2026-12-25
 
 ### Neu (Immobilien: Finanzierung)

@@ -218,7 +218,7 @@ class TaxReturnData
         }
 
         $purchase = RealEstatePlan::purchase($property);
-        $energy = RealEstateTax::classify($property, $purchase['total'] * (1 - $property->land_share / 100))['energy'];
+        $energy = RealEstateTax::classify($property, RealEstateTax::buildingCost($property))['energy'];
         $share = 1 - $property->rentalShare() / 100;
 
         foreach (['costs' => 0, 'costs_1' => 1, 'costs_2' => 2] as $key => $ago) {

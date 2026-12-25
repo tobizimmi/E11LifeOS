@@ -7,8 +7,10 @@ use App\Models\RealEstateAsset;
 use App\Support\RealEstate\AnnexV;
 use App\Support\RealEstate\BuildingDepreciation;
 use App\Support\RealEstate\FifteenPercentLimit;
+use App\Support\RealEstate\FiledYear;
 use App\Support\RealEstate\PropertyTaxInput;
 use App\Support\RealEstate\RealEstateTax;
+use App\Support\RealEstate\TaxCatalogue;
 use App\Support\RealEstate\TaxEntries;
 use App\Support\Tax\TaxFillIn;
 use Illuminate\Support\Facades\Auth;
@@ -82,12 +84,23 @@ new class extends Component
         $this->dispatch('toast', message: __('Saved.'));
     }
 
+    public function keepYear(): void
+    {
+        FiledYear::keep($this->realEstate(), $this->year);
+        $this->dispatch('toast', message: __('Year :year is kept as filed.', ['year' => $this->year]));
+    }
+
+    public function releaseYear(): void
+    {
+        FiledYear::release($this->realEstate(), $this->year);
+    }
+
     // ── Things depreciated on their own ──────────────────────────────────
     public function newAsset(string $kind = RealEstateAsset::ITEM): void
     {
         $this->resetValidation();
         $this->assetId = null;
-        $this->asset = ['kind' => $kind, 'label' => '', 'acquired_on' => today()->toDateString(), 'cost' => '', 'useful_years' => '10', 'ends_on' => '', 'invoice_id' => ''];
+        $this->asset = ['kind' => $kind, 'label' => '', 'acquired_on' => today()->toDateString(), 'cost' => '', 'useful_years' => '10', 'ends_on' => '', 'invoice_id' => '', 'in_purchase_price' => false];
     }
 
     public function editAsset(int $id): void
@@ -97,7 +110,7 @@ new class extends Component
         $this->assetId = $asset->id;
         $this->asset = [
             'kind' => $asset->kind, 'label' => $asset->label, 'acquired_on' => $asset->acquired_on->toDateString(), 'cost' => PropertyTaxInput::text($asset->cost),
-            'useful_years' => (string) $asset->useful_years, 'ends_on' => (string) $asset->ends_on?->toDateString(), 'invoice_id' => (string) $asset->invoice_id,
+            'useful_years' => (string) $asset->useful_years, 'ends_on' => (string) $asset->ends_on?->toDateString(), 'invoice_id' => (string) $asset->invoice_id, 'in_purchase_price' => $asset->in_purchase_price,
         ];
     }
 
@@ -119,7 +132,7 @@ new class extends Component
     {
         abort_if($this->asset === null, 404);
         $realEstate = $this->realEstate();
-        $this->asset = array_map(strval(...), PropertyTaxInput::numbers($this->asset, ['cost']));
+        $this->asset = PropertyTaxInput::numbers($this->asset, ['cost']);
         $data = $this->validate(PropertyTaxInput::assetRules($realEstate, 'asset.'), attributes: ['asset.label' => __('Description'), 'asset.cost' => __('Cost (gross)')])['asset'];
         PropertyTaxInput::saveAsset($realEstate, $data, Auth::id(), $this->assetId);
         $this->asset = null;
@@ -143,6 +156,7 @@ new class extends Component
             'years' => range(min($firstYear, (int) now()->year), (int) now()->year + 3),
             'lines' => $tax['rental'] ? array_map(fn (array $row): array => ['text' => TaxFillIn::text($row['value'], $row['type'])] + $row, AnnexV::filled($realEstate, $this->year, $tax['rental'])) : [],
             'limit' => FifteenPercentLimit::of($realEstate),
+            'filed' => $tax['rental'] ? FiledYear::compare($realEstate, $this->year, $tax['rental']) : null,
             'assets' => $realEstate->assets,
             'invoices' => $this->asset === null ? collect() : $realEstate->invoices->sortByDesc('invoice_date'),
             'entries' => TaxEntries::of($realEstate, $this->year),
@@ -194,6 +208,22 @@ new class extends Component
                 @endforeach
                 <div class="flex justify-between gap-4 border-t border-gray-100 pt-1.5 font-semibold text-gray-900 dark:border-gray-700 dark:text-gray-100"><dt>{{ $rental['result'] < 0 ? __('Loss from letting') : __('Income from letting') }}</dt><dd class="shrink-0 whitespace-nowrap tabular-nums">{{ $euro($rental['result'], 2) }}</dd></div>
             </dl>
+            @if ($filed)
+                <div class="mt-4 border-t border-gray-100 pt-3 text-sm dark:border-gray-700">
+                    @if ($filed['changes'] === [])
+                        <p class="text-gray-700 dark:text-gray-300">✓ {{ __('Same as filed on :date.', ['date' => \Illuminate\Support\Carbon::parse($filed['filed_on'])->format('d.m.Y')]) }}</p>
+                    @else
+                        <p class="text-amber-800 dark:text-amber-200" role="status">{{ __('Changed since you filed it on :date. Tell the tax office if the notice is already there.', ['date' => \Illuminate\Support\Carbon::parse($filed['filed_on'])->format('d.m.Y')]) }}</p>
+                        <ul class="mt-2 space-y-1.5">
+                            @foreach ($filed['changes'] as $change)<li class="flex justify-between gap-4"><span class="min-w-0 text-gray-700 dark:text-gray-300">{{ $change['label'] }}</span><span class="shrink-0 tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($change['filed']) }} → {{ $euro($change['now']) }}</span></li>@endforeach
+                        </ul>
+                        <button type="button" wire:click="keepYear" class="mt-1 me-4 min-h-10 text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Keep the new figures') }}</button>
+                    @endif
+                    <button type="button" wire:click="releaseYear" class="min-h-10 text-gray-600 hover:underline dark:text-gray-400">{{ __('No longer keep') }}</button>
+                </div>
+            @elseif ($year < now()->year)
+                <button type="button" wire:click="keepYear" class="mt-3 min-h-10 text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Filed? Keep these figures') }}</button>
+            @endif
         </section>
 
         <x-detail-section :title="__('Anlage V line by line')" :hint="__('To type into WISO, ELSTER or another program')">
@@ -242,8 +272,9 @@ new class extends Component
                     @if ($asset['kind'] === 'item')
                         <label class="{{ $label }}">{{ __('Useful life in years') }}<input type="number" min="1" max="50" wire:model="asset.useful_years" class="{{ $input }}"><x-input-error :messages="$errors->get('asset.useful_years')" /></label>
                         <label class="{{ $label }}">{{ __('Thrown away on') }}<input type="date" wire:model="asset.ends_on" class="{{ $input }}"><x-input-error :messages="$errors->get('asset.ends_on')" /></label>
+                        @unless ($asset['invoice_id'])<label class="flex min-h-10 items-center gap-2 text-sm text-gray-700 dark:text-gray-300"><input type="checkbox" wire:model="asset.in_purchase_price" class="size-5 rounded-sm border-gray-300 text-indigo-600"> {{ __('Included in the purchase price') }}</label>@endunless
                     @endif
-                    <p class="text-xs text-gray-600 sm:col-span-2 lg:col-span-3 dark:text-gray-400">{{ $asset['kind'] === 'item' ? __('A fitted kitchen counts over ten years. Things up to 800 € without VAT count at once. A linked invoice no longer counts as maintenance.') : __('Needs the certificate of the monument authority: 9 % for eight years, then 7 % for four.') }}</p>
+                    <p class="text-xs text-gray-600 sm:col-span-2 lg:col-span-3 dark:text-gray-400">{{ $asset['kind'] === 'item' ? __('A fitted kitchen counts over ten years. Things up to 800 € without VAT count at once. Of a linked invoice only the rest counts as maintenance.') : __('Needs the certificate of the monument authority: 9 % for eight years, then 7 % for four.') }}</p>
                     <div class="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-3">
                         <x-primary-button>{{ __('Save') }}</x-primary-button><x-secondary-button type="button" wire:click="$set('asset', null)">{{ __('Cancel') }}</x-secondary-button>
                         @if ($assetId)<button type="button" wire:click="deleteAsset({{ $assetId }})" class="ms-auto min-h-10 text-sm text-red-600 hover:underline dark:text-red-400">{{ __('Delete') }}</button>@endif
@@ -261,6 +292,21 @@ new class extends Component
                 </ul>
             @endif
         </section>
+
+        <x-detail-section :title="__('What counts how?')" :hint="__('Kitchen, bathroom, extension …')">
+            @php($groups = TaxCatalogue::groups())
+            <div class="divide-y divide-gray-100 dark:divide-gray-700">
+                @foreach (TaxCatalogue::grouped() as $group => $rows)
+                    <div class="py-3">
+                        <h4 class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ $groups[$group]['label'] }}</h4>
+                        <p class="{{ $muted }}">{{ $groups[$group]['hint'] }}</p>
+                        <ul class="mt-2 space-y-1.5 text-sm">
+                            @foreach ($rows as $row)<li><span class="text-gray-900 dark:text-gray-100">{{ $row['label'] }}</span>@if ($row['years']) <span class="text-gray-600 dark:text-gray-400">· {{ trans_choice(':count year|:count years', $row['years']) }}</span>@endif @if ($row['why'] !== '')<span class="block text-gray-600 dark:text-gray-400">{{ $row['why'] }}</span>@endif</li>@endforeach
+                        </ul>
+                    </div>
+                @endforeach
+            </div>
+        </x-detail-section>
 
         <x-detail-section :title="__('Further figures for :year', ['year' => $year])" :hint="$entries === [] ? __('Garages, trips, costs of the loan, low rent …') : trans_choice(':count entry|:count entries', count($entries))" wire:key="entries-{{ $year }}">
             <p class="{{ $muted }}">{{ __('Only what belongs to the letting.') }}</p>

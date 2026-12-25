@@ -36,6 +36,7 @@ class PropertyTaxInput
             $prefix.'cost' => ['required', 'numeric', 'min:0.01', 'max:100000000'],
             $prefix.'useful_years' => ['required', 'integer', 'min:1', 'max:50'],
             $prefix.'ends_on' => ['nullable', 'date', 'after_or_equal:'.$prefix.'acquired_on'],
+            $prefix.'in_purchase_price' => ['boolean'],
             $prefix.'invoice_id' => ['nullable', Rule::exists('real_estate_invoices', 'id')->where('real_estate_id', $realEstate->id)],
         ];
     }
@@ -46,6 +47,10 @@ class PropertyTaxInput
     public static function saveAsset(RealEstate $realEstate, array $data, ?int $userId, ?int $id = null): RealEstateAsset
     {
         $data = array_map(fn (mixed $value) => $value === '' ? null : $value, $data);
+
+        if ($data['in_purchase_price'] ?? false) {
+            $data['invoice_id'] = null;
+        }
 
         if ($id) {
             return tap($realEstate->assets()->findOrFail($id))->update($data);

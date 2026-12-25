@@ -741,6 +741,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('real-estate/{estate}/tax', [RealEstateTaxController::class, 'show'])->whereNumber('estate')->name('real-estate.tax.show');
         Route::put('real-estate/{estate}/tax/entries', [RealEstateTaxController::class, 'setEntry'])->whereNumber('estate')->name('real-estate.tax.entries');
         Route::put('real-estate/{estate}/tax/depreciation', [RealEstateTaxController::class, 'depreciation'])->whereNumber('estate')->name('real-estate.tax.depreciation');
+        Route::post('real-estate/{estate}/tax/filed', [RealEstateTaxController::class, 'keep'])->whereNumber('estate')->name('real-estate.tax.filed.store');
+        Route::delete('real-estate/{estate}/tax/filed', [RealEstateTaxController::class, 'release'])->whereNumber('estate')->name('real-estate.tax.filed.destroy');
         Route::post('real-estate/{estate}/tax/assets', [RealEstateTaxController::class, 'storeAsset'])->whereNumber('estate')->name('real-estate.tax.assets.store');
         Route::put('real-estate/{estate}/tax/assets/{asset}', [RealEstateTaxController::class, 'updateAsset'])->whereNumber(['estate', 'asset'])->name('real-estate.tax.assets.update');
         Route::delete('real-estate/{estate}/tax/assets/{asset}', [RealEstateTaxController::class, 'destroyAsset'])->whereNumber(['estate', 'asset'])->name('real-estate.tax.assets.destroy');

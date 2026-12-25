@@ -8,8 +8,10 @@ use App\Models\RealEstateInvoice;
 use App\Support\RealEstate\AnnexV;
 use App\Support\RealEstate\BuildingDepreciation;
 use App\Support\RealEstate\FifteenPercentLimit;
+use App\Support\RealEstate\FiledYear;
 use App\Support\RealEstate\PropertyTaxInput;
 use App\Support\RealEstate\RealEstateTax;
+use App\Support\RealEstate\TaxCatalogue;
 use App\Support\RealEstate\TaxEntries;
 use App\Support\Tax\TaxFillIn;
 use Illuminate\Http\JsonResponse;
@@ -66,6 +68,20 @@ class RealEstateTaxController extends ApiController
         return $this->deleted($this->find($estate)->assets()->findOrFail($asset));
     }
 
+    public function keep(Request $request, int $estate): JsonResponse
+    {
+        FiledYear::keep($this->find($estate), $this->year($request));
+
+        return $this->ok($this->page($this->find($estate), $this->year($request)));
+    }
+
+    public function release(Request $request, int $estate): JsonResponse
+    {
+        FiledYear::release($this->find($estate), $this->year($request));
+
+        return $this->ok($this->page($this->find($estate), $this->year($request)));
+    }
+
     private function find(int $id): RealEstate
     {
         $household = $this->user()->currentHousehold() ?? abort(404, __('You are not a member of a household yet.'));
@@ -106,9 +122,11 @@ class RealEstateTaxController extends ApiController
             ],
             'assets' => $property->assets->map(fn (RealEstateAsset $asset): array => [
                 'id' => $asset->id, 'kind' => $asset->kind, 'label' => $asset->label, 'acquired_on' => $asset->acquired_on->toDateString(), 'cost' => $asset->cost, 'useful_years' => $asset->useful_years,
-                'ends_on' => $asset->ends_on?->toDateString(), 'invoice_id' => $asset->invoice_id, 'low_value' => $asset->isLowValue(), 'amount' => $asset->depreciationIn($year),
+                'ends_on' => $asset->ends_on?->toDateString(), 'invoice_id' => $asset->invoice_id, 'in_purchase_price' => $asset->in_purchase_price, 'low_value' => $asset->isLowValue(), 'amount' => $asset->depreciationIn($year),
             ])->values()->all(),
             'invoices' => $property->invoices->sortByDesc('invoice_date')->map(fn (RealEstateInvoice $invoice): array => ['id' => $invoice->id, 'vendor' => $invoice->vendor, 'amount' => $invoice->amount, 'date' => $invoice->invoice_date->toDateString()])->values()->all(),
+            'filed' => $tax['rental'] === null ? null : FiledYear::compare($property, $year, $tax['rental']),
+            'catalogue' => collect(TaxCatalogue::groups())->map(fn (array $group, string $key): array => ['key' => $key] + $group + ['rows' => TaxCatalogue::grouped()[$key]])->values()->all(),
             'forecast' => $tax['rental'] === null ? [] : RealEstateTax::forecast($property),
         ];
     }

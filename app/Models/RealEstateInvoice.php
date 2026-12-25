@@ -15,10 +15,11 @@ use Illuminate\Support\Facades\Storage;
  * receipt, its budget line and the matching bank booking.
  *
  * @property ?Carbon $invoice_date
+ * @property ?Carbon $work_done_on
  * @property ?Carbon $due_on
  * @property ?Carbon $paid_on
  */
-#[Fillable(['real_estate_id', 'budget_item_id', 'created_by', 'vendor', 'number', 'invoice_date', 'due_on', 'amount', 'labor_amount', 'paid_on', 'tax_treatment', 'transaction_id', 'receipt_path', 'receipt_name', 'receipt_mime', 'notes', 'helper_id', 'helper_month', 'upkeep', 'maintenance_id', 'net_amount', 'spread_years'])]
+#[Fillable(['real_estate_id', 'budget_item_id', 'created_by', 'vendor', 'number', 'invoice_date', 'work_done_on', 'due_on', 'amount', 'labor_amount', 'paid_on', 'tax_treatment', 'transaction_id', 'receipt_path', 'receipt_name', 'receipt_mime', 'notes', 'helper_id', 'helper_month', 'upkeep', 'maintenance_id', 'net_amount', 'spread_years'])]
 class RealEstateInvoice extends Model
 {
     /** @use HasFactory<RealEstateInvoiceFactory> */
@@ -29,7 +30,7 @@ class RealEstateInvoice extends Model
     /**
      * auto: derived from the budget line and the usage of the property.
      */
-    public const TAX_TREATMENTS = ['auto', 'acquisition', 'maintenance', 'craftsman', 'energy', 'none'];
+    public const TAX_TREATMENTS = ['auto', 'acquisition', 'improvement', 'maintenance', 'running', 'craftsman', 'energy', 'none'];
 
     /** Repairs and maintenance: not part of the budget of purchase and renovation. */
     public const REPAIR = 'repair';
@@ -52,6 +53,7 @@ class RealEstateInvoice extends Model
         return [
             'invoice_date' => 'date',
             'due_on' => 'date',
+            'work_done_on' => 'date',
             'paid_on' => 'date',
             'amount' => 'float',
             'labor_amount' => 'float',
@@ -68,7 +70,9 @@ class RealEstateInvoice extends Model
         return [
             'auto' => __('Automatic'),
             'acquisition' => __('Purchase / production costs (depreciation)'),
+            'improvement' => __('Clear upgrade of the building (depreciation)'),
             'maintenance' => __('Maintenance (deductible for letting)'),
+            'running' => __('Yearly work (outside the 15 % limit)'),
             'craftsman' => __('Craftsman services (§ 35a)'),
             'energy' => __('Energy renovation (§ 35c)'),
             'none' => __('Not tax-relevant'),
@@ -105,6 +109,14 @@ class RealEstateInvoice extends Model
     public function maintenance(): BelongsTo
     {
         return $this->belongsTo(RealEstateMaintenance::class, 'maintenance_id');
+    }
+
+    /**
+     * When the work was done: decides about the 15 % limit.
+     */
+    public function workDate(): Carbon
+    {
+        return $this->work_done_on ?? $this->invoice_date;
     }
 
     public function isPaid(): bool

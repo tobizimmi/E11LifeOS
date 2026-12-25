@@ -19,8 +19,9 @@ use Illuminate\Support\Carbon;
  * @property int $useful_years
  * @property ?Carbon $ends_on
  * @property ?int $invoice_id
+ * @property bool $in_purchase_price
  */
-#[Fillable(['real_estate_id', 'created_by', 'invoice_id', 'kind', 'label', 'acquired_on', 'cost', 'useful_years', 'ends_on'])]
+#[Fillable(['real_estate_id', 'created_by', 'invoice_id', 'kind', 'label', 'acquired_on', 'cost', 'useful_years', 'ends_on', 'in_purchase_price'])]
 class RealEstateAsset extends Model
 {
     public const ITEM = 'item';
@@ -36,7 +37,7 @@ class RealEstateAsset extends Model
 
     protected function casts(): array
     {
-        return ['acquired_on' => 'date', 'ends_on' => 'date', 'cost' => 'float', 'useful_years' => 'integer'];
+        return ['acquired_on' => 'date', 'ends_on' => 'date', 'cost' => 'float', 'useful_years' => 'integer', 'in_purchase_price' => 'boolean'];
     }
 
     /**

@@ -46,8 +46,10 @@
                     <option value="{{ $key }}">{{ $label }}</option>
                 @endforeach
             </select>
+            @if ($model->rentalShare() > 0)<a href="{{ route('real-estate.show', ['realEstate' => $model->id, 'tab' => 'tax']) }}" class="mt-1 inline-block text-xs text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Which one fits? See “What counts how?”') }}</a>@endif
         </label>
         @if ($model->rentalShare() > 0)
+            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Work done on') }}<input type="date" wire:model="invoice.work_done_on" title="{{ __('Counts for the 15 % limit; empty means the invoice date.') }}" class="{{ $input }}"><x-input-error :messages="$errors->get('invoice.work_done_on')" /></label>
             <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Net amount (€)') }}<input type="number" step="0.01" min="0" wire:model="invoice.net_amount" placeholder="{{ __('if not 19 % VAT') }}" class="{{ $input }}"><x-input-error :messages="$errors->get('invoice.net_amount')" /></label>
             <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Deduct maintenance') }}
                 <select wire:model="invoice.spread_years" class="{{ $input }}">

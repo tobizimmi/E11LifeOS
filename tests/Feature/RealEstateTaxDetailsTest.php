@@ -219,6 +219,42 @@ class RealEstateTaxDetailsTest extends TestCase
         $this->assertSame(['2026-07-10', true], [$task->dueDate(), $task->isPrivate()]);
     }
 
+    public function test_the_day_of_the_work_and_the_kind_of_cost_decide_about_the_limit(): void
+    {
+        $house = $this->house();
+        $this->invoice($house, 11900, '2027-03-01', ['work_done_on' => '2026-12-20']); // Billed late.
+        $this->invoice($house, 11900, '2026-03-01', ['tax_treatment' => 'running']);
+        $this->invoice($house, 11900, '2026-03-01', ['tax_treatment' => 'acquisition']);
+        $this->invoice($house, 5950, '2026-03-01', ['tax_treatment' => 'improvement']);
+
+        $this->assertSame([15000.0, false], [FifteenPercentLimit::of($house->fresh())['used'], FifteenPercentLimit::of($house->fresh())['over']]);
+        $rental = $this->rental($house, 2026);
+        $this->assertSame([167850.0, 11900.0], [$rental['depreciation_base'], $rental['maintenance']]);
+    }
+
+    public function test_only_the_kitchen_is_taken_out_of_an_invoice_or_the_purchase_price(): void
+    {
+        $house = $this->house();
+        $invoice = $this->invoice($house, 10000, '2025-07-03');
+        $house->assets()->create(['label' => 'Einbauküche', 'acquired_on' => '2025-07-03', 'cost' => 6000, 'useful_years' => 10, 'invoice_id' => $invoice->id]);
+        $this->assertSame([4000.0, 300.0], [$this->rental($house, 2025)['maintenance'], $this->rental($house, 2025)['items']]);
+        $this->assertSame(10000.0, $invoice->fresh()->amount);
+
+        $house->assets()->create(['label' => 'Küche laut Kaufvertrag', 'acquired_on' => '2024-01-10', 'cost' => 8000, 'useful_years' => 10, 'in_purchase_price' => true]);
+        $this->assertSame([144000.0, 1100.0], [$this->rental($house, 2025)['depreciation_base'], $this->rental($house, 2025)['items']]);
+    }
+
+    public function test_a_filed_year_shows_later_changes(): void
+    {
+        $house = $this->house(['purchase_date' => '2020-01-01']);
+        $this->actingAs($this->user);
+        $page = Volt::test('real-estate.tax', ['realEstateId' => $house->id])->set('year', 2025)->assertSee('Abgegeben?')->call('keepYear')->assertSee('Wie abgegeben am 15.06.2026');
+        $this->invoice($house, 500, '2025-03-01');
+        $page->call('$refresh')->assertSee('Seit der Abgabe am 15.06.2026 geändert')->assertSee('0 € → 500 €', false);
+        $page->call('keepYear')->assertSee('Wie abgegeben')->call('releaseYear')->assertSee('Abgegeben?');
+        $page->set('year', 2027)->call('keepYear')->assertStatus(422);
+    }
+
     public function test_the_app_gets_the_same_figures(): void
     {
         $house = $this->house();
@@ -231,6 +267,8 @@ class RealEstateTaxDetailsTest extends TestCase
         $this->putJson($url.'/entries?year=2025', ['key' => 'garages', 'value' => '600'])->assertOk()->assertJsonPath('data.rental.result', 9000);
         $this->putJson($url.'/depreciation?year=2025', ['depreciation_method' => 'own'])->assertStatus(422);
         $this->putJson($url.'/depreciation?year=2025', ['depreciation_method' => 'own', 'depreciation_rate' => 4])->assertOk()->assertJsonPath('data.depreciation.rate', 4);
+        $this->postJson($url.'/filed?year=2025')->assertOk()->assertJsonPath('data.filed.changes', []);
+        $this->deleteJson($url.'/filed?year=2025')->assertOk()->assertJsonPath('data.filed', null);
         $this->deleteJson($url.'/assets/'.$asset)->assertOk();
         $this->getJson('/api/v1/tax-return?year=2025')->assertOk()->assertJsonPath('data.notice.checked', 0);
         $this->putJson('/api/v1/tax-return/2025/notice', ['key' => 'income_tax', 'value' => '1200'])->assertOk()->assertJsonPath('data.notice.checked', 1);

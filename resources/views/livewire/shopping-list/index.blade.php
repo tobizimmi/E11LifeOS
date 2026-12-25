@@ -6,6 +6,7 @@ use App\Models\ShoppingListEntry;
 use App\Models\ShoppingListReminder;
 use App\Models\ShoppingStore;
 use App\Support\ProductLookup;
+use App\Support\Shopping\StoreRoute;
 use App\Support\ShoppingAisles;
 use App\Support\ShoppingLists;
 use Illuminate\Support\Facades\Auth;
@@ -426,7 +427,17 @@ new #[Layout('layouts.app')] class extends Component
         $store = $this->findStore($storeId);
         $order = array_values(array_filter($store->aisleOrder(), fn (string $key) => $key !== $aisle));
         array_splice($order, max(0, min($position, count($order))), 0, [$aisle]);
+        StoreRoute::forget($store);
         $store->update(['aisle_order' => $order]);
+    }
+
+    /**
+     * Whether the order of the sections follows the ticking off.
+     */
+    public function toggleLearning(int $storeId): void
+    {
+        $store = $this->findStore($storeId);
+        $store->update(['learns' => ! $store->learns]);
     }
 
     public function setListStore(string $storeId): void
@@ -437,6 +448,11 @@ new #[Layout('layouts.app')] class extends Component
     public function with(): array
     {
         $list = $this->currentList()->load('store');
+
+        if ($list->store) {
+            StoreRoute::settle($list->store);
+        }
+
         $lists = ShoppingList::where('household_id', $this->householdId)->orderBy('position')->orderBy('id')
             ->withCount(['entries as open_count' => fn ($query) => $query->where('checked', false)])->get();
         $entries = ShoppingListEntry::where('shopping_list_id', $list->id)->orderBy('checked')->latest()->get();
@@ -865,6 +881,7 @@ new #[Layout('layouts.app')] class extends Component
                             <button type="button" wire:click="deleteStore({{ $store->id }})" wire:confirm="{{ __('Delete this store?') }}" class="text-xs text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
                         </div>
                         @if ($sortingStoreId === $store->id)
+                            <label class="flex items-start gap-2 border-t border-gray-100 px-3 py-3 text-sm text-gray-700 dark:border-gray-700 dark:text-gray-300"><input type="checkbox" wire:click="toggleLearning({{ $store->id }})" @checked($store->learns) class="mt-0.5 rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900"><span>{{ __('Learn the order from ticking off') }}<span class="block text-xs text-gray-500 dark:text-gray-400">{{ $store->learned ? __('Adapted to your last shopping trips.') : __('After two or three trips the order fits your way.') }}</span></span></label>
                             <ol class="space-y-1 border-t border-gray-100 p-2 dark:border-gray-700" x-sort="$wire.sortAisle({{ $store->id }}, $item, $position)" x-sort:config="{ animation: 150 }">
                                 @foreach ($store->aisleOrder() as $index => $aisleKey)
                                     <li wire:key="store-{{ $store->id }}-aisle-{{ $aisleKey }}" x-sort:item="@js($aisleKey)" class="flex cursor-grab items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900/50">

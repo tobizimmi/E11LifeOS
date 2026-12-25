@@ -3,6 +3,7 @@
 namespace App\Support\Today;
 
 use App\Enums\MailCategory;
+use App\Models\Household;
 use App\Models\Item;
 use App\Models\KidChoreCompletion;
 use App\Models\MailMessage;
@@ -12,6 +13,7 @@ use App\Support\Addons;
 use App\Support\Banking\BankStatus;
 use App\Support\Finance\MonthClosing;
 use App\Support\Life\PocketMoney;
+use App\Support\Life\WeekSync;
 use App\Support\Navigation;
 use App\Support\TaskContext;
 use Illuminate\Support\Facades\Cache;
@@ -54,7 +56,18 @@ class Decisions
             }
         }
 
-        foreach ($today->take(self::TASKS) as $task) {
+        $given = $tasks->all->filter(fn (Item $task): bool => TaskHandover::giver($task) !== null);
+        $names = User::whereKey($given->map(TaskHandover::giver(...))->unique())->pluck('name', 'id');
+
+        foreach ($given->take(3) as $task) {
+            $entries[] = [
+                'key' => 'given:'.$task->id, 'icon' => 'user-circle', 'title' => $task->title, 'url' => route('tasks.index', ['task' => $task->id]), 'task_id' => $task->id,
+                'hint' => __('From :name for you', ['name' => $names[TaskHandover::giver($task)] ?? __('Former member')]),
+                'actions' => [['do' => 'accept', 'label' => __('Accept')], ['do' => 'back', 'label' => __('Hand back')]],
+            ];
+        }
+
+        foreach ($today->reject(fn (Item $task): bool => $given->contains($task))->take(self::TASKS) as $task) {
             $often = $task->postponed() >= Replan::ASK_AT;
             $entries[] = [
                 'key' => 'task:'.$task->id, 'icon' => 'check-circle', 'title' => $task->title, 'url' => route('tasks.index', ['task' => $task->id]), 'task_id' => $task->id,
@@ -93,6 +106,12 @@ class Decisions
 
         if ($inbox->isNotEmpty() && isset($modules['inbox'])) {
             $entries[] = ['key' => 'inbox', 'icon' => 'inbox', 'title' => trans_choice(':count thought to sort|:count thoughts to sort', $inbox->count()), 'hint' => self::titles($inbox->all()), 'url' => route('inbox.index'), 'task_id' => null, 'actions' => [['do' => 'open', 'label' => __('Sort them'), 'url' => route('inbox.index')], $later]];
+        }
+
+        $household = Household::find($householdId);
+
+        if ($household && WeekSync::due($user, $household)) {
+            $entries[] = ['key' => 'weeksync', 'icon' => 'user-group', 'title' => __('Weekly talk'), 'hint' => __('Ten minutes together: dates, meals, tasks'), 'url' => route('household.week'), 'task_id' => null, 'actions' => [['do' => 'open', 'label' => __('Begin now'), 'url' => route('household.week')], $later]];
         }
 
         $put = Cache::get(self::cacheKey($user), []);
@@ -134,6 +153,12 @@ class Decisions
             $task->update(['done' => true]);
 
             return ['message' => __('Done: :title', ['title' => mb_strimwidth($task->title, 0, 40, '…')]), 'undo' => null];
+        }
+
+        if ($kind === 'given' && in_array($action, ['accept', 'back'], true)) {
+            $message = TaskHandover::answer($user, (int) $id, $action);
+
+            return $message === null ? null : ['message' => $message, 'undo' => null];
         }
 
         if ($kind === 'chore' && $action === 'approve') {

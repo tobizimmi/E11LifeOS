@@ -181,6 +181,15 @@ new #[Layout('layouts.app')] class extends Component
                 @endif
             </div>
 
+            @if ($members->count() > 1)
+                <a href="{{ route('household.week') }}" wire:navigate class="flex items-center gap-4 rounded-2xl bg-white p-5 shadow-xs hover:bg-gray-50 sm:p-6 dark:bg-gray-800 dark:hover:bg-gray-700">
+                    <x-icon name="user-group" class="h-7 w-7 shrink-0 text-indigo-600 dark:text-indigo-300" />
+                    <span class="min-w-0"><span class="block font-semibold text-gray-900 dark:text-gray-100">{{ __('Weekly talk') }}</span><span class="block text-sm text-gray-600 dark:text-gray-400">{{ __('Ten minutes together: dates, meals, tasks') }}</span></span>
+                </a>
+            @endif
+
+            <livewire:household.areas />
+
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-xs rounded-2xl p-6">
                 <h3 class="text-lg font-medium text-gray-900 dark:text-gray-100 mb-4">{{ __('Invite someone') }}</h3>
 

@@ -30,7 +30,7 @@ So findet man ein Modul schnell: `resources/views/livewire/<modul>/` + `grep -ri
 | Wissen/Lernen | `Knowledge/*`, `BrainAi`, `BrainSearch`, `WeeklyInsights` | `knowledge`, `brain`, `learnings` |
 | Suche (⌘K) | `Search/EntrySearch` (eigene Einträge je Bereich), `Search/SearchTerm` (Wörter, Phrasen, -Ausschluss, LIKE, Markierung), `Search/SearchFilter` (Zeitraum, Sortierung, nur Titel), `Search/DocumentSearch` (Paperless, Laufwerke, Google Drive, Mails – je Quelle eine eigene abbrechbare Anfrage `search.source` über Alpine `e11SourceSearch`; nicht als Livewire-Komponente, Livewire bündelt und reiht ein). App: `GET find`, `find/source/{source}` (`search` ist die Wertpapiersuche), `Drives/DriveIndexer` + `DriveFileText` (Suchindex `drive_files`, `drives:index` alle 10 min in Zeitscheiben; Inhalt je Laufwerk abschaltbar, PDF braucht `pdftotext`). MySQL: `MATCH … AGAINST`, sieht nur committete Zeilen → Test ohne Transaktion | `search-palette`, `search/index` |
 | Dokumente/Paperless | `Paperless/*`, `Drives/*`, `Sharing` | `documents`, `drives`, `paperless-inbox` |
-| Haushalt/Personen/Kinder | `Life/*` (PocketMoney, HabitTracker, GroupTrip, TripItinerary …) | `household`, `people`, `kids`, `groups` |
+| Haushalt/Personen/Kinder | `Life/*` (`HouseholdAreas` = Zuständigkeiten, `WeekSync` = Wochenabsprache, PocketMoney, HabitTracker, GroupTrip, TripItinerary …) | `household`, `people`, `kids`, `groups` |
 | Immobilien/Miete/Fahrzeuge | `RealEstate/*`, `PropertyDisplay` | `real-estate`, `rental`, `vehicles` |
 | Verträge/Briefe/Karten | `ContractAssistant`, `ContractOverview`, `LetterTemplates`, `CardCode`, `CardImages` | `contracts`, `letters`, `loyalty-cards` |
 | Business/Karriere/Rechnungen | `Business/*`, `Career/*` | `business`, `career`, `work` |

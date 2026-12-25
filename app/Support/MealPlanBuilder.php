@@ -80,6 +80,18 @@ class MealPlanBuilder
     }
 
     /**
+     * Days of the week (1 = Monday) whose evening is full, for the planner.
+     *
+     * @return list<int>
+     */
+    public static function busyDays(User $user, int $householdId, Carbon $weekStart): array
+    {
+        $dates = array_map(fn (int $offset): string => $weekStart->copy()->addDays($offset)->toDateString(), range(0, 6));
+
+        return array_map(fn (string $date): int => Carbon::parse($date)->isoWeekday(), MealSuggestions::busyEvenings($user, $householdId, $dates));
+    }
+
+    /**
      * How many of the linked recipes were newly saved to the cookbook.
      *
      * @param  array<int, Recipe>  $recipes  from {@see self::createRecipes()}

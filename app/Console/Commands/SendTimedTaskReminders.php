@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Item;
 use App\Models\User;
 use App\Notifications\TaskDueNow;
+use App\Support\Today\TaskHandover;
 use App\Support\WebPush;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -44,7 +45,7 @@ class SendTimedTaskReminders extends Command
                 }
 
                 rescue(function () use ($task, $recipient, $webPush, &$reminded) {
-                    $pushed = $webPush->send($recipient, '⏰ '.$task->title, __('Due now (:time)', ['time' => $task->due_time]), route('tasks.index', ['task' => $task->id]), urgent: true);
+                    $pushed = $webPush->send($recipient, '⏰ '.$task->title, __('Due now (:time)', ['time' => $task->due_time]), route('tasks.index', ['task' => $task->id]), urgent: true, actions: TaskHandover::buttons($recipient, $task, ['done', 'tomorrow']));
 
                     if ($pushed === 0 && $recipient->reminder_emails) {
                         $recipient->notify(new TaskDueNow($task));

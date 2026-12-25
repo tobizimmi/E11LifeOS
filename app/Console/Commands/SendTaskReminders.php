@@ -6,6 +6,7 @@ use App\Models\Collection;
 use App\Models\Item;
 use App\Models\User;
 use App\Notifications\TaskReminder;
+use App\Support\Today\TaskHandover;
 use App\Support\WebPush;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -44,7 +45,10 @@ class SendTaskReminders extends Command
                         $sent++;
                     }
 
-                    if ($webPush->send($user, ...$this->pushText($tasks, $dates, $collection)) > 0) {
+                    // A single task can be answered right in the notification.
+                    $single = $tasks->count() === 1 && $dates->isEmpty() ? $tasks->first()['task'] : null;
+
+                    if ($webPush->send($user, ...$this->pushText($tasks, $dates, $collection), actions: $single ? TaskHandover::buttons($user, $single, ['done', 'tomorrow']) : []) > 0) {
                         $pushed++;
                     }
                 }, report: true);

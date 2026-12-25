@@ -60,11 +60,21 @@
                     <header data-page-header class="border-b border-gray-200/70 bg-white/60 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/60"
                         x-data
                         x-init="$store.chrome.watch($el)">
-                        <div class="max-w-7xl mx-auto px-4 pt-3 pb-4 sm:px-6 lg:px-8 lg:py-5">
-                            {{ $header }}
+                        @php($hasGuide = auth()->check() && \App\Support\Guide::keyFor(auth()->user(), request()->route()?->getName()) !== null)
+                        <div @class(['max-w-7xl mx-auto px-4 pt-3 pb-4 sm:px-6 lg:px-8 lg:py-5', 'flex items-center gap-1 sm:gap-2' => $hasGuide])>
+                            @if ($hasGuide)
+                                <div class="min-w-0 flex-1">{{ $header }}</div>
+                                <x-help-button class="-me-2" />
+                            @else
+                                {{ $header }}
+                            @endif
                         </div>
                     </header>
                 @endif
+
+                @auth
+                    <livewire:guide.panel />
+                @endauth
 
                 <!-- Page Content (room for the tab bar on phones) -->
                 <main id="main-content" tabindex="-1" class="pb-20 focus:outline-hidden lg:pb-0">

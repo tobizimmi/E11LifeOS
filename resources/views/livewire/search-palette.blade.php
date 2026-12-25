@@ -14,6 +14,7 @@ use App\Models\Transaction;
 use App\Models\Trip;
 use App\Models\Vehicle;
 use App\Support\Addons;
+use App\Support\Guide;
 use App\Support\Modules\ModuleAccess;
 use App\Support\BrainAi;
 use App\Support\Portfolio\PortfolioLink;
@@ -132,6 +133,8 @@ new class extends Component
                 ])
                 ->all(),
         ];
+
+        $groups[__('Guide')] = array_map(fn (array $hit): array => ['label' => '❔ '.($hit['title'] === $hit['label'] ? $hit['label'] : $hit['title']), 'url' => $hit['url'], 'private' => false], Guide::search(Auth::user(), $term, 3));
 
         // Hits from areas locked for the member (or not licensed) stay hidden.
         $user = Auth::user();
@@ -254,6 +257,7 @@ new class extends Component
             ['✅ '.__('To-Do'), route('tasks.index'), 'tasks aufgaben todo'],
             ['📥 '.__('Inbox'), route('inbox.index'), 'inbox eingang'],
             ['📅 '.__('Calendar'), route('calendar.index'), 'kalender termine calendar monat woche'],
+            ['❔ '.__('Guide'), route('guide.index'), 'anleitung hilfe handbuch hilfeseite guide help'],
             ['🔔 '.__('Notifications'), route('notifications.index'), 'benachrichtigungen glocke notifications'],
             ['💎 '.__('Net worth'), route('net-worth.index'), 'vermögen nettovermögen net worth schulden'],
             ['📑 '.__('Contract costs'), route('contracts.index'), 'verträge kosten kündigung fristen contracts'],

@@ -36,6 +36,7 @@ use App\Http\Controllers\Api\V1\FocusController;
 use App\Http\Controllers\Api\V1\GroupJoinController;
 use App\Http\Controllers\Api\V1\GroupsController;
 use App\Http\Controllers\Api\V1\GrowthController;
+use App\Http\Controllers\Api\V1\GuideController;
 use App\Http\Controllers\Api\V1\HabitController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\HouseController;
@@ -183,6 +184,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('tasks/{task}/rotation/{member}', [TaskDetailsController::class, 'toggleRotation'])->whereNumber(['task', 'member'])->name('tasks.rotation');
         Route::post('tasks/{task}/pages', [TaskDetailsController::class, 'linkPage'])->whereNumber('task')->name('tasks.pages.store');
         Route::delete('tasks/{task}/pages/{page}', [TaskDetailsController::class, 'unlinkPage'])->whereNumber(['task', 'page'])->name('tasks.pages.destroy');
+        Route::get('guide', GuideController::class)->name('guide');
         Route::get('mail/accounts', [MailController::class, 'accounts'])->name('mail.accounts.index');
         Route::post('mail/accounts', [MailController::class, 'storeAccount'])->name('mail.accounts.store');
         Route::post('mail/accounts/test', [MailController::class, 'test'])->middleware('throttle:api-20')->name('mail.accounts.test');

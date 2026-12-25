@@ -42,6 +42,7 @@
         @endif
         @if (! $this->messages['rows']->isEmpty())<button type="button" x-on:click="picking ? pickStop() : picking = true" :aria-pressed="picking" class="min-h-9 font-medium text-indigo-600 dark:text-indigo-300">{{ __('Select mails') }}</button>@endif
         <button type="button" wire:click="openSorting" class="ms-auto inline-flex min-h-9 items-center gap-1.5 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100"><x-icon name="adjustments-horizontal" class="h-4 w-4" /> <span class="max-sm:sr-only">{{ __('Sorting & archive') }}</span></button>
+        <x-help-button class="-mx-2 -my-1" />
     </div>
 
     @if ($due > 0 && $suggesting && $this->isGrouped && ! MailMark::tryFrom($group))

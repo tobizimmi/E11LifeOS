@@ -19,7 +19,7 @@ use Spatie\LaravelPasskeys\Models\Concerns\HasPasskeys;
 use Spatie\LaravelPasskeys\Models\Concerns\InteractsWithPasskeys;
 
 /**
- * @property array{pinned?: list<string>, hidden?: list<string>, tabs?: list<string>, board?: int|null}|null $nav_preferences
+ * @property array{pinned?: list<string>, hidden?: list<string>, tabs?: list<string>, board?: int|null, start?: array<string, mixed>, guide_seen?: list<string>, guide_off?: bool}|null $nav_preferences
  * @property array{topics?: array<string, string>}|null $notification_prefs
  * @property array<string, mixed>|null $focus_data
  * @property array<int, mixed>|null $dashboard_widgets

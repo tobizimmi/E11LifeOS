@@ -21,6 +21,7 @@ use App\Http\Controllers\FinancialReportDownloadController;
 use App\Http\Controllers\GoogleCalendarController;
 use App\Http\Controllers\GoogleDriveController;
 use App\Http\Controllers\GroupTripController;
+use App\Http\Controllers\GuidePdfController;
 use App\Http\Controllers\HealthPdfController;
 use App\Http\Controllers\InstagramPushController;
 use App\Http\Controllers\InvoicePdfController;
@@ -117,6 +118,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('bookmarks/{bookmark}/image', BookmarkImageController::class)->whereNumber('bookmark')->name('bookmarks.image');
     Route::get('cards/{card}/image/{side}', LoyaltyCardImageController::class)->whereNumber('card')->whereIn('side', ['front', 'back'])->name('loyalty-cards.image');
     Volt::route('pantry', 'pantry.index')->name('pantry.index');
+    Volt::route('guide', 'guide.index')->name('guide.index');
+    Volt::route('guide/start', 'guide.start')->name('guide.start');
+    Route::get('guide.pdf', GuidePdfController::class)->middleware('throttle:20,1')->name('guide.pdf');
     Volt::route('changelog', 'changelog.index')->name('changelog');
     Volt::route('menu', 'navigation.settings')->name('navigation.settings');
     Volt::route('knowledge', 'knowledge.index')->name('knowledge.index');

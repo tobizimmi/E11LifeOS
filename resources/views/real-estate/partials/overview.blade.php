@@ -19,34 +19,44 @@
 </style>
 
 <div class="re-viz space-y-5">
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Total costs (expected)') }}</p>
-            <p class="mt-1 text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $euro($summary['expected_total']) }}</p>
-            @if ($summary['price_per_sqm'])
-                <p class="text-xs text-gray-500 dark:text-gray-400">{{ __(':price €/m² purchase price', ['price' => number_format($summary['price_per_sqm'], 0, ',', '.')]) }}</p>
-            @endif
-        </div>
-        <div class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Invoiced / paid') }}</p>
-            <p class="mt-1 text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $euro($summary['paid_total']) }}</p>
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('of :amount invoiced', ['amount' => $euro($summary['invoiced_total'])]) }} · {{ trans_choice(':count open invoice|:count open invoices', $summary['open_invoices']->count()) }}</p>
-        </div>
-        <div class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $funding['gap'] > 0 ? __('Funding gap') : __('Funding buffer') }}</p>
-            <p @class(['mt-1 text-2xl font-semibold', 'text-red-700 dark:text-red-400' => $funding['gap'] > 0, 'text-green-700 dark:text-green-400' => $funding['gap'] <= 0])>{{ $funding['gap'] > 0 ? '⚠ ' : '✓ ' }}{{ $euro(abs($funding['gap'])) }}</p>
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Equity :equity · loans :loans · grants :grants', ['equity' => $euro($funding['equity']), 'loans' => $euro($funding['loans']), 'grants' => $euro($funding['grants'])]) }}</p>
-        </div>
-        <div class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Monthly loan instalment') }}</p>
-            <p class="mt-1 text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $euro($summary['monthly']['loan']) }}</p>
-            @if ($model->rentalShare() > 0)
-                <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Cash flow :amount/month', ['amount' => ($summary['monthly']['cashflow'] >= 0 ? '+' : '').$euro($summary['monthly']['cashflow'])]) }}@if ($summary['yield']) · {{ __('gross yield :percent %', ['percent' => number_format($summary['yield'], 1, ',', '.')]) }}@endif</p>
-            @elseif ($tax)
-                <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Tax effect :year: :amount', ['year' => $tax['year'], 'amount' => $euro($tax['effect'])]) }}</p>
-            @endif
-        </div>
-    </div>
+    <x-detail-head :label="__('Total costs (expected)')" :value="$euro($summary['expected_total'])"
+        :note="$summary['price_per_sqm'] ? __(':price €/m² purchase price', ['price' => number_format($summary['price_per_sqm'], 0, ',', '.')]) : null"
+        :sentence="$funding['gap'] > 0 ? __('The financing is short by :amount.', ['amount' => $euro($funding['gap'])]) : __('The financing holds, with :amount to spare.', ['amount' => $euro(abs($funding['gap']))])"
+        :sentence-tone="$funding['gap'] > 0 ? 'bad' : 'good'"
+        :facts="array_filter([
+            __('Paid') => $euro($summary['paid_total']),
+            __('Open invoices') => $summary['open_invoices']->count(),
+            __('Monthly loan instalment') => $euro($summary['monthly']['loan']),
+            __('Cash flow per month') => $model->rentalShare() > 0 ? ($summary['monthly']['cashflow'] >= 0 ? '+' : '').$euro($summary['monthly']['cashflow']) : null,
+            __('Tax effect :year', ['year' => $tax['year'] ?? '']) => $tax && $model->rentalShare() <= 0 ? $euro($tax['effect']) : null,
+        ], fn ($fact) => $fact !== null)">
+        <x-slot name="actions">
+            <button type="button" wire:click="$set('tab', 'invoices')" class="inline-flex min-h-10 items-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-500">{{ __('Record an invoice') }}</button>
+        </x-slot>
+        <x-slot name="more">
+            <x-more-item icon="pencil" wire:click="$set('tab', 'purchase')">{{ __('Purchase & financing') }}</x-more-item>
+            <x-more-item icon="wrench-screwdriver" wire:click="$set('tab', 'budget')">{{ __('Budget & trades') }}</x-more-item>
+            <x-more-item icon="gift" wire:click="$set('tab', 'subsidies')">{{ __('Find subsidies') }}</x-more-item>
+            <x-more-item icon="scale" wire:click="$set('tab', 'tax')">{{ __('Tax') }}</x-more-item>
+        </x-slot>
+        @if ($summary['funding'] && ($funding['equity'] + $funding['loans'] + $funding['grants']) > 0)
+            <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ __('Equity :equity · loans :loans · grants :grants', ['equity' => $euro($funding['equity']), 'loans' => $euro($funding['loans']), 'grants' => $euro($funding['grants'])]) }}</p>
+        @endif
+    </x-detail-head>
+
+    @if ($deadlines->isNotEmpty())
+        <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="deadlines-heading">
+            <h3 id="deadlines-heading" class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Next dates') }}</h3>
+            <ul class="mt-2 space-y-1.5 text-sm">
+                @foreach ($deadlines as $deadline)
+                    <li class="flex gap-2">
+                        <span @class(['w-16 shrink-0', 'font-medium text-red-700 dark:text-red-400' => $deadline['overdue'], 'text-gray-500 dark:text-gray-400' => ! $deadline['overdue']])>{{ $deadline['overdue'] ? '⚠ ' : '' }}{{ $deadline['date']->translatedFormat('j. M') }}</span>
+                        <span class="text-gray-800 dark:text-gray-200">{{ $deadline['label'] }}</span>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
 
     <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="cost-heading">
         <h3 id="cost-heading" class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Where the money goes') }}</h3>
@@ -115,29 +125,15 @@
                 <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Purchase contract, land register extract, energy certificate, plans, correspondence …') }}</p>
             </section>
 
-            <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="deadlines-heading">
-                <h3 id="deadlines-heading" class="font-semibold text-gray-900 dark:text-gray-100">📅 {{ __('Next dates') }}</h3>
-                <ul class="mt-2 space-y-1.5 text-sm">
-                    @forelse ($deadlines as $deadline)
-                        <li class="flex gap-2">
-                            <span @class(['w-16 shrink-0', 'font-medium text-red-700 dark:text-red-400' => $deadline['overdue'], 'text-gray-500 dark:text-gray-400' => ! $deadline['overdue']])>{{ $deadline['overdue'] ? '⚠ ' : '' }}{{ $deadline['date']->translatedFormat('j. M') }}</span>
-                            <span class="text-gray-800 dark:text-gray-200">{{ $deadline['label'] }}</span>
-                        </li>
-                    @empty
-                        <li class="text-gray-500 dark:text-gray-400">{{ __('No dates coming up.') }}</li>
-                    @endforelse
-                </ul>
-            </section>
-
-            <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="subsidy-heading">
-                <h3 id="subsidy-heading" class="font-semibold text-gray-900 dark:text-gray-100">🎁 {{ __('Subsidies') }}</h3>
+            <section data-level="all" class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="subsidy-heading">
+                <h3 id="subsidy-heading" class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Subsidies') }}</h3>
                 <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ __(':secured secured, :pending applied for or planned', ['secured' => $euro($funding['grants']), 'pending' => $euro($funding['pending_grants'])]) }}</p>
                 <button type="button" wire:click="$set('tab', 'subsidies')" class="mt-2 text-sm text-indigo-600 underline dark:text-indigo-400">{{ __('Find subsidies') }}</button>
             </section>
 
             @if ($tax)
-                <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="tax-heading">
-                    <h3 id="tax-heading" class="font-semibold text-gray-900 dark:text-gray-100">🏛 {{ __('Tax :year (estimate)', ['year' => $tax['year']]) }}</h3>
+                <section data-level="all" class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="tax-heading">
+                    <h3 id="tax-heading" class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Tax :year (estimate)', ['year' => $tax['year']]) }}</h3>
                     <p @class(['mt-1 text-xl font-semibold', 'text-green-700 dark:text-green-400' => $tax['effect'] >= 0, 'text-red-700 dark:text-red-400' => $tax['effect'] < 0])>{{ $tax['effect'] >= 0 ? __('saves about :amount', ['amount' => $euro($tax['effect'])]) : __('costs about :amount', ['amount' => $euro(-$tax['effect'])]) }}</p>
                     <button type="button" wire:click="$set('tab', 'tax')" class="mt-1 text-sm text-indigo-600 underline dark:text-indigo-400">{{ __('Details') }}</button>
                 </section>

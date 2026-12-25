@@ -62,7 +62,7 @@ class MailSnooze
      */
     public static function wake(WebPush $push): int
     {
-        $due = MailMessage::query()->whereNotNull('snoozed_until')->where('snoozed_until', '<=', now())->with('account.user')->limit(200)->get();
+        $due = MailMessage::query()->whereNotNull('snoozed_until')->where('snoozed_until', '<=', now())->withoutBody()->with('account.user')->limit(200)->get();
 
         foreach ($due as $message) {
             $message->forceFill(['snoozed_until' => null, 'woken_at' => now()])->save();

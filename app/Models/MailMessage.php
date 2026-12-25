@@ -207,6 +207,17 @@ class MailMessage extends Model
     }
 
     /**
+     * Leaves the (large, encrypted) mail texts in the database. For everything that handles many mails
+     * at once: a few hundred texts exceed the memory of the scheduled commands.
+     *
+     * @param  Builder<MailMessage>  $query
+     */
+    public function scopeWithoutBody(Builder $query): void
+    {
+        $query->select($this->qualifyColumns(['id', ...array_values(array_diff($this->getFillable(), ['body_text', 'body_html'])), 'created_at', 'updated_at']));
+    }
+
+    /**
      * The member's own messages (through the account they belong to).
      *
      * @param  Builder<MailMessage>  $query

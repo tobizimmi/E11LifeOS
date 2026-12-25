@@ -303,7 +303,7 @@ trait SortsMail
         $moved = 0;
 
         foreach ($this->accounts->whereIn('id', $this->shownAccountIds()) as $account) {
-            $messages = MailMessage::query()->where('mail_account_id', $account->id)->where('folder', 'INBOX')->where('mark', MailMark::Unimportant->value)->where('is_flagged', false)->limit(200)->get();
+            $messages = MailMessage::query()->where('mail_account_id', $account->id)->where('folder', 'INBOX')->where('mark', MailMark::Unimportant->value)->where('is_flagged', false)->withoutBody()->limit(200)->get();
             $moved += $messages->isEmpty() ? 0 : $this->onAccount($account, fn (): int => app(MailTidy::class)->archive($account, $messages));
         }
 

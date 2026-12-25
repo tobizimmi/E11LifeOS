@@ -95,7 +95,7 @@ class MailSortingController extends ApiController
     {
         $marks = array_column(MailMark::cases(), 'value');
         $data = $request->validate(['ids' => ['required', 'array', 'between:1,100'], 'ids.*' => ['integer'], 'action' => ['required', Rule::in([...$marks, 'unmark', 'read', 'archive', 'trash'])]]);
-        $messages = MailMessage::query()->forUser($this->user(), $this->householdId())->whereKey($data['ids'])->latest('date')->get()->toBase();
+        $messages = MailMessage::query()->forUser($this->user(), $this->householdId())->whereKey($data['ids'])->withoutBody()->latest('date')->get()->toBase();
         $action = $data['action'];
 
         if ($action === 'unmark' || in_array($action, $marks, true)) {

@@ -134,6 +134,6 @@ trait PicksMails
     {
         $ids = array_slice(array_values(array_filter($ids, is_int(...))), 0, self::PICK_LIMIT);
 
-        return MailMessage::query()->whereIn('mail_account_id', $this->accounts->map(fn (MailAccount $account): int => $account->id))->whereKey($ids)->latest('date')->get()->toBase();
+        return MailMessage::query()->whereIn('mail_account_id', $this->accounts->map(fn (MailAccount $account): int => $account->id))->whereKey($ids)->withoutBody()->latest('date')->get()->toBase();
     }
 }

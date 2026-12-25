@@ -635,4 +635,21 @@ class MailSortingTest extends TestCase
         $this->postJson('/api/v1/mail/messages/bulk', ['ids' => $ids, 'action' => 'archive'], $headers)->assertOk()->assertJsonPath('data.done', 2)->assertJsonCount(2, 'data.moves');
         $this->assertModelExists($foreign);
     }
+
+    public function test_large_mailboxes_are_sorted_within_the_memory_of_the_server(): void
+    {
+        $body = str_repeat('Ein langer Newsletter. ', 9000);
+        MailMessage::factory()->count(60)->create(['mail_account_id' => $this->account->id, 'body_text' => 'x', 'body_html' => $body, 'date' => now()->subDays(40), 'unsubscribe' => '<https://x.example>', 'snoozed_until' => null]);
+        $snoozed = $this->mail('Später', ['snoozed_until' => now()->subMinute()]);
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+
+        $this->artisan('mail:sort')->assertSuccessful();
+
+        $this->assertLessThan(12 * 1024 * 1024, memory_get_peak_usage() - $before);
+        $this->assertSame(0, MailMessage::whereNull('category')->count());
+        $this->assertNotNull($snoozed->refresh()->woken_at);
+        $this->assertSame($body, MailMessage::where('category', 'newsletter')->firstOrFail()->body_html);
+    }
 }

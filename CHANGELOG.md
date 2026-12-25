@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.231.1] – 2026-12-25
+
+### Behoben
+- **Mail**: Das Sortieren im Hintergrund brach bei großen Postfächern wegen zu wenig Speicher ab. Dadurch blieben ältere Mails unsortiert, und Wiedervorlagen sowie Erinnerungen an fehlende Antworten kamen nicht.
+
 ## [1.231.0] – 2026-12-25
 
 ### Neu (App)

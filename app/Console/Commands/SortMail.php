@@ -16,8 +16,10 @@ class SortMail extends Command
 {
     public function handle(MailSorter $sorter, WebPush $push): int
     {
+        // What the member waits for comes first; sorting old mails can take a while.
+        $back = MailSnooze::wake($push);
         $waits = MailWaits::check($push);
-        $this->info($sorter->sortPending().' sorted, '.MailSnooze::wake($push)." back from snooze, {$waits['answered']} answered, {$waits['reminded']} reminded.");
+        $this->info("{$sorter->sortPending()} sorted, {$back} back from snooze, {$waits['answered']} answered, {$waits['reminded']} reminded.");
 
         return self::SUCCESS;
     }

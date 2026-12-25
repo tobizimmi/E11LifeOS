@@ -167,6 +167,7 @@ new #[Layout('layouts.app')] class extends Component
     </x-slot>
 
     <div class="mx-auto max-w-2xl space-y-5 p-4 sm:p-6">
+        <x-focus-way module="reflect" />
         <div class="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             @foreach (['aufreger' => '😤 '.__('Upset & reframe'), 'gratitude' => '🙏 '.__('Three good things'), 'retro' => '🔄 '.__('Review'), 'abc' => '🔤 '.__('ABC list')] as $key => $label)
                 <button type="button" wire:click="$set('tab', '{{ $key }}')" @class(['shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium', 'bg-indigo-600 text-white' => $tab === $key, 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300' => $tab !== $key])>{{ $label }}</button>

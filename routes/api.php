@@ -433,6 +433,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::get('habits', [HabitController::class, 'index'])->name('journal.habits.index');
         Route::post('habits', [HabitController::class, 'store'])->name('journal.habits.store');
+        Route::post('habits/breaks', [HabitController::class, 'pause'])->name('journal.habits.breaks.store');
+        Route::delete('habits/breaks/{break}', [HabitController::class, 'resume'])->whereNumber('break')->name('journal.habits.breaks.destroy');
         Route::put('habits/{habit}', [HabitController::class, 'update'])->whereNumber('habit')->name('journal.habits.update');
         Route::post('habits/{habit}/tap', [HabitController::class, 'tap'])->whereNumber('habit')->name('journal.habits.tap');
         Route::post('habits/{habit}/archive', [HabitController::class, 'archive'])->whereNumber('habit')->name('journal.habits.archive');
@@ -876,6 +878,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::middleware('addon:smart_home')->group(function () {
             Route::get('smart-home', [SmartHomeController::class, 'index'])->name('smart-home.index');
+            Route::get('smart-home/devices/{entity}/story', [SmartHomeController::class, 'story'])->whereNumber('entity')->name('smart-home.story');
             Route::post('smart-home/devices/{entity}/press', [SmartHomeController::class, 'press'])->whereNumber('entity')->name('smart-home.press');
             Route::post('smart-home/dashboards', [SmartHomeDashboardsController::class, 'store'])->name('smart-home.dashboards.store');
             Route::get('smart-home/dashboards/{dashboard}', [SmartHomeDashboardsController::class, 'show'])->whereNumber('dashboard')->name('smart-home.dashboards.show');

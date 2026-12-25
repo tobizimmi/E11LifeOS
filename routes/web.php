@@ -132,6 +132,7 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('vehicles', 'vehicles.index')->name('vehicles.index');
     Volt::route('house', 'house.index')->name('house.index');
     Volt::route('smart-home', 'smart-home.index')->name('smart-home.index')->middleware('addon:smart_home');
+    Volt::route('smart-home/simple', 'smart-home.simple')->name('smart-home.simple')->middleware('addon:smart_home');
     Volt::route('smart-home/wall/{dashboard}', 'smart-home.wall')->whereNumber('dashboard')->name('smart-home.wall')->middleware('addon:smart_home');
     Route::get('smart-home/camera/{entity}', SmartHomeCameraController::class)->whereNumber('entity')->name('smart-home.camera')->middleware(['addon:smart_home', 'throttle:120,1']);
     Volt::route('automations', 'automations.index')->name('automations.index');

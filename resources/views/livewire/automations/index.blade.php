@@ -11,6 +11,7 @@ use App\Support\Automation\AutomationAi;
 use App\Support\Automation\AutomationCatalog;
 use App\Support\Automation\AutomationEngine;
 use App\Support\Automation\Placeholders;
+use App\Support\Automation\RunStory;
 use App\Support\Drives\WebDavClient;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -312,6 +313,7 @@ new #[Layout('layouts.app')] class extends Component
             'entities' => $smartHome ? SmartHomeEntity::where('household_id', $this->householdId)->orderBy('name')->get() : collect(),
             'log' => $this->logFor ? $this->findAutomation($this->logFor)->runs()->latest()->limit(15)->get() : collect(),
             'smartHome' => $smartHome,
+            'teller' => RunStory::forHousehold((int) $this->householdId),
         ];
     }
 }; ?>
@@ -468,31 +470,26 @@ new #[Layout('layouts.app')] class extends Component
                                 <div class="min-w-0">
                                     <p @class(['font-medium', 'text-gray-900 dark:text-gray-100' => $automation->active, 'text-gray-400 line-through' => ! $automation->active])>{{ $automation->name }}</p>
                                     <p class="text-xs text-gray-600 dark:text-gray-400">
-                                        {{ $triggers[$automation->trigger['type']]['icon'] ?? '' }} {{ \App\Support\Automation\AutomationCatalog::describe($automation->trigger) }}
-                                        → {{ collect($automation->actions)->map(fn ($action) => \App\Support\Automation\AutomationCatalog::describe($action))->implode(' · ') }}
+                                        {{ $triggers[$automation->trigger['type']]['icon'] ?? '' }} {{ $teller->plain(\App\Support\Automation\AutomationCatalog::describe($automation->trigger)) }}
+                                        → {{ collect($automation->actions)->map(fn ($action) => $teller->plain(\App\Support\Automation\AutomationCatalog::describe($action)))->implode(' · ') }}
                                     </p>
                                     @if ($last)
-                                        <p class="text-xs {{ in_array($last->status, ['failed', 'partial'], true) ? 'text-red-700 dark:text-red-300' : 'text-gray-500 dark:text-gray-400' }}">{{ __('Last run :time', ['time' => $last->created_at->diffForHumans()]) }} · {{ ['done' => '✓', 'partial' => '⚠️', 'failed' => '✕', 'skipped' => '⏭️'][$last->status] ?? '' }} {{ $last->reason }}</p>
+                                        <p class="text-xs {{ in_array($last->status, ['failed', 'partial'], true) ? 'text-red-700 dark:text-red-300' : 'text-gray-500 dark:text-gray-400' }}">{{ $last->created_at->diffForHumans() }}: {{ $teller->tell($last)['verdict'] }}</p>
                                     @endif
                                 </div>
-                                <div class="flex shrink-0 flex-wrap items-center gap-3 text-sm">
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm sm:shrink-0">
                                     <button type="button" wire:click="runNow({{ $automation->id }})" class="text-indigo-600 underline dark:text-indigo-400">▶ {{ __('Run now') }}</button>
-                                    <button type="button" wire:click="$set('logFor', {{ $logFor === $automation->id ? 'null' : $automation->id }})" class="text-gray-600 underline dark:text-gray-300">{{ __('Log') }}</button>
+                                    <button type="button" wire:click="$set('logFor', {{ $logFor === $automation->id ? 'null' : $automation->id }})" class="text-gray-600 underline dark:text-gray-300" aria-expanded="{{ $logFor === $automation->id ? 'true' : 'false' }}">{{ __('Why?') }}</button>
                                     <button type="button" wire:click="edit({{ $automation->id }})" class="text-gray-600 underline dark:text-gray-300">{{ __('Edit') }}</button>
                                     <label class="flex items-center gap-1"><input type="checkbox" @checked($automation->active) wire:click="toggleActive({{ $automation->id }})" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Active') }}</label>
                                 </div>
                             </div>
                             @if ($logFor === $automation->id)
-                                <ul class="mt-3 space-y-2 rounded-xl bg-gray-50 p-3 text-xs dark:bg-gray-900/40">
+                                <ul class="mt-3 space-y-4 rounded-xl bg-gray-50 p-4 dark:bg-gray-900/40">
                                     @forelse ($log as $run)
-                                        <li wire:key="run-{{ $run->id }}">
-                                            <p class="font-medium text-gray-800 dark:text-gray-200">{{ $run->created_at->format('d.m. H:i') }} · {{ $run->reason }}</p>
-                                            @foreach ($run->log ?? [] as $entry)
-                                                <p class="{{ $entry['ok'] ? 'text-gray-600 dark:text-gray-400' : 'text-red-700 dark:text-red-300' }}">{{ $entry['ok'] ? '✓' : '✕' }} {{ $entry['message'] }}</p>
-                                            @endforeach
-                                        </li>
+                                        <li wire:key="run-{{ $run->id }}">@include('automations.story', ['story' => $teller->tell($run), 'at' => $run->created_at])</li>
                                     @empty
-                                        <li class="text-gray-500">{{ __('Not run yet.') }}</li>
+                                        <li class="text-sm text-gray-500">{{ __('Not run yet.') }}</li>
                                     @endforelse
                                 </ul>
                             @endif
@@ -511,14 +508,10 @@ new #[Layout('layouts.app')] class extends Component
                                     <span aria-hidden="true">{{ ['done' => '✓', 'partial' => '⚠️', 'failed' => '✕', 'skipped' => '⏭️'][$run->status] ?? '' }}</span>
                                     <span class="min-w-0 flex-1">
                                         <span class="font-medium text-gray-900 dark:text-gray-100">{{ $run->automation?->name }}</span>
-                                        <span class="block text-xs text-gray-600 dark:text-gray-400">{{ $run->created_at->format('d.m. H:i') }} · {{ $run->reason }}</span>
+                                        <span class="block text-xs text-gray-600 dark:text-gray-400">{{ $run->created_at->format('d.m. H:i') }} · {{ $teller->tell($run)['verdict'] }}</span>
                                     </span>
                                 </button>
-                                <ul x-show="open" x-cloak class="mt-2 space-y-0.5 ps-6 text-xs">
-                                    @foreach ($run->log ?? [] as $entry)
-                                        <li class="{{ $entry['ok'] ? 'text-gray-600 dark:text-gray-400' : 'text-red-700 dark:text-red-300' }}">{{ $entry['ok'] ? '✓' : '✕' }} {{ $entry['message'] }}</li>
-                                    @endforeach
-                                </ul>
+                                <div x-show="open" x-cloak class="mt-2 ps-6">@include('automations.story', ['story' => $teller->tell($run), 'at' => null])</div>
                             </li>
                         @empty
                             <li class="p-3 text-gray-500 dark:text-gray-400">{{ __('Not run yet.') }}</li>

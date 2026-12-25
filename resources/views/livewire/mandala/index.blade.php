@@ -128,6 +128,7 @@ new #[Layout('layouts.app')] class extends Component
     </x-slot>
 
     <div class="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
+        <x-focus-way module="mandala" />
         <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('The Mandala Chart: put your main goal in the centre, surround it with eight sub-goals, and break each one into concrete actions. A big goal becomes a clear plan.') }}</p>
 
         @unless ($editing)

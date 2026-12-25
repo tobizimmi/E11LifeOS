@@ -1,4 +1,4 @@
-{{-- Cookbook PDF: cover, table of contents, then one recipe per page in the design of the PDF editor. --}}
+{{-- Cookbook PDF: cover, table of contents by chapter, one recipe per page and an index, in the design of the PDF editor. Page numbers: App\Support\PdfPageNumbers. --}}
 @php
     $accent = $theme['accent'];
     $small = $layout['paper'] === 'A5';
@@ -17,8 +17,15 @@
         .cover-meta { font-size: 10pt; color: #86868b; margin-top: 10pt; }
         .toc { width: 100%; border-collapse: collapse; }
         .toc td { padding: 5pt 0; border-bottom: 0.5pt solid #e5e5ea; }
-        .toc-number { width: 22pt; color: {{ $accent }}; font-weight: bold; }
-        .toc-meta { text-align: right; color: #86868b; font-size: 8pt; white-space: nowrap; }
+        .toc a { color: #1d1d1f; text-decoration: none; }
+        .toc-page { width: 34pt; text-align: right; font-size: 9pt; }
+        .toc-chapter td { padding-top: 14pt; font-weight: bold; color: {{ $accent }}; border-bottom: 0.8pt solid {{ $accent }}; }
+        .toc-chapter a { color: {{ $accent }}; }
+        .toc-meta { width: 60pt; text-align: right; color: #86868b; font-size: 8pt; white-space: nowrap; }
+        .cover-intro { font-size: 11pt; color: #3a3a3c; margin-top: 18pt; }
+        .chapter { padding-top: {{ $small ? '40mm' : '70mm' }}; }
+        .chapter-title { font-size: {{ $small ? '26pt' : '36pt' }}; line-height: 1.1; letter-spacing: -0.6pt; font-weight: bold; margin: 0 0 6pt; }
+        .chapter-mark { font-size: 8pt; font-weight: bold; color: {{ $accent }}; margin: 0 0 12pt; }
         .page { page-break-before: always; }
     </style>
 </head>
@@ -29,26 +36,48 @@
         @endif
         <p class="cover-eyebrow">{{ __('Cookbook') }}</p>
         <h1 class="cover-title">{{ $title }}</h1>
-        <p class="cover-meta">{{ trans_choice(':count recipe|:count recipes', $pages->count()) }} · {{ $household->name }}</p>
+        <p class="cover-meta">@if ($part){{ $part }} · @endif{{ trans_choice(':count recipe|:count recipes', $count) }} · {{ $household->name }}</p>
+        @if ($intro !== '')<p class="cover-intro">{!! nl2br(e($intro)) !!}</p>@endif
     </div>
 
     <div class="page">
         <h2>{{ __('Contents') }}</h2>
         <table class="toc">
-            @foreach ($pages as $index => $page)
-                <tr>
-                    <td class="toc-number">{{ $index + 1 }}</td>
-                    <td>{{ $page['recipe']->title }}</td>
-                    <td class="toc-meta">{{ $page['recipe']->totalTime() ? $page['recipe']->totalTime().' '.__('min') : '' }}</td>
-                </tr>
+            @foreach ($chapters as $number => $chapter)
+                @if ($chapter['title'] !== null)
+                    <tr class="toc-chapter"><td colspan="2"><a href="#c{{ $number }}">{{ $chapter['title'] }}</a></td><td class="toc-page" data-page-of="c{{ $number }}"></td></tr>
+                @endif
+                @foreach ($chapter['recipes'] as $recipe)
+                    <tr><td><a href="#r{{ $recipe->id }}">{{ $recipe->title }}</a></td><td class="toc-meta">{{ $recipe->totalTime() ? $recipe->totalTime().' '.__('min') : '' }}</td><td class="toc-page" data-page-of="r{{ $recipe->id }}"></td></tr>
+                @endforeach
             @endforeach
         </table>
     </div>
 
-    @foreach ($pages as $page)
-        <div class="page">
-            @include('recipes.partials.pdf-recipe', $page)
-        </div>
+    @foreach ($chapters as $number => $chapter)
+        @if ($chapter['title'] !== null && $dividers)
+            <div class="page chapter" id="c{{ $number }}">
+                <p class="chapter-title">{{ $chapter['title'] }}</p>
+                <p class="chapter-mark">{{ trans_choice(':count recipe|:count recipes', $chapter['recipes']->count()) }}</p>
+            </div>
+        @endif
+        @foreach ($chapter['recipes'] as $recipe)
+            <div class="page" id="r{{ $recipe->id }}">
+                @if ($loop->first && $chapter['title'] !== null && ! $dividers)<div id="c{{ $number }}"></div>@endif
+                @include('recipes.partials.pdf-recipe', $page($recipe))
+            </div>
+        @endforeach
     @endforeach
+
+    @if ($index)
+        <div class="page">
+            <h2>{{ __('Recipes from A to Z') }}</h2>
+            <table class="toc">
+                @foreach ($index as $recipe)
+                    <tr><td><a href="#r{{ $recipe->id }}">{{ $recipe->title }}</a></td><td class="toc-page" data-page-of="r{{ $recipe->id }}"></td></tr>
+                @endforeach
+            </table>
+        </div>
+    @endif
 </body>
 </html>

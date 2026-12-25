@@ -275,7 +275,7 @@ new #[Layout('layouts.app')] class extends Component
                 <p class="flex flex-wrap items-center gap-x-3 text-sm text-gray-500 dark:text-gray-400">
                     {{ trans_choice(':count recipe|:count recipes', $recipes->count()) }}
                     @if ($recipes->isNotEmpty() && ! $archived)
-                        <a href="{{ route('recipes.cookbook', array_filter(['category' => $category, 'tag' => $tag, 'favorites' => $favorites ? 1 : null])) }}" download target="_blank" rel="noopener" class="text-indigo-600 hover:underline dark:text-indigo-400" title="{{ __('All recipes of this filter as one PDF (max. :count)', ['count' => \App\Http\Controllers\RecipeCookbookController::MAX_RECIPES]) }}">📕 {{ __('Cookbook as PDF') }}</a>
+                        <a href="{{ route('recipes.cookbook.plan', array_filter(['category' => $category, 'tag' => $tag, 'favorites' => $favorites ? 1 : null])) }}" wire:navigate class="text-indigo-600 hover:underline dark:text-indigo-400" title="{{ __('Choose chapters and order, then make one PDF') }}">📕 {{ __('Cookbook as PDF') }}</a>
                         <a href="{{ route('recipes.archive', array_filter(['category' => $category, 'tag' => $tag, 'favorites' => $favorites ? 1 : null])) }}" download target="_blank" rel="noopener" class="text-indigo-600 hover:underline dark:text-indigo-400" title="{{ __('All recipes of this filter as a ZIP of recipe files, for backup or moving to another app (max. :count)', ['count' => \App\Http\Controllers\RecipeArchiveController::MAX_RECIPES]) }}">🗂️ {{ __('Export as ZIP') }}</a>
                     @endif
                 </p>
@@ -429,7 +429,7 @@ new #[Layout('layouts.app')] class extends Component
                 aria-label="{{ __('Selection') }}"
             >
                 <span class="px-1 text-sm font-medium text-gray-700 dark:text-gray-200"><span x-text="selected.length"></span> {{ __('selected') }}</span>
-                <button type="button" x-on:click="open(@js(route('recipes.cookbook')))" class="rounded-full bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-indigo-500 active:scale-95">📕 {{ __('Cookbook') }}</button>
+                <button type="button" x-on:click="location.href = @js(route('recipes.cookbook.plan')) + '?ids=' + selected.join(',')" class="rounded-full bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-indigo-500 active:scale-95">📕 {{ __('Cookbook') }}</button>
                 <button type="button" x-on:click="open(@js(route('recipes.archive')))" class="rounded-full bg-white px-3 py-1.5 text-sm font-medium text-gray-700 ring-1 ring-gray-300 transition hover:bg-gray-50 active:scale-95 dark:bg-gray-700 dark:text-gray-200 dark:ring-gray-600">🗂️ {{ __('Export as ZIP') }}</button>
                 <button type="button" x-on:click="selected = []" class="rounded-full px-2.5 py-1.5 text-sm text-gray-500 transition hover:text-gray-800 active:scale-95 dark:text-gray-400 dark:hover:text-gray-100" aria-label="{{ __('Clear selection') }}">✕</button>
             </div>

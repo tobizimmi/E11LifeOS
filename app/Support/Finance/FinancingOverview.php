@@ -97,7 +97,7 @@ class FinancingOverview
             return [];
         }
 
-        $linked = Financing::where('user_id', $user->id)->whereNotNull('payment_key')->pluck('payment_key')->all();
+        $linked = [...Financing::where('user_id', $user->id)->whereNotNull('payment_key')->pluck('payment_key')->all(), ...RealEstateLoan::paymentKeys($household->id)];
         $dismissed = $user->dismissed_subscriptions ?? [];
         $open = Financing::where('user_id', $user->id)->active()->whereNull('payment_key')->get();
 
@@ -118,37 +118,22 @@ class FinancingOverview
      */
     private static function propertyRow(RealEstateLoan $loan, RealEstate $realEstate): array
     {
-        $start = $loan->start_on ?? $realEstate->purchase_date;
-        $passed = $start && ! $start->isFuture() ? (int) $start->diffInMonths(today()) : 0;
-        $now = $loan->after($passed);
-        $months = $now['balance'] > 0 && $loan->repayment_rate > 0 ? self::monthsToZero($loan) : null;
+        $plan = $loan->plan();
+        $endsOn = $plan->endsOn();
+        $balance = $loan->balance();
 
         return [
             'label' => $realEstate->name,
             'lender' => $loan->lender,
             'kind' => RealEstateLoan::kindLabels()[$loan->kind] ?? $loan->kind,
             'amount' => $loan->amount,
-            'debt' => $now['balance'],
-            'monthly' => $loan->monthlyRate(),
+            'debt' => $balance,
+            'monthly' => $plan->instalmentOn(today()),
             'rate' => $loan->interest_rate,
-            'ends_on' => $months !== null ? ($start ?? today())->copy()->addMonthsNoOverflow($months) : null,
-            'interest_left' => $months !== null ? round($loan->after($months)['interest'] - $now['interest'], 2) : 0.0,
-            'url' => route('real-estate.show', ['realEstate' => $realEstate->id, 'tab' => 'purchase']),
+            'ends_on' => $endsOn,
+            'interest_left' => $endsOn !== null ? $plan->interestAfter(today()) : 0.0,
+            'url' => route('real-estate.show', ['realEstate' => $realEstate->id, 'tab' => 'financing']),
         ];
-    }
-
-    private static function monthsToZero(RealEstateLoan $loan): ?int
-    {
-        $rate = $loan->monthlyRate();
-        $interest = $loan->interest_rate / 100 / 12;
-
-        if ($rate <= $loan->amount * $interest) {
-            return null;
-        }
-
-        return $interest > 0
-            ? (int) ceil(-log(1 - $loan->amount * $interest / $rate) / log(1 + $interest))
-            : (int) ceil($loan->amount / $rate);
     }
 
     /**
@@ -174,8 +159,7 @@ class FinancingOverview
 
             foreach ($properties as $realEstate) {
                 foreach ($realEstate->loans as $loan) {
-                    $start = $loan->start_on ?? $realEstate->purchase_date;
-                    $value += $loan->after($start && $start->lte($day) ? (int) $start->diffInMonths($day) : ($start ? 0 : $month))['balance'];
+                    $value += $loan->plan()->balanceOn($day);
                 }
             }
 

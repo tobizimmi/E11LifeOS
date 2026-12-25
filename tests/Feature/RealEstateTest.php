@@ -75,9 +75,9 @@ class RealEstateTest extends TestCase
             ->set('invoice.vendor', 'Sanitär Meier')->set('invoice.budget_item_id', (string) $bathroom->id)->set('invoice.amount', '23000')->set('invoice.labor_amount', '9000')
             ->call('saveInvoice')->assertHasNoErrors();
 
-        $component->set('tab', 'purchase')
-            ->set('loan.lender', 'Sparkasse')->set('loan.amount', '270000')->set('loan.interest_rate', '3.6')->set('loan.repayment_rate', '2')
-            ->call('addLoan')->assertHasNoErrors();
+        Volt::test('real-estate.financing', ['realEstateId' => $realEstate->id])->call('newLoan')
+            ->set('loan.lender', 'Sparkasse')->set('loan.amount', '270000')->set('loan.interest_rate', '3,6')->set('loan.repayment_rate', '2')
+            ->call('saveLoan')->assertHasNoErrors();
 
         $summary = RealEstatePlan::summary($realEstate->fresh());
         // Price 300,000 + 5.5 % closing costs in Bavaria = 316,500; bathroom over plan (23,000), heating as planned (15,000).

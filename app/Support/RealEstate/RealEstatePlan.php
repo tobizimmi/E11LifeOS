@@ -72,7 +72,7 @@ class RealEstatePlan
         $securedGrants = round((float) $grants->filter(fn (RealEstateSubsidy $subsidy) => $subsidy->isSecured())->sum('amount'), 2);
         $pendingGrants = round((float) $grants->whereIn('status', ['idea', 'applied'])->sum('amount'), 2);
         $equity = (float) $realEstate->equity;
-        $monthlyLoan = round((float) $realEstate->loans->sum(fn (RealEstateLoan $loan) => $loan->monthlyRate()), 2);
+        $monthlyLoan = round((float) $realEstate->loans->sum(fn (RealEstateLoan $loan) => $loan->plan()->instalmentOn(today())), 2);
         $invoices = $realEstate->invoices->whereNotNull('budget_item_id')->concat($unassigned);
         $monthlyCosts = RunningCosts::monthlyOwn($realEstate);
         // The rent is entered for the let part only.

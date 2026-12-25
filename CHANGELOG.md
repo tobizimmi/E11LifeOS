@@ -3,6 +3,20 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.249.0] – 2026-12-25
+
+### Neu (Immobilien: Finanzierung)
+- **Eigener Bereich „Finanzierung“**: Zu jedem Darlehen siehst du, was heute offen ist, wann es abbezahlt ist und wie viel Zinsen noch anfallen. Kennst du die Rate deiner Bank, rechnet die App die Tilgung selbst aus.
+- **Sondertilgungen**: Trage sie einmalig oder jährlich ein. Du siehst sofort, wie viel Zinsen sie sparen, wie viel früher du fertig bist und ob Sparen mehr bringen würde – nach Steuern gerechnet.
+- **Nach der Zinsbindung**: Mit einem erwarteten Anschlusszins zeigt der Plan die neue Rate. Der Kalender erinnert ein Jahr vorher daran, Angebote zu vergleichen.
+- **Mit der Bank abgleichen**: Korrigiere einzelne Monate nach dem Kontoauszug, der Plan rechnet ab dort weiter. Abbuchungen auf deinem Konto werden mit der Rate verglichen.
+- **Zehn Jahre**: Was die Immobilie seit dem Kauf gebracht hat, was sie in zehn Jahren wert sein kann und ab wann ein Verkauf steuerfrei ist. Eigene Szenarien lassen sich speichern.
+- **Geldbedarf**: Zwölf Monate mit Raten, Mieten, Kosten, Gewerken und offenen Rechnungen. Du siehst, in welchem Monat Geld fehlt.
+- **Angebote je Gewerk**: Angebote stehen direkt beim Budget nebeneinander. Mit „Beauftragen“ wandern Firma und Preis ins Budget, die Rechnung lässt sich gleich eintragen.
+
+### Geändert
+- Die Restschuld im Vermögen, bei Finanzierungen und in der Wertentwicklung berücksichtigt jetzt Sondertilgungen und Korrekturen.
+
 ## [1.248.0] – 2026-12-25
 
 ### Neu (Kosten, Reparaturen, Wartung und Zähler bei Immobilien)

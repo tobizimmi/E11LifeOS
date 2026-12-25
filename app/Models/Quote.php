@@ -27,6 +27,9 @@ class Quote extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<QuoteComparison, $this>
+     */
     public function comparison(): BelongsTo
     {
         return $this->belongsTo(QuoteComparison::class, 'quote_comparison_id');

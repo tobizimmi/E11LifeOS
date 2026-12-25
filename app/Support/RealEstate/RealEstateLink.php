@@ -5,6 +5,7 @@ namespace App\Support\RealEstate;
 use App\Models\RealEstate;
 use App\Models\RealEstateBudgetItem;
 use App\Models\RealEstateInvoice;
+use App\Models\RealEstateLoan;
 use App\Models\RealEstateMaintenance;
 use App\Models\RealEstateRentChange;
 use App\Models\RealEstateSubsidy;
@@ -48,7 +49,7 @@ class RealEstateLink
     {
         $events = [];
 
-        foreach (self::properties($user, $householdId)->load(['invoices', 'subsidies', 'budgetItems', 'maintenances', 'tenants.rentChanges', 'tenants.depositSettlement']) as $realEstate) {
+        foreach (self::properties($user, $householdId)->load(['invoices', 'subsidies', 'budgetItems', 'maintenances', 'loans', 'tenants.rentChanges', 'tenants.depositSettlement']) as $realEstate) {
             $url = route('real-estate.show', $realEstate);
 
             foreach ($realEstate->invoices->reject(fn (RealEstateInvoice $invoice) => $invoice->isPaid())->filter(fn (RealEstateInvoice $invoice) => $invoice->due_on?->between($from, $until)) as $invoice) {
@@ -67,6 +68,12 @@ class RealEstateLink
                 $events[] = ['date' => $maintenance->due_on->toDateString(), 'kind' => 'maintenance', 'title' => '🔧 '.__('Due: :title', ['title' => $maintenance->title]).' · '.$realEstate->name, 'url' => $url.'?tab=costs&section=maintenance', 'uid' => 're-maintenance-'.$maintenance->id, 'overdue' => $maintenance->due_on->lt(today())];
             }
 
+            foreach ($realEstate->loans as $loan) {
+                foreach (self::loanDates($loan, $from, $until) as [$key, $date, $title]) {
+                    $events[] = ['date' => $date->toDateString(), 'kind' => 'loan', 'title' => $title.' · '.$realEstate->name, 'url' => $url.'?tab=financing&loan='.$loan->id, 'uid' => 're-loan-'.$loan->id.'-'.$key, 'overdue' => false];
+                }
+            }
+
             foreach ($realEstate->tenants as $tenant) {
                 foreach (self::tenantDates($tenant) as [$key, $date, $title]) {
                     if ($date?->between($from, $until)) {
@@ -77,6 +84,27 @@ class RealEstateLink
         }
 
         return collect($events)->sortBy('date')->values()->all();
+    }
+
+    /**
+     * The end of the fixed interest and a year before, while there is still time to compare offers.
+     *
+     * @return list<array{0: string, 1: Carbon, 2: string}>
+     */
+    private static function loanDates(RealEstateLoan $loan, Carbon $from, Carbon $until): array
+    {
+        $end = $loan->fixedUntil();
+
+        if ($end === null || $end->copy()->subYear()->gt($until) || $end->lt($from) || $loan->plan()->balanceOn($end) <= 0) {
+            return [];
+        }
+
+        $lender = ['lender' => $loan->lender];
+
+        return array_values(array_filter([
+            ['compare', $end->copy()->subYear(), '🏦 '.__('Compare offers for the follow-up loan: :lender', $lender)],
+            ['fixed', $end, '🔓 '.__('Fixed interest ends: :lenders', ['lenders' => $loan->lender])],
+        ], fn (array $row) => $row[1]->between($from, $until)));
     }
 
     /**

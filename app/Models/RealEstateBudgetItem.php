@@ -6,9 +6,13 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * A planned cost of a property: a purchase item or a renovation trade with schedule.
+ *
+ * @property ?Carbon $start_on
+ * @property ?Carbon $end_on
  */
 #[Fillable(['real_estate_id', 'phase', 'trade', 'title', 'planned_amount', 'status', 'start_on', 'end_on', 'contractor', 'energy_measure', 'notes', 'position'])]
 class RealEstateBudgetItem extends Model
@@ -67,11 +71,17 @@ class RealEstateBudgetItem extends Model
         return ['planned' => __('Planned'), 'quoted' => __('Quote received'), 'commissioned' => __('Commissioned'), 'in_progress' => __('In progress'), 'done' => __('Done')];
     }
 
+    /**
+     * @return BelongsTo<RealEstate, $this>
+     */
     public function realEstate(): BelongsTo
     {
         return $this->belongsTo(RealEstate::class);
     }
 
+    /**
+     * @return HasMany<RealEstateInvoice, $this>
+     */
     public function invoices(): HasMany
     {
         return $this->hasMany(RealEstateInvoice::class, 'budget_item_id');

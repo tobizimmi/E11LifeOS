@@ -8,6 +8,7 @@ use App\Models\RealEstateBudgetItem;
 use App\Models\RealEstateDraw;
 use App\Models\RealEstateLoan;
 use App\Models\RealEstateSubsidy;
+use App\Support\RealEstate\Loans;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -26,7 +27,7 @@ class RealEstateFinanceController extends ApiController
     public function storeLoan(Request $request, int $estate): JsonResponse
     {
         $property = $this->find($estate);
-        $property->loans()->create($this->loanFields($request));
+        Loans::save($property, $request->validate(Loans::rules()));
 
         return $this->ok($this->payload($property), 201);
     }
@@ -34,7 +35,7 @@ class RealEstateFinanceController extends ApiController
     public function updateLoan(Request $request, int $estate, int $loan): JsonResponse
     {
         $property = $this->find($estate);
-        $this->loan($property, $loan)->update($this->loanFields($request));
+        Loans::save($property, $request->validate(Loans::rules()), $this->loan($property, $loan));
 
         return $this->ok($this->payload($property));
     }
@@ -133,24 +134,6 @@ class RealEstateFinanceController extends ApiController
     /**
      * @return array<string, mixed>
      */
-    private function loanFields(Request $request): array
-    {
-        $data = $request->validate([
-            'lender' => ['required', 'string', 'max:255'],
-            'kind' => ['required', Rule::in(RealEstateLoan::KINDS)],
-            'amount' => ['required', 'numeric', 'min:1', 'max:100000000'],
-            'interest_rate' => ['required', 'numeric', 'min:0', 'max:20'],
-            'repayment_rate' => ['required', 'numeric', 'min:0', 'max:50'],
-            'fixed_years' => ['required', 'integer', 'min:1', 'max:40'],
-            'start_on' => ['nullable', 'date'],
-        ]);
-
-        return ['start_on' => $data['start_on'] ?? null] + $data;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
     private function subsidyFields(Request $request, RealEstate $property): array
     {
         $data = $request->validate([
@@ -229,12 +212,11 @@ class RealEstateFinanceController extends ApiController
         $monthly = 0.0;
 
         foreach (RealEstateLoan::where('real_estate_id', $property->id)->orderBy('id')->get() as $loan) {
-            $startValue = $loan->start_on ?? $property->purchase_date;
-            $start = $startValue !== null ? Carbon::parse((string) $startValue) : null;
-            $elapsed = $start !== null && $start->lte(today()) ? (int) $start->diffInMonths(today()) : 0;
-            $now = $loan->after($elapsed);
-            $debt += $now['balance'];
-            $monthly += $loan->monthlyRate();
+            $loan->setRelation('realEstate', $property);
+            $balance = $loan->balance();
+            $debt += $balance;
+            $rate = $loan->plan()->instalmentOn(today());
+            $monthly += $rate;
             $loans[] = [
                 'id' => $loan->id,
                 'lender' => $loan->lender,
@@ -244,8 +226,13 @@ class RealEstateFinanceController extends ApiController
                 'repayment_rate' => $loan->repayment_rate,
                 'fixed_years' => $loan->fixed_years,
                 'start_on' => $this->date($loan->start_on),
-                'monthly_rate' => $loan->monthlyRate(),
-                'balance' => $now['balance'],
+                'monthly_rate' => $rate,
+                'monthly_payment' => $loan->monthly_payment,
+                'follow_up_rate' => $loan->follow_up_rate,
+                'follow_up_repayment' => $loan->follow_up_repayment,
+                'fixed_until' => $this->date($loan->fixedUntil()),
+                'ends_on' => $this->date($loan->plan()->endsOn()),
+                'balance' => $balance,
                 'balance_after_fixed' => $loan->after($loan->fixed_years * 12)['balance'],
                 'interest_this_year' => $loan->interestIn((int) today()->year),
             ];
@@ -297,6 +284,8 @@ class RealEstateFinanceController extends ApiController
             'debt' => round($debt, 2),
             'monthly_rate' => round($monthly, 2),
             'secured_subsidies' => round($secured, 2),
+            // The app offers the plan of a loan, the next ten years and the money needed.
+            'detailed' => true,
             'equity' => (float) $property->equity,
         ];
     }

@@ -10,7 +10,6 @@ use App\Models\NetWorthItem;
 use App\Models\Portfolio;
 use App\Models\PortfolioTransaction;
 use App\Models\RealEstate;
-use App\Models\RealEstateLoan;
 use App\Models\RealEstateTenant;
 use App\Models\Transaction;
 use App\Models\User;
@@ -318,7 +317,7 @@ class CashflowStatement
             }
 
             foreach ($realEstate->loans as $loan) {
-                $liabilities[] = ['label' => trim(($loan->lender ?: __('Loan')).' · '.$realEstate->name), 'value' => self::remainingDebt($loan, $realEstate), 'url' => route('real-estate.show', ['realEstate' => $realEstate->id, 'tab' => 'purchase']), 'id' => null, 'good' => $share > 0];
+                $liabilities[] = ['label' => trim(($loan->lender ?: __('Loan')).' · '.$realEstate->name), 'value' => $loan->balance(), 'url' => route('real-estate.show', ['realEstate' => $realEstate->id, 'tab' => 'financing']), 'id' => null, 'good' => $share > 0];
             }
         }
 
@@ -397,16 +396,5 @@ class CashflowStatement
         }
 
         return max(1, min(self::MONTHS, (int) Carbon::parse($first)->startOfMonth()->diffInMonths($to->copy()->startOfMonth()) + 1));
-    }
-
-    private static function remainingDebt(RealEstateLoan $loan, RealEstate $realEstate): float
-    {
-        $start = $loan->start_on ?? $realEstate->purchase_date;
-
-        if (! $start || $start->isFuture()) {
-            return (float) $loan->amount;
-        }
-
-        return round($loan->after((int) $start->diffInMonths(today()))['balance'], 2);
     }
 }

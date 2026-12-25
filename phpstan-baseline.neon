@@ -289,12 +289,6 @@ parameters:
 			path: app/Http/Controllers/CalendarFeedController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$vendor\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/DataExportController.php
-
-		-
 			message: '#^Method App\\Http\\Controllers\\DataExportController\:\:exportItems\(\) never returns Illuminate\\Support\\Collection\<int, array\<string, mixed\>\> so it can be removed from the return type\.$#'
 			identifier: return.unusedType
 			count: 1
@@ -303,12 +297,6 @@ parameters:
 		-
 			message: '#^Method App\\Http\\Controllers\\DataExportController\:\:exportItems\(\) should return array\{\}\|Illuminate\\Support\\Collection\<int, array\<string, mixed\>\> but returns Illuminate\\Support\\Collection\<int, non\-empty\-array\<string, mixed\>\>\.$#'
 			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/DataExportController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\QuoteComparison\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
 			count: 1
 			path: app/Http/Controllers/DataExportController.php
 
@@ -767,36 +755,6 @@ parameters:
 			identifier: method.nonObject
 			count: 1
 			path: app/Models/Quote.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Models/QuoteComparison.php
-
-		-
-			message: '#^Method App\\Models\\QuoteComparison\:\:cheapestQuote\(\) should return App\\Models\\Quote\|null but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Models/QuoteComparison.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\Quote\)\: bool given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Models/QuoteComparison.php
-
-		-
-			message: '#^Cannot call method lt\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: app/Models/RealEstateInvoice.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$purchase_date\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Models/RealEstateLoan.php
 
 		-
 			message: '#^Call to function is_array\(\) with string will always evaluate to false\.$#'
@@ -1519,12 +1477,6 @@ parameters:
 			path: app/Support/Finance/CashflowStatement.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$value\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/Finance/CashflowStatement.php
-
-		-
 			message: '#^Using nullsafe property access "\?\-\>value" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
@@ -1567,25 +1519,7 @@ parameters:
 			path: app/Support/Finance/NetWorth.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$value\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/Finance/NetWorth.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$valued_on\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/Finance/NetWorth.php
-
-		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Portfolio\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: app/Support/Finance/NetWorth.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\RealEstate\>\:\:map\(\) contains unresolvable type\.$#'
 			identifier: argument.unresolvableType
 			count: 1
 			path: app/Support/Finance/NetWorth.php
@@ -2231,180 +2165,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: app/Support/Portfolio/Valuation.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$amount\.$#'
-			identifier: property.notFound
-			count: 3
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$deadline_on\.$#'
-			identifier: property.notFound
-			count: 3
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$due_on\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$end_on\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 3
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$notes\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$number\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$start_on\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$title\.$#'
-			identifier: property.notFound
-			count: 3
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$vendor\.$#'
-			identifier: property.notFound
-			count: 3
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isOverdue\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Cannot call method between\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 3
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\RealEstateBudgetItem\)\: mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\RealEstateInvoice\)\: mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\RealEstateSubsidy\)\: mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:reject\(\) expects bool\|\(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|Illuminate\\Database\\Eloquent\\Model, Closure\(App\\Models\\RealEstateInvoice\)\: bool given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/RealEstate/RealEstateLink.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{item\: App\\Models\\RealEstateBudgetItem, planned\: float, invoiced\: float, paid\: float, expected\: float, over\: bool\}, Closure\(App\\Models\\RealEstateBudgetItem\)\: array\{item\: App\\Models\\RealEstateBudgetItem, planned\: float, invoiced\: float, paid\: float, expected\: float, over\: bool\} given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/RealEstate/RealEstatePlan.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\RealEstateInvoice\)\: bool given\.$#'
-			identifier: argument.type
-			count: 2
-			path: app/Support/RealEstate/RealEstatePlan.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\RealEstateSubsidy\)\: bool given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/RealEstate/RealEstatePlan.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:reject\(\) expects bool\|\(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|Illuminate\\Database\\Eloquent\\Model, Closure\(App\\Models\\RealEstateInvoice\)\: bool given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/RealEstate/RealEstatePlan.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$budget_item_id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RealEstate/RealEstateTax.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$energy_measure\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RealEstate/RealEstateTax.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$phase\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/RealEstate/RealEstateTax.php
-
-		-
-			message: '#^Cannot access property \$month on string\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: app/Support/RealEstate/RealEstateTax.php
-
-		-
-			message: '#^Cannot access property \$year on string\.$#'
-			identifier: property.nonObject
-			count: 5
-			path: app/Support/RealEstate/RealEstateTax.php
-
-		-
-			message: '#^Cannot call method between\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: app/Support/RealEstate/RealEstateTax.php
-
-		-
-			message: '#^Cannot call method copy\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: app/Support/RealEstate/RealEstateTax.php
-
-		-
-			message: '#^Parameter \#1 \$invoice of static method App\\Support\\RealEstate\\RealEstateTax\:\:treatment\(\) expects App\\Models\\RealEstateInvoice, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Support/RealEstate/RealEstateTax.php
 
 		-
 			message: '#^Call to an undefined method DOMNameSpaceNode\|DOMNode\:\:getAttribute\(\)\.$#'

@@ -10,6 +10,8 @@ use App\Models\MailDraft;
 use App\Models\MailMessage;
 use App\Models\PaperlessInstance;
 use App\Models\ShoppingList;
+use App\Support\AiException;
+use App\Support\Mail\MailAdvisor;
 use App\Support\Mail\MailAttachmentImport;
 use App\Support\Mail\Mailbox;
 use App\Support\Mail\MailDates;
@@ -248,6 +250,8 @@ class MailController extends ApiController
             'task_done' => (bool) $model->task?->done,
             'task_due' => $model->task && ! $model->task->done ? $model->task->dueDate() : null,
             'group_reason' => MailSorter::reason($model->category_reason),
+            'ai_ready' => MailAdvisor::canAsk($model),
+            'advice' => MailAdvisor::known($model),
             'snoozed_until' => $model->snoozed_until?->toIso8601String(),
             'unsubscribe_url' => $model->unsubscribeUrl(),
             'linkable' => (string) $model->message_id !== '',
@@ -297,6 +301,21 @@ class MailController extends ApiController
     public function dates(int $message): JsonResponse
     {
         return $this->ok(MailDates::in($this->message($message), $this->householdId()));
+    }
+
+    /**
+     * The AI's view of this one mail, only on the member's request; found dates join `dates`.
+     */
+    public function ask(int $message, MailAdvisor $advisor): JsonResponse
+    {
+        $mail = $this->message($message);
+        abort_unless(MailAdvisor::canAsk($mail), 422, __('This mail cannot be sent to the AI.'));
+
+        try {
+            return $this->ok(['advice' => $advisor->advise($mail), 'dates' => MailDates::in($mail, $this->householdId())]);
+        } catch (AiException $exception) {
+            abort(422, $exception->getMessage());
+        }
     }
 
     public function takeDate(Request $request, int $message, string $key): JsonResponse

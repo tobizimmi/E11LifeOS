@@ -26,6 +26,8 @@ class AiFeatures
 
     public const AUTOMATIONS = 'automations';
 
+    public const MAIL = 'mail';
+
     /**
      * @return array<string, array{label: string, text: string}>
      */
@@ -41,6 +43,7 @@ class AiFeatures
             self::STATEMENTS => ['label' => __('Read broker statements'), 'text' => __('PDF statements imported into the portfolio.')],
             self::INSTAGRAM => ['label' => __('Instagram analysis'), 'text' => __('Posts of the configured public profile (runs automatically every six hours).')],
             self::AUTOMATIONS => ['label' => __('Automation drafts'), 'text' => __('Sends the description of the automation, the names of the modes and devices.')],
+            self::MAIL => ['label' => __('Explain a single mail'), 'text' => __('Only when a member taps “Ask the AI” in an open mail: sends the text of that one mail, without attachments.')],
         ];
     }
 

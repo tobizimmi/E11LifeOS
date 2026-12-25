@@ -15,7 +15,8 @@ use Illuminate\Support\Str;
 
 /**
  * Appointments and deadlines written in a mail ("Der Elternabend ist am 14.1. um 19 Uhr, Rückmeldung
- * bis 9.1."), found without AI, so no text leaves the server. They are suggestions: only a tap puts
+ * bis 9.1."), found without AI, so no text leaves the server; what the
+ * member asked the AI about ({@see MailAdvisor}) joins them. They are suggestions: only a tap puts
  * one into the calendar.
  *
  * @phpstan-type Found array{key: string, title: string, date: string, time: ?string, minutes: ?int, deadline: bool, taken: bool}
@@ -39,14 +40,14 @@ class MailDates
      */
     public static function in(MailMessage $message, int $householdId): array
     {
-        if ($message->category === MailCategory::Newsletter || $message->folder === 'Sent') {
+        if ($message->folder === 'Sent') {
             return [];
         }
 
         $sent = ($message->date ?? now())->copy()->startOfDay();
         $found = [];
 
-        foreach (self::sentences(self::text($message)) as $sentence) {
+        foreach ($message->category === MailCategory::Newsletter ? [] : self::sentences(self::words($message)) as $sentence) {
             foreach (self::datesIn($sentence, $sent) as $date) {
                 $key = $date['date'].'|'.($date['time'] ?? '');
                 $title = self::title($sentence, $date, (string) $message->subject);
@@ -60,6 +61,13 @@ class MailDates
                 } elseif ($found[$same]['time'] === null && $row['time'] !== null) {
                     $found[$same] = $row;
                 }
+            }
+        }
+
+        // What the member had the AI look up in this mail; the same day is not listed twice.
+        foreach (MailAdvisor::known($message)['dates'] ?? [] as $date) {
+            if (! collect($found)->contains(fn (array $other): bool => $other['date'] === $date['date'] && ($date['time'] === null || $other['time'] === null || $other['time'] === $date['time']))) {
+                $found[] = ['key' => substr(sha1('ai|'.$date['date'].'|'.$date['time'].$date['title']), 0, 12), 'minutes' => null, 'taken' => false] + $date;
             }
         }
 
@@ -118,7 +126,7 @@ class MailDates
     /**
      * The mail's own words: no quoted earlier mails and no signature.
      */
-    private static function text(MailMessage $message): string
+    public static function words(MailMessage $message): string
     {
         $text = trim((string) $message->body_text);
 

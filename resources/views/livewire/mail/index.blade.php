@@ -1606,8 +1606,11 @@ new #[Layout('layouts.app')] class extends Component
                             <x-more-item icon="envelope" wire:click="toggleRead({{ $msg->id }})">{{ $msg->is_read ? __('Mark as unread') : __('Mark as read') }}</x-more-item>
                             @if ($msg->body_html)<x-more-item icon="document-text" wire:click="$set('showHtml', {{ $showHtml ? 'false' : 'true' }})">{{ $showHtml ? __('Show as plain text') : __('Show with layout') }}</x-more-item>@endif
                             @if ($msg->unsubscribeUrl())<x-more-item icon="x-mark" :href="$msg->unsubscribeUrl()" target="_blank" rel="noopener noreferrer nofollow">{{ __('Unsubscribe') }}</x-more-item>@endif
+                            @if (\App\Support\Mail\MailAdvisor::canAsk($msg))<x-more-item icon="sparkles" wire:click="askAi({{ $msg->id }})"><span class="block">{{ __('Ask the AI') }}</span><span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('Sends only this mail') }}</span></x-more-item>@endif
                         </x-more-menu>
                     </div>
+
+                    @include('mail.partials.advice')
 
                     @php($mailDates = \App\Support\Mail\MailDates::in($msg, (int) $householdId))
                     @if ($mailDates !== [])

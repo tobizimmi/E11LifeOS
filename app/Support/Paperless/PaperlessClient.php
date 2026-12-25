@@ -98,9 +98,9 @@ class PaperlessClient
      *
      * @return list<array{id: int, title: string, created: ?string, snippet: string}>
      */
-    public function searchText(string $term, int $limit = 8): array
+    public function searchText(string $term, int $limit = 8, ?string $from = null, ?string $to = null, ?string $order = null): array
     {
-        $find = fn (string $query): array => $this->get('/api/documents/', ['page_size' => $limit, 'truncate_content' => 'true', 'query' => $query])->json('results') ?? [];
+        $find = fn (string $query): array => $this->get('/api/documents/', array_filter(['page_size' => $limit, 'truncate_content' => 'true', 'query' => $query, 'created__date__gte' => $from, 'created__date__lte' => $to, 'ordering' => $order]))->json('results') ?? [];
         $results = $find(trim($term));
         $words = preg_split('/[^\p{L}\p{N}]+/u', trim($term), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 

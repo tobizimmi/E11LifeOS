@@ -60,7 +60,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Per-route limits of the mobile API. A plain "throttle:N,M" counts every throttled route of a
         // member in one shared bucket, so busy screens used up the limit of the scan routes.
-        foreach ([20, 30, 60] as $perMinute) {
+        foreach ([20, 30, 60, 240] as $perMinute) {
             RateLimiter::for('api-'.$perMinute, fn (Request $request) => Limit::perMinute($perMinute)->by(($request->user()?->getAuthIdentifier() ?? $request->ip()).'|'.($request->route()?->getName() ?? $request->path())));
         }
 

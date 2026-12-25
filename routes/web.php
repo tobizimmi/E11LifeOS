@@ -44,6 +44,7 @@ use App\Http\Controllers\RecipeExportController;
 use App\Http\Controllers\RecipeImageController;
 use App\Http\Controllers\RecipePdfController;
 use App\Http\Controllers\RentalDocumentController;
+use App\Http\Controllers\SearchSourceController;
 use App\Http\Controllers\SmartHomeCameraController;
 use App\Http\Controllers\SupportFileController;
 use App\Http\Controllers\TaxReturnPdfController;
@@ -118,6 +119,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('bookmarks/{bookmark}/image', BookmarkImageController::class)->whereNumber('bookmark')->name('bookmarks.image');
     Route::get('cards/{card}/image/{side}', LoyaltyCardImageController::class)->whereNumber('card')->whereIn('side', ['front', 'back'])->name('loyalty-cards.image');
     Volt::route('pantry', 'pantry.index')->name('pantry.index');
+    Volt::route('search', 'search.index')->name('search.index');
+    Route::get('search/source/{source}', SearchSourceController::class)->whereIn('source', ['paperless', 'drives', 'google', 'mail'])->middleware('throttle:api-240')->name('search.source');
     Volt::route('guide', 'guide.index')->name('guide.index');
     Volt::route('guide/start', 'guide.start')->name('guide.start');
     Route::get('guide.pdf', GuidePdfController::class)->middleware('throttle:20,1')->name('guide.pdf');

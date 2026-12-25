@@ -9029,5 +9029,20 @@
     "Plan my own recipes, too": "Eigene Rezepte mit einplanen",
     "Each only for the meal it suits. Sides and dips only go with a main dish.": "Jedes nur zu der Mahlzeit, zu der es passt. Beilagen und Dips nur zu einem Hauptgericht.",
     "From your cookbook": "Aus deinem Kochbuch",
-    "Comment for everyone (optional)": "Kommentar für alle im Haushalt (optional)"
+    "Comment for everyone (optional)": "Kommentar für alle im Haushalt (optional)",
+    "Your newest :count mails are searched. Older ones are found with a period.": "Durchsucht werden deine neuesten :count Mails. Ältere findest du über einen Zeitraum.",
+    "What are you looking for?": "Was suchst du?",
+    "Any time": "Egal wann",
+    "Last 7 days": "Letzte 7 Tage",
+    "Last year (12 months)": "Letzte 12 Monate",
+    "From – to": "Von – bis",
+    "Best first": "Relevanz",
+    "Only in titles": "Nur im Titel",
+    "Reset filters": "Filter zurücksetzen",
+    "Several words: all must occur. “in quotes” only together, -word leaves something out.": "Mehrere Wörter: Alle müssen vorkommen. „In Anführungszeichen“ nur zusammen, -Wort schließt etwas aus.",
+    "All in :area": "Alle in „:area“",
+    "Nothing found with these filters.": "Mit diesen Filtern nichts gefunden.",
+    "Nothing found in your entries.": "In deinen Einträgen nichts gefunden.",
+    "Show and filter all results": "Alle Ergebnisse zeigen und filtern",
+    "↑↓ to choose, Enter for all results, Esc to close": "↑↓ zum Auswählen, Enter für alle Ergebnisse, Esc zum Schließen"
 }

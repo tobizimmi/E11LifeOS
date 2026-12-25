@@ -45,8 +45,8 @@ class OrganizationExtrasTest extends TestCase
         // The palette itself never waits for paperless; the source searches on its own.
         Http::assertNothingSent();
 
-        Volt::test('search-documents', ['source' => 'paperless'])->call('search', 'palm')
-            ->assertSee('Mietvertrag Palma')->assertSee('01.05.2024')->assertSeeHtml('/7/preview');
+        $this->get(route('search.source', ['source' => 'paperless', 'q' => 'palm']))->assertOk()
+            ->assertSee('Mietvertrag Palma')->assertSee('01.05.2024')->assertSee('/7/preview', false);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'query=palm'));
     }
 

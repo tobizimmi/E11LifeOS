@@ -154,15 +154,14 @@ class DocumentSearchTest extends TestCase
         DriveFile::factory()->for($drive, 'drive')->create(['name' => 'Foto.jpg', 'path' => 'Urlaub/Foto.jpg']);
 
         $this->actingAs($user);
-        Volt::test('search-documents', ['source' => 'drives', 'heading' => 'Laufwerke'])
-            ->call('search', 'haus kauf')->assertSee('Kaufvertrag_100%.pdf')->assertSee('NAS/Haus')->assertDontSee('Foto.jpg')
-            ->assertSeeHtml(e(route('drives.download', ['drive' => $drive->id, 'path' => 'Haus/Kaufvertrag_100%.pdf'])))
-            // Wildcards of the database are ordinary characters here.
-            ->call('search', '0%.p')->assertSee('Kaufvertrag')
-            ->call('search', 'F_to')->assertDontSee('Foto.jpg');
+        $this->get(route('search.source', ['source' => 'drives', 'q' => 'haus kauf']))->assertOk()->assertSee('Kaufvertrag_100%.pdf')->assertSee('NAS/Haus')->assertDontSee('Foto.jpg')
+            ->assertSee(route('drives.download', ['drive' => $drive->id, 'path' => 'Haus/Kaufvertrag_100%.pdf']));
+        // Wildcards of the database are ordinary characters here.
+        $this->get(route('search.source', ['source' => 'drives', 'q' => '0%.p']))->assertSee('Kaufvertrag');
+        $this->get(route('search.source', ['source' => 'drives', 'q' => 'F_to']))->assertDontSee('Foto.jpg');
 
         $this->actingAs($partner);
-        Volt::test('search-documents', ['source' => 'drives', 'heading' => 'Laufwerke'])->call('search', 'kaufvertrag')->assertSet('hits', []);
+        $this->get(route('search.source', ['source' => 'drives', 'q' => 'kaufvertrag']))->assertSee('data-count="0"', false);
     }
 
     public function test_another_address_or_switching_off_contents_clears_what_was_stored(): void
@@ -209,9 +208,9 @@ class DocumentSearchTest extends TestCase
             : []])]);
 
         $this->actingAs($user);
-        Volt::test('search-documents', ['source' => 'paperless'])->call('search', 'haft versich')
+        $this->get(route('search.source', ['source' => 'paperless', 'q' => 'haft versich']))
             ->assertSee('Police')->assertSee('Ihre Haftpflichtversicherung & mehr')
-            ->assertSeeHtml(route('paperless.archive', [$instance->id, 9, 'preview']));
+            ->assertSee(route('paperless.archive', [$instance->id, 9, 'preview']));
     }
 
     public function test_a_source_that_fails_says_so_and_unconnected_sources_are_not_searched(): void
@@ -221,11 +220,11 @@ class DocumentSearchTest extends TestCase
         Http::fake(fn () => Http::response('down', 503));
 
         $this->assertSame([], DocumentSearch::sources($user));
-        Volt::test('search-documents', ['source' => 'paperless'])->call('search', 'steuer')->assertSet('failed', false);
+        $this->get(route('search.source', ['source' => 'paperless', 'q' => 'steuer']))->assertNotFound();
         Http::assertNothingSent();
 
         PaperlessInstance::create(['user_id' => $user->id, 'household_id' => $household->id, 'name' => 'Archiv', 'url' => 'https://paperless.test', 'token' => 'secret-token']);
-        Volt::test('search-documents', ['source' => 'paperless'])->call('search', 'steuer')->assertSee('Gerade nicht erreichbar.');
+        $this->get(route('search.source', ['source' => 'paperless', 'q' => 'steuer']))->assertSee('Gerade nicht erreichbar.');
     }
 
     public function test_google_drive_is_searched_live_and_only_links_to_google_are_shown(): void
@@ -238,7 +237,7 @@ class DocumentSearchTest extends TestCase
         ]])]);
 
         $this->actingAs($user);
-        Volt::test('search-documents', ['source' => 'google'])->call('search', "o'neill")
+        $this->get(route('search.source', ['source' => 'google', 'q' => "o'neill"]))
             ->assertSee("O'Neill Vertrag")->assertSee('02.01.2026')->assertDontSee('Falle');
         Http::assertSent(fn (Request $request) => $request['q'] === "fullText contains 'o\\'neill' and trashed = false");
     }
@@ -252,9 +251,9 @@ class DocumentSearchTest extends TestCase
         MailMessage::factory()->create(['mail_account_id' => $account->id, 'subject' => 'Ihre Buchung', 'body_text' => 'Der Flug nach Lissabon startet um 9 Uhr']);
 
         $this->actingAs($user);
-        Volt::test('search-documents', ['source' => 'mail'])->call('search', 'lissabon buchung')->assertSee('Ihre Buchung')->assertSee('Flug nach Lissabon');
+        $this->get(route('search.source', ['source' => 'mail', 'q' => 'lissabon buchung']))->assertSee('Ihre Buchung')->assertSee('Flug nach Lissabon');
         $this->actingAs($partner);
-        Volt::test('search-documents', ['source' => 'mail'])->call('search', 'lissabon')->assertDontSee('Ihre Buchung');
+        $this->get(route('search.source', ['source' => 'mail', 'q' => 'lissabon']))->assertDontSee('Ihre Buchung');
     }
 
     public function test_the_app_search_covers_lessons_and_bookings(): void

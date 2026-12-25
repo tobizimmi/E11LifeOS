@@ -31,7 +31,7 @@ new #[Layout('layouts.app')] class extends Component
     use InteractsWithHousehold;
     use WithFileUploads;
 
-    public const TABS = ['overview', 'purchase', 'financing', 'budget', 'controlling', 'invoices', 'time', 'subsidies', 'rental', 'costs', 'value', 'tax'];
+    public const TABS = ['overview', 'purchase', 'financing', 'budget', 'controlling', 'invoices', 'time', 'subsidies', 'rental', 'costs', 'value', 'tax', 'account', 'documents'];
 
     #[Locked]
     public int $realEstateId;
@@ -91,6 +91,11 @@ new #[Layout('layouts.app')] class extends Component
         $this->resetInvoice();
         $this->resetSubsidy();
         $this->resetDraw();
+
+        // From the list of receipts straight to the invoice.
+        if ($this->tab === 'invoices' && ($invoice = (int) request()->query('invoice')) > 0 && $this->findRealEstate()->invoices()->whereKey($invoice)->exists()) {
+            $this->editInvoice($invoice);
+        }
     }
 
     private function findRealEstate(?int $id = null): RealEstate
@@ -725,7 +730,7 @@ new #[Layout('layouts.app')] class extends Component
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
             <x-section-nav area="real_estate" :label="__('Sections')" :active="$tab" :groups="[
                 __('Purchase') => ['overview' => ['📊', __('Overview'), null], 'purchase' => ['🏷', __('Purchase details'), null], 'financing' => ['💳', __('Financing'), null], 'budget' => ['🧱', __('Budget & trades'), null], 'controlling' => ['🏦', __('Controlling'), null], 'invoices' => ['🧾', __('Invoices'), null], 'time' => ['⏱', __('Helper hours'), null], 'subsidies' => ['🎁', __('Subsidies'), null]],
-                __('Ownership') => ['rental' => ['🔑', __('Letting'), null], 'costs' => ['💶', __('Costs'), null], 'value' => ['📈', __('Value development'), null], 'tax' => ['🏛', __('Tax'), null]],
+                __('Ownership') => ['rental' => ['🔑', __('Letting'), null], 'costs' => ['💶', __('Costs'), null], 'value' => ['📈', __('Value development'), null], 'account' => ['📒', __('Property account'), null], 'tax' => ['🏛', __('Tax'), null], 'documents' => ['🗂', __('Receipts and documents'), null]],
             ]" />
 
             @include('real-estate.partials.'.$tab)

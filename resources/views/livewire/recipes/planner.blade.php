@@ -7,6 +7,7 @@ use App\Models\Recipe;
 use App\Support\AiException;
 use App\Support\MealPlanAi;
 use App\Support\MealPlanBuilder;
+use App\Support\MealRules;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
@@ -180,7 +181,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->cancelDuplicates();
 
         try {
-            $this->result = $ai->generate($this->prefsArray() + ['cookbook' => $this->useCookbook ? MealPlanBuilder::cookbookFor($this->currentUser(), (int) $this->householdId, $this->meals) : [], 'busy_days' => MealPlanBuilder::busyDays($this->currentUser(), (int) $this->householdId, $this->weekStart())], $this->offersText !== '' ? $this->offersText : null);
+            $this->result = $ai->generate($this->prefsArray() + ['cookbook' => $this->useCookbook ? MealPlanBuilder::cookbookFor($this->currentUser(), (int) $this->householdId, $this->meals) : [], 'busy_days' => MealPlanBuilder::busyDays($this->currentUser(), (int) $this->householdId, $this->weekStart()), 'patterns' => MealRules::of((int) $this->householdId)->prompt()], $this->offersText !== '' ? $this->offersText : null);
         } catch (AiException $exception) {
             $this->error = $exception->getMessage();
         }
@@ -417,6 +418,10 @@ new #[Layout('layouts.app')] class extends Component
                         <x-input-label for="disliked" :value="__('Disliked ingredients (comma-separated)')" />
                         <x-text-input id="disliked" wire:model="dislikedText" placeholder="{{ __('Coriander, olives') }}" class="mt-1 block w-full" />
                     </div>
+                </div>
+
+                <div class="mt-5">
+                    <livewire:recipes.rules />
                 </div>
 
                 <div class="mt-5">

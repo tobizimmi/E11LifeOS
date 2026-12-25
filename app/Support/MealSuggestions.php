@@ -23,6 +23,7 @@ class MealSuggestions
 
     /**
      * One recipe per date, never the same twice; $exclude keeps recipes out (e.g. "another one").
+     * Dinners keep to the household's fixed patterns as far as the cookbook allows ({@see MealRules}).
      *
      * @param  array<int, string>  $dates
      * @param  array<int, int>  $exclude
@@ -47,22 +48,62 @@ class MealSuggestions
             ->values();
 
         $suggestions = [];
+        $rules = in_array($mealType, [null, 'dinner'], true) ? MealRules::of($householdId) : new MealRules;
+        $veggieLeft = self::veggieLeft($user, $householdId, $dates, $rules);
 
-        foreach ($dates as $date) {
+        // Days with a fixed pattern choose first, so Friday's pizza is not gone by Tuesday.
+        $order = collect($dates)->sortBy(fn (string $date): int => $rules->wordFor($date) === null ? 1 : 0)->values();
+
+        foreach ($order as $index => $date) {
             // A little randomness among the best ten keeps the plan varied.
             $full = in_array($date, $busy, true);
             $ranked = $full ? $candidates->map(fn (array $row): array => ['score' => $row['score'] + self::quickness($row['recipe'])] + $row)->sortByDesc('score')->values() : $candidates;
+            $week = Carbon::parse($date)->format('o-W');
+            $word = $rules->wordFor($date);
+            $wish = $word === null ? collect() : $ranked->filter(fn (array $row): bool => MealRules::fits($row['recipe'], $word))->values();
+            $veggieDays = $order->slice($index)->filter(fn (string $other): bool => Carbon::parse($other)->format('o-W') === $week)->count();
+            $reason = null;
+
+            if ($wish->isNotEmpty()) {
+                [$ranked, $reason] = [$wish, '📌 '.Carbon::parse($date)->translatedFormat('l').': '.$word];
+            } elseif (($veggieLeft[$week] ?? 0) > 0 && $veggieLeft[$week] >= $veggieDays && ($veggie = $ranked->filter(fn (array $row): bool => MealRules::isVeggie($row['recipe']))->values())->isNotEmpty()) {
+                [$ranked, $reason] = [$veggie, '🥦 '.__('vegetarian')];
+            }
+
             $pick = $ranked->take(10)->shuffle()->sortByDesc(fn (array $row) => $row['score'] + mt_rand(0, 150) / 100)->first();
 
             if (! $pick) {
                 break;
             }
 
-            $suggestions[$date] = ['recipe' => $pick['recipe'], 'reasons' => [...($full && self::quickness($pick['recipe']) > 0 ? ['⚡ '.__('quick, the evening is full')] : []), ...$pick['reasons']]];
+            $suggestions[$date] = ['recipe' => $pick['recipe'], 'reasons' => [...($reason !== null ? [$reason] : []), ...($full && self::quickness($pick['recipe']) > 0 ? ['⚡ '.__('quick, the evening is full')] : []), ...$pick['reasons']]];
+
+            if (isset($veggieLeft[$week]) && MealRules::isVeggie($pick['recipe'])) {
+                $veggieLeft[$week]--;
+            }
+
             $candidates = $candidates->reject(fn (array $row) => $row['recipe']->is($pick['recipe']))->values();
         }
 
-        return $suggestions;
+        return array_replace(array_intersect_key(array_flip($dates), $suggestions), $suggestions);
+    }
+
+    /**
+     * How many vegetarian dinners each week of the dates still needs, after what is planned already.
+     *
+     * @param  array<int, string>  $dates
+     * @return array<string, int> ISO week => count
+     */
+    private static function veggieLeft(User $user, int $householdId, array $dates, MealRules $rules): array
+    {
+        if ($rules->veggie === 0) {
+            return [];
+        }
+
+        return collect($dates)->mapWithKeys(fn (string $date): array => [Carbon::parse($date)->format('o-W') => Carbon::parse($date)->startOfWeek()])
+            ->map(fn (Carbon $monday): int => max(0, $rules->veggie - MealPlan::query()->visibleTo($user, $householdId)->where('meal_type', 'dinner')
+                ->whereDate('date', '>=', $monday->toDateString())->whereDate('date', '<=', $monday->copy()->addDays(6)->toDateString())->with('recipe.categories')->get()
+                ->filter(fn (MealPlan $entry): bool => $entry->recipe instanceof Recipe && MealRules::isVeggie($entry->recipe))->count()))->all();
     }
 
     /**

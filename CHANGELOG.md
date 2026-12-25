@@ -3,6 +3,53 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.244.0] – 2026-12-25
+
+### Neu (Kochbuch-Baukasten)
+- **Kochbuch selbst zusammenstellen**: „Als Kochbuch (PDF)“ öffnet jetzt einen Baukasten. Kapitel entstehen nach Kategorien, Mahlzeiten, Zubereitungszeit oder Schwierigkeit, dazu kommen eigene Kapitel wie „Omas Klassiker“.
+- **Deine Reihenfolge**: Kapitel ziehen, umbenennen oder weglassen, einzelne Rezepte verschieben oder herausnehmen. Neue Rezepte landen später von selbst im passenden Kapitel.
+- **Wie ein richtiges Buch**: Umschlag mit eigenen Worten, Titelseite je Kapitel, Inhaltsverzeichnis mit Seitenzahlen zum Antippen und ein Register von A bis Z.
+- **Mehrere Bücher**: Du kannst verschiedene Kochbücher anlegen, etwa eins zum Verschenken. Sie bleiben gespeichert.
+
+### Behoben
+- **Große Kochbücher sind vollständig**: Bisher fehlten im PDF alle Rezepte nach dem sechzigsten. Jetzt gibt es dafür weitere Teile.
+
+### Neu (App)
+- **Rezepte und Wochenplan**: eigene Notizen, Vorschläge für offene Tage, feste Muster und „Rückgängig“ beim Verschieben.
+- **Familie**: Zuständigkeiten und die Wochenabsprache Schritt für Schritt.
+- **Einkauf**: Markt wählen, die Liste folgt deinem Weg durch die Gänge.
+- **Geld**: Monatsabschluss, „Frei bis zum Gehalt“, Stand der Banken und Lohnsteuerbescheinigung per Foto.
+- **Suche** in allem, mit Zeitraum und Reihenfolge, auch in Archiv, Laufwerken und Mails.
+- **Smart Home und Gewohnheiten**: „Alle Lichter aus“, „Warum ist das so?“, einfache Ansicht, Pausen und der Weg durch Tag, Woche und Ziele.
+- **Notizen und Mail**: Ablegen mit einem Tipp, Verwandtes, Aufräumen, Termine aus Mails.
+- **Mitteilungen auf dem iPhone**: Übergebene Aufgaben direkt annehmen, zurückgeben oder erledigen, ohne die App zu öffnen.
+
+### Behoben (Notizen)
+- **Aufräumhilfe**: „Alle löschen“ bei leeren Seiten funktioniert wieder.
+
+## [1.243.0] – 2026-12-25
+
+### Neu (KI für unklare Mails)
+- **„KI fragen“ bei einer einzelnen Mail**: Verstehst du eine Mail nicht, tippst du unter „Mehr“ auf „KI fragen“. Du bekommst eine kurze Erklärung, einen Vorschlag zum Einsortieren und gefundene Termine. Übernommen wird nur, was du antippst.
+- **Nur auf deinen Wunsch**: Gesendet wird immer nur diese eine Mail, ohne Anhänge. Von allein geht keine Mail an die KI, und Mails mit Codes oder Passwörtern gar nicht. Der Administrator kann die Funktion in den Einstellungen unter KI abschalten.
+
+## [1.242.0] – 2026-12-25
+
+### Neu (Rückgängig überall & Stufen für den Alltag)
+- **Löschen mit „Rückgängig“**: In fast allen Listen wird sofort gelöscht, ohne Rückfrage. Zehn Minuten lang holst du es mit einem Tipp zurück, samt Kommentaren, Schlagwörtern und Verknüpfungen. Das gilt für Aufgaben, Seiten, Notizen, Lesezeichen, Reisen, Gewohnheiten, Einkaufslisten, Verträge und vieles mehr.
+- **Rückfrage nur noch, wenn es nötig ist**: Hängen Dateien an einem Eintrag, fragt die App weiterhin nach, denn die wären endgültig weg.
+- **Nach links wischen löscht** jetzt auch bei Notizen, Lesezeichen, Erkenntnissen, Rückblicken, Gesundheit, Wartungen, Taschengeld und Arbeitszeiten.
+- **Einfach, Normal oder Alles** gibt es jetzt auch für Aufgaben, Kalender, Rezepte, Wochenplan und Einkaufsliste. Felder, die du ausgefüllt hast, bleiben immer sichtbar. Für dich ändert sich nichts, solange du nichts umstellst.
+
+### Verbessert
+- **Kopfzeile auf dem Handy**: Bei Aufgaben und Rezepten liegen weitere Ansichten und Seiten hinter einem Knopf, der Titel hat wieder Platz.
+
+## [1.241.0] – 2026-12-25
+
+### Neu (Termine aus Mails & feste Essensmuster)
+- **Termine und Fristen aus Mails**: Nennt eine Mail einen Elternabend, eine Klassenfahrt oder eine Frist, steht das über dem Text. Ein Tipp trägt es in den Kalender ein, für alle oder nur für dich. Wer sich um „Schule“ kümmert, bekommt es zugeteilt. Die Erkennung läuft auf deinem Server, ohne KI.
+- **Feste Muster im Wochenplan**: „Freitags Pizza“ oder „zweimal pro Woche vegetarisch“. Die Vorschläge und der KI-Planer halten sich daran.
+
 ## [1.240.0] – 2026-12-25
 
 ### Neu (Detailseiten)

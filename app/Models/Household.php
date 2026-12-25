@@ -11,7 +11,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'approved_at', 'mail_address', 'addons', 'offers_zip', 'offers_chains'])]
+/**
+ * @property array{days?: array<int, string>, veggie?: int}|null $meal_rules
+ */
+#[Fillable(['name', 'approved_at', 'mail_address', 'addons', 'offers_zip', 'offers_chains', 'meal_rules'])]
 class Household extends Model
 {
     /** @use HasFactory<HouseholdFactory> */
@@ -22,6 +25,7 @@ class Household extends Model
         return [
             'addons' => 'array',
             'offers_chains' => 'array',
+            'meal_rules' => 'array',
             'approved_at' => 'datetime',
         ];
     }

@@ -7,6 +7,7 @@ use App\Models\DevicePushToken;
 use App\Models\PushMessage;
 use App\Models\PushSubscription;
 use App\Models\User;
+use App\Support\Today\TaskHandover;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -80,7 +81,7 @@ class WebPush
         $quiet = ! $urgent && self::inQuietHours($user);
         // With fixed times everything that can wait arrives as one push at the next of them.
         $waits = $quiet || (! $urgent && ! $onTime && $level !== NotificationTopics::NOW && NotificationTopics::times($user) !== []);
-        $devices = $waits ? 0 : $this->sendToDevices($user, $title, $body, $url, $urgent, $lane);
+        $devices = $waits ? 0 : $this->sendToDevices($user, $title, $body, $url, $urgent, $lane, TaskHandover::answers($actions));
 
         if ($pushover && $user->pushover_all && ! $waits) {
             ($this->pushover ?? app(Pushover::class))->send($user, $title, $body, $url, $urgent);
@@ -112,8 +113,10 @@ class WebPush
 
     /**
      * Sends the notification to the member's native app installations (Apple push service).
+     *
+     * @param  array<string, string>  $answers
      */
-    private function sendToDevices(User $user, string $title, string $body, ?string $url, bool $urgent, NotificationCategory $lane): int
+    private function sendToDevices(User $user, string $title, string $body, ?string $url, bool $urgent, NotificationCategory $lane, array $answers = []): int
     {
         if (! ApnsClient::isConfigured()) {
             return 0;
@@ -122,7 +125,7 @@ class WebPush
         $reached = 0;
 
         foreach (DevicePushToken::where('user_id', $user->id)->get() as $device) {
-            if (app(ApnsClient::class)->send($device, $title, $body, $url, $urgent, 'e11-'.$lane->value)) {
+            if (app(ApnsClient::class)->send($device, $title, $body, $url, $urgent, 'e11-'.$lane->value, $answers)) {
                 $reached++;
             }
         }
@@ -248,7 +251,7 @@ class WebPush
                 }
 
                 foreach ($shown as $message) {
-                    $this->sendToDevices($user, $message['title'], $message['body'], $message['url'], false, NotificationCategory::General);
+                    $this->sendToDevices($user, $message['title'], $message['body'], $message['url'], false, NotificationCategory::General, TaskHandover::answers($message['actions'] ?? []));
 
                     if ($times !== [] && $user->pushover_all) {
                         ($this->pushover ?? app(Pushover::class))->send($user, $message['title'], $message['body'], $message['url'], false);

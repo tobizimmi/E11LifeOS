@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Item;
 use App\Models\SavingsGoal;
@@ -18,7 +19,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     public bool $showForm = false;
 
@@ -132,7 +133,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function delete(int $id): void
     {
-        $this->findWish($id)->delete();
+        $this->deleteWithUndo($this->findWish($id));
         $this->reset(['editingId', 'wish', 'showForm']);
     }
 
@@ -271,7 +272,7 @@ new #[Layout('layouts.app')] class extends Component
                         <x-primary-button>{{ $editingId ? __('Save changes') : __('Add') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="$set('showForm', false)">{{ __('Cancel') }}</x-secondary-button>
                         @if ($editingId)
-                            <button type="button" wire:click="delete({{ $editingId }})" wire:confirm="{{ __('Delete this wish?') }}" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
+                            <button type="button" wire:click="delete({{ $editingId }})" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
                         @endif
                     </div>
                 </form>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Financing;
 use App\Models\Vehicle;
@@ -18,7 +19,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     private const EMPTY = [
         'kind' => 'car', 'name' => '', 'lender' => '', 'contract_number' => '', 'amount' => '', 'down_payment' => '', 'interest_rate' => '', 'monthly_rate' => '',
@@ -213,7 +214,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function delete(int $id): void
     {
-        $this->find($id)->delete();
+        $this->deleteWithUndo($this->find($id));
         $this->cancel();
         $this->openId = null;
         NetWorth::snapshot($this->currentUser());
@@ -356,7 +357,7 @@ new #[Layout('layouts.app')] class extends Component
                         <x-primary-button>{{ __('Save') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="cancel">{{ __('Cancel') }}</x-secondary-button>
                         @if ($editingId)
-                            <button type="button" wire:click="delete({{ $editingId }})" wire:confirm="{{ __('Delete this contract?') }}" class="ms-auto text-sm text-red-600 hover:underline dark:text-red-400">{{ __('Delete') }}</button>
+                            <button type="button" wire:click="delete({{ $editingId }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\Financing::find($editingId), __('Delete this contract?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto text-sm text-red-600 hover:underline dark:text-red-400">{{ __('Delete') }}</button>
                         @endif
                     </div>
                 </form>
@@ -521,7 +522,7 @@ new #[Layout('layouts.app')] class extends Component
                     <summary class="cursor-pointer font-semibold text-gray-900 dark:text-gray-100">✅ {{ __('Completed contracts') }} ({{ $overview['closed']->count() }})</summary>
                     <ul class="mt-2 divide-y divide-gray-100 text-sm dark:divide-gray-700">
                         @foreach ($overview['closed'] as $financing)
-                            <li wire:key="closed-{{ $financing->id }}" class="flex flex-wrap items-center gap-3 py-2 text-gray-700 dark:text-gray-300"><span class="min-w-0 flex-1">{{ $financing->icon() }} {{ $financing->name }} <span class="text-xs text-gray-500 dark:text-gray-400">{{ $financing->closed_on->format('d.m.Y') }}</span></span><button type="button" wire:click="close({{ $financing->id }})" class="text-xs text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Open again') }}</button><button type="button" wire:click="delete({{ $financing->id }})" wire:confirm="{{ __('Delete this contract?') }}" class="text-xs text-red-600 hover:underline dark:text-red-400">{{ __('Delete') }}</button></li>
+                            <li wire:key="closed-{{ $financing->id }}" class="flex flex-wrap items-center gap-3 py-2 text-gray-700 dark:text-gray-300"><span class="min-w-0 flex-1">{{ $financing->icon() }} {{ $financing->name }} <span class="text-xs text-gray-500 dark:text-gray-400">{{ $financing->closed_on->format('d.m.Y') }}</span></span><button type="button" wire:click="close({{ $financing->id }})" class="text-xs text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Open again') }}</button><button type="button" wire:click="delete({{ $financing->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\Financing::find($financing->id), __('Delete this contract?'))) wire:confirm="{{ $undoQuestion }}" @endif class="text-xs text-red-600 hover:underline dark:text-red-400">{{ __('Delete') }}</button></li>
                         @endforeach
                     </ul>
                 </details>

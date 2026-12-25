@@ -64,11 +64,9 @@ class NoteTidy
         return $this->empty()->count() + $this->duplicates()->count() + $this->unfiled()->count();
     }
 
-    public function delete(int $id): bool
+    public function find(int $id): ?Item
     {
-        $page = $this->empty()->concat($this->unfiled())->firstWhere('id', $id);
-
-        return (bool) $page?->delete();
+        return $this->empty()->concat($this->unfiled())->firstWhere('id', $id);
     }
 
     /**

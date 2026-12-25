@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Expense;
 use App\Models\ExpenseGroup;
@@ -19,7 +20,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     #[Locked]
     public int $groupId;
@@ -144,7 +145,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteExpense(int $id): void
     {
-        $this->findGroup()->expenses()->whereKey($id)->delete();
+        $this->deleteWithUndo($this->findGroup()->expenses()->find($id));
         $this->cancelExpense();
     }
 
@@ -327,7 +328,7 @@ new #[Layout('layouts.app')] class extends Component
                         <x-primary-button>{{ $editingExpenseId ? __('Save') : __('Add') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="cancelExpense">{{ __('Cancel') }}</x-secondary-button>
                         @if ($editingExpenseId)
-                            <button type="button" wire:click="deleteExpense({{ $editingExpenseId }})" wire:confirm="{{ __('Delete this expense?') }}" class="ml-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
+                            <button type="button" wire:click="deleteExpense({{ $editingExpenseId }})" class="ml-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
                         @endif
                     </div>
                 </form>

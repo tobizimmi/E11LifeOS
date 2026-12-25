@@ -12,6 +12,7 @@ use App\Models\MailMessage;
 use App\Models\PaperlessInstance;
 use App\Models\ShoppingList;
 use App\Support\Mail\Mailbox;
+use App\Support\Mail\MailDates;
 use App\Support\Mail\MailHtml;
 use App\Support\Mail\MailSender;
 use App\Support\Mail\MailSwipeActions;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
 
@@ -916,6 +918,29 @@ new #[Layout('layouts.app')] class extends Component
         $this->createWithLink = true;
     }
 
+    /**
+     * Puts a date found in the mail into the calendar, visible to the household or to the member only.
+     */
+    public function takeDate(int $id, string $key, bool $private = false): void
+    {
+        $message = $this->openMessageOwned($id);
+        $row = $message ? collect(MailDates::in($message, (int) $this->householdId))->firstWhere('key', $key) : null;
+
+        if (! $message || ! $row || $row['taken']) {
+            return;
+        }
+
+        $item = MailDates::take($this->currentUser(), (int) $this->householdId, $message, $row, $private);
+        $this->markProcessed($message, 'task');
+        $this->dispatch('toast', message: __('In the calendar: :title', ['title' => $row['title']]), action: $item ? ['label' => __('Undo'), 'event' => 'mail-date-undo', 'params' => ['id' => $item->id]] : null);
+    }
+
+    #[On('mail-date-undo')]
+    public function undoDate(int $id): void
+    {
+        Item::query()->forHousehold((int) $this->householdId)->ofType(Item::TYPE_TODO)->where('created_by', $this->currentUser()->id)->where('created_at', '>=', now()->subMinutes(10))->find($id)?->delete();
+    }
+
     public function cancelCreate(): void
     {
         $this->creatingFromId = null;
@@ -1581,8 +1606,33 @@ new #[Layout('layouts.app')] class extends Component
                             <x-more-item icon="envelope" wire:click="toggleRead({{ $msg->id }})">{{ $msg->is_read ? __('Mark as unread') : __('Mark as read') }}</x-more-item>
                             @if ($msg->body_html)<x-more-item icon="document-text" wire:click="$set('showHtml', {{ $showHtml ? 'false' : 'true' }})">{{ $showHtml ? __('Show as plain text') : __('Show with layout') }}</x-more-item>@endif
                             @if ($msg->unsubscribeUrl())<x-more-item icon="x-mark" :href="$msg->unsubscribeUrl()" target="_blank" rel="noopener noreferrer nofollow">{{ __('Unsubscribe') }}</x-more-item>@endif
+                            @if (\App\Support\Mail\MailAdvisor::canAsk($msg))<x-more-item icon="sparkles" wire:click="askAi({{ $msg->id }})"><span class="block">{{ __('Ask the AI') }}</span><span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('Sends only this mail') }}</span></x-more-item>@endif
                         </x-more-menu>
                     </div>
+
+                    @include('mail.partials.advice')
+
+                    @php($mailDates = \App\Support\Mail\MailDates::in($msg, (int) $householdId))
+                    @if ($mailDates !== [])
+                        <section class="mt-4 rounded-xl bg-indigo-50 px-4 py-3 dark:bg-indigo-900/30" aria-label="{{ __('Dates in this mail') }}" x-data="{ mine: false }">
+                            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+                                <h3 class="font-medium text-indigo-950 dark:text-indigo-100">{{ __('Dates in this mail') }}</h3>
+                                <label class="flex min-h-9 items-center gap-2 text-gray-700 dark:text-gray-300"><input type="checkbox" x-model="mine" class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600"> {{ __('Only for me') }}</label>
+                            </div>
+                            <ul class="divide-y divide-indigo-100 text-sm dark:divide-indigo-800/50">
+                                @foreach ($mailDates as $row)
+                                    <li wire:key="date-{{ $msg->id }}-{{ $row['key'] }}" class="flex items-center gap-3 py-2">
+                                        <span class="min-w-0 flex-1"><span class="block break-words font-medium text-gray-900 dark:text-gray-100">{{ $row['title'] }}</span><span class="block text-gray-600 dark:text-gray-300">{{ \Illuminate\Support\Carbon::parse($row['date'])->translatedFormat('D, j. M Y') }}@if ($row['time']), {{ $row['time'] }}@endif</span></span>
+                                        @if ($row['taken'])
+                                            <span class="shrink-0 text-emerald-700 dark:text-emerald-300">{{ __('In the calendar') }}</span>
+                                        @else
+                                            <button type="button" x-on:click="$wire.takeDate({{ $msg->id }}, '{{ $row['key'] }}', mine)" class="min-h-10 shrink-0 rounded-lg bg-indigo-600 px-3 font-medium text-white hover:bg-indigo-500">{{ __('Add') }}</button>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </section>
+                    @endif
 
                     @if ($msg->has_attachments && $msg->attachments_meta)
                         <div class="mt-4">

@@ -91,7 +91,7 @@ class NotesHelpAndDisplayTest extends TestCase
         $tidy = new NoteTidy($user, $household->id);
         $this->assertSame(['Leer'], $tidy->empty()->pluck('title')->all());
         $this->assertCount(1, $tidy->duplicates());
-        $this->assertFalse($tidy->delete($linked->id)); // Only what is offered.
+        $this->assertNull($tidy->find($linked->id)); // Only what is offered.
 
         Volt::test('notes.cleanup')->assertSee('Leer')->call('merge', $old->id)->call('delete', $empty->id)->assertSee('Alles aufgeräumt');
         $this->assertNull($new->fresh());
@@ -99,6 +99,17 @@ class NotesHelpAndDisplayTest extends TestCase
         $this->assertSame([$old->id, $old->id, ['netz']], [$child->fresh()->parent_id, $file->fresh()->item_id, $old->tags()->pluck('name')->all()]);
         $this->assertStringContainsString('/items/'.$old->id, $linked->fresh()->body());
         $this->assertTrue(Link::where(['from_id' => $old->id, 'to_id' => $linked->id, 'source' => Link::SOURCE_MANUAL])->exists());
+    }
+
+    public function test_all_empty_pages_go_at_once(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $pages = [$this->page($user, $household->id, 'Leer'), $this->page($user, $household->id, 'Auch leer')];
+        $full = $this->page($user, $household->id, 'WLAN', 'Router: Keller');
+        $this->travel(2)->days();
+
+        Volt::actingAs($user)->test('notes.cleanup')->call('deleteEmpty')->assertSee('Alles aufgeräumt');
+        $this->assertSame([null, null, $full->id], [$pages[0]->fresh(), $pages[1]->fresh(), $full->fresh()?->id]);
     }
 
     public function test_the_level_leaves_sections_out_but_keeps_the_open_one(): void

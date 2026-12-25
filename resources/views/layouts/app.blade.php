@@ -38,6 +38,7 @@
             <livewire:tasks.quick-sheet />
             <livewire:inbox.quick-sheet />
             <livewire:tasks.replan />
+            <livewire:layout.undo />
 
             {{-- Shown while the device is offline (the shopping list stays readable from the cache). --}}
             <div
@@ -87,6 +88,7 @@
                 <!-- Short confirmations dispatched by components ($this->dispatch('toast', message: ...)) -->
                 <div
                     x-data="{ message: '', action: null, visible: false, timer: null }"
+                    @if ($flashed = session('toast')) x-init="$nextTick(() => $dispatch('toast', {{ \Illuminate\Support\Js::from($flashed) }}))" @endif
                     x-on:toast.window="message = $event.detail.message; action = $event.detail.action ?? null; visible = true; clearTimeout(timer); timer = setTimeout(() => visible = false, action ? 6000 : 4000)"
                     x-show="visible"
                     x-cloak

@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Bookmark;
 use App\Models\BookmarkCategory;
@@ -20,7 +21,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     /** Category filter: '' = all, 'none' = without a category, otherwise the category id. */
     #[Url(except: '')]
@@ -174,7 +175,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function delete(int $id): void
     {
-        $this->find($id)->delete();
+        $this->deleteWithUndo($this->find($id));
     }
 
     public function toggleRead(int $id): void
@@ -427,7 +428,7 @@ new #[Layout('layouts.app')] class extends Component
             @else
                 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($bookmarks as $bookmark)
-                        <div wire:key="bm-{{ $bookmark->id }}" @class(['group flex flex-col overflow-hidden rounded-2xl bg-white shadow-xs ring-1 ring-gray-100 dark:bg-gray-800 dark:ring-gray-700', 'opacity-60' => $bookmark->is_read])>
+                        <x-swipe-delete :call="'delete('.$bookmark->id.')'" :class="'group overflow-hidden rounded-2xl shadow-xs ring-1 ring-gray-100 dark:ring-gray-700'.($bookmark->is_read ? ' opacity-60' : '')" inner="flex h-full flex-col bg-white dark:bg-gray-800" wire:key="bm-{{ $bookmark->id }}">
                             <a href="{{ $bookmark->url }}" target="_blank" rel="noopener noreferrer" class="block">
                                 @if ($bookmark->previewImageUrl())
                                     <img src="{{ $bookmark->previewImageUrl() }}" alt="" loading="lazy" class="h-36 w-full bg-gray-100 object-cover dark:bg-gray-700" />
@@ -469,10 +470,10 @@ new #[Layout('layouts.app')] class extends Component
                                     @endif
                                     <button type="button" wire:click="saveAsPlace({{ $bookmark->id }})" class="text-gray-500 hover:text-emerald-600" title="{{ __('Save as a place') }}">📍</button>
                                     <button type="button" wire:click="startEditing({{ $bookmark->id }})" class="text-gray-500 hover:text-indigo-600">{{ __('Edit') }}</button>
-                                    <button type="button" wire:click="delete({{ $bookmark->id }})" wire:confirm="{{ __('Delete this link?') }}" class="text-gray-500 hover:text-red-600">{{ __('Delete') }}</button>
+                                    <button type="button" wire:click="delete({{ $bookmark->id }})" class="text-gray-500 hover:text-red-600">{{ __('Delete') }}</button>
                                 </div>
                             </div>
-                        </div>
+                        </x-swipe-delete>
                     @endforeach
                 </div>
             @endif

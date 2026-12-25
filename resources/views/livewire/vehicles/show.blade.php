@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Item;
 use App\Models\Vehicle;
@@ -18,7 +19,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     #[Locked]
     public int $vehicleId;
@@ -139,7 +140,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteEntry(int $id): void
     {
-        $this->findVehicle()->logs()->whereKey($id)->delete();
+        $this->deleteWithUndo($this->findVehicle()->logs()->find($id));
     }
 
     public function saveDetails(): void
@@ -352,7 +353,7 @@ new #[Layout('layouts.app')] class extends Component
                                     <p class="text-xs text-gray-500 dark:text-gray-400">{{ $log->date->format('d.m.Y') }}@if ($log->odometer) · {{ $km($log->odometer) }}@endif @if ($log->quantity) · {{ number_format($log->quantity, 2, ',', '.') }} {{ $stats['unit'] }}@endif</p>
                                 </div>
                                 <span class="tabular-nums text-gray-900 dark:text-gray-100">{{ $log->kind === 'trip' ? $km($log->distance_km) : ($log->amount !== null ? $euro($log->amount) : '') }}</span>
-                                <button type="button" wire:click="deleteEntry({{ $log->id }})" wire:confirm="{{ __('Delete this entry?') }}" class="text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                <button type="button" wire:click="deleteEntry({{ $log->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question($log, __('Delete this entry?'))) wire:confirm="{{ $undoQuestion }}" @endif class="text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                             </li>
                         @empty
                             <li class="px-5 py-6 text-center text-sm text-gray-500 dark:text-gray-400">{{ $tab === 'trips' ? __('No trips yet.') : __('No entries yet – add the first refuelling with the mileage.') }}</li>

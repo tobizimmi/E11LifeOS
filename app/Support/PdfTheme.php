@@ -94,8 +94,9 @@ class PdfTheme
      * their own footer such as invoices, letters and leases).
      *
      * @param  ?array<string, mixed>  $theme  unsaved settings (preview in the PDF editor)
+     * @param  bool  $pageNumbers  numbered pages, see {@see PdfPageNumbers}
      */
-    public static function render(string $html, ?int $householdId = null, string $paper = 'A4', bool $footer = true, ?array $theme = null): string
+    public static function render(string $html, ?int $householdId = null, string $paper = 'A4', bool $footer = true, ?array $theme = null, bool $pageNumbers = false): string
     {
         $html = self::document($html, $householdId, $footer, $theme);
 
@@ -103,7 +104,9 @@ class PdfTheme
         $dompdf = new Dompdf((new Options)->setIsRemoteEnabled(false)->setDefaultFont('DejaVu Sans'));
         $dompdf->loadHtml($html, 'UTF-8');
         $dompdf->setPaper($paper);
+        $numbers = $pageNumbers ? PdfPageNumbers::watch($dompdf) : null;
         $dompdf->render();
+        $numbers?->write();
 
         return (string) $dompdf->output();
     }

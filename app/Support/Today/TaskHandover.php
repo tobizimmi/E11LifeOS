@@ -35,6 +35,27 @@ class TaskHandover
     }
 
     /**
+     * The same buttons for the iPhone app, which knows them by name: action => signed address.
+     *
+     * @param  list<array{label: string, url: string}>  $buttons
+     * @return array<string, string>
+     */
+    public static function answers(array $buttons): array
+    {
+        $answers = [];
+
+        foreach ($buttons as $button) {
+            $path = (string) parse_url($button['url'], PHP_URL_PATH);
+
+            if (str_contains($path, '/push-task/') && in_array(basename($path), self::ACTIONS, true)) {
+                $answers[basename($path)] = $button['url'];
+            }
+        }
+
+        return $answers;
+    }
+
+    /**
      * Notes who gave the task away, until it is accepted.
      */
     public static function mark(Item $task, ?int $by): void

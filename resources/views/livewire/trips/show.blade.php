@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Jobs\LoadTripPlaces;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\ChecklistTemplate;
@@ -43,7 +44,7 @@ use Livewire\WithFileUploads;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold, WithFileUploads;
+    use DeletesWithUndo, InteractsWithHousehold, WithFileUploads;
 
     private const TABS = ['overview', 'plan', 'map', 'discover', 'bookings', 'costs', 'packing'];
 
@@ -464,7 +465,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteStop(int $id): void
     {
-        $this->findStop($id)->delete();
+        $this->deleteWithUndo($this->findStop($id));
         $this->closeStop();
     }
 
@@ -981,7 +982,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteBooking(int $id): void
     {
-        ($this->findTrip()->bookings()->find($id) ?? abort(404))->delete();
+        $this->deleteWithUndo($this->findTrip()->bookings()->find($id) ?? abort(404));
         $this->resetBooking();
     }
 
@@ -1099,7 +1100,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteFeedback(int $id): void
     {
-        $this->findFeedback($id)->delete();
+        $this->deleteWithUndo($this->findFeedback($id));
     }
 
     public function with(): array
@@ -1509,7 +1510,7 @@ new #[Layout('layouts.app')] class extends Component
                                     <span class="text-xs text-gray-500 dark:text-gray-400">@if ($comment->stop) · {{ __('about :entry', ['entry' => $comment->stop->title]) }}@endif · {{ $comment->created_at->diffForHumans() }}</span>
                                     <span class="block whitespace-pre-line text-gray-700 dark:text-gray-300">{{ $comment->body }}</span>
                                 </span>
-                                <button type="button" wire:click="deleteFeedback({{ $comment->id }})" wire:confirm="{{ __('Delete this comment?') }}" class="self-start text-xs text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}">✕</button>
+                                <button type="button" wire:click="deleteFeedback({{ $comment->id }})" class="self-start text-xs text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}">✕</button>
                             </li>
                         @endforeach
                     </ul>
@@ -1922,7 +1923,7 @@ new #[Layout('layouts.app')] class extends Component
                         <x-primary-button>{{ $editingBookingId ? __('Save') : __('Add') }}</x-primary-button>
                         @if ($editingBookingId)
                             <x-secondary-button type="button" wire:click="cancelBooking">{{ __('Cancel') }}</x-secondary-button>
-                            <button type="button" wire:click="deleteBooking({{ $editingBookingId }})" wire:confirm="{{ __('Delete this booking?') }}" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete') }}</button>
+                            <button type="button" wire:click="deleteBooking({{ $editingBookingId }})" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete') }}</button>
                         @endif
                     </div>
                 </form>
@@ -2142,7 +2143,7 @@ new #[Layout('layouts.app')] class extends Component
                 <x-primary-button form="trip-stop-form">{{ __('Save') }}</x-primary-button>
                 <x-secondary-button type="button" wire:click="closeStop">{{ __('Cancel') }}</x-secondary-button>
                 @if ($editingStopId)
-                    <button type="button" wire:click="deleteStop({{ $editingStopId }})" wire:confirm="{{ __('Delete this entry?') }}" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete') }}</button>
+                    <button type="button" wire:click="deleteStop({{ $editingStopId }})" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete') }}</button>
                 @endif
             </x-slot:footer>
         </x-sheet>

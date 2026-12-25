@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Support\Notes\NoteTidy;
 use Illuminate\Support\Facades\Auth;
@@ -11,7 +12,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     /**
      * @var array<string, string>
@@ -25,13 +26,12 @@ new #[Layout('layouts.app')] class extends Component
 
     public function delete(int $id): void
     {
-        abort_unless($this->tidy()->delete($id), 404);
+        $this->deleteWithUndo($this->tidy()->find($id) ?? abort(404));
     }
 
     public function deleteEmpty(): void
     {
-        $tidy = $this->tidy();
-        $tidy->empty()->each(fn ($page) => $tidy->delete($page->id));
+        $this->tidy()->empty()->each(fn ($page) => $page->delete());
     }
 
     public function merge(int $id): void
@@ -111,7 +111,7 @@ new #[Layout('layouts.app')] class extends Component
                             <li wire:key="unfiled-{{ $page->id }}" class="py-3">
                                 <div class="flex items-center gap-3">
                                     <a href="{{ route('pages.index', ['item' => $page->id]) }}" wire:navigate class="min-w-0 flex-1 truncate text-gray-900 hover:underline dark:text-gray-100">{{ $page->title }}</a>
-                                    <button type="button" wire:click="delete({{ $page->id }})" wire:confirm="{{ __('Delete this note?') }}" class="{{ $action }} text-gray-600 hover:text-red-600 dark:text-gray-400">{{ __('Delete') }}</button>
+                                    <button type="button" wire:click="delete({{ $page->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question($page, __('Delete this note?'))) wire:confirm="{{ $undoQuestion }}" @endif class="{{ $action }} text-gray-600 hover:text-red-600 dark:text-gray-400">{{ __('Delete') }}</button>
                                 </div>
                                 <livewire:notes.suggestions :note-id="$page->id" lazy :key="'tidy-suggest-'.$page->id" />
                             </li>

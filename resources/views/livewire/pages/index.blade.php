@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Livewire\Concerns\ProvidesLinkTargets;
 use App\Livewire\Concerns\StoresAttachments;
@@ -31,7 +32,7 @@ use Livewire\WithFileUploads;
 
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold;
 
     /**
      * A task changed in the task window (tasks.quick-sheet): render again.
@@ -384,7 +385,7 @@ new #[Layout('layouts.app')] class extends Component
         $page = $this->findVisibleItem(Item::TYPE_NOTE, $id);
         $parentId = $page->parent_id;
 
-        $page->delete();
+        $this->deleteWithUndo($page, __('Deleted: :title', ['title' => $page->title]), leaving: true);
 
         $parentStillVisible = $parentId && $this->visibleItems(Item::TYPE_NOTE)->whereKey($parentId)->exists();
 
@@ -851,7 +852,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @if (empty($subpages))
                                     <button type="button" wire:click="convertToTask({{ $selectedPage->id }})" wire:confirm="{{ __('Turn this page into a task?') }}" class="text-gray-600 dark:text-gray-300 underline" title="{{ __('Turn into a task') }}">✅ {{ __('Task') }}</button>
                                 @endif
-                                <button type="button" wire:click="delete({{ $selectedPage->id }})" wire:confirm="{{ __('Delete this page? Its subpages move up one level.') }}" class="text-red-600 dark:text-red-400 underline">{{ __('Delete') }}</button>
+                                <button type="button" wire:click="delete({{ $selectedPage->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question($selectedPage, __('Delete this page? Its subpages move up one level.'))) wire:confirm="{{ $undoQuestion }}" @endif class="text-red-600 dark:text-red-400 underline">{{ __('Delete') }}</button>
                             </div>
                         </div>
 

@@ -597,6 +597,8 @@ new #[Layout('layouts.app')] class extends Component
                 <a href="{{ route('recipes.plan.pdf', ['week' => $start->toDateString()]) }}" download target="_blank" rel="noopener" aria-label="{{ __('Week as PDF') }}" class="rounded-md border border-gray-300 bg-white px-3 py-2 text-center text-sm {{ $hasRecipes ? '' : 'max-sm:grow' }} text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">📄 <span class="sm:hidden">PDF</span><span class="max-sm:hidden">{{ __('Week as PDF') }}</span></a>
             </div>
 
+            <livewire:recipes.rules />
+
             @if ($suggestions !== [])
                 <section class="rounded-lg bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="suggestions-heading">
                     <h3 id="suggestions-heading" class="font-medium text-gray-900 dark:text-gray-100">✨ {{ __('Suggestions for :meal', ['meal' => \App\Models\MealPlan::mealTypeLabel($suggestMealType)]) }}</h3>

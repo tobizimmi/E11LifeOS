@@ -10,8 +10,11 @@ use App\Models\MailDraft;
 use App\Models\MailMessage;
 use App\Models\PaperlessInstance;
 use App\Models\ShoppingList;
+use App\Support\AiException;
+use App\Support\Mail\MailAdvisor;
 use App\Support\Mail\MailAttachmentImport;
 use App\Support\Mail\Mailbox;
+use App\Support\Mail\MailDates;
 use App\Support\Mail\MailHtml;
 use App\Support\Mail\MailSender;
 use App\Support\Mail\MailSorter;
@@ -247,6 +250,8 @@ class MailController extends ApiController
             'task_done' => (bool) $model->task?->done,
             'task_due' => $model->task && ! $model->task->done ? $model->task->dueDate() : null,
             'group_reason' => MailSorter::reason($model->category_reason),
+            'ai_ready' => MailAdvisor::canAsk($model),
+            'advice' => MailAdvisor::known($model),
             'snoozed_until' => $model->snoozed_until?->toIso8601String(),
             'unsubscribe_url' => $model->unsubscribeUrl(),
             'linkable' => (string) $model->message_id !== '',
@@ -288,6 +293,41 @@ class MailController extends ApiController
     public function toTask(Request $request, int $message): JsonResponse
     {
         return $this->takeOver($request, $message, 'task', fn (string $title): ?Item => QuickCapture::task($this->user(), $this->householdId(), $title));
+    }
+
+    /**
+     * Appointments and deadlines named in the mail, as suggestions for the calendar.
+     */
+    public function dates(int $message): JsonResponse
+    {
+        return $this->ok(MailDates::in($this->message($message), $this->householdId()));
+    }
+
+    /**
+     * The AI's view of this one mail, only on the member's request; found dates join `dates`.
+     */
+    public function ask(int $message, MailAdvisor $advisor): JsonResponse
+    {
+        $mail = $this->message($message);
+        abort_unless(MailAdvisor::canAsk($mail), 422, __('This mail cannot be sent to the AI.'));
+
+        try {
+            return $this->ok(['advice' => $advisor->advise($mail), 'dates' => MailDates::in($mail, $this->householdId())]);
+        } catch (AiException $exception) {
+            abort(422, $exception->getMessage());
+        }
+    }
+
+    public function takeDate(Request $request, int $message, string $key): JsonResponse
+    {
+        $data = $request->validate(['private' => ['sometimes', 'boolean']]);
+        $mail = $this->message($message);
+        $row = collect(MailDates::in($mail, $this->householdId()))->firstWhere('key', $key) ?? abort(404);
+        abort_if($row['taken'], 409, __('In the calendar'));
+        $item = MailDates::take($this->user(), $this->householdId(), $mail, $row, (bool) ($data['private'] ?? false)) ?? abort(422);
+        $mail->update(['processed_as' => 'task']);
+
+        return $this->ok(['id' => $item->id, 'title' => $item->title, 'date' => $row['date'], 'time' => $row['time']], 201);
     }
 
     public function toInbox(Request $request, int $message): JsonResponse

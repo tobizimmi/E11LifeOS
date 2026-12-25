@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithBusiness;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Invoice;
@@ -11,7 +12,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithBusiness;
+    use DeletesWithUndo, InteractsWithBusiness;
     use InteractsWithHousehold;
 
     #[Url(except: 'open')]
@@ -153,7 +154,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteEntry(int $entryId): void
     {
-        ($this->entries()->whereNull('invoice_id')->find($entryId) ?? abort(404))->delete();
+        $this->deleteWithUndo($this->entries()->whereNull('invoice_id')->find($entryId) ?? abort(404));
         $this->showForm = false;
     }
 
@@ -312,7 +313,7 @@ new #[Layout('layouts.app')] class extends Component
             @else
                 <ul class="divide-y divide-gray-100 overflow-hidden rounded-2xl bg-white shadow-xs dark:divide-gray-700 dark:bg-gray-800">
                     @foreach ($entries as $entry)
-                        <li wire:key="time-{{ $entry->id }}" class="flex items-center gap-3 px-4 py-3">
+                        <x-swipe-delete tag="li" :call="$entry->invoice_id ? null : 'deleteEntry('.$entry->id.')'" inner="flex items-center gap-3 bg-white px-4 py-3 dark:bg-gray-800" wire:key="time-{{ $entry->id }}">
                             @if (! $entry->invoice_id)
                                 <input type="checkbox" wire:model.live="selected" value="{{ $entry->id }}" aria-label="{{ __('Select') }}" class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900">
                             @else
@@ -327,7 +328,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <span class="w-16 shrink-0 text-end text-sm tabular-nums text-gray-700 dark:text-gray-300">{{ $hours($entry->duration()) }}</span>
                                 <span class="w-24 shrink-0 text-end text-sm font-medium tabular-nums text-gray-900 dark:text-gray-100">{{ $entry->hourly_rate ? $euro($entry->amount()) : '—' }}</span>
                             </button>
-                        </li>
+                        </x-swipe-delete>
                     @endforeach
                 </ul>
             @endif
@@ -371,7 +372,7 @@ new #[Layout('layouts.app')] class extends Component
             <x-slot:footer>
                 <x-primary-button form="time-form">{{ __('Save') }}</x-primary-button>
                 @if ($editingId)
-                    <button type="button" wire:click="deleteEntry({{ $editingId }})" wire:confirm="{{ __('Delete this time entry?') }}" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete') }}</button>
+                    <button type="button" wire:click="deleteEntry({{ $editingId }})" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete') }}</button>
                 @endif
             </x-slot:footer>
         </x-sheet>

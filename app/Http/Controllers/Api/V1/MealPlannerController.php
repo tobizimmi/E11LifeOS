@@ -8,6 +8,7 @@ use App\Models\MealPlanPreference;
 use App\Support\AiException;
 use App\Support\MealPlanAi;
 use App\Support\MealPlanBuilder;
+use App\Support\MealRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -51,6 +52,24 @@ class MealPlannerController extends ApiController
         return $this->ok($this->preferenceData($preference));
     }
 
+    /**
+     * Fixed patterns of the household's dinners, e.g. "pizza on Fridays".
+     */
+    public function saveRules(Request $request): JsonResponse
+    {
+        $data = $request->validate(['days' => ['present', 'array'], 'days.*' => ['nullable', 'string', 'max:40'], 'veggie' => ['required', 'integer', 'between:0,7']]);
+        MealRules::save($this->household(), $data['days'], (int) $data['veggie']);
+
+        return $this->rules();
+    }
+
+    public function rules(): JsonResponse
+    {
+        $rules = MealRules::of($this->household()->id);
+
+        return $this->ok(['days' => (object) $rules->days, 'veggie' => $rules->veggie]);
+    }
+
     public function generate(Request $request, MealPlanAi $ai): JsonResponse
     {
         $household = $this->household();
@@ -64,7 +83,7 @@ class MealPlannerController extends ApiController
         $preference->save();
 
         try {
-            $result = $ai->generate($this->preferenceData($preference) + ['cookbook' => $preference->use_cookbook !== false ? MealPlanBuilder::cookbookFor($this->user(), $household->id, $preference->meals ?: ['dinner']) : [], 'busy_days' => MealPlanBuilder::busyDays($this->user(), $household->id, now()->startOfWeek())], ($validated['offers'] ?? '') !== '' ? (string) $validated['offers'] : null);
+            $result = $ai->generate($this->preferenceData($preference) + ['cookbook' => $preference->use_cookbook !== false ? MealPlanBuilder::cookbookFor($this->user(), $household->id, $preference->meals ?: ['dinner']) : [], 'busy_days' => MealPlanBuilder::busyDays($this->user(), $household->id, now()->startOfWeek()), 'patterns' => MealRules::of($household->id)->prompt()], ($validated['offers'] ?? '') !== '' ? (string) $validated['offers'] : null);
         } catch (AiException $exception) {
             throw ValidationException::withMessages(['ai' => $exception->getMessage()]);
         }

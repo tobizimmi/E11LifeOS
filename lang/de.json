@@ -9290,5 +9290,18 @@
     "Show as plain text": "Als reinen Text zeigen",
     "Show with layout": "Mit Gestaltung zeigen",
     ":count light is on|:count lights are on": ":count Licht ist an|:count Lichter sind an",
-    "Open invoices": "Offene Rechnungen"
+    "Open invoices": "Offene Rechnungen",
+    "Deadline: :subject": "Frist: :subject",
+    "Dates in this mail": "Termine in dieser Mail",
+    "In the calendar": "Im Kalender",
+    "In the calendar: :title": "Im Kalender: :title",
+    "vegetarian": "vegetarisch",
+    "Saved. The next suggestions keep to it.": "Gespeichert. Die nächsten Vorschläge halten sich daran.",
+    "Change patterns": "Muster ändern",
+    "Set fixed patterns, e.g. pizza on Fridays": "Feste Muster anlegen, z. B. freitags Pizza",
+    "Fixed patterns": "Feste Muster",
+    "For dinner. One word is enough: pizza, soup, pasta, fish or vegetarian. It is looked for in the title and the categories of your recipes.": "Für das Abendessen. Ein Wort genügt: Pizza, Suppe, Nudeln, Fisch oder vegetarisch. Gesucht wird im Titel und in den Kategorien deiner Rezepte.",
+    "Vegetarian at least": "Mindestens vegetarisch",
+    "vegetarian once a week|vegetarian :count times a week": "einmal pro Woche vegetarisch|:count-mal pro Woche vegetarisch",
+    "once a week|:count times a week": "einmal pro Woche|:count-mal pro Woche"
 }

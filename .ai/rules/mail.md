@@ -56,3 +56,5 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
 - **Stabile Verlinkung**: `createWithLink` hängt `[📧 Open mail](route('mail.index',['ref'=>message_id]))` an den Body. `mount()` liest `?ref=` → `openByRef()` findet die Mail per `message_id` (bleibt beim Verschieben/Archivieren gültig, Sync legt die Zeile im neuen Ordner mit gleicher Message-ID neu an).
 - **Anhänge intern**: `createWithAttachments` bzw. `importAttachmentsToItem()` holt Anhänge per `fetchAttachment()`, prüft `Attachment::EXTENSIONS`/`MAX_KILOBYTES` + VirusScanner, legt sie als `Attachment` (Disk `secure`, `item_id`) ab → überall weiterverwendbar. Paperless pro Anhang: `toPaperless($id,$index)`.
 - Dynamische Swipe-Hintergrundfarben brauchen ein verstecktes Safelist-`<span class="hidden bg-… ">` im Blade.
+
+- **Termine aus Mails**: `Mail/MailDates::in()` findet Daten/Fristen per Regex (ohne KI, nicht in Newslettern), `take()` legt die Aufgabe mit Fälligkeit an und teilt sie über `HouseholdAreas` zu.

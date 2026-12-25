@@ -8,11 +8,12 @@ use App\Models\RealEstateHandover;
 use App\Models\RealEstateTenant;
 use App\Models\RealEstateUtilityStatement;
 use App\Support\PdfTheme;
+use App\Support\QrCode;
 
 /**
  * PDFs for letting: residential lease (draft to review), utility statement per tenant, the
  * self-disclosure of an applicant (filled in or blank for viewings), index rent increase,
- * payment reminder and handover protocol.
+ * payment reminder, handover protocol and the notice with the QR code of the time clock.
  */
 class RentalPdf
 {
@@ -88,6 +89,44 @@ class RentalPdf
             'realEstate' => $handover->realEstate,
             'photos' => $handover->photoDataUris(),
         ])->render());
+    }
+
+    /**
+     * A page with the QR code of the time clock for the building site.
+     */
+    public static function clockPoster(RealEstate $realEstate): string
+    {
+        $token = $realEstate->getAttribute('clock_token');
+        abort_if(! is_string($token) || $token === '', 404);
+        $url = route('real-estate.clock', ['token' => $token]);
+
+        return self::render(view('real-estate.pdf.clock-poster', [
+            'realEstate' => $realEstate,
+            'qr' => 'data:image/svg+xml;base64,'.base64_encode(self::qrForPdf($url)),
+        ])->render());
+    }
+
+    /**
+     * The PDF renderer ignores the viewBox of an SVG, so this QR code is drawn in its real size, one bar per run.
+     */
+    private static function qrForPdf(string $text): string
+    {
+        $matrix = QrCode::matrix($text);
+        $module = 10;
+        $width = (count($matrix) + 2) * $module;
+        $path = '';
+
+        foreach ($matrix as $y => $row) {
+            $line = implode('', array_map(fn (bool $dark) => $dark ? '1' : '0', $row));
+            preg_match_all('/1+/', $line, $runs, PREG_OFFSET_CAPTURE);
+
+            foreach ($runs[0] as [$run, $x]) {
+                $length = strlen($run) * $module;
+                $path .= 'M'.(($x + 1) * $module).' '.(($y + 1) * $module)."h{$length}v{$module}h-{$length}z";
+            }
+        }
+
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="'.$width.'" height="'.$width.'"><path d="'.$path.'" fill="#000"/></svg>';
     }
 
     private static function render(string $html): string

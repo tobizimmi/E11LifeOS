@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
  * moved or left out. Everything else follows the recipes, so new ones land in the right chapter.
  *
  * @phpstan-type Settings array{scope: string, ids: list<int>, group: string, sort: string, intro: string, dividers: bool, index: bool, photos: bool, order: array<string, list<string>>, names: array<string, string>, off: list<string>, own: list<string>, moved: array<int, string>, hidden: list<int>}
- * @phpstan-type Chapter array{key: string, name: string, title: string, on: bool, own: bool, recipes: Collection<int, Recipe>}
+ * @phpstan-type Chapter array{key: string, name: string, title: string, color: ?string, on: bool, own: bool, recipes: Collection<int, Recipe>}
  */
 class CookbookPlan
 {
@@ -136,6 +136,7 @@ class CookbookPlan
             });
 
         $order = array_values(array_intersect($this->settings['order'][$this->settings['group']] ?? [], array_keys($names)));
+        $colors = $this->settings['group'] === 'category' ? RecipeCategory::where('household_id', $this->householdId)->get()->mapWithKeys(fn (RecipeCategory $category): array => ['c'.$category->id => $category->displayColor()]) : collect();
         $chapters = [];
 
         foreach ([...$order, ...array_diff(array_keys($names), $order)] as $key) {
@@ -144,7 +145,7 @@ class CookbookPlan
             if ($filled->has($key) || $own) {
                 $chapters[] = [
                     'key' => $key, 'name' => $names[$key], 'title' => $this->settings['names'][$key] ?? $names[$key],
-                    'on' => ! in_array($key, $this->settings['off'], true), 'own' => $own, 'recipes' => $filled->get($key, new Collection)->values(),
+                    'color' => $colors->get($key), 'on' => ! in_array($key, $this->settings['off'], true), 'own' => $own, 'recipes' => $filled->get($key, new Collection)->values(),
                 ];
             }
         }
@@ -155,7 +156,7 @@ class CookbookPlan
     /**
      * What goes into the PDF, cut into parts the server can render.
      *
-     * @return list<list<array{title: ?string, recipes: Collection<int, Recipe>}>>
+     * @return list<list<array{title: ?string, color: ?string, recipes: Collection<int, Recipe>}>>
      */
     public function parts(): array
     {
@@ -170,7 +171,7 @@ class CookbookPlan
             $left = $chapter['recipes'];
 
             while ($left->isNotEmpty()) {
-                $part[] = ['title' => $plain ? null : $chapter['title'], 'recipes' => $left->take($room)->values()];
+                $part[] = ['title' => $plain ? null : $chapter['title'], 'color' => $chapter['color'], 'recipes' => $left->take($room)->values()];
                 $room -= $left->take($room)->count();
                 $left = $left->skip($part[array_key_last($part)]['recipes']->count())->values();
 

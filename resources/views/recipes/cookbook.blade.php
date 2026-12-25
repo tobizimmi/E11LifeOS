@@ -45,7 +45,7 @@
         <table class="toc">
             @foreach ($chapters as $number => $chapter)
                 @if ($chapter['title'] !== null)
-                    <tr class="toc-chapter"><td colspan="2"><a href="#c{{ $number }}">{{ $chapter['title'] }}</a></td><td class="toc-page" data-page-of="c{{ $number }}"></td></tr>
+                    <tr class="toc-chapter"><td colspan="2" @if ($chapter['color']) style="border-color: {{ $chapter['color'] }};" @endif><a href="#c{{ $number }}" @if ($chapter['color']) style="color: {{ $chapter['color'] }};" @endif>{{ $chapter['title'] }}</a></td><td class="toc-page" data-page-of="c{{ $number }}" @if ($chapter['color']) style="border-color: {{ $chapter['color'] }};" @endif></td></tr>
                 @endif
                 @foreach ($chapter['recipes'] as $recipe)
                     <tr><td><a href="#r{{ $recipe->id }}">{{ $recipe->title }}</a></td><td class="toc-meta">{{ $recipe->totalTime() ? $recipe->totalTime().' '.__('min') : '' }}</td><td class="toc-page" data-page-of="r{{ $recipe->id }}"></td></tr>
@@ -57,7 +57,7 @@
     @foreach ($chapters as $number => $chapter)
         @if ($chapter['title'] !== null && $dividers)
             <div class="page chapter" id="c{{ $number }}">
-                <p class="chapter-title">{{ $chapter['title'] }}</p>
+                <p class="chapter-title" @if ($chapter['color']) style="color: {{ $chapter['color'] }};" @endif>{{ $chapter['title'] }}</p>
                 <p class="chapter-mark">{{ trans_choice(':count recipe|:count recipes', $chapter['recipes']->count()) }}</p>
             </div>
         @endif

@@ -104,7 +104,7 @@ class RentalTest extends TestCase
         $this->assertNotNull(RealEstateRentPayment::first()->transaction_id);
 
         // June is marked by hand; September (950 €, not the agreed rent) stays open.
-        $component->call('togglePayment', $tenant->id, 6);
+        $component->call('openMonth', $tenant->id, 6)->assertSet('payment.amount', '1000,00')->call('addPayment')->assertHasNoErrors()->assertSet('rentMonth', null);
         $overview = RentalAccounting::rentOverview($realEstate, 2026);
         $this->assertSame(['paid', 'paid', 'paid', 'open', 'future', 'none'], [
             $overview['tenants'][0]['months'][6]['status'], $overview['tenants'][0]['months'][7]['status'], $overview['tenants'][0]['months'][8]['status'],
@@ -113,10 +113,10 @@ class RentalTest extends TestCase
         $this->assertSame([7000.0, 3000.0, 1000.0], [$overview['expected'], $overview['paid'], $overview['arrears']]);
 
         // Undo, and the rent received is the income for Anlage V.
-        $component->call('togglePayment', $tenant->id, 6);
+        $component->call('openMonth', $tenant->id, 6)->call('deletePayment', RealEstateRentPayment::whereNull('transaction_id')->sole()->id);
         $this->assertSame(2, RealEstateRentPayment::count());
         $this->assertSame(2000.0, RealEstateTax::forYear($realEstate->fresh(), 2026)['rental']['rent']);
-        $component->call('togglePayment', $tenant->id, 3)->assertStatus(422);
+        $component->call('openMonth', $tenant->id, 3)->assertStatus(422);
     }
 
     public function test_the_utility_statement_splits_costs_by_key_and_time(): void

@@ -44,6 +44,12 @@
         @endif
     </x-detail-head>
 
+    <livewire:real-estate.tasks :real-estate-id="$model->id" :wire:key="'tasks-'.$model->id" />
+
+    @if ($figures)
+        @include('real-estate.partials.figures')
+    @endif
+
     @if ($deadlines->isNotEmpty())
         <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="deadlines-heading">
             <h3 id="deadlines-heading" class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Next dates') }}</h3>

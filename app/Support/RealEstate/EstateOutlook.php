@@ -275,7 +275,7 @@ class EstateOutlook
         $sum = 0.0;
 
         for ($month = $since->copy()->startOfMonth(); $month->lte(today()); $month->addMonth()) {
-            $sum += (float) $tenants->filter(fn (RealEstateTenant $tenant) => $tenant->livesInMonth($month))->sum(fn (RealEstateTenant $tenant) => $tenant->rentOn($month)['cold']);
+            $sum += (float) $tenants->filter(fn (RealEstateTenant $tenant) => $tenant->livesInMonth($month))->sum(fn (RealEstateTenant $tenant) => $tenant->coldRentIn($month));
         }
 
         return round($sum, 2);

@@ -124,6 +124,32 @@ class RealEstateTenant extends Model
     }
 
     /**
+     * The part of a month the tenant lives there: 1 for a whole one, by the day when moving in or out.
+     */
+    public function shareOf(CarbonInterface $month): float
+    {
+        $start = Carbon::parse($month)->startOfMonth();
+
+        return $this->daysIn($start, $start->copy()->endOfMonth()->startOfDay()) / $start->daysInMonth;
+    }
+
+    /**
+     * What is owed for a month, by the day when moving in or out.
+     */
+    public function owedIn(CarbonInterface $month): float
+    {
+        return round($this->monthlyTotal($month) * $this->shareOf($month), 2);
+    }
+
+    /**
+     * Cold rent of a month, by the day when moving in or out.
+     */
+    public function coldRentIn(CarbonInterface $month): float
+    {
+        return round($this->rentOn($month)['cold'] * $this->shareOf($month), 2);
+    }
+
+    /**
      * The rent after everything that is already agreed, even if it only applies later.
      *
      * @return array{cold: float, advance: float}

@@ -7,6 +7,8 @@ use App\Models\Item;
 use App\Models\RealEstate;
 use App\Models\RealEstateBudgetItem;
 use App\Models\RealEstateInvoice;
+use App\Support\RealEstate\EstateFigures;
+use App\Support\RealEstate\EstateTasks;
 use App\Support\RealEstate\RealEstatePlan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,19 +24,34 @@ class RealEstateController extends ApiController
     public function index(): JsonResponse
     {
         $household = $this->household();
-        $rows = [];
+        $rows = $figures = [];
 
         foreach (RealEstate::query()->visibleTo($this->user(), $household->id)->orderBy('name')->get() as $estate) {
-            $rows[] = $this->card($estate);
+            $figures[$estate->id] = EstateFigures::of($estate);
+            $rows[] = $this->card($estate) + ['figures' => $figures[$estate->id]];
         }
 
         return $this->ok([
             'properties' => $rows,
+            'total' => array_filter($figures) === [] ? null : EstateFigures::total(array_filter($figures)),
+            'tasks' => EstateTasks::for($this->user(), $household->id),
             'usages' => RealEstate::usageLabels(),
             'states' => RealEstate::stateNames(),
             'trades' => RealEstateBudgetItem::tradeLabels(),
             'statuses' => RealEstateBudgetItem::statusLabels(),
         ]);
+    }
+
+    /**
+     * Puts a task off for some days; 0 brings it back. Answers with the new list.
+     */
+    public function snooze(Request $request, int $estate): JsonResponse
+    {
+        $data = $request->validate(['key' => ['required', 'string', 'max:80'], 'days' => ['required', 'integer', 'min:0', 'max:90']]);
+        $household = $this->household();
+        EstateTasks::snooze($this->user(), $this->find($household, $estate), $data['key'], (int) $data['days']);
+
+        return $this->ok(['tasks' => EstateTasks::for($this->user(), $household->id)]);
     }
 
     public function show(int $estate): JsonResponse

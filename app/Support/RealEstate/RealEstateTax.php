@@ -293,7 +293,7 @@ class RealEstateTax
 
         return (float) collect(range(1, 12))->sum(fn (int $month): float => (float) $tenants
             ->filter(fn (RealEstateTenant $tenant): bool => $tenant->livesInMonth(Carbon::create($year, $month, 1)))
-            ->sum(fn (RealEstateTenant $tenant): float => $tenant->rentOn(Carbon::create($year, $month, 1))['cold']));
+            ->sum(fn (RealEstateTenant $tenant): float => $tenant->coldRentIn(Carbon::create($year, $month, 1))));
     }
 
     /**

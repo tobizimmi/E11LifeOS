@@ -3,6 +3,16 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.252.0] – 2026-12-26
+
+### Neu (Immobilien)
+- **Was ist zu tun?** Ganz oben siehst du für alle Objekte, was jetzt und demnächst ansteht: offene Mieten, Rechnungen, Reparaturen, Wartung, Fristen, Kautionen und die Nebenkostenabrechnung. Ein Tipp führt zum nächsten Schritt. Mit „Später“ schiebst du etwas eine Woche oder einen Monat auf. Wird es dringend, kommt es früher zurück.
+- **Kennzahlen**: Für jedes vermietete Objekt und für alle zusammen siehst du, was im Monat nach Steuern bleibt, dazu Rendite, Wert und Schulden.
+- **Teilzahlungen**: Tippe bei „Mieteingang“ auf einen Monat und trage Betrag und Datum ein. Mehrere Zahlungen je Monat sind möglich.
+
+### Geändert
+- **Miete bei Ein- und Auszug**: Zieht jemand mitten im Monat ein oder aus, wird die Miete tageweise gerechnet. Rückstände waren bisher in solchen Monaten zu hoch.
+
 ## [1.251.0] – 2026-12-25
 
 ### Neu (Steuer bei Immobilien)

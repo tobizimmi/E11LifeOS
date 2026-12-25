@@ -231,7 +231,7 @@ class CashflowStatement
             $expenses = max(0.0, (float) -$inMonth->filter(fn (Transaction $transaction) => $role($transaction) === 'expense')->sum('amount') - (float) $inMonth->filter(fn (Transaction $transaction) => $role($transaction) === 'refund')->sum('amount')) + $manualExpenses;
             $assetIncome = (float) $inMonth->filter(fn (Transaction $transaction) => in_array($role($transaction), ['portfolio', 'passive'], true) && ! $isRent($transaction))->sum('amount')
                 + (float) $dividends->filter(fn (PortfolioTransaction $transaction) => $transaction->executed_on->format('Y-m') === $key)->sum(fn (PortfolioTransaction $transaction) => $transaction->cashFlow())
-                + (float) $tenants->filter(fn (RealEstateTenant $tenant) => $tenant->livesInMonth($month))->sum(fn (RealEstateTenant $tenant) => $tenant->rentOn($month)['cold'])
+                + (float) $tenants->filter(fn (RealEstateTenant $tenant) => $tenant->livesInMonth($month))->sum(fn (RealEstateTenant $tenant) => $tenant->coldRentIn($month))
                 + $manualAssetIncome;
 
             $rows[] = [

@@ -7,6 +7,8 @@ use App\Models\HouseholdMode;
 use App\Models\SmartHomeDashboard;
 use App\Models\SmartHomeEntity;
 use App\Support\Automation\AutomationEngine;
+use App\Support\SmartHome\DeviceHealth;
+use App\Support\SmartHome\DeviceStory;
 use App\Support\SmartHome\EnergyRecorder;
 use App\Support\SmartHome\EntityControl;
 use Illuminate\Http\JsonResponse;
@@ -27,6 +29,7 @@ class SmartHomeController extends ApiController
             'may_control' => EntityControl::mayControl($user, $household->id),
             'devices' => SmartHomeEntity::where('household_id', $household->id)->orderByDesc('favorite')->orderBy('position')->orderBy('name')->get()
                 ->map(fn (SmartHomeEntity $entity) => $this->device($entity))->values(),
+            'attention' => DeviceHealth::findings($household->id)->map(fn (array $finding) => ['entity_id' => $finding['entity_id'], 'name' => $finding['name'], 'kind' => $finding['kind'], 'text' => DeviceHealth::text($finding)])->all(),
             'modes' => HouseholdMode::forHousehold($household->id)->map(fn (HouseholdMode $mode) => ['key' => $mode->key, 'name' => $mode->name, 'icon' => $mode->icon, 'active' => (bool) $mode->active])->values(),
             'dashboards' => SmartHomeDashboard::query()->visibleTo($user, $household->id)->with('cards')->orderBy('position')->get()
                 ->map(fn (SmartHomeDashboard $dashboard) => [
@@ -49,6 +52,16 @@ class SmartHomeController extends ApiController
         abort_if($error !== null, 502, $error);
 
         return $this->ok($this->device($device->fresh()));
+    }
+
+    /**
+     * "Why is it like this?": who or what switched the device, and what did not run.
+     */
+    public function story(int $entity): JsonResponse
+    {
+        $story = DeviceStory::for(SmartHomeEntity::where('household_id', $this->household()->id)->findOrFail($entity));
+
+        return $this->ok(['since' => $story['since']?->toIso8601String(), 'blocked' => array_map(fn (array $row) => ['at' => $row['at']->toIso8601String()] + $row, $story['blocked'])] + $story);
     }
 
     public function mode(Request $request, string $key, AutomationEngine $engine): JsonResponse

@@ -11,6 +11,7 @@ use App\Support\AiException;
 use App\Support\Automation\AutomationAi;
 use App\Support\Automation\AutomationCatalog;
 use App\Support\Automation\AutomationEngine;
+use App\Support\Automation\RunStory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -73,7 +74,9 @@ class AutomationsController extends ApiController
     {
         $runs = AutomationRun::where('automation_id', $this->find($automation)->id)->latest()->limit(15)->get();
 
-        return $this->ok(array_map(fn (AutomationRun $run) => ['id' => $run->id, 'reason' => $run->reason, 'status' => $run->status, 'at' => $run->created_at?->toIso8601String(), 'log' => $this->logLines($run)], $runs->all()));
+        $teller = RunStory::forHousehold($this->household()->id);
+
+        return $this->ok(array_map(fn (AutomationRun $run) => ['id' => $run->id, 'story' => $teller->tell($run), 'reason' => $run->reason, 'status' => $run->status, 'at' => $run->created_at->toIso8601String(), 'log' => $this->logLines($run)], $runs->all()));
     }
 
     public function mode(Request $request, string $key, AutomationEngine $engine): JsonResponse

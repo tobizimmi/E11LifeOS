@@ -3,6 +3,8 @@
 namespace App\Support\Drives;
 
 use App\Models\NetworkDrive;
+use App\Support\Search\SearchFilter;
+use App\Support\Search\SearchTerm;
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -96,11 +98,20 @@ class GoogleDriveClient implements DriveClient
      *
      * @return list<array{name: string, url: string, modified: ?Carbon}>
      */
-    public function search(string $term, int $limit = 6): array
+    public function search(SearchTerm $term, int $limit = 6, SearchFilter $filter = new SearchFilter): array
     {
-        $escaped = str_replace(['\\', "'"], ['\\\\', "\\'"], trim($term));
+        $quote = fn (string $text): string => "'".str_replace(['\\', "'"], ['\\\\', "\\'"], $text)."'";
+        $field = $filter->titleOnly ? 'name' : 'fullText';
+        $conditions = [
+            // Several words in quotes are only found together.
+            ...array_map(fn (string $needle): string => $field.' contains '.$quote(str_contains($needle, ' ') && $field === 'fullText' ? '"'.$needle.'"' : $needle), $term->needles),
+            ...array_map(fn (string $needle): string => 'not '.$field.' contains '.$quote($needle), $term->excluded),
+            ...($filter->from ? ['modifiedTime >= '.$quote($filter->from->toIso8601String())] : []),
+            ...($filter->to ? ['modifiedTime <= '.$quote($filter->to->toIso8601String())] : []),
+            'trashed = false',
+        ];
         $response = $this->request()->timeout(10)->get(self::API, [
-            'q' => "fullText contains '".$escaped."' and trashed = false",
+            'q' => implode(' and ', $conditions),
             'fields' => 'files(id, name, modifiedTime, webViewLink)',
             'pageSize' => $limit,
         ]);

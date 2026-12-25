@@ -23,6 +23,10 @@
         </div>
     </div>
 
+    @if ($bankStatus !== [])
+        @include('finance.partials.bank-status')
+    @endif
+
     {{-- Accounts --}}
     <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
         <h3 class="font-semibold text-gray-900 dark:text-gray-100">🏦 {{ __('Your accounts') }}</h3>

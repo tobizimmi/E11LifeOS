@@ -50,6 +50,9 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
 
 ## UI-Feedback (Toast, Feier, Haptik)
 - Kurzbestätigung: `$this->dispatch('toast', message: …, action: [...])` (Layout rendert es, optional „Undo"-Button).
+- Zuweisen von Aufgaben: `ItemObserver` ordnet neue gemeinsame Aufgaben ohne Person über `Life/HouseholdAreas` zu und merkt sich in
+  `content['assigned_by']`, von wem sie kommt; Antworten (annehmen, zurückgeben …) nur über `Today/TaskHandover` (signierte Links `push.task`).
+- Marktreihenfolge: `Shopping/StoreRoute` lernt aus dem Abhaken und ändert die Reihenfolge nur zwischen zwei Einkäufen.
 - Sortieren per Finger auf Zeilen, die auch wischen: `x-sort:config="E11LongPressSort"` und `x-on:row-picked-up="pickedUp()"` (gedrückt halten hebt an).
 - dompdf bricht Tabellenzeilen nie um: lange Inhalte nicht nebeneinander in eine Tabelle setzen (siehe `recipes/partials/pdf-recipe`).
 - Aufgaben verschieben immer über `App\Support\Today\Replan::move()` (zählt Verschiebungen, liefert Undo-Daten); Undo im Toast

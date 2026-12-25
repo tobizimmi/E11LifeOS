@@ -58,9 +58,9 @@ class TodayController extends ApiController
      */
     public function decide(Request $request): JsonResponse
     {
-        $data = $request->validate(['key' => ['required', 'string', 'max:40', 'regex:/^[a-z]+(:\\d+)?$/'], 'action' => ['required', 'in:done,tomorrow,approve,later']]);
+        $data = $request->validate(['key' => ['required', 'string', 'max:40', 'regex:/^[a-z]+(:\\d+)?$/'], 'action' => ['required', 'in:done,tomorrow,approve,later,accept,back']]);
 
-        if (str_starts_with($data['key'], 'task:') && $task = $this->tasks([(int) substr($data['key'], 5)])->first()) {
+        if (preg_match('/^(?:task|given):(\\d+)$/', $data['key'], $match) && $task = $this->tasks([(int) $match[1]])->first()) {
             ApiTaskLens::guard($task);
         }
 

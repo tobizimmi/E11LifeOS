@@ -1586,6 +1586,84 @@ window.e11ShrinkImage = async (file, maxSize = 2400) => {
 
 document.addEventListener('alpine:init', () => {
     /**
+     * One outside source of the search (paperless, drives, mails …). Only the latest request counts:
+     * typing something else drops the running one, so hits of an earlier word never show up.
+     */
+    window.Alpine.data('e11SourceSearch', (url) => ({
+        wanted: '',
+        state: 'idle',
+        html: '',
+        count: 0,
+        more: false,
+        timer: null,
+        request: null,
+
+        look(params, wait = 450) {
+            const wanted = new URLSearchParams(params).toString();
+
+            if (wanted === this.wanted) {
+                return;
+            }
+
+            this.stop();
+            this.wanted = wanted;
+            this.html = '';
+            this.count = 0;
+            this.more = false;
+
+            if ((params.q ?? '').length < 2) {
+                return;
+            }
+
+            this.state = 'loading';
+            this.timer = setTimeout(() => this.load(), wait);
+        },
+
+        async load() {
+            const request = new AbortController();
+            this.request = request;
+
+            try {
+                const response = await fetch(`${url}?${this.wanted}`, { headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin', signal: request.signal });
+
+                if (!response.ok) {
+                    throw new Error(String(response.status));
+                }
+
+                const html = await response.text();
+
+                if (this.request !== request) {
+                    return;
+                }
+
+                const root = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-count]');
+                this.count = Number(root?.dataset.count ?? 0);
+                this.more = root?.hasAttribute('data-more') ?? false;
+                this.html = html;
+                this.state = 'done';
+            } catch {
+                // Dropped on purpose: the next request is already on its way.
+                if (this.request === request) {
+                    this.state = 'failed';
+                }
+            }
+        },
+
+        /** Forgets the running search, e.g. when the palette closes. */
+        stop() {
+            clearTimeout(this.timer);
+            this.request?.abort();
+            this.request = null;
+            this.wanted = '';
+            this.state = 'idle';
+        },
+
+        destroy() {
+            this.stop();
+        },
+    }));
+
+    /**
      * Swipe actions on list rows (touch): the row follows the finger 1:1; on release the
      * projected momentum decides between running the action (the row flies out) and springing
      * back. Crossing the threshold gives a short haptic tick.

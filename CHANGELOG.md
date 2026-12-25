@@ -3,13 +3,52 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
-## [1.235.0] – 2026-12-25
+## [1.239.0] – 2026-12-25
 
 ### Neu (App)
 - **Hilfe und Anleitung** auch in der App, mit Suche, PDF, Kurzanleitung, Hinweisen für neue Mitglieder, „In drei Fragen einrichten“ und Beispielen zum Üben.
 - **„Das braucht dich heute“**, **Neu einplanen** und die Anzeige, wie voll der Tag ist, stehen auf der Startseite der App.
 - **Inbox in der App**: Gedanken nach rechts wischen macht eine Aufgabe daraus, nach links löscht sie, beides mit „Rückgängig“.
 - **Benachrichtigungen in der App**: feste Zeiten für alles, was warten kann, und „Davon weniger“ in der Liste.
+
+## [1.238.0] – 2026-12-25
+
+### Neu (Smart Home & Gewohnheiten)
+- **Warum ist das passiert?** Das Fragezeichen an jedem Gerät erklärt, wer oder was es geschaltet hat und welche Automation nicht gelaufen ist. Automationen zeigen Auslöser, Bedingung und Ergebnis in Alltagssprache.
+- **Einfache Ansicht** für Gäste und Kinder: wenige große Knöpfe mit deinen ★ Geräten, ohne Schlösser und Einstellungen.
+- **Stumme Geräte und leere Batterien**: Du bekommst einmal Bescheid, die Liste steht oben im Smart Home. Einzelne Geräte lassen sich abschalten.
+- **Pausen für Gewohnheiten**: Krank, im Urlaub oder Auszeit. An diesen Tagen zählt nichts als verpasst, und es kommt keine Erinnerung.
+- **Erfolgsanteil statt Serie**: Hauptzahl ist, wie viel du in den letzten 30 Tagen geschafft hast. Die Serie steht nur noch nebenbei.
+- **Ein Weg durch Fokus & Zukunft**: Tag, Woche und Ziele als Schritte. Jede Seite führt zum nächsten offenen Schritt.
+
+## [1.237.0] – 2026-12-25
+
+### Neu (Familie & Essen)
+- **Aufgaben direkt in der Benachrichtigung beantworten**: Annehmen, Zurückgeben, Erledigt oder Morgen, ohne die App zu öffnen. Bekommst du eine Aufgabe, steht sie auch auf der Startseite mit denselben Knöpfen.
+- **Wer kümmert sich um was**: Wer „Schule & Kita“ übernimmt, bekommt neue gemeinsame Aufgaben dazu von selbst, auch Aufgaben aus einer Mail. Zu finden unter „Mitglieder“.
+- **Wochenabsprache**: In zehn Minuten gemeinsam durch Termine, Essen, Aufgaben und Verteilung. Am Wochenende erinnert die Startseite daran.
+- **Wochenplan mit Blick in den Kalender**: An Abenden mit Terminen schlägt die App schnelle Gerichte vor, auch im KI-Essensplaner.
+- **Lernende Marktreihenfolge**: Die Einkaufsliste passt die Reihenfolge der Abteilungen an deinen Weg durch den Laden an. Abschaltbar je Laden.
+
+## [1.236.0] – 2026-12-25
+
+### Neu (Geld)
+- **Monatsabschluss in zwei Minuten**: Unklare Buchungen kommen nacheinander. Nach rechts wischen übernimmt den Vorschlag, und die App merkt sich den Empfänger. Danach fragt sie nach Umbuchungen und Doppeltem und zeigt, was übrig blieb und was anders war als sonst.
+- **Frei bis zum nächsten Gehalt**: Kontostand minus alle Abbuchungen, die vorher noch kommen, mit Betrag pro Tag. Steht unter „Prognose“ und als Karte für den Finanz-Überblick.
+- **Bankstatus**: Jede Bankverbindung zeigt, ob sie läuft, wann zuletzt abgerufen wurde und wann der Zugang endet. Eine Woche vorher kommt eine Erinnerung, damit keine Lücke entsteht.
+- **Lohnsteuerbescheinigung per Foto**: Die App liest die Werte aus, du prüfst sie und übernimmst sie in die Steuererklärung.
+- Bankverbindungen und Monatsabschluss erscheinen auf der Startseite, wenn sie etwas von dir brauchen.
+
+## [1.235.0] – 2026-12-25
+
+### Neu (Suche)
+- **Suchseite mit Filtern**: Enter oder „Alle Ergebnisse zeigen und filtern“ öffnet alle Treffer auf einer eigenen Seite. Filtern kannst du nach Bereich, Zeitraum und „Nur im Titel“, sortieren nach Relevanz oder Datum. Fundstellen sind markiert.
+- **Genauer suchen**: „in Anführungszeichen“ findet Wörter nur zusammen, -Wort schließt etwas aus.
+- Gesucht wird nun auch in den Notizen und Adressen von Personen, Orten und Reisen.
+
+### Behoben
+- **Suche**: Nach dem Ändern des Suchbegriffs blieben Treffer des alten Begriffs stehen. Paperless, Laufwerke, Google Drive und Mails suchen jetzt wirklich unabhängig voneinander, und eine laufende Suche wird beim Weitertippen abgebrochen.
+- **Suche**: Enter öffnet nicht mehr ungefragt den ersten Treffer.
 
 ## [1.234.0] – 2026-12-25
 

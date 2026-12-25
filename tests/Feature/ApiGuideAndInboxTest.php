@@ -126,7 +126,7 @@ class ApiGuideAndInboxTest extends TestCase
 
         $this->postJson('/api/v1/today/hand-over', ['task' => $task->id, 'member' => 99999])->assertUnprocessable();
         $this->postJson('/api/v1/today/hand-over', ['task' => $task->id, 'member' => $other->id])->assertOk();
-        $this->assertSame([], $this->getJson('/api/v1/today')->json('data.decisions.entries'));
+        $this->assertNotContains($task->id, $this->getJson('/api/v1/today')->json('data.decisions.entries.*.task_id'));
 
         $this->putJson('/api/v1/today/minutes', ['kind' => 'weekday', 'minutes' => 180])->assertOk()->assertJsonPath('data.weekday', 180);
         $this->putJson('/api/v1/today/minutes', ['kind' => 'weekday', 'minutes' => 7])->assertUnprocessable();
@@ -140,6 +140,7 @@ class ApiGuideAndInboxTest extends TestCase
         $task->forceFill(['space_id' => $space->id])->save();
 
         $this->postJson('/api/v1/today/decide', ['key' => 'task:'.$task->id, 'action' => 'done'])->assertStatus(423);
+        $this->postJson('/api/v1/today/decide', ['key' => 'given:'.$task->id, 'action' => 'accept'])->assertStatus(423);
         $this->postJson('/api/v1/today/plan', ['tasks' => [['id' => $task->id, 'date' => today()->addDay()->toDateString()]]])->assertStatus(423);
         $this->postJson('/api/v1/today/undo', ['tasks' => [Replan::move($task, today()->addDay()->toDateString())]])->assertStatus(423);
         $this->assertFalse((bool) $task->refresh()->done);

@@ -6,26 +6,34 @@ use App\Events\HouseholdItemsChanged;
 use App\Models\Item;
 use App\Models\User;
 use App\Support\ActivityLog;
+use App\Support\Life\HouseholdAreas;
 use App\Support\Links;
+use App\Support\Today\TaskHandover;
 use App\Support\WebPush;
 use Illuminate\Support\Facades\Auth;
 
 class ItemObserver
 {
+    public function creating(Item $item): void
+    {
+        HouseholdAreas::assign($item);
+    }
+
     public function created(Item $item): void
     {
         $this->syncLinks($item, true);
-        $this->notifyNewAssignee($item, true);
         ActivityLog::record($item, true);
         $this->broadcast($item);
+        // Last: it saves once more, and the steps above look at what changed.
+        $this->notifyNewAssignee($item, true);
     }
 
     public function updated(Item $item): void
     {
         $this->syncLinks($item, false);
-        $this->notifyNewAssignee($item, false);
         ActivityLog::record($item, false);
         $this->broadcast($item);
+        $this->notifyNewAssignee($item, false);
     }
 
     /**
@@ -42,7 +50,18 @@ class ItemObserver
         $assigneeId = (int) $item->propertyValue($property);
         $previousId = $created ? 0 : (int) (($item->getOriginal('properties') ?? [])[$property->id] ?? 0);
 
-        if ($assigneeId === 0 || $assigneeId === $previousId || $assigneeId === Auth::id()) {
+        if ($assigneeId === $previousId) {
+            return;
+        }
+
+        // Who gave the task away is only noted for somebody else's gift.
+        $giver = $assigneeId !== 0 && $assigneeId !== Auth::id() ? (Auth::id() !== null ? (int) Auth::id() : null) : null;
+
+        if ($giver !== TaskHandover::giver($item)) {
+            TaskHandover::mark($item, $giver);
+        }
+
+        if ($assigneeId === 0 || $assigneeId === Auth::id()) {
             return;
         }
 
@@ -54,6 +73,7 @@ class ItemObserver
                 '👤 '.__('New task for you'),
                 $item->title.(Auth::user() ? ' · '.__('from :name', ['name' => Auth::user()->name]) : ''),
                 route('tasks.index', ['task' => $item->id]),
+                actions: TaskHandover::buttons($assignee, $item, ['accept', 'back']),
             );
         }
     }

@@ -64,7 +64,7 @@ class MealPlannerController extends ApiController
         $preference->save();
 
         try {
-            $result = $ai->generate($this->preferenceData($preference) + ['cookbook' => $preference->use_cookbook !== false ? MealPlanBuilder::cookbookFor($this->user(), $household->id, $preference->meals ?: ['dinner']) : []], ($validated['offers'] ?? '') !== '' ? (string) $validated['offers'] : null);
+            $result = $ai->generate($this->preferenceData($preference) + ['cookbook' => $preference->use_cookbook !== false ? MealPlanBuilder::cookbookFor($this->user(), $household->id, $preference->meals ?: ['dinner']) : [], 'busy_days' => MealPlanBuilder::busyDays($this->user(), $household->id, now()->startOfWeek())], ($validated['offers'] ?? '') !== '' ? (string) $validated['offers'] : null);
         } catch (AiException $exception) {
             throw ValidationException::withMessages(['ai' => $exception->getMessage()]);
         }

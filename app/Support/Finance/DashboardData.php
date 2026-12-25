@@ -58,6 +58,7 @@ class DashboardData
             'coach' => ['hints' => FinanceCoach::hints($this->user, $this->scope)],
             'month', 'categories', 'payees' => ['month' => $this->memo('month', fn () => FinanceCoach::month($this->user, $this->scope))],
             'cashflow' => $this->cashflow(),
+            'until_salary' => ['until' => UntilSalary::for($this->user, $this->householdId)],
             'upcoming' => ['payments' => FinanceCoach::upcoming($this->user, $this->householdId, $this->scope)],
             'bookings' => ['bookings' => $this->scope->bookings(FinancePeriod::queryFor($this->user, $this->householdId, today()->subMonths(3), today()->endOfDay()))->with('account')->orderByDesc('booked_on')->orderByDesc('id')->limit(8)->get()],
             'budgets' => ['budgets' => array_values(array_filter(Budgets::status($this->user, $this->householdId), fn (array $row) => ! in_array($row['budget']->category, $this->scope->excludedCategories, true)))],

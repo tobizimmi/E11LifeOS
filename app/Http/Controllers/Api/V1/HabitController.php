@@ -3,14 +3,15 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Habit;
+use App\Models\HabitBreak;
 use App\Support\Life\HabitTracker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 /**
- * Habits for the app: the member's routines with today's amount, streak and the last week,
- * ticking off / counting, and managing them. Habits belong to the member alone.
+ * Habits for the app: the member's routines with today's amount, share of the last 30 days, streak
+ * and the last week, ticking off / counting, managing them, and breaks. Habits belong to the member alone.
  */
 class HabitController extends ApiController
 {
@@ -26,7 +27,32 @@ class HabitController extends ApiController
         return $this->ok([
             'date' => $day->toDateString(),
             'habits' => $habits->map(fn (Habit $habit) => $this->habitData($habit, $logs[$habit->id] ?? [], $day))->values()->all(),
+            'break' => ($break = HabitBreak::covering($this->user()->id, $day)) ? $this->breakData($break) : null,
+            'breaks' => HabitBreak::forUser($this->user()->id)->filter(fn (HabitBreak $break) => $break->ends_on->gte(today()))->map($this->breakData(...))->values()->all(),
         ]);
+    }
+
+    /**
+     * Pauses all habits for some days (ill, on holiday): nothing counts as missed.
+     */
+    public function pause(Request $request): JsonResponse
+    {
+        return $this->ok($this->breakData(HabitBreak::create($request->validate(HabitBreak::rules()) + ['user_id' => $this->user()->id])), 201);
+    }
+
+    public function resume(int $break): JsonResponse
+    {
+        (HabitBreak::where('user_id', $this->user()->id)->find($break) ?? abort(404))->finish();
+
+        return $this->ok(['removed' => true]);
+    }
+
+    /**
+     * @return array{id: int, starts_on: string, ends_on: string, reason: string, label: string}
+     */
+    private function breakData(HabitBreak $break): array
+    {
+        return ['id' => $break->id, 'starts_on' => $break->starts_on->toDateString(), 'ends_on' => $break->ends_on->toDateString(), 'reason' => $break->reason, 'label' => $break->label()];
     }
 
     public function store(Request $request): JsonResponse
@@ -145,9 +171,11 @@ class HabitController extends ApiController
             'value' => $value,
             'done' => $habit->isFulfilledBy($value),
             'due' => $habit->isDueOn($day),
+            'paused' => $habit->isPausedOn($day),
             'streak' => $stats['streak'],
             'best' => $stats['best'],
             'rate' => $stats['rate'],
+            'planned' => $stats['planned'],
             'week' => collect(range(6, 0))->map(function (int $back) use ($day, $logs, $habit) {
                 $date = $day->copy()->subDays($back);
                 $amount = $logs[$date->toDateString()] ?? 0;

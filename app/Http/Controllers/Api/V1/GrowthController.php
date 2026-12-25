@@ -9,6 +9,7 @@ use App\Models\OdysseyPlan;
 use App\Models\ReflectionEntry;
 use App\Models\User;
 use App\Support\Birkenbihl;
+use App\Support\Life\FocusWay;
 use App\Support\Life\HabitTracker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -40,6 +41,7 @@ class GrowthController extends ApiController
 
         return $this->ok([
             'impulse' => ['key' => $impulse['key'], 'icon' => $impulse['icon'], 'title' => $impulse['title'], 'tip' => $impulse['tip']],
+            'way' => $this->way($user),
             'next_steps' => self::nextSteps($user),
             'habits' => $rows,
             'focus' => FocusEntry::where('user_id', $user->id)->whereDate('date', today()->toDateString())
@@ -54,6 +56,18 @@ class GrowthController extends ApiController
                 ->latest()->limit(5)->get()
                 ->map(fn (ReflectionEntry $entry) => ['id' => $entry->id, 'kind' => $entry->kind, 'title' => $entry->title, 'date' => $entry->created_at?->toDateString()] + $entry->badge())->values()->all(),
         ]);
+    }
+
+    /**
+     * Day, week and goals as steps, each knowing whether it is done.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function way(User $user): array
+    {
+        $way = new FocusWay($user, $user->currentHousehold()?->id);
+
+        return array_map(fn (string $key, array $part): array => ['key' => $key, 'icon' => $part['icon'], 'label' => $part['label'], 'steps' => $way->stations($key), 'next' => $way->next($key)['key'] ?? null], array_keys(FocusWay::parts()), FocusWay::parts());
     }
 
     /**

@@ -101,6 +101,17 @@ class NotesHelpAndDisplayTest extends TestCase
         $this->assertTrue(Link::where(['from_id' => $old->id, 'to_id' => $linked->id, 'source' => Link::SOURCE_MANUAL])->exists());
     }
 
+    public function test_all_empty_pages_go_at_once(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $pages = [$this->page($user, $household->id, 'Leer'), $this->page($user, $household->id, 'Auch leer')];
+        $full = $this->page($user, $household->id, 'WLAN', 'Router: Keller');
+        $this->travel(2)->days();
+
+        Volt::actingAs($user)->test('notes.cleanup')->call('deleteEmpty')->assertSee('Alles aufgeräumt');
+        $this->assertSame([null, null, $full->id], [$pages[0]->fresh(), $pages[1]->fresh(), $full->fresh()?->id]);
+    }
+
     public function test_the_level_leaves_sections_out_but_keeps_the_open_one(): void
     {
         [$user] = $this->memberWithHousehold();

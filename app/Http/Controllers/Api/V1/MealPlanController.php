@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Models\MealPlan;
 use App\Models\Recipe;
 use App\Models\ShoppingList;
+use App\Support\MealSuggestions;
 use App\Support\ShoppingIngredients;
 use App\Support\ShoppingLists;
 use Illuminate\Http\JsonResponse;
@@ -104,6 +105,60 @@ class MealPlanController extends ApiController
         $this->find($entry)->delete();
 
         return $this->ok();
+    }
+
+    /**
+     * Suggests a recipe for a meal on every day of the period that has none yet, today at the
+     * earliest. `exclude` keeps recipes out ("another one"); full evenings get something quick.
+     */
+    public function suggestions(Request $request): JsonResponse
+    {
+        [$from, $to] = $this->range($request);
+        $data = $request->validate(['meal_type' => ['sometimes', Rule::in(MealPlan::MEAL_TYPES)], 'exclude' => ['sometimes', 'array', 'max:100'], 'exclude.*' => ['integer']]);
+        $type = $data['meal_type'] ?? 'dinner';
+        $household = $this->household();
+        $planned = $this->entries($from, $to)->where('meal_type', $type)->map(fn (MealPlan $entry): string => $entry->date->toDateString())->all();
+        $dates = [];
+
+        for ($day = $from->copy()->max(today()); $day->lte($to); $day->addDay()) {
+            if (! in_array($day->toDateString(), $planned, true)) {
+                $dates[] = $day->toDateString();
+            }
+        }
+
+        $busy = $type === 'dinner' ? MealSuggestions::busyEvenings($this->user(), $household->id, $dates) : [];
+        $found = MealSuggestions::forDates($this->user(), $household->id, $dates, array_map(intval(...), $data['exclude'] ?? []), $type, $busy);
+
+        return $this->ok([
+            'open_days' => count($dates),
+            'meals' => array_map(fn (string $date, array $row): array => ['date' => $date, 'recipe_id' => $row['recipe']->id, 'title' => $row['recipe']->title, 'reasons' => $row['reasons']], array_keys($found), $found),
+        ]);
+    }
+
+    /**
+     * Plans several recipes for the same meal at once (the taken over suggestions).
+     */
+    public function storeMany(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'meal_type' => ['required', Rule::in(MealPlan::MEAL_TYPES)],
+            'meals' => ['required', 'array', 'max:31'],
+            'meals.*.date' => ['required', 'date_format:Y-m-d'],
+            'meals.*.recipe_id' => ['required', 'integer'],
+        ]);
+        $household = $this->household();
+        $recipes = Recipe::query()->visibleTo($this->user(), $household->id)->whereKey(array_column($data['meals'], 'recipe_id'))->get()->keyBy('id');
+        $added = 0;
+
+        foreach ($data['meals'] as $meal) {
+            if ($recipe = $recipes->get($meal['recipe_id'])) {
+                MealPlan::create(['household_id' => $household->id, 'created_by' => $this->user()->id, 'visibility' => $recipe->isPrivate() ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED,
+                    'date' => $meal['date'], 'meal_type' => $data['meal_type'], 'recipe_id' => $recipe->id, 'title' => $recipe->title, 'servings' => $recipe->servings]);
+                $added++;
+            }
+        }
+
+        return $this->ok(['added' => $added], 201);
     }
 
     /**

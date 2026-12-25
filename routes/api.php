@@ -42,6 +42,7 @@ use App\Http\Controllers\Api\V1\HabitController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\HouseController;
 use App\Http\Controllers\Api\V1\HouseholdController;
+use App\Http\Controllers\Api\V1\HouseholdTogetherController;
 use App\Http\Controllers\Api\V1\InboxController;
 use App\Http\Controllers\Api\V1\InsurancesController;
 use App\Http\Controllers\Api\V1\InvestingController;
@@ -62,6 +63,7 @@ use App\Http\Controllers\Api\V1\NotificationSettingsController;
 use App\Http\Controllers\Api\V1\OdysseyController;
 use App\Http\Controllers\Api\V1\OffersController;
 use App\Http\Controllers\Api\V1\PageController;
+use App\Http\Controllers\Api\V1\PageHelpController;
 use App\Http\Controllers\Api\V1\PantryController;
 use App\Http\Controllers\Api\V1\PlaceController;
 use App\Http\Controllers\Api\V1\PortfolioBankingController;
@@ -92,6 +94,7 @@ use App\Http\Controllers\Api\V1\ReviewController;
 use App\Http\Controllers\Api\V1\SearchController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\ShoppingNotesController;
+use App\Http\Controllers\Api\V1\ShoppingStoresController;
 use App\Http\Controllers\Api\V1\SmartHomeController;
 use App\Http\Controllers\Api\V1\SmartHomeDashboardsController;
 use App\Http\Controllers\Api\V1\SmartHomeSetupController;
@@ -270,6 +273,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('shopping/offers/settings', [OffersController::class, 'saveSettings'])->name('shopping.offers.settings.save');
         Route::post('shopping/offers/watches', [OffersController::class, 'storeWatch'])->name('shopping.offers.watches.store');
         Route::delete('shopping/offers/watches/{watch}', [OffersController::class, 'destroyWatch'])->whereNumber('watch')->name('shopping.offers.watches.destroy');
+        Route::get('shopping/stores', [ShoppingStoresController::class, 'index'])->name('shopping.stores.index');
+        Route::post('shopping/stores', [ShoppingStoresController::class, 'store'])->name('shopping.stores.store');
+        Route::put('shopping/stores/current', [ShoppingStoresController::class, 'choose'])->name('shopping.stores.choose');
+        Route::put('shopping/stores/{store}', [ShoppingStoresController::class, 'update'])->whereNumber('store')->name('shopping.stores.update');
         Route::post('shopping/offers/add', [OffersController::class, 'add'])->name('shopping.offers.add');
         Route::get('shopping/notes', [ShoppingNotesController::class, 'index'])->name('shopping.notes.index');
         Route::post('shopping/notes', [ShoppingNotesController::class, 'store'])->name('shopping.notes.store');
@@ -387,6 +394,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // Pages / notes (second brain): Markdown body, offline editable.
         Route::get('pages', [PageController::class, 'index'])->name('pages.index');
         Route::post('pages', [PageController::class, 'store'])->name('pages.store');
+        Route::get('pages/tidy', [PageHelpController::class, 'tidy'])->name('pages.tidy');
+        Route::delete('pages/tidy', [PageHelpController::class, 'clear'])->name('pages.tidy.clear');
+        Route::get('pages/{page}/help', [PageHelpController::class, 'show'])->whereNumber('page')->name('pages.help');
+        Route::post('pages/{page}/merge', [PageHelpController::class, 'merge'])->whereNumber('page')->name('pages.merge');
+        Route::post('pages/{page}/file', [PageHelpController::class, 'file'])->whereNumber('page')->name('pages.file');
+        Route::post('pages/{page}/unfile', [PageHelpController::class, 'unfile'])->whereNumber('page')->name('pages.unfile');
+        Route::post('pages/{page}/tags', [PageHelpController::class, 'tag'])->whereNumber('page')->name('pages.tag');
+        Route::post('pages/{page}/links', [PageHelpController::class, 'link'])->whereNumber('page')->name('pages.link');
         Route::get('pages/{page}', [PageController::class, 'show'])->whereNumber('page')->name('pages.show');
         Route::put('pages/{page}', [PageController::class, 'update'])->whereNumber('page')->name('pages.update');
         Route::delete('pages/{page}', [PageController::class, 'destroy'])->whereNumber('page')->name('pages.destroy');
@@ -569,6 +584,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('career/{entry}/status', [CareerController::class, 'status'])->whereNumber('entry')->name('career.status');
 
         Route::get('household', [HouseholdController::class, 'show'])->name('household.show');
+        Route::get('household/areas', [HouseholdTogetherController::class, 'areas'])->name('household.areas.index');
+        Route::post('household/areas', [HouseholdTogetherController::class, 'storeArea'])->name('household.areas.store');
+        Route::put('household/areas/{area}', [HouseholdTogetherController::class, 'updateArea'])->whereNumber('area')->name('household.areas.update');
+        Route::delete('household/areas/{area}', [HouseholdTogetherController::class, 'destroyArea'])->whereNumber('area')->name('household.areas.destroy');
+        Route::get('household/week', [HouseholdTogetherController::class, 'week'])->name('household.week.show');
+        Route::post('household/week/tasks/{task}', [HouseholdTogetherController::class, 'weekTask'])->whereNumber('task')->name('household.week.task');
+        Route::post('household/week/finish', [HouseholdTogetherController::class, 'finishWeek'])->name('household.week.finish');
         Route::get('household/mail', [HouseholdController::class, 'mail'])->name('household.mail');
         Route::post('household/mail', [HouseholdController::class, 'assignMail'])->name('household.mail.assign');
         Route::delete('household/mail', [HouseholdController::class, 'removeMail'])->name('household.mail.remove');
@@ -895,6 +917,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::middleware('addon:smart_home')->group(function () {
             Route::get('smart-home', [SmartHomeController::class, 'index'])->name('smart-home.index');
+            Route::post('smart-home/mute', [SmartHomeController::class, 'mute'])->name('smart-home.mute');
             Route::get('smart-home/devices/{entity}/story', [SmartHomeController::class, 'story'])->whereNumber('entity')->name('smart-home.story');
             Route::post('smart-home/devices/{entity}/press', [SmartHomeController::class, 'press'])->whereNumber('entity')->name('smart-home.press');
             Route::post('smart-home/dashboards', [SmartHomeDashboardsController::class, 'store'])->name('smart-home.dashboards.store');
@@ -941,6 +964,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
             Route::get('meal-plan', [MealPlanController::class, 'index'])->name('meal-plan.index');
             Route::post('meal-plan', [MealPlanController::class, 'store'])->name('meal-plan.store');
+            Route::get('meal-plan/suggestions', [MealPlanController::class, 'suggestions'])->name('meal-plan.suggestions');
+            Route::post('meal-plan/many', [MealPlanController::class, 'storeMany'])->name('meal-plan.many');
             Route::get('meal-planner/rules', [MealPlannerController::class, 'rules'])->name('meal-planner.rules');
             Route::put('meal-planner/rules', [MealPlannerController::class, 'saveRules'])->name('meal-planner.rules.save');
             Route::get('meal-planner', [MealPlannerController::class, 'show'])->name('meal-planner.show');

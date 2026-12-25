@@ -31,8 +31,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteEmpty(): void
     {
-        $tidy = $this->tidy();
-        $tidy->empty()->each(fn ($page) => $tidy->delete($page->id));
+        $this->tidy()->empty()->each(fn ($page) => $page->delete());
     }
 
     public function merge(int $id): void

@@ -32,8 +32,10 @@ class ApnsClient
 
     /**
      * Sends one notification to a device; removes tokens Apple no longer accepts. Returns whether it arrived.
+     *
+     * @param  array<string, string>  $answers  buttons the app knows (accept, back, done, tomorrow) => signed address
      */
-    public function send(DevicePushToken $device, string $title, string $body, ?string $url = null, bool $urgent = false, ?string $thread = null): bool
+    public function send(DevicePushToken $device, string $title, string $body, ?string $url = null, bool $urgent = false, ?string $thread = null, array $answers = []): bool
     {
         if (! self::isConfigured()) {
             return false;
@@ -44,11 +46,17 @@ class ApnsClient
             'alert' => ['title' => mb_substr($title, 0, 120), 'body' => mb_substr($body, 0, 400)],
             'sound' => 'default',
             'thread-id' => $thread,
+            // The app has a set of buttons ready for each of these names.
+            'category' => $answers !== [] ? 'task-'.implode('-', array_keys($answers)) : null,
             'interruption-level' => $urgent ? 'time-sensitive' : 'active',
         ])];
 
         if ($url) {
             $payload['url'] = $url;
+        }
+
+        if ($answers !== []) {
+            $payload['answers'] = $answers;
         }
 
         try {

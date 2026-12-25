@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
  * An invoice for a property (purchase costs, craftsmen, material …), optionally with the
  * receipt, its budget line and the matching bank booking.
  */
-#[Fillable(['real_estate_id', 'budget_item_id', 'created_by', 'vendor', 'number', 'invoice_date', 'due_on', 'amount', 'labor_amount', 'paid_on', 'tax_treatment', 'transaction_id', 'receipt_path', 'receipt_name', 'receipt_mime', 'notes'])]
+#[Fillable(['real_estate_id', 'budget_item_id', 'created_by', 'vendor', 'number', 'invoice_date', 'due_on', 'amount', 'labor_amount', 'paid_on', 'tax_treatment', 'transaction_id', 'receipt_path', 'receipt_name', 'receipt_mime', 'notes', 'helper_id', 'helper_month'])]
 class RealEstateInvoice extends Model
 {
     /** @use HasFactory<RealEstateInvoiceFactory> */

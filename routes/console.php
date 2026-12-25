@@ -19,6 +19,7 @@ Schedule::command('collections:deadline-tasks')->dailyAt('06:45');
 Schedule::command('life:deadline-tasks')->dailyAt('06:48');
 Schedule::command('calendar:sync-google')->hourlyAt(20)->withoutOverlapping();
 Schedule::command('real-estate:reminders')->dailyAt('07:10');
+Schedule::command('real-estate:time-reminders')->dailyAt('08:20');
 Schedule::command('real-estate:purge-applicants')->dailyAt('03:40');
 Schedule::command('net-worth:snapshot')->dailyAt('23:40');
 Schedule::command('odyssey:snapshot')->dailyAt('04:20')->withoutOverlapping();

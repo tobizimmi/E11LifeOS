@@ -21,8 +21,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'purchase_price', 'purchase_date', 'land_share', 'transfer_tax_rate', 'notary_rate', 'land_registry_rate', 'broker_rate',
     'living_area', 'plot_area', 'construction_year', 'equity', 'monthly_rent', 'monthly_costs', 'tax_rate', 'notes',
     'applicant_token', 'applicant_intro', 'applicant_rent', 'landlord_name', 'landlord_address', 'landlord_iban',
+    'clock_token', 'clock_registration', 'clock_ranking',
 ])]
-#[Hidden(['applicant_token', 'applicant_token_encrypted'])]
+#[Hidden(['applicant_token', 'applicant_token_encrypted', 'clock_token', 'clock_token_encrypted'])]
 class RealEstate extends Model
 {
     /** @use HasFactory<RealEstateFactory> */
@@ -78,6 +79,8 @@ class RealEstate extends Model
             'monthly_costs' => 'float',
             'tax_rate' => 'float',
             'applicant_rent' => 'float',
+            'clock_registration' => 'boolean',
+            'clock_ranking' => 'boolean',
         ];
     }
 
@@ -166,6 +169,22 @@ class RealEstate extends Model
         return $this->hasMany(RealEstateInvoice::class)->orderByDesc('invoice_date')->orderByDesc('id');
     }
 
+    /**
+     * @return HasMany<RealEstateHelper, $this>
+     */
+    public function helpers(): HasMany
+    {
+        return $this->hasMany(RealEstateHelper::class)->orderBy('name');
+    }
+
+    /**
+     * @return HasMany<RealEstateTimeEntry, $this>
+     */
+    public function timeEntries(): HasMany
+    {
+        return $this->hasMany(RealEstateTimeEntry::class)->orderByDesc('started_at');
+    }
+
     public function handovers(): HasMany
     {
         return $this->hasMany(RealEstateHandover::class)->orderByDesc('handed_over_on');
@@ -224,6 +243,6 @@ class RealEstate extends Model
      */
     protected function shareTokenAttributes(): array
     {
-        return ['applicant_token'];
+        return ['applicant_token', 'clock_token'];
     }
 }

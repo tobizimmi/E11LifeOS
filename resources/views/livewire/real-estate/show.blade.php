@@ -30,7 +30,7 @@ new #[Layout('layouts.app')] class extends Component
     use InteractsWithHousehold;
     use WithFileUploads;
 
-    public const TABS = ['overview', 'purchase', 'budget', 'controlling', 'invoices', 'subsidies', 'rental', 'value', 'tax'];
+    public const TABS = ['overview', 'purchase', 'budget', 'controlling', 'invoices', 'time', 'subsidies', 'rental', 'value', 'tax'];
 
     #[Locked]
     public int $realEstateId;
@@ -736,7 +736,7 @@ new #[Layout('layouts.app')] class extends Component
     <div class="py-6">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
             <x-section-nav area="real_estate" :label="__('Sections')" :active="$tab" :groups="[
-                __('Purchase') => ['overview' => ['📊', __('Overview'), null], 'purchase' => ['🏷', __('Purchase & financing'), null], 'budget' => ['🧱', __('Budget & trades'), null], 'controlling' => ['🏦', __('Controlling'), null], 'invoices' => ['🧾', __('Invoices'), null], 'subsidies' => ['🎁', __('Subsidies'), null]],
+                __('Purchase') => ['overview' => ['📊', __('Overview'), null], 'purchase' => ['🏷', __('Purchase & financing'), null], 'budget' => ['🧱', __('Budget & trades'), null], 'controlling' => ['🏦', __('Controlling'), null], 'invoices' => ['🧾', __('Invoices'), null], 'time' => ['⏱', __('Helper hours'), null], 'subsidies' => ['🎁', __('Subsidies'), null]],
                 __('Ownership') => ['rental' => ['🔑', __('Letting'), null], 'value' => ['📈', __('Value development'), null], 'tax' => ['🏛', __('Tax'), null]],
             ]" />
 

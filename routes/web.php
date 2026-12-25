@@ -230,6 +230,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('real-estate/tenants/{tenant}/dunning', 'dunning')->whereNumber('tenant')->name('real-estate.dunning');
         Route::get('real-estate/handovers/{handover}/pdf', 'handover')->whereNumber('handover')->name('real-estate.handover-pdf');
         Route::get('real-estate/handovers/{handover}/photos/{index}', 'handoverPhoto')->whereNumber(['handover', 'index'])->name('real-estate.handover-photo');
+        Route::get('real-estate/{realEstate}/clock-poster', 'clockPoster')->whereNumber('realEstate')->name('real-estate.clock-poster');
+        Route::get('real-estate/{realEstate}/times.csv', 'timesCsv')->whereNumber('realEstate')->name('real-estate.times-csv');
         Route::get('real-estate/{realEstate}/self-disclosure', 'blankSelfDisclosure')->whereNumber('realEstate')->name('real-estate.self-disclosure-form');
     });
     Volt::route('business', 'business.index')->name('business.index')->middleware('addon:business');
@@ -303,6 +305,7 @@ Route::middleware(['auth', 'addon:portfolio'])->prefix('portfolio')->name('portf
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('r/{token}', [PublicRecipeController::class, 'show'])->name('recipes.public');
     Volt::route('apply/{token}', 'rental.apply')->where('token', '[A-Za-z0-9]+')->name('rental.apply');
+    Volt::route('clock/{token}', 'real-estate.clock')->where('token', '[A-Za-z0-9]+')->name('real-estate.clock');
     Volt::route('s/{token}', 'shopping-list.shared')->where('token', '[A-Za-z0-9]+')->name('shopping-list.shared');
     Route::get('k/{token}', [ExpenseGroupController::class, 'shared'])->where('token', '[A-Za-z0-9]+')->name('splits.public');
     Route::controller(GroupTripController::class)->where(['token' => '[A-Za-z0-9]+', 'file' => '[0-9]+'])->group(function () {

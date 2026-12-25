@@ -798,6 +798,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('business', [BusinessController::class, 'index'])->name('business.index');
         Route::post('business/invoices', [BusinessController::class, 'storeInvoice'])->name('business.invoices.store');
         Route::get('business/invoices/{invoice}', [BusinessController::class, 'showInvoice'])->whereNumber('invoice')->name('business.invoices.show');
+        Route::put('business/invoices/{invoice}', [BusinessController::class, 'updateInvoice'])->whereNumber('invoice')->name('business.invoices.update');
         Route::post('business/invoices/{invoice}/issue', [BusinessController::class, 'issueInvoice'])->whereNumber('invoice')->name('business.invoices.issue');
         Route::post('business/invoices/{invoice}/pay', [BusinessController::class, 'pay'])->whereNumber('invoice')->name('business.invoices.pay');
         Route::get('business/invoices/{invoice}/pdf', [BusinessController::class, 'pdf'])->whereNumber('invoice')->middleware('throttle:api-30')->name('business.invoices.pdf');

@@ -60,6 +60,7 @@ trait ServesInvoices
         }
 
         return $this->invoiceCard($invoice) + [
+            'customer_id' => $invoice->customer_id,
             'service_period' => $invoice->service_period,
             'intro' => $invoice->intro,
             'closing' => $invoice->closing,

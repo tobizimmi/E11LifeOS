@@ -256,7 +256,10 @@ class ApiParityTest extends TestCase
 
         $this->postJson($path.'/cancel', [], $headers)->assertOk()->assertJsonPath('data.status', 'cancelled');
         $this->postJson($path.'/credit', [], $headers)->assertStatus(422);
-        $this->postJson($path.'/duplicate', [], $headers)->assertCreated()->assertJsonPath('data.draft', true);
+        $draft = $this->postJson($path.'/duplicate', [], $headers)->assertCreated()->assertJsonPath('data.draft', true)->json('data.id');
+        $change = ['recipient' => 'Andere Firma', 'service_period' => 'Juni', 'items' => [['description' => 'Workshop', 'quantity' => 2, 'unit_price' => 50]]];
+        $this->putJson("/api/v1/business/invoices/{$draft}", $change, $headers)->assertOk()->assertJsonPath('data.recipient', 'Andere Firma')->assertJsonCount(1, 'data.items')->assertJsonPath('data.net_total', 100);
+        $this->putJson($path, $change, $headers)->assertStatus(422);
 
         $quote = $new('quote');
         $this->postJson("/api/v1/business/invoices/{$quote}/decide", ['status' => 'accepted'], $headers)->assertOk()->assertJsonPath('data.status', 'accepted');

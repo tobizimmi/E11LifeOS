@@ -69,6 +69,22 @@ class BusinessController extends ApiController
      */
     public function storeInvoice(Request $request): JsonResponse
     {
+        return $this->saveInvoice($request, new Invoice(['type' => $request->string('type')->value() ?: Invoice::INVOICE]), 201);
+    }
+
+    /**
+     * Rewrites a draft, e.g. one copied from an invoice or made from a quote. Its kind stays.
+     */
+    public function updateInvoice(Request $request, int $invoice): JsonResponse
+    {
+        $draft = $this->invoice($invoice);
+        abort_unless($draft->isDraft(), 422);
+
+        return $this->saveInvoice($request, $draft, 200);
+    }
+
+    private function saveInvoice(Request $request, Invoice $invoice, int $status): JsonResponse
+    {
         $profile = $this->profile();
         $data = $request->validate([
             'type' => ['sometimes', Rule::in(Invoice::TYPES)],
@@ -89,13 +105,13 @@ class BusinessController extends ApiController
             'items.*.discount' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'items.*.vat_rate' => ['nullable', 'numeric', 'min:0', 'max:99'],
         ]);
-        $type = $data['type'] ?? Invoice::INVOICE;
+        $type = $invoice->type;
         $issue = ! empty($data['issue']);
         abort_if($issue && ! $profile->isCompleteForInvoices(), 422, __('Please complete your business details (address and tax number) in the settings first.'));
         abort_if($issue && $type === Invoice::INVOICE && empty($data['service_period']), 422, __('Please enter the service date / period.'));
         $customerId = isset($data['customer_id']) ? ($this->customerQuery()->find($data['customer_id']) ?? abort(404))->id : null;
 
-        $invoice = new Invoice([
+        $invoice->fill([
             'user_id' => $this->user()->id,
             'household_id' => $this->household()->id,
             'type' => $type,
@@ -111,6 +127,7 @@ class BusinessController extends ApiController
             'small_business' => $profile->small_business,
         ]);
         $invoice->save();
+        $invoice->items()->delete();
 
         foreach (array_values($data['items']) as $position => $item) {
             $invoice->items()->create([
@@ -134,7 +151,7 @@ class BusinessController extends ApiController
             $invoice->issue($profile);
         }
 
-        return $this->ok($this->invoiceDetail($invoice->refresh()), 201);
+        return $this->ok($this->invoiceDetail($invoice->refresh()), $status);
     }
 
     public function issueInvoice(int $invoice): JsonResponse

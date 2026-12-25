@@ -68,6 +68,7 @@ class ApiWorkTasksTest extends TestCase
         [$headers, , , $work, $private] = $this->scenario();
 
         $this->getJson('/api/v1/tasks?lens=work', $headers)->assertStatus(423)->assertJsonPath('confirmation_required', true);
+        $this->postJson('/api/v1/tasks', ['text' => 'Bericht', 'lens' => 'work'], $headers)->assertStatus(423);
         $this->getJson("/api/v1/tasks/{$work}", $headers)->assertStatus(423);
         $this->postJson("/api/v1/tasks/{$work}/toggle", [], $headers)->assertStatus(423);
         $this->putJson("/api/v1/tasks/{$work}", ['title' => 'x'], $headers)->assertStatus(423);
@@ -79,6 +80,9 @@ class ApiWorkTasksTest extends TestCase
         $this->postJson('/api/v1/auth/confirm-password', ['password' => 'password'], $headers)->assertOk();
 
         $this->getJson('/api/v1/tasks?lens=work', $headers)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $work);
+        $new = $this->postJson('/api/v1/tasks', ['text' => 'Bericht schreiben', 'lens' => 'work'], $headers)->assertCreated()->json('data.id');
+        $this->getJson('/api/v1/tasks?lens=work', $headers)->assertJsonCount(2, 'data');
+        $this->assertNotContains($new, array_column($this->getJson('/api/v1/tasks', $headers)->json('data'), 'id'));
         $this->getJson('/api/v1/tasks', $headers)->assertOk()->assertJsonMissing(['title' => 'Angebot schreiben']);
         $this->postJson("/api/v1/tasks/{$work}/toggle", [], $headers)->assertOk()->assertJsonPath('data.done', true);
 

@@ -334,7 +334,7 @@ new #[Layout('layouts.app')] class extends Component
                             @foreach ($milestone->images as $image)
                                 <a href="{{ route('admin.roadmap.image', $image) }}" target="_blank" wire:key="ms-{{ $milestone->id }}-img-{{ $image->id }}" class="group relative block" title="{{ $image->caption }}">
                                     <img src="{{ route('admin.roadmap.image', $image) }}" alt="{{ $image->caption }}" class="h-20 w-28 rounded-lg object-cover ring-1 ring-gray-200 dark:ring-gray-700">
-                                    @if ($image->caption)<span class="absolute inset-x-0 bottom-0 truncate rounded-b-lg bg-black/50 px-1 py-0.5 text-[10px] text-white">{{ $image->caption }}</span>@endif
+                                    @if ($image->caption)<span class="absolute inset-x-0 bottom-0 truncate rounded-b-lg bg-black/50 px-1 py-0.5 text-[0.625rem] text-white">{{ $image->caption }}</span>@endif
                                 </a>
                             @endforeach
                         </div>

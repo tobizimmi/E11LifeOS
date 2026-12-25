@@ -89,6 +89,12 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
   Trailing-Newline. Danach `json.load` zur Validierung.
 - Dynamische Tailwind-Klassennamen aus PHP brauchen ein verstecktes Safelist-`<span class="hidden …">` im Blade.
 
+## Umfang der Ansicht (Einfach/Normal/Alles), Schrift, Kontrast
+- `App\Support\ViewLevel`: neue Abschnitte einer Unternavigation, die nicht zum Wichtigsten gehören, dort in `SECTIONS` eintragen; `<x-section-nav area="…">`
+  filtert (der offene Abschnitt bleibt). Teile einer Seite mit `data-level="normal|all"` markieren (CSS blendet aus; Bereich ohne Abschnitte zusätzlich in `MARKED`).
+  Nur Aufräumen, **keine Berechtigung**. Bestand = „Alles“, neue Konten beginnen mit „Einfach“.
+- `App\Support\DisplaySettings` setzt `data-text`/`data-contrast` am `<html>`. Schriftgrößen deshalb in rem (`text-[0.6875rem]`), nie `text-[11px]`.
+
 ## Tests
 - PHPUnit (`php artisan test --compact`, `--filter=…`, Pfad). Feature-Tests bevorzugt, Factories nutzen (Default-
   Werte beachten – z. B. `fees` wird zufällig gesetzt → in Kaufwert-Tests explizit `'fees' => 0`). Verhaltens-/

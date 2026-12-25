@@ -3,13 +3,23 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
-## [1.239.0] – 2026-12-25
+## [1.240.0] – 2026-12-25
 
 ### Neu (App)
 - **Hilfe und Anleitung** auch in der App, mit Suche, PDF, Kurzanleitung, Hinweisen für neue Mitglieder, „In drei Fragen einrichten“ und Beispielen zum Üben.
 - **„Das braucht dich heute“**, **Neu einplanen** und die Anzeige, wie voll der Tag ist, stehen auf der Startseite der App.
 - **Inbox in der App**: Gedanken nach rechts wischen macht eine Aufgabe daraus, nach links löscht sie, beides mit „Rückgängig“.
 - **Benachrichtigungen in der App**: feste Zeiten für alles, was warten kann, und „Davon weniger“ in der Liste.
+
+## [1.239.0] – 2026-12-25
+
+### Neu (Notizen & Anzeige)
+- **Notizen mit einem Tipp ablegen**: Unter jeder Notiz stehen passende Seite, Schlagwort und Verknüpfung. Ablegen lässt sich rückgängig machen.
+- **Verwandtes** neben jeder Seite: Einträge zum selben Thema, auf Wunsch auch aus Paperless, Laufwerken und Mails.
+- **Aufräumhilfe**: Leere Seiten löschen, Seiten mit gleichem Titel ohne Verlust zusammenführen, liegen gebliebene Notizen ablegen.
+- **Einfach, Normal oder Alles**: Über die Regler oben auf der Seite bestimmst du je Bereich, wie viel zu sehen ist. Neue Nutzer beginnen mit „Einfach“, für dich bleibt alles wie bisher.
+- **Größere Schrift und stärkerer Kontrast** unter „Profil & Einstellungen“.
+- **Ohne Netz lesbar**: Wochenplan und schon geöffnete Rezepte.
 
 ## [1.238.0] – 2026-12-25
 

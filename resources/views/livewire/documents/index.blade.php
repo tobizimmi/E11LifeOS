@@ -373,7 +373,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <p class="mt-1 flex flex-wrap gap-1">
                                             @foreach ($doc['tags'] as $tagId)
                                                 @if (isset($tags[$tagId]))
-                                                    <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ $tags[$tagId] }}</span>
+                                                    <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[0.6875rem] text-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ $tags[$tagId] }}</span>
                                                 @endif
                                             @endforeach
                                         </p>

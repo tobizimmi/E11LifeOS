@@ -1270,7 +1270,7 @@ new #[Layout('layouts.app')] class extends Component
                                         </button>
 
                                         @if ($assigneeId && isset($members[$assigneeId]))
-                                            <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900 text-[10px] font-semibold text-indigo-700 dark:text-indigo-200" title="{{ $members[$assigneeId] }}">{{ $initials($members[$assigneeId]) }}</span>
+                                            <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900 text-[0.625rem] font-semibold text-indigo-700 dark:text-indigo-200" title="{{ $members[$assigneeId] }}">{{ $initials($members[$assigneeId]) }}</span>
                                         @endif
                                     </div>
                                 </li>

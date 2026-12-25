@@ -62,7 +62,7 @@ class Navigation
             'pantry' => ['everyday', __('Pantry'), 'archive-box', 'pantry.index', ['pantry.*']],
             'cards' => ['everyday', __('Loyalty cards'), 'credit-card', 'loyalty-cards.index', ['loyalty-cards.*']],
             'kiosk' => ['everyday', __('Family screen'), 'squares-2x2', 'kiosk.index', ['kiosk.*']],
-            'notes' => ['notes', __('Notes'), 'pencil', 'notes.index', ['notes.index']],
+            'notes' => ['notes', __('Notes'), 'pencil', 'notes.index', ['notes.*']],
             'bookmarks' => ['notes', __('Bookmarks & read later'), 'bookmark', 'bookmarks.index', ['bookmarks.*']],
             'learnings' => ['notes', __('Lessons learned'), 'academic-cap', 'learnings.index', ['learnings.*']],
             'brain' => ['notes', __('Ask your Second Brain'), 'sparkles', 'brain.ask', ['brain.ask']],

@@ -84,7 +84,7 @@ new #[Layout('layouts.app')] class extends Component
                             </div>
                         @endforeach
                     </div>
-                    <div class="mt-1 flex justify-between text-[11px] text-gray-500 dark:text-gray-400" aria-hidden="true">
+                    <div class="mt-1 flex justify-between text-[0.6875rem] text-gray-500 dark:text-gray-400" aria-hidden="true">
                         <span>{{ \Illuminate\Support\Carbon::parse(array_key_first($errors))->format('d.m.') }}</span>
                         <span>{{ __('today') }}</span>
                     </div>
@@ -112,7 +112,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
                                     <div class="h-full rounded-full bg-indigo-500 dark:bg-indigo-400" style="width: {{ $storage['bytes'] > 0 ? max(1, round($household['bytes'] / $storage['bytes'] * 100)) : 0 }}%"></div>
                                 </div>
-                                <p class="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">{{ trans_choice(':count file|:count files', $household['files']) }} · {{ trans_choice(':count entry|:count entries', $household['entries']) }}</p>
+                                <p class="mt-0.5 text-[0.6875rem] text-gray-500 dark:text-gray-400">{{ trans_choice(':count file|:count files', $household['files']) }} · {{ trans_choice(':count entry|:count entries', $household['entries']) }}</p>
                             </li>
                         @empty
                             <li class="text-sm text-gray-500 dark:text-gray-400">{{ __('No households yet.') }}</li>

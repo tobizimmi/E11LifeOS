@@ -498,7 +498,7 @@ new #[Layout('layouts.app')] class extends Component
                 </ul>
             @endif
 
-            <section>
+            <section data-level="all">
                 <button type="button" wire:click="$toggle('showHistory')" aria-expanded="{{ $showHistory ? 'true' : 'false' }}" class="text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $showHistory ? '▾' : '▸' }} {{ __('History of all runs') }}</button>
                 @if ($showHistory)
                     <ul class="mt-2 divide-y divide-gray-100 rounded-2xl bg-white text-sm shadow-xs dark:divide-gray-700 dark:bg-gray-800">
@@ -534,7 +534,7 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
             </section>
 
-            <section>
+            <section data-level="normal">
                 <h3 class="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Templates') }}</h3>
                 <div class="grid gap-3 sm:grid-cols-2">
                     @foreach ($templates as $key => $template)

@@ -184,7 +184,7 @@ new class extends Component
 
     {{-- Phone tab bar: start, two modules of choice, "create" in the middle and all areas --}}
     <nav class="e11-material fixed inset-x-0 bottom-0 z-30 border-t border-gray-200/70 bg-white/90 backdrop-blur-sm lg:hidden dark:border-gray-800 dark:bg-gray-900/90" style="padding-bottom: env(safe-area-inset-bottom)" aria-label="{{ __('Quick navigation') }}">
-        <ul class="mx-auto grid max-w-md grid-cols-5 text-[11px]">
+        <ul class="mx-auto grid max-w-md grid-cols-5 text-[0.6875rem]">
             <x-tab-bar-item :href="route('dashboard')" icon="home" :label="__('Start')" :active="$currentRoute === 'dashboard'" />
             @if (isset($navTabs[0]))
                 <x-tab-bar-item :href="route($navModules[$navTabs[0]]['route'])" :icon="$navModules[$navTabs[0]]['icon']" :label="$navModules[$navTabs[0]]['label']" :active="$navActive($navTabs[0])" :badge="$navBadges[$navTabs[0]] ?? 0" />
@@ -318,7 +318,7 @@ new class extends Component
                 <button type="button" wire:click="logout" class="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/60">
                     <x-icon name="arrow-right-start-on-rectangle" class="h-5 w-5 text-gray-400" /> {{ __('Log Out') }}
                 </button>
-                <p class="px-2 pt-1 text-[11px] text-gray-400">{{ AppVersion::label() }}</p>
+                <p class="px-2 pt-1 text-[0.6875rem] text-gray-400">{{ AppVersion::label() }}</p>
             </div>
             <button type="button" x-on:click="menuOpen = ! menuOpen" class="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/60" :aria-expanded="menuOpen" aria-label="{{ __('Profile and settings') }}">
                 <span class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200" aria-hidden="true">

@@ -399,7 +399,7 @@ new #[Layout('layouts.app')] class extends Component
                 <a href="{{ route('automations.index') }}" wire:navigate class="py-1 text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Automations') }}</a>
             </nav>
             <div class="flex flex-wrap items-center gap-2">
-                <x-section-nav class="w-full md:w-auto" :label="__('Smart home')" :active="$tab === 'board' ? 'board-'.$board : $tab" :groups="[
+                <x-section-nav area="smart_home" class="w-full md:w-auto" :label="__('Smart home')" :active="$tab === 'board' ? 'board-'.$board : $tab" :groups="[
                     __('Dashboards') => ['overview' => ['🏠', __('Overview')]] + $dashboards->mapWithKeys(fn ($item) => ['board-'.$item->id => [$item->icon ?: '📋', $item->name, null, null, 'openBoard('.$item->id.')']])->all(),
                     __('Setup') => array_filter(['energy' => $connections->contains('type', 'evcc') ? ['⚡', __('Energy flow')] : null, 'settings' => ['🔧', __('Connections & devices')]]),
                 ]" />

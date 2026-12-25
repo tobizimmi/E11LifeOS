@@ -375,7 +375,7 @@ new #[Layout('layouts.app')] class extends Component
     <div class="py-6">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
             <x-focus-way module="journal" />
-            <x-section-nav :label="__('Routines & journal')" :active="$tab" :groups="['' => ['today' => ['☀️', __('Day')], 'habits' => ['✅', __('Habits')], 'journal' => ['📔', __('Journal')], 'insights' => ['📊', __('Evaluation')]]]" />
+            <x-section-nav area="journal" :label="__('Routines & journal')" :active="$tab" :groups="['' => ['today' => ['☀️', __('Day')], 'habits' => ['✅', __('Habits')], 'journal' => ['📔', __('Journal')], 'insights' => ['📊', __('Evaluation')]]]" />
 
             @if ($tab === 'today')
                 <div class="flex items-center justify-between gap-2">
@@ -428,7 +428,7 @@ new #[Layout('layouts.app')] class extends Component
                                     @if ($habit->type === 'count')
                                         <div class="flex items-center gap-1">
                                             <button type="button" wire:click="tapHabit({{ $habit->id }}, -1)" @disabled($value === 0) class="h-9 w-9 rounded-full bg-gray-100 text-lg text-gray-600 hover:bg-gray-200 disabled:opacity-30 dark:bg-gray-700 dark:text-gray-300" aria-label="{{ __('One less') }}">−</button>
-                                            <span @class(['min-w-14 text-center text-sm font-semibold tabular-nums', 'text-emerald-700 dark:text-emerald-300' => $fulfilled, 'text-gray-900 dark:text-gray-100' => ! $fulfilled])>{{ $value }}/{{ $habit->target }}@if ($habit->unit)<span class="block text-[10px] font-normal text-gray-500">{{ $habit->unit }}</span>@endif</span>
+                                            <span @class(['min-w-14 text-center text-sm font-semibold tabular-nums', 'text-emerald-700 dark:text-emerald-300' => $fulfilled, 'text-gray-900 dark:text-gray-100' => ! $fulfilled])>{{ $value }}/{{ $habit->target }}@if ($habit->unit)<span class="block text-[0.625rem] font-normal text-gray-500">{{ $habit->unit }}</span>@endif</span>
                                             <button type="button" wire:click="tapHabit({{ $habit->id }})" class="h-9 w-9 rounded-full bg-indigo-600 text-lg text-white hover:bg-indigo-500" aria-label="{{ __('One more') }}">＋</button>
                                         </div>
                                     @else
@@ -695,7 +695,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <span class="flex-1 rounded-t-sm {{ $moodValue ? ['', 'bg-red-400', 'bg-orange-400', 'bg-amber-300', 'bg-lime-400', 'bg-emerald-500'][$moodValue] : 'bg-gray-100 dark:bg-gray-700/50' }}" style="height: {{ $moodValue ? $moodValue * 20 : 4 }}%" title="{{ \Illuminate\Support\Carbon::parse($moodDate)->translatedFormat('D, j. M') }}{{ $moodValue ? ': '.$moods[$moodValue]['label'] : '' }}"></span>
                             @endfor
                         </div>
-                        <div class="mt-1 flex justify-between text-[11px] text-gray-500 dark:text-gray-400"><span>{{ today()->subDays(89)->translatedFormat('j. M') }}</span><span>{{ __('Today') }}</span></div>
+                        <div class="mt-1 flex justify-between text-[0.6875rem] text-gray-500 dark:text-gray-400"><span>{{ today()->subDays(89)->translatedFormat('j. M') }}</span><span>{{ __('Today') }}</span></div>
                     @endif
                 </section>
 

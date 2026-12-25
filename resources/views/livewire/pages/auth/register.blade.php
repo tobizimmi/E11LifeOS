@@ -112,6 +112,7 @@ new #[Layout('layouts.guest')] class extends Component
                 'email' => $validated['email'],
                 'password' => Hash::make($validated['password']),
             ]);
+            \App\Support\ViewLevel::set($user, \App\Support\ViewLevel::SIMPLE); // Begins with the essentials.
 
             if ($isFirstAccount) {
                 $user->forceFill(['is_admin' => true])->save();

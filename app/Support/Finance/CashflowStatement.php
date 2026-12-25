@@ -51,7 +51,7 @@ class CashflowStatement
         $to = today();
         $from = $to->copy()->subMonthsNoOverflow(self::MONTHS - 1)->startOfMonth();
 
-        $properties = $household && ! $manualOnly ? RealEstateLink::properties($user, $household->id)->load(['valuations', 'loans', 'tenants']) : collect();
+        $properties = $household && ! $manualOnly ? RealEstateLink::properties($user, $household->id)->load(['valuations', 'loans', 'tenants.rentChanges']) : collect();
         $tenants = $properties->flatMap(fn (RealEstate $realEstate) => $realEstate->isLet() ? $realEstate->tenants->filter(fn (RealEstateTenant $tenant) => $tenant->isActiveOn($to)) : []);
 
         $transactions = $household && $user->canUseAddon(Addons::FINANCE) ? self::countedTransactions($user, $household->id, $from, $to) : new Collection;
@@ -72,7 +72,7 @@ class CashflowStatement
                 ->sum(fn (PortfolioTransaction $transaction) => $transaction->cashFlow()) / self::MONTHS
             : 0.0;
 
-        $rent = (float) $tenants->sum('cold_rent');
+        $rent = (float) $tenants->sum(fn (RealEstateTenant $tenant) => $tenant->rentOn($to)['cold']);
         $business = $manualOnly ? 0.0 : self::businessProfit($user, $household?->id);
 
         $refunds = (float) $transactions->filter(fn (Transaction $transaction) => $role($transaction) === 'refund')->sum('amount');
@@ -232,7 +232,7 @@ class CashflowStatement
             $expenses = max(0.0, (float) -$inMonth->filter(fn (Transaction $transaction) => $role($transaction) === 'expense')->sum('amount') - (float) $inMonth->filter(fn (Transaction $transaction) => $role($transaction) === 'refund')->sum('amount')) + $manualExpenses;
             $assetIncome = (float) $inMonth->filter(fn (Transaction $transaction) => in_array($role($transaction), ['portfolio', 'passive'], true) && ! $isRent($transaction))->sum('amount')
                 + (float) $dividends->filter(fn (PortfolioTransaction $transaction) => $transaction->executed_on->format('Y-m') === $key)->sum(fn (PortfolioTransaction $transaction) => $transaction->cashFlow())
-                + (float) $tenants->filter(fn (RealEstateTenant $tenant) => $tenant->livesInMonth($month))->sum('cold_rent')
+                + (float) $tenants->filter(fn (RealEstateTenant $tenant) => $tenant->livesInMonth($month))->sum(fn (RealEstateTenant $tenant) => $tenant->rentOn($month)['cold'])
                 + $manualAssetIncome;
 
             $rows[] = [

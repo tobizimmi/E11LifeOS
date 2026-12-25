@@ -65,7 +65,7 @@ class RealEstateRentalController extends ApiController
             $payments->each->delete();
         } else {
             abort_unless($model->livesInMonth($date), 422, __('The tenant does not live there in this month.'));
-            RealEstateRentPayment::create(['tenant_id' => $model->id, 'month' => $date->toDateString(), 'amount' => $model->monthlyTotal(), 'paid_on' => today()->min($date->copy()->endOfMonth())->max($date->copy()->subDays(7))->toDateString()]);
+            RealEstateRentPayment::create(['tenant_id' => $model->id, 'month' => $date->toDateString(), 'amount' => $model->monthlyTotal($date), 'paid_on' => today()->min($date->copy()->endOfMonth())->max($date->copy()->subDays(7))->toDateString()]);
         }
 
         return $this->ok($this->payload($property, (int) $data['year']));
@@ -132,7 +132,7 @@ class RealEstateRentalController extends ApiController
         $expected = 0.0;
         $received = 0.0;
 
-        foreach (RealEstateTenant::where('real_estate_id', $property->id)->orderBy('move_in_on')->get() as $tenant) {
+        foreach (RealEstateTenant::where('real_estate_id', $property->id)->with('rentChanges')->orderBy('move_in_on')->get() as $tenant) {
             $paid = [];
 
             foreach (RealEstateRentPayment::where('tenant_id', $tenant->id)->whereYear('month', $year)->get() as $payment) {
@@ -146,7 +146,7 @@ class RealEstateRentalController extends ApiController
                 $lives = $tenant->livesInMonth($date);
                 $isPaid = isset($paid[$month]);
                 $due = $lives && $date->copy()->day($tenant->due_day)->lt(today());
-                $expected += $lives && $date->lte(today()) ? $tenant->monthlyTotal() : 0.0;
+                $expected += $lives && $date->lte(today()) ? $tenant->monthlyTotal($date) : 0.0;
                 $received += $paid[$month] ?? 0.0;
                 $months[] = ['month' => $month, 'lives' => $lives, 'paid' => $isPaid, 'overdue' => $due && ! $isPaid];
             }

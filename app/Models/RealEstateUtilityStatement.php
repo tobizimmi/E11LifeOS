@@ -5,10 +5,15 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Yearly utility statement (Nebenkostenabrechnung): the allocatable operating costs of the
  * property (§ 2 BetrKV) with their allocation key.
+ *
+ * @property Carbon $period_start
+ * @property Carbon $period_end
+ * @property ?Carbon $sent_on
  */
 #[Fillable(['real_estate_id', 'year', 'period_start', 'period_end', 'costs', 'total_area', 'total_units', 'sent_on', 'notes'])]
 class RealEstateUtilityStatement extends Model
@@ -68,6 +73,9 @@ class RealEstateUtilityStatement extends Model
         return round(collect($this->costs ?? [])->sum(fn (array $cost) => (float) ($cost['amount'] ?? 0)), 2);
     }
 
+    /**
+     * @return BelongsTo<RealEstate, $this>
+     */
     public function realEstate(): BelongsTo
     {
         return $this->belongsTo(RealEstate::class);

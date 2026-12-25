@@ -5,6 +5,7 @@ namespace App\Support\RealEstate;
 use App\Models\RealEstate;
 use App\Models\RealEstateApplicant;
 use App\Models\RealEstateHandover;
+use App\Models\RealEstateRentChange;
 use App\Models\RealEstateTenant;
 use App\Models\RealEstateUtilityStatement;
 use App\Support\PdfTheme;
@@ -13,7 +14,7 @@ use App\Support\QrCode;
 /**
  * PDFs for letting: residential lease (draft to review), utility statement per tenant, the
  * self-disclosure of an applicant (filled in or blank for viewings), index rent increase,
- * payment reminder, handover protocol and the notice with the QR code of the time clock.
+ * payment reminder, handover protocol, the letters of a tenancy (rent change, deposit, notice, move-in) and the notice with the QR code of the time clock.
  */
 class RentalPdf
 {
@@ -22,7 +23,50 @@ class RentalPdf
         return self::render(view('real-estate.pdf.lease', [
             'tenant' => $tenant,
             'realEstate' => $tenant->realEstate,
+            'texts' => LeaseTexts::forTenant($tenant),
         ])->render());
+    }
+
+    /**
+     * The letter to a rent change (request, declaration or agreement).
+     */
+    public static function rentChange(RealEstateRentChange $change): string
+    {
+        // An index rent has its own letter with both index values.
+        abort_if($change->kind === RealEstateRentChange::INDEX, 404);
+
+        return self::letter('rent-increase', $change->tenant, ['change' => $change]);
+    }
+
+    public static function deposit(RealEstateTenant $tenant): string
+    {
+        return self::letter('deposit', $tenant, ['settlement' => $tenant->depositSettlement ?? abort(404)]);
+    }
+
+    /**
+     * Confirms the tenant's notice or the end both agreed on.
+     */
+    public static function noticeConfirmation(RealEstateTenant $tenant): string
+    {
+        abort_if($tenant->notice_received_on === null || $tenant->move_out_on === null || $tenant->notice_by === 'landlord', 404);
+
+        return self::letter('notice-confirmation', $tenant);
+    }
+
+    /**
+     * Confirmation of the move-in for the registration office (§ 19 BMG).
+     */
+    public static function housingConfirmation(RealEstateTenant $tenant): string
+    {
+        return self::letter('housing-confirmation', $tenant);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private static function letter(string $view, RealEstateTenant $tenant, array $data = []): string
+    {
+        return self::render(view('real-estate.pdf.'.$view, ['tenant' => $tenant, 'realEstate' => $tenant->realEstate] + $data)->render());
     }
 
     public static function utilityStatement(RealEstateUtilityStatement $statement, RealEstateTenant $tenant): string

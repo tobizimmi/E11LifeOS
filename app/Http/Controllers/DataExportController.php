@@ -226,7 +226,7 @@ class DataExportController extends Controller
             'knowledge_favorites' => KnowledgeFavorite::where('user_id', $user->id)->orderBy('id')->get()->map->only(['kind', 'key', 'title', 'url', 'summary', 'source', 'category', 'published_at', 'created_at']),
             'finance_rules' => FinanceRule::where('user_id', $user->id)->orderBy('pattern')->get()->map->only(['pattern', 'category']),
             'real_estate' => $household
-                ? RealEstate::query()->visibleTo($user, $household->id)->with(['budgetItems', 'invoices', 'loans', 'subsidies', 'tenants.payments', 'utilityStatements', 'valuations', 'applicants', 'handovers', 'helpers', 'timeEntries'])->orderBy('id')->get()
+                ? RealEstate::query()->visibleTo($user, $household->id)->with(['budgetItems', 'invoices', 'loans', 'subsidies', 'units', 'owners', 'leaseTexts', 'tenants.payments', 'tenants.rentChanges', 'tenants.depositSettlement', 'utilityStatements', 'valuations', 'applicants', 'handovers', 'helpers', 'timeEntries'])->orderBy('id')->get()
                     ->map(fn (RealEstate $realEstate) => $realEstate->makeHidden(['household_id', 'created_by', 'applicant_token'])->toArray())
                 : [],
             'documents_and_mail_links' => $household

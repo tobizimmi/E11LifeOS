@@ -8,7 +8,7 @@ p { margin: 0 0 6pt; }
 table { width: 100%; border-collapse: collapse; }
 table.grid td, table.grid th { border-bottom: 0.5pt solid #d1d5db; padding: 4pt 4pt; text-align: left; vertical-align: top; }
 table.grid th { font-size: 8.5pt; color: #374151; }
-td.num, th.num { text-align: right; white-space: nowrap; }
+td.num, th.num, table.grid td.num, table.grid th.num { text-align: right; white-space: nowrap; }
 tr.total td { border-top: 1pt solid #111827; border-bottom: none; font-weight: bold; }
 .box { border: 0.5pt solid #9ca3af; padding: 6pt 8pt; margin: 6pt 0; }
 .field { border-bottom: 0.5pt solid #6b7280; min-height: 14pt; padding: 2pt 2pt 0; }

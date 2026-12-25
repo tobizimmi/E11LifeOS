@@ -27,7 +27,7 @@
 </head>
 <body>
     <h1>Mieterselbstauskunft</h1>
-    <p>für das Mietobjekt {{ $address ?: $realEstate->name }}@if ($realEstate->landlord_name) · Vermieter: {{ $realEstate->landlord_name }}@endif</p>
+    <p>für das Mietobjekt {{ $address ?: $realEstate->name }}@if ($realEstate->landlordNames()) · Vermieter: {{ $realEstate->landlordNames() }}@endif</p>
     @if ($applicant)
         <p class="small muted">Online ausgefüllt am {{ $applicant->created_at->format('d.m.Y, H:i') }} Uhr · Einwilligung zur Datenverarbeitung erteilt am {{ $applicant->consent_at?->format('d.m.Y, H:i') }} Uhr</p>
     @endif

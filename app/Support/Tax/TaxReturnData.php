@@ -214,11 +214,12 @@ class TaxReturnData
     {
         $sum = 0.0;
 
-        foreach (RealEstateTenant::where('real_estate_id', $property->id)->get() as $tenant) {
-            $total = $tenant->cold_rent + $tenant->utilities_advance;
-
-            if ($total > 0 && $tenant->utilities_advance > 0) {
-                $sum += (float) RealEstateRentPayment::where('tenant_id', $tenant->id)->whereBetween('paid_on', [$year.'-01-01', $year.'-12-31'])->sum('amount') * $tenant->utilities_advance / $total;
+        foreach (RealEstateTenant::where('real_estate_id', $property->id)->with('rentChanges')->get() as $tenant) {
+            // The rent of the month a payment is for decides how much of it is advance payment.
+            foreach (RealEstateRentPayment::where('tenant_id', $tenant->id)->whereBetween('paid_on', [$year.'-01-01', $year.'-12-31'])->get() as $payment) {
+                $rent = $tenant->rentOn($payment->month);
+                $total = $rent['cold'] + $rent['advance'];
+                $sum += $total > 0 ? $payment->amount * $rent['advance'] / $total : 0;
             }
         }
 

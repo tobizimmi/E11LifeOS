@@ -221,8 +221,13 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('real-estate', 'real-estate.index')->name('real-estate.index')->middleware('addon:real_estate');
     Volt::route('real-estate/analysis', 'real-estate.analysis')->name('real-estate.analysis')->middleware('addon:real_estate');
     Volt::route('real-estate/{realEstate}', 'real-estate.show')->whereNumber('realEstate')->name('real-estate.show')->middleware('addon:real_estate');
+    Volt::route('real-estate/tenants/{tenant}', 'real-estate.tenant')->whereNumber('tenant')->name('real-estate.tenant')->middleware('addon:real_estate');
     Route::get('real-estate/invoices/{invoice}/receipt', RealEstateReceiptController::class)->whereNumber('invoice')->name('real-estate.receipt')->middleware('addon:real_estate');
     Route::middleware('addon:real_estate')->controller(RentalDocumentController::class)->group(function () {
+        Route::get('real-estate/rent-changes/{change}/pdf', 'rentChange')->whereNumber('change')->name('real-estate.rent-change-pdf');
+        Route::get('real-estate/tenants/{tenant}/deposit', 'deposit')->whereNumber('tenant')->name('real-estate.deposit-pdf');
+        Route::get('real-estate/tenants/{tenant}/notice', 'noticeConfirmation')->whereNumber('tenant')->name('real-estate.notice-pdf');
+        Route::get('real-estate/tenants/{tenant}/housing-confirmation', 'housingConfirmation')->whereNumber('tenant')->name('real-estate.housing-confirmation');
         Route::get('real-estate/tenants/{tenant}/lease', 'lease')->whereNumber('tenant')->name('real-estate.lease');
         Route::get('real-estate/utility-statements/{statement}/tenants/{tenant}', 'utilityStatement')->whereNumber(['statement', 'tenant'])->name('real-estate.utility-statement');
         Route::get('real-estate/applicants/{applicant}/pdf', 'applicant')->whereNumber('applicant')->name('real-estate.applicant-pdf');

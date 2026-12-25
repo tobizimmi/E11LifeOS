@@ -3,6 +3,22 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.247.0] – 2026-12-25
+
+### Neu (Wohnungen, Mieter und Verträge bei Immobilien)
+- **Wohnungen je Haus**: Unter „Vermietung“ siehst du jede Wohnung mit Mieter, Miete pro m² und Leerstand. Vorhandene Wohnungen sind aus deinen Mietern schon angelegt.
+- **Miteigentümer**: Gehört das Haus mehreren, stehen alle im Vertrag und in den Schreiben, und du siehst, wem wie viel Miete zusteht.
+- **Mieterakte**: Miete, Kaution, offene Beträge, Dokumente und der ganze Verlauf auf einer Seite.
+- **Miete erhöhen**: Für die ortsübliche Miete und nach einer Modernisierung rechnet die App Grenze, Fristen und Startdatum aus und schreibt den Brief. Staffelmieten, Vereinbarungen und neue Vorauszahlungen gehen auch.
+- **Mieterwechsel**: Kündigung eintragen, das Mietende wird berechnet. Danach führt eine Liste durch Übergabe, Kaution, Nebenkosten und Nachmieter.
+- **Kaution abrechnen** mit Zinsen, Abzügen und Einbehalt, dazu Kündigungs- und Wohnungsgeberbestätigung als PDF.
+- **Eigene Vertragstexte**: Paragrafen ändern, ergänzen und ordnen, Hausordnung und Datenschutzhinweise anhängen. Bestehende Verträge behalten ihren Text.
+- **In der App** unter Immobilien, „Vermietung“.
+
+### Geändert
+- **Mieten gelten ab ihrem Datum**: Eine neue Miete zählt erst ab dem Tag, an dem sie gilt. Frühere Monate behalten ihren alten Betrag, auch in Mieteingang und Steuer.
+- **Leere Wohnungen zählen in der Nebenkostenabrechnung mit**, ihr Anteil bleibt bei dir. Schon verschickte Abrechnungen ändern sich nicht.
+
 ## [1.246.0] – 2026-12-25
 
 ### Neu (Helferzeiten bei Immobilien)

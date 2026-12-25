@@ -465,10 +465,10 @@ return [
             ['Prüfe vor einem Kauf, ob es sich rechnet.', 'real-estate.analysis', 'Wirtschaftlichkeit prüfen'],
             ['Trage Mieter und Miete ein und hake Zahlungen je Monat ab.'],
         ],
-        'tips' => ['Der erste Satz einer Immobilie sagt, ob die Finanzierung reicht.', 'Übergabeprotokolle entstehen als PDF zum Unterschreiben, mit Fotos und Zählerständen.', 'Bewerber füllen die Selbstauskunft über einen Link selbst aus.', 'Helfer auf der Baustelle stempeln unter „Helferzeiten“ mit QR-Code und PIN. Freigegebene Stunden landen im Budget.', 'Die Miete fließt in deine Steuererklärung ein, wenn die Nutzung auf „Vermietet“ steht.'],
+        'tips' => ['Der erste Satz einer Immobilie sagt, ob die Finanzierung reicht.', 'Unter „Vermietung“, „Wohnungen“ siehst du, was leer steht. Ein Klick auf den Namen öffnet die Mieterakte.', '„Miete ändern“ in der Mieterakte rechnet Grenzen und Fristen aus und schreibt den Brief.', 'Übergabeprotokolle entstehen als PDF zum Unterschreiben, mit Fotos und Zählerständen.', 'Bewerber füllen die Selbstauskunft über einen Link selbst aus.', 'Helfer auf der Baustelle stempeln unter „Helferzeiten“ mit QR-Code und PIN. Freigegebene Stunden landen im Budget.', 'Die Miete fließt in deine Steuererklärung ein, wenn die Nutzung auf „Vermietet“ steht.'],
         'with' => ['financing', 'tax_return', 'quotes'],
-        'faq' => [],
-        'words' => 'haus wohnung miete mieter nebenkosten renovierung kauf helfer stempeluhr stundenlohn',
+        'faq' => ['Ändern neue Vertragstexte alte Verträge?' => 'Nein. Sie gelten nur für neue Mieter, bestehende Verträge behalten ihren Text.', 'Ist das eine Rechtsberatung?' => 'Nein. Die App rechnet nach dem Gesetz, prüfen musst du selbst oder mit einer Beratung.'],
+        'words' => 'haus wohnung miete mieter mieterhöhung kündigung kaution mietvertrag leerstand nebenkosten renovierung kauf helfer stempeluhr stundenlohn',
     ],
     'vehicles' => [
         'why' => 'Auto und Co. mit Terminen, Kosten und Fahrtenbuch.',

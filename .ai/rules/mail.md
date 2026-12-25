@@ -8,6 +8,7 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
   (CC/BCC, Anhänge, Signatur, Entwürfe). HTML-Ansicht wird sanitisiert.
 - **OOM-Schutz** bei großen Anhängen: `app/Support/Mail/MimeMessage.php` – `ensureMemoryHeadroom()` (hebt
   `memory_limit` via `@ini_set` auf ≥512M), `MAX_PART_BYTES = 30 MiB`, überspringt zu große Parts.
+- **Viele Mails auf einmal immer mit `withoutBody()` laden** (Mailtexte sind groß und verschlüsselt; geplante Befehle haben auf dem Server nur 128 MB).
 - `MailIntake` triggert Automationen bei eingehender Mail; Anhänge können nach **Paperless** übernommen werden.
 
 ## Gemeinsamer Posteingang, Farben, Ordner
@@ -35,7 +36,7 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
   vom Empfänger; Abwesenheitsnotizen zählen nicht. `MailSender::send()` gibt dafür die Message-ID zurück.
 - `MailSnooze`: `snoozed_until` blendet nur in der App aus; `mail:sort` (alle 5 min) weckt → `woken_at` (oben in der Liste, bis geöffnet).
 - `MailSync::followOtherDevices()` entfernt nur, wenn der Server genau so viele UIDs nennt wie `EXISTS`.
-- Weitere Aktionen von Regeln (`MailRuleActions`) laufen erst **nach** dem Abgleich, da sie das Postfach selbst öffnen. UI: Trait `SortsMail` + `resources/views/mail/partials/*`. API: `MailSortingController`.
+- Weitere Aktionen von Regeln (`MailRuleActions`) laufen erst **nach** dem Abgleich, da sie das Postfach selbst öffnen. UI: Trait `SortsMail` + `resources/views/mail/partials/*`. API: `MailSortingController`, für Abos, Erledigt und Rückgängig `MailBatchController`.
 
 ## Lesefenster & Newsletter
 - HTML-Ansicht im **iframe ohne Skripte** (`sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"`, kein `allow-scripts` → XSS-sicher). Mail in `<div id="e11mail">`; die **Elternseite (Alpine `fit()`/`boot()`)** misst `contentDocument` und skaliert zu breite Mails per `transform:scale` auf die Breite, setzt die Höhe exakt (iOS-zuverlässig, weil kein In-Frame-Skript). `MailHtml::render()` strippt `<style>`/aktives HTML, blockt Remote-Bilder bis `loadImages`.

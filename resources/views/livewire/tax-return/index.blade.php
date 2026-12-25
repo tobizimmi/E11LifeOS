@@ -3,11 +3,11 @@
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Kid;
 use App\Models\TaxReturn;
-use App\Support\Finance\AmountInput;
 use App\Support\Tax\BusinessTax;
 use App\Support\Tax\TaxParameters;
 use App\Support\Tax\TaxReturnData;
 use App\Support\Tax\TaxReturnFields;
+use App\Support\Tax\TaxReturnInput;
 use App\Support\Tax\TaxReturnPdf;
 use App\Support\Tax\TaxReturnResult;
 use App\Support\Tax\TaxTips;
@@ -35,14 +35,10 @@ new #[Layout('layouts.app')] class extends Component
      */
     public array $person = [];
 
-    public const STATES = ['BW' => 'Baden-Württemberg', 'BY' => 'Bayern', 'BE' => 'Berlin', 'BB' => 'Brandenburg', 'HB' => 'Bremen', 'HH' => 'Hamburg', 'HE' => 'Hessen', 'MV' => 'Mecklenburg-Vorpommern', 'NI' => 'Niedersachsen', 'NW' => 'Nordrhein-Westfalen', 'RP' => 'Rheinland-Pfalz', 'SL' => 'Saarland', 'SN' => 'Sachsen', 'ST' => 'Sachsen-Anhalt', 'SH' => 'Schleswig-Holstein', 'TH' => 'Thüringen'];
-
     public function mount(): void
     {
         $this->resolveHousehold();
-        $current = (int) now()->year;
-        // Until the return can be prepared for the running year, last year's is the interesting one.
-        $this->year = $this->year >= 2024 && $this->year <= $current ? $this->year : max(2024, $current - 1);
+        $this->year = TaxReturnInput::year($this->year);
         $this->tab = in_array($this->tab, ['form', 'result', 'tips', 'export'], true) ? $this->tab : 'form';
         $this->loadPerson();
     }
@@ -54,17 +50,7 @@ new #[Layout('layouts.app')] class extends Component
 
     private function loadPerson(): void
     {
-        $user = $this->currentUser();
-        $saved = $this->taxReturn()->person ?? [];
-        [$first, $name] = str_contains($user->name, ' ') ? [str($user->name)->beforeLast(' ')->toString(), str($user->name)->afterLast(' ')->toString()] : [$user->name, ''];
-
-        $this->person = $saved + [
-            'first' => $first, 'name' => $name, 'birth' => '', 'tax_id' => '', 'tax_number' => '', 'office' => '', 'job' => '', 'religion' => 'VD', 'state' => '',
-            'street' => '', 'zip' => '', 'city' => '', 'phone' => '', 'iban' => '', 'workplace' => '', 'commute' => 'car', 'family_office' => '',
-            'joint' => false, 'single_parent' => false, 'kap' => false, 'married' => '', 'classes' => '',
-            'b_first' => '', 'b_name' => '', 'b_birth' => '', 'b_tax_id' => '', 'b_job' => '', 'b_religion' => 'VD', 'b_workplace' => '',
-            'children' => [],
-        ];
+        $this->person = TaxReturnInput::person($this->currentUser(), $this->taxReturn());
     }
 
     public function updatedYear(): void
@@ -74,19 +60,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function savePerson(): void
     {
-        $data = $this->validate([
-            'person.first' => ['nullable', 'string', 'max:80'], 'person.name' => ['nullable', 'string', 'max:80'], 'person.birth' => ['nullable', 'date', 'before:today'],
-            'person.tax_id' => ['nullable', 'regex:/^[\d ]{11,14}$/'], 'person.tax_number' => ['nullable', 'string', 'max:20'], 'person.office' => ['nullable', 'string', 'max:80'],
-            'person.job' => ['nullable', 'string', 'max:80'], 'person.religion' => ['nullable', 'string', 'max:3'], 'person.state' => ['nullable', 'string', 'max:2'],
-            'person.street' => ['nullable', 'string', 'max:120'], 'person.zip' => ['nullable', 'string', 'max:10'], 'person.city' => ['nullable', 'string', 'max:80'],
-            'person.phone' => ['nullable', 'string', 'max:30'], 'person.iban' => ['nullable', 'string', 'max:42'], 'person.workplace' => ['nullable', 'string', 'max:120'],
-            'person.commute' => ['nullable', 'in:car,other'], 'person.family_office' => ['nullable', 'string', 'max:80'], 'person.joint' => ['boolean'], 'person.single_parent' => ['boolean'],
-            'person.kap' => ['boolean'], 'person.married' => ['nullable', 'date'], 'person.classes' => ['nullable', 'in:,3/5,4/4'],
-            'person.b_first' => ['nullable', 'string', 'max:80'], 'person.b_name' => ['nullable', 'string', 'max:80'], 'person.b_birth' => ['nullable', 'date', 'before:today'],
-            'person.b_tax_id' => ['nullable', 'regex:/^[\d ]{11,14}$/'], 'person.b_job' => ['nullable', 'string', 'max:80'], 'person.b_religion' => ['nullable', 'string', 'max:3'], 'person.b_workplace' => ['nullable', 'string', 'max:120'],
-            'person.children' => ['array', 'max:12'], 'person.children.*.first' => ['nullable', 'string', 'max:80'], 'person.children.*.name' => ['nullable', 'string', 'max:80'],
-            'person.children.*.birth' => ['nullable', 'date', 'before_or_equal:today'], 'person.children.*.id' => ['nullable', 'regex:/^[\d ]{11,14}$/'],
-        ], attributes: ['person.tax_id' => __('Tax ID'), 'person.b_tax_id' => __('Tax ID'), 'person.birth' => __('Date of birth'), 'person.b_birth' => __('Date of birth'), 'person.children.*.id' => __('Tax ID'), 'person.children.*.birth' => __('Date of birth')])['person'];
+        $data = $this->validate(TaxReturnInput::rules(), attributes: TaxReturnInput::attributes())['person'];
 
         $this->taxReturn()->update(['person' => $data]);
         $this->dispatch('toast', message: __('Saved.'));
@@ -122,24 +96,7 @@ new #[Layout('layouts.app')] class extends Component
         unset($this->person['children'][$index]);
         $this->person['children'] = array_values($this->person['children']);
         $return = $this->taxReturn();
-        // The figures of the children belong to their position: later ones move up.
-        $entries = [];
-
-        foreach ($return->entries ?? [] as $key => $value) {
-            if (preg_match('/^kind\.(\d+)\.(.+)$/', $key, $match)) {
-                $number = (int) $match[1];
-
-                if ($number === $index + 1) {
-                    continue;
-                }
-
-                $key = 'kind.'.($number > $index + 1 ? $number - 1 : $number).'.'.$match[2];
-            }
-
-            $entries[$key] = $value;
-        }
-
-        $return->update(['entries' => $entries]);
+        $return->update(['entries' => TaxReturnInput::withoutChild($return->entries ?? [], $index)]);
         $this->savePerson();
     }
 
@@ -150,26 +107,11 @@ new #[Layout('layouts.app')] class extends Component
     {
         $return = $this->taxReturn();
         abort_unless(array_key_exists($key, TaxReturnData::for($return)->fields()), 404);
-        $entries = $return->entries ?? [];
-        $value = trim(str_replace(['€', ' '], '', $value));
         $this->resetErrorBag('entry.'.$key);
 
-        if ($value === '') {
-            unset($entries[$key]);
-        } else {
-            $negative = str_starts_with($value, '-');
-            $number = AmountInput::normalise(ltrim($value, '-'));
-
-            if (! is_numeric($number) || (float) $number > 100000000 || ($negative && $key !== 'g.profit' && $key !== 'pay.other_income')) {
-                $this->addError('entry.'.$key, __('Please enter an amount.'));
-
-                return;
-            }
-
-            $entries[$key] = round((float) $number * ($negative ? -1 : 1), 2);
+        if (! TaxReturnInput::setEntry($return, $key, $value)) {
+            $this->addError('entry.'.$key, __('Please enter an amount.'));
         }
-
-        $return->update(['entries' => $entries]);
     }
 
     public function toggleFiled(): void
@@ -212,7 +154,7 @@ new #[Layout('layouts.app')] class extends Component
     $input = 'mt-1 block w-full rounded-lg border-gray-300 text-sm font-normal dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200';
     $label = 'block text-xs font-medium text-gray-600 dark:text-gray-300';
     $show = fn (float $value, string $type) => in_array($type, ['days', 'km'], true) ? number_format($value, 0, ',', '.') : number_format($value, 2, ',', '.');
-    $personMissing = collect(['name', 'birth', 'tax_id', 'street', 'city', 'iban'])->filter(fn ($key) => blank($return->personal($key)))->count();
+    $personMissing = TaxReturnInput::missing($return);
     $religions = ['VD' => __('no church tax'), 'EV' => __('Protestant'), 'RK' => __('Roman Catholic')];
 @endphp
 
@@ -273,7 +215,7 @@ new #[Layout('layouts.app')] class extends Component
                             @foreach (['street' => __('Street and number'), 'zip' => __('ZIP code'), 'city' => __('City'), 'office' => __('Tax office'), 'tax_number' => __('Tax number'), 'iban' => 'IBAN', 'phone' => __('Phone')] as $key => $text)
                                 <label class="{{ $label }}">{{ $text }}<input type="text" wire:model="person.{{ $key }}" class="{{ $input }}"><x-input-error :messages="$errors->get('person.'.$key)" /></label>
                             @endforeach
-                            <label class="{{ $label }}">{{ __('Federal state') }}<select wire:model="person.state" class="{{ $input }}"><option value="">–</option>@foreach ($this::STATES as $key => $text)<option value="{{ $key }}">{{ $text }}</option>@endforeach</select></label>
+                            <label class="{{ $label }}">{{ __('Federal state') }}<select wire:model="person.state" class="{{ $input }}"><option value="">–</option>@foreach (TaxReturnInput::STATES as $key => $text)<option value="{{ $key }}">{{ $text }}</option>@endforeach</select></label>
                             <label class="{{ $label }}">{{ __('Way to work') }}<select wire:model="person.commute" class="{{ $input }}"><option value="car">{{ __('Own car') }}</option><option value="other">{{ __('Bike, bus, train, on foot') }}</option></select></label>
                             @if ($person['joint'] ?? false)
                                 <label class="{{ $label }}">{{ __('Married since') }}<input type="date" wire:model="person.married" class="{{ $input }}"></label>

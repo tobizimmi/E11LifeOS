@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Recipe;
 use App\Models\User;
+use App\Support\RecipeImporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Mockery\MockInterface;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
 
@@ -109,5 +111,21 @@ class ApiRecipesTest extends TestCase
 
         $this->getJson('/api/v1/recipes', $headers)->assertOk()->assertJsonPath('data.0.image_path', "/recipes/{$recipe->id}/image");
         $this->get("/api/v1/recipes/{$recipe->id}/image", $headers)->assertOk();
+    }
+
+    public function test_nutrition_is_taken_from_the_original_page(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $household->setAddon('recipes', true);
+        $headers = ['Authorization' => 'Bearer '.$this->tokenFor($user)];
+        $recipe = Recipe::factory()->create(['household_id' => $household->id, 'created_by' => $user->id, 'source_url' => 'https://rezepte.example/suppe', 'nutrition' => null]);
+        $this->mock(RecipeImporter::class, fn (MockInterface $importer) => $importer->shouldReceive('nutritionFromUrl')->twice()->andReturn(['calories' => 320.0], []));
+
+        $this->getJson("/api/v1/recipes/{$recipe->id}", $headers)->assertOk()->assertJsonPath('data.nutrition_source', true);
+        $this->postJson("/api/v1/recipes/{$recipe->id}/nutrition", ['from' => 'page'], $headers)->assertOk()->assertJsonPath('data.nutrition.calories', 320)->assertJsonPath('data.nutrition_source', false);
+        // A page without values changes nothing.
+        $this->postJson("/api/v1/recipes/{$recipe->id}/nutrition", ['from' => 'page'], $headers)->assertUnprocessable();
+        $this->assertEquals(320, $recipe->refresh()->nutrition['calories']);
+        $this->postJson('/api/v1/recipes/'.Recipe::factory()->create()->id.'/nutrition', ['from' => 'page'], $headers)->assertNotFound();
     }
 }

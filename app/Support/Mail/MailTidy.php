@@ -64,7 +64,7 @@ class MailTidy
      */
     public function tidy(MailAccount $account): int
     {
-        return $this->archive($account, self::due($account)->oldest('date')->limit(self::MAX)->get(), automatic: true);
+        return $this->archive($account, self::due($account)->withoutBody()->oldest('date')->limit(self::MAX)->get(), automatic: true);
     }
 
     /**

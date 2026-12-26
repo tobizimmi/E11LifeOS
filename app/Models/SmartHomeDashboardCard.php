@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * One card of a Smart Home dashboard: a device (shown as tile, button, value, gauge, slider,
  * history or row), a heading or the energy flow of evcc – in one of four sizes.
  *
- * @property array{min?: float, max?: float, hours?: int, when_entity?: string, when_state?: string}|null $options
+ * @property array{min?: float|null, max?: float|null, hours?: int|null, when_entity?: string|null, when_state?: string|null}|null $options
  * @property-read SmartHomeEntity|null $entity
  */
 #[Fillable(['smart_home_dashboard_id', 'smart_home_entity_id', 'kind', 'display', 'size', 'title', 'options', 'position'])]
@@ -120,6 +120,25 @@ class SmartHomeDashboardCard extends Model
         $entityId = (string) ($this->options['when_entity'] ?? '');
 
         return $entityId === '' || mb_strtolower((string) $stateOf($entityId)) === mb_strtolower((string) ($this->options['when_state'] ?? 'on'));
+    }
+
+    /**
+     * Recorded values of a numeric device (every five minutes), thinned out to about 150 points.
+     *
+     * @return list<array{label: string, value: float}>
+     */
+    public function history(int $householdId): array
+    {
+        $hours = (int) ($this->options['hours'] ?? 24);
+        $readings = SmartHomeReading::where('household_id', $householdId)
+            ->where('metric', 'ha:'.$this->entity?->entity_id)
+            ->where('recorded_at', '>=', now()->subHours($hours))
+            ->orderBy('recorded_at')->get(['value', 'recorded_at']);
+        $step = max(1, (int) ceil($readings->count() / 150));
+
+        return $readings->values()->filter(fn (SmartHomeReading $reading, int $index): bool => $index % $step === 0)
+            ->map(fn (SmartHomeReading $reading): array => ['label' => $reading->recorded_at->translatedFormat($hours > 24 ? 'D H:i' : 'H:i'), 'value' => (float) $reading->value])
+            ->values()->all();
     }
 
     /**

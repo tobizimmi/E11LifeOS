@@ -7,7 +7,6 @@ use App\Models\SmartHomeConnection;
 use App\Models\SmartHomeDashboard;
 use App\Models\SmartHomeDashboardCard;
 use App\Models\SmartHomeEntity;
-use App\Models\SmartHomeReading;
 use App\Support\SmartHome\EnergyRecorder;
 use App\Support\SmartHome\EntityControl;
 use App\Support\SmartHome\EntityStates;
@@ -295,32 +294,13 @@ new class extends Component
             'areas' => $entities->map(fn (SmartHomeEntity $entity) => $entity->area ?: '-')->unique()->sort()->values(),
             'hasEvcc' => SmartHomeConnection::where('household_id', $this->householdId)->where('type', SmartHomeConnection::EVCC)->exists(),
             'energy' => $dashboard->cards->contains('kind', 'energy') ? EnergyRecorder::latest($this->householdId) : [],
-            'histories' => $historyCards->mapWithKeys(fn (SmartHomeDashboardCard $card) => [$card->id => $this->history($card)])->all(),
+            'histories' => $historyCards->mapWithKeys(fn (SmartHomeDashboardCard $card) => [$card->id => $card->history($this->householdId)])->all(),
             'weather' => $dashboard->cards->contains('kind', 'weather') && Auth::user()->weather_latitude !== null ? Weather::today(Auth::user()->weather_latitude, Auth::user()->weather_longitude) : null,
             'agenda' => $dashboard->cards->contains('kind', 'agenda') ? TodayView::for(Auth::user(), $this->householdId) : null,
-            'scenes' => $dashboard->cards->contains('kind', 'scenes') ? SmartHomeEntity::where('household_id', $this->householdId)->where(fn ($query) => $query->where('entity_id', 'like', 'scene.%')->orWhere('entity_id', 'like', 'script.%'))->orderBy('name')->get() : collect(),
+            'scenes' => $dashboard->cards->contains('kind', 'scenes') ? SmartHomeEntity::scenes($this->householdId) : collect(),
             'visible' => fn (SmartHomeDashboardCard $card) => $this->editing || $card->isVisible(fn (string $entityId) => EntityStates::get($this->householdId, $entityId)),
             'onOverview' => (int) (Auth::user()->nav_preferences['board'] ?? 0) === $this->dashboardId,
         ];
-    }
-
-    /**
-     * Recorded values of a numeric device (every five minutes), thinned out to about 150 points.
-     *
-     * @return list<array{label: string, value: float}>
-     */
-    private function history(SmartHomeDashboardCard $card): array
-    {
-        $hours = (int) ($card->options['hours'] ?? 24);
-        $readings = SmartHomeReading::where('household_id', $this->householdId)
-            ->where('metric', 'ha:'.$card->entity?->entity_id)
-            ->where('recorded_at', '>=', now()->subHours($hours))
-            ->orderBy('recorded_at')->get(['value', 'recorded_at']);
-        $step = max(1, (int) ceil($readings->count() / 150));
-
-        return $readings->values()->filter(fn ($reading, int $index) => $index % $step === 0)
-            ->map(fn (SmartHomeReading $reading) => ['label' => $reading->recorded_at->translatedFormat($hours > 24 ? 'D H:i' : 'H:i'), 'value' => (float) $reading->value])
-            ->values()->all();
     }
 }; ?>
 

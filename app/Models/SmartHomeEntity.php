@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -68,6 +69,31 @@ class SmartHomeEntity extends Model
         return in_array($this->domain(), self::RUNNABLE, true);
     }
 
+    /**
+     * Range and value of the slider for lights, heating and covers with a known position.
+     *
+     * @return array{min: int, max: int, step: float|int, value: float|int, unit: string}|null
+     */
+    public function slider(): ?array
+    {
+        return match ($this->domain()) {
+            'light' => ['min' => 1, 'max' => 100, 'step' => 1, 'value' => round(((int) ($this->ha_attributes['brightness'] ?? 0)) / 2.55), 'unit' => ' %'],
+            'climate' => ['min' => 5, 'max' => 30, 'step' => 0.5, 'value' => (float) ($this->ha_attributes['temperature'] ?? 20), 'unit' => ' °C'],
+            'cover' => isset($this->ha_attributes['current_position']) ? ['min' => 0, 'max' => 100, 'step' => 5, 'value' => (int) $this->ha_attributes['current_position'], 'unit' => ' %'] : null,
+            default => null,
+        };
+    }
+
+    /**
+     * Scenes and scripts of the household, for the scene bar.
+     *
+     * @return Collection<int, self>
+     */
+    public static function scenes(int $householdId): Collection
+    {
+        return self::where('household_id', $householdId)->where(fn ($query) => $query->where('entity_id', 'like', 'scene.%')->orWhere('entity_id', 'like', 'script.%'))->orderBy('name')->get();
+    }
+
     public function isOn(): bool
     {
         return in_array($this->state, ['on', 'open', 'home', 'playing', 'heat', 'cool', 'heat_cool', 'auto', 'unlocked'], true);
@@ -114,6 +140,10 @@ class SmartHomeEntity extends Model
             'unavailable' => __('Unavailable'),
             'locked' => __('Locked'),
             'unlocked' => __('Unlocked'),
+            'heat' => __('Heating mode'),
+            'cool' => __('Cooling mode'),
+            'auto', 'heat_cool' => __('Automatic'),
+            'idle' => __('Idle'),
             default => $this->state.($this->unit ? ' '.$this->unit : ''),
         };
     }

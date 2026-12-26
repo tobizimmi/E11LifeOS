@@ -258,7 +258,7 @@ new #[Layout('layouts.app')] class extends Component
             @if ($showQuoteForm)
                 <form wire:submit="saveQuote" class="grid gap-3 rounded-2xl bg-white p-5 shadow-xs sm:grid-cols-6 dark:bg-gray-800">
                     <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('Vendor') }}<input type="text" wire:model="quote.vendor" class="{{ $input }}" autofocus><x-input-error :messages="$errors->get('quote.vendor')" /></label>
-                    <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('Price (€)') }}<input type="text" inputmode="decimal" wire:model="quote.amount" class="{{ $input }}" placeholder="12.500,00"><x-input-error :messages="$errors->get('quote.amount')" /></label>
+                    <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{!! \App\Support\Unit::label(__('Price (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="quote.amount" class="{{ $input }}" placeholder="12.500,00"></span><x-input-error :messages="$errors->get('quote.amount')" /></label>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Quote of') }}<input type="date" wire:model="quote.quoted_on" class="{{ $input }}"></label>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Valid until') }}<input type="date" wire:model="quote.valid_until" class="{{ $input }}"></label>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Rating') }}
@@ -275,7 +275,7 @@ new #[Layout('layouts.app')] class extends Component
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Cons') }}<textarea wire:model="quote.cons" rows="3" class="{{ $input }}"></textarea></label>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Notes') }}<textarea wire:model="quote.notes" rows="3" class="{{ $input }}"></textarea></label>
                     <p class="text-xs text-gray-500 sm:col-span-6 dark:text-gray-400">📄 {{ __('After saving you can attach the quote PDF and other documents.') }}</p>
-                    <div class="flex gap-2 sm:col-span-6">
+                    <div class="e11-actions flex gap-2 sm:col-span-6">
                         <x-primary-button>{{ $editingQuoteId ? __('Save') : __('Add quote') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="$set('showQuoteForm', false)">{{ __('Cancel') }}</x-secondary-button>
                     </div>

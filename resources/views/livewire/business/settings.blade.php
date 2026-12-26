@@ -229,8 +229,8 @@ new #[Layout('layouts.app')] class extends Component
                             </div>
                         @elseif ($form['legal_form'] === 'partnership')
                             <div>
-                                <x-input-label for="profile-partner_share" :value="__('Your share of the profit (%)')" />
-                                <x-text-input id="profile-partner_share" type="number" step="0.01" min="0" max="100" wire:model="form.partner_share" class="mt-1 block w-full" />
+                                <x-input-label unit for="profile-partner_share" :value="__('Your share of the profit (%)')" />
+                                <x-text-input unit="%" id="profile-partner_share" type="number" step="0.01" min="0" max="100" wire:model="form.partner_share" class="mt-1 block w-full" />
                                 <x-input-error :messages="$errors->get('form.partner_share')" class="mt-1" />
                             </div>
                         @else
@@ -238,8 +238,8 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
                         @if ($form['legal_form'] !== 'freelance')
                             <div>
-                                <x-input-label for="profile-multiplier" :value="__('Trade tax multiplier of your municipality (%)')" />
-                                <x-text-input id="profile-multiplier" type="number" min="200" max="1000" wire:model="form.trade_tax_multiplier" class="mt-1 block w-full" />
+                                <x-input-label unit for="profile-multiplier" :value="__('Trade tax multiplier of your municipality (%)')" />
+                                <x-text-input unit="%" id="profile-multiplier" type="number" min="200" max="1000" wire:model="form.trade_tax_multiplier" class="mt-1 block w-full" />
                                 <x-input-error :messages="$errors->get('form.trade_tax_multiplier')" class="mt-1" />
                             </div>
                         @endif
@@ -314,8 +314,8 @@ new #[Layout('layouts.app')] class extends Component
                     <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ __('Deadline and fees for payment reminders and dunning letters, default hourly rate for tracked time.') }}</p>
                     <div class="mt-4 grid gap-4 sm:grid-cols-3">
                         <div>
-                            <x-input-label for="profile-hourly" :value="__('Hourly rate (€)')" />
-                            <x-text-input id="profile-hourly" type="number" step="0.01" min="0" wire:model="form.hourly_rate" class="mt-1 block w-full" />
+                            <x-input-label unit for="profile-hourly" :value="__('Hourly rate (€)')" />
+                            <x-text-input unit="€" id="profile-hourly" type="number" step="0.01" min="0" wire:model="form.hourly_rate" class="mt-1 block w-full" />
                             <x-input-error :messages="$errors->get('form.hourly_rate')" class="mt-1" />
                         </div>
                         <div>
@@ -326,8 +326,8 @@ new #[Layout('layouts.app')] class extends Component
                         <div class="hidden sm:block"></div>
                         @foreach ([1 => __('Fee payment reminder (€)'), 2 => __('Fee 1st dunning letter (€)'), 3 => __('Fee 2nd dunning letter (€)')] as $level => $label)
                             <div>
-                                <x-input-label :for="'profile-fee-'.$level" :value="$label" />
-                                <x-text-input :id="'profile-fee-'.$level" type="number" step="0.01" min="0" wire:model="form.reminder_fee_{{ $level }}" class="mt-1 block w-full" />
+                                <x-input-label :for="'profile-fee-'.$level" unit :value="$label" />
+                                <x-text-input :id="'profile-fee-'.$level" unit="€" type="number" step="0.01" min="0" wire:model="form.reminder_fee_{{ $level }}" class="mt-1 block w-full" />
                                 <x-input-error :messages="$errors->get('form.reminder_fee_'.$level)" class="mt-1" />
                             </div>
                         @endforeach
@@ -359,7 +359,7 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
                 </section>
 
-                <div class="flex items-center gap-3">
+                <div class="e11-actions e11-actions-bar flex items-center gap-3">
                     <x-primary-button>{{ __('Save') }}</x-primary-button>
                     @if ($profile && ! $profile->isCompleteForInvoices())
                         <span class="text-sm text-amber-700 dark:text-amber-300">⚠ {{ __('For valid invoices you need name, address and tax number or VAT ID.') }}</span>

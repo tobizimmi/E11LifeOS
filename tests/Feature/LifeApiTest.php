@@ -111,7 +111,9 @@ class LifeApiTest extends TestCase
             ->assertCreated()->assertJsonPath('data.name', 'Feiertage')->json('data.id');
 
         // A malformed URL is rejected.
-        $this->postJson('/api/v1/calendar/subscriptions', ['name' => 'X', 'url' => 'not-a-url'], $headers)->assertStatus(422);
+        foreach (['not-a-url', 'http://127.0.0.1:3012/admin', 'http://[::1]/x.ics', 'webcal://localhost/x.ics', 'http://169.254.169.254/latest'] as $address) {
+            $this->postJson('/api/v1/calendar/subscriptions', ['name' => 'X', 'url' => $address], $headers)->assertStatus(422);
+        }
 
         $this->getJson('/api/v1/calendar/subscriptions', $headers)->assertOk()->assertJsonCount(1, 'data');
 

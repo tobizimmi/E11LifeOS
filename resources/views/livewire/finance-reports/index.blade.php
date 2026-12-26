@@ -563,7 +563,7 @@ new #[Layout('layouts.app')] class extends Component
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="e11-actions e11-actions-bar flex flex-wrap items-center gap-2">
                         <x-primary-button>{{ __('Save') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="preview">👁 {{ __('Preview') }}</x-secondary-button>
                         <x-secondary-button type="button" wire:click="saveAndRun" wire:loading.attr="disabled">{{ __('Save and create PDF') }}</x-secondary-button>

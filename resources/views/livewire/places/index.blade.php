@@ -283,7 +283,7 @@ new #[Layout('layouts.app')] class extends Component
                         <label class="flex items-center gap-2"><input type="checkbox" wire:model="place.visited" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Been there') }}</label>
                         <label class="flex items-center gap-2"><input type="checkbox" wire:model="place.private" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Only visible to me') }}</label>
                     </div>
-                    <div class="flex flex-wrap gap-2 sm:col-span-6">
+                    <div class="e11-actions flex flex-wrap gap-2 sm:col-span-6">
                         <x-primary-button>{{ $editingId ? __('Save changes') : __('Add') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="$set('showForm', false)">{{ __('Cancel') }}</x-secondary-button>
                         @if ($editingId && ! $editingForeign)

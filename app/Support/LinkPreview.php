@@ -30,14 +30,7 @@ class LinkPreview
                     'Accept' => 'text/html,application/xhtml+xml',
                     'Accept-Language' => 'de,en;q=0.8',
                 ])
-                ->withOptions(['allow_redirects' => [
-                    'max' => 5,
-                    'on_redirect' => function ($request, $response, $uri): void {
-                        if (! UrlGuard::isPublicHost((string) parse_url((string) $uri, PHP_URL_HOST))) {
-                            throw new RuntimeException('redirect to a non-public host');
-                        }
-                    },
-                ]])
+                ->withOptions(UrlGuard::redirects())
                 ->get($url)
                 ->throw();
         } catch (Throwable) {
@@ -57,7 +50,7 @@ class LinkPreview
         }
 
         try {
-            $html = Http::timeout(15)->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; E11LifeOS link preview)'])->get($url)->throw()->body();
+            $html = Http::timeout(15)->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; E11LifeOS link preview)'])->withOptions(UrlGuard::redirects())->get($url)->throw()->body();
         } catch (Throwable) {
             return '';
         }

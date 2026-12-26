@@ -10,6 +10,9 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
 `resources/icons/symbols.php`, Lucide). Einfach weiter Emojis im Text schreiben; `$x['icon']` geht automatisch, sonst
 `{!! Symbols::html($text) !!}` (escaped selbst). Selbst gewählte Emojis (`->icon`) bleiben bunt. Neues Emoji → Tabelle ergänzen,
 danach `php artisan view:clear`.
+**Formulare:** Einheit ins Feld: `{!! Unit::label(__('Price (€)')) !!}<span class="e11-unit" data-unit="€"><input …></span>` bzw.
+`<x-input-label unit …>` + `<x-text-input unit="€" …>`. Knopfzeile langer Formulare: Klasse `e11-actions` (bleibt unten sichtbar),
+unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` von `<x-sheet>`.
 
 ## Deploy-Flow (wichtig!)
 - Branches: Feature-Branch → `develop` (**Staging**) → `main` (**Live**). Entwicklungs-Branch dieser Session:
@@ -30,6 +33,11 @@ danach `php artisan view:clear`.
   Jede nutzersichtbare Änderung bekommt einen CHANGELOG-Eintrag (deutsch, Abschnitt „Neu/Verbessert/Behoben (…)").
 - Commit-Footer: `Co-Authored-By: Claude …` + `Claude-Session: …` (siehe Session-Reminder). Committer-E-Mail muss
   `noreply@anthropic.com` sein, sonst „Unverified".
+
+## Tempo
+- `User::currentHousehold()`, `hasPaperless()`, `Addons::allowed()` merken sich ihre Antwort pro Request (`App\Support\RequestMemo`); Schreibzugriffe auf
+  `household*`/`paperless_instances` verwerfen sie automatisch. Neue „fragt jede Seite x-mal"-Antworten dort ablegen und die Tabelle in `TABLES` ergänzen.
+- Die App läuft als `php -S` mit 4 Workern (PM2, `PHP_CLI_SERVER_WORKERS`). Langes (IMAP, KI) in Schritte teilen oder in die Queue.
 
 ## Volt / Livewire
 - Komponenten sind Single-File: `new #[Layout('layouts.app')] class extends Component { … }` + Blade darunter.

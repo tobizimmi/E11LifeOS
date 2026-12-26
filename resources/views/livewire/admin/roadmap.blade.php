@@ -293,7 +293,7 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
                     </div>
 
-                    <div class="flex flex-wrap gap-2">
+                    <div class="e11-actions flex flex-wrap gap-2">
                         <x-primary-button>{{ __('Save') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="$set('formOpen', false)">{{ __('Cancel') }}</x-secondary-button>
                         @if ($editingId)

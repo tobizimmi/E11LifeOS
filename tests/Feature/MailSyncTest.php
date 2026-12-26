@@ -258,8 +258,8 @@ class MailSyncTest extends TestCase
         $folders = $mailbox->listFolders();
         $this->assertSame('[Gmail]/Alle Nachrichten', MailSync::findArchive($folders, $mailbox->archiveFlag));
         $this->assertSame('Archiv', MailSync::findArchive([...$folders, 'Archiv'], $mailbox->archiveFlag));
-        $this->assertSame(['\\seen', '\\flagged'], $mailbox->uidFlags(9));
-        $this->assertNull($mailbox->uidFlags(10));
+        $this->assertSame([9 => ['\\seen', '\\flagged']], $mailbox->flagsOf([9, 11]));
+        $mailbox->uidMove([9, 11], 'Ablage');
         $this->assertSame([12], $mailbox->uidSearchMessageId("<a\"b@x.example>\r\nA9 LOGOUT"));
         $mailbox->listFolders();
         $this->assertSame('Ablage', $mailbox->archiveFlag);

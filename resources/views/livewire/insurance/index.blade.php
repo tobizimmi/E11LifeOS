@@ -234,7 +234,7 @@ new #[Layout('layouts.app')] class extends Component
                             </select>
                         </label>
                         <label class="{{ $label }} sm:col-span-3">{{ __('Insurer') }}<input type="text" wire:model="form.provider" class="{{ $input }}" placeholder="{{ __('e.g. HUK, Allianz') }}"></label>
-                        <label class="{{ $label }} sm:col-span-2">{{ __('Premium') }} (€)<input type="text" inputmode="decimal" wire:model="form.premium" class="{{ $input }}"><x-input-error :messages="$errors->get('form.premium')" /></label>
+                        <label class="{{ $label }} sm:col-span-2">{!! \App\Support\Unit::label(__('Premium').' (€)') !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="form.premium" class="{{ $input }}"></span><x-input-error :messages="$errors->get('form.premium')" /></label>
                         <label class="{{ $label }} sm:col-span-2">{{ __('Payment interval') }}
                             <select wire:model="form.interval" class="{{ $input }}">
                                 @foreach ($intervals as $months => $interval)
@@ -250,8 +250,8 @@ new #[Layout('layouts.app')] class extends Component
                         <summary class="cursor-pointer text-sm font-medium text-indigo-600 dark:text-indigo-400">{{ __('More details (cover, deductible, claims number, debit)') }}</summary>
                         <div class="mt-3 grid gap-3 sm:grid-cols-6">
                             <label class="{{ $label }} sm:col-span-6">{{ __('Name') }}<input type="text" wire:model="form.title" class="{{ $input }}" placeholder="{{ __('made from kind and insurer if empty') }}"></label>
-                            <label class="{{ $label }} sm:col-span-2">{{ __('Sum insured') }} (€)<input type="text" inputmode="decimal" wire:model="form.sum_insured" class="{{ $input }}"><x-input-error :messages="$errors->get('form.sum_insured')" /></label>
-                            <label class="{{ $label }} sm:col-span-2">{{ __('Deductible') }} (€)<input type="text" inputmode="decimal" wire:model="form.deductible" class="{{ $input }}"><x-input-error :messages="$errors->get('form.deductible')" /></label>
+                            <label class="{{ $label }} sm:col-span-2">{!! \App\Support\Unit::label(__('Sum insured').' (€)') !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="form.sum_insured" class="{{ $input }}"></span><x-input-error :messages="$errors->get('form.sum_insured')" /></label>
+                            <label class="{{ $label }} sm:col-span-2">{!! \App\Support\Unit::label(__('Deductible').' (€)') !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="form.deductible" class="{{ $input }}"></span><x-input-error :messages="$errors->get('form.deductible')" /></label>
                             <label class="{{ $label }} sm:col-span-2">{{ __('Insured since') }}<input type="date" wire:model="form.starts_on" class="{{ $input }}"></label>
                             <label class="{{ $label }} sm:col-span-2">{{ __('Who or what is insured') }}<input type="text" wire:model="form.insured" class="{{ $input }}" placeholder="{{ __('e.g. whole family') }}"></label>
                             <label class="{{ $label }} sm:col-span-2">{{ __('Phone for claims') }}<input type="tel" wire:model="form.claims_phone" class="{{ $input }}"></label>
@@ -270,7 +270,7 @@ new #[Layout('layouts.app')] class extends Component
                             <label class="{{ $label }} sm:col-span-6">{{ __('Notes') }}<textarea wire:model="form.notes" rows="2" class="{{ $input }}"></textarea></label>
                         </div>
                     </details>
-                    <div class="mt-4 flex gap-2">
+                    <div class="e11-actions mt-4 flex gap-2">
                         <x-primary-button>{{ __('Save') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="cancel">{{ __('Cancel') }}</x-secondary-button>
                     </div>

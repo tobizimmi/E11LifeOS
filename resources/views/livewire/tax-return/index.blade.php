@@ -358,7 +358,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @if ($kidsAvailable)<x-secondary-button type="button" wire:click="takeKids">{{ __('Take over from “Kids”') }}</x-secondary-button>@endif
                             </div>
                         </fieldset>
-                        <div class="flex flex-wrap items-center gap-3"><x-primary-button>{{ __('Save') }}</x-primary-button><p class="text-xs text-gray-500 dark:text-gray-400">🔒 {{ __('Stored encrypted, visible to you only.') }}</p></div>
+                        <div class="e11-actions flex flex-wrap items-center gap-3"><x-primary-button>{{ __('Save') }}</x-primary-button><p class="text-xs text-gray-500 dark:text-gray-400">🔒 {{ __('Stored encrypted, visible to you only.') }}</p></div>
                     </form>
                 </details>
 

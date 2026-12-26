@@ -52,12 +52,12 @@
             <input type="text" wire:model="draw.label" placeholder="{{ __('e.g. 1st draw after completion of shell') }}" class="{{ $input }}">
             <x-input-error :messages="$errors->get('draw.label')" />
         </label>
-        <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Planned / requested (€)') }}<input type="number" step="100" min="0" wire:model="draw.planned_amount" class="{{ $input }}"></label>
+        <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Planned / requested (€)')) !!}<span class="e11-unit" data-unit="€"><input type="number" step="100" min="0" wire:model="draw.planned_amount" class="{{ $input }}"></span></label>
         <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Requested on') }}<input type="date" wire:model="draw.planned_on" class="{{ $input }}"></label>
-        <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Actually disbursed (€)') }}<input type="number" step="100" min="0" wire:model="draw.actual_amount" class="{{ $input }}"></label>
+        <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Actually disbursed (€)')) !!}<span class="e11-unit" data-unit="€"><input type="number" step="100" min="0" wire:model="draw.actual_amount" class="{{ $input }}"></span></label>
         <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Disbursed on') }}<input type="date" wire:model="draw.actual_on" class="{{ $input }}"></label>
         <label class="text-sm text-gray-700 lg:col-span-4 dark:text-gray-300">{{ __('Note') }}<input type="text" wire:model="draw.notes" class="{{ $input }}"></label>
-        <div class="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
+        <div class="e11-actions flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
             <x-primary-button>{{ $editingDrawId ? __('Save') : '+ '.__('Add') }}</x-primary-button>
             @if ($editingDrawId)
                 <x-secondary-button type="button" wire:click="cancelDraw">{{ __('Cancel') }}</x-secondary-button>

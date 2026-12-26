@@ -346,8 +346,8 @@ new class extends Component
                     <x-input-error :messages="$errors->get('entry.end')" class="mt-1" />
                 </div>
                 <div>
-                    <x-input-label for="entry-break" :value="__('Break (min)')" />
-                    <input id="entry-break" type="number" min="0" max="600" inputmode="numeric" wire:model="entry.break_minutes" class="{{ $input }}">
+                    <x-input-label unit for="entry-break" :value="__('Break (min)')" />
+                    <span class="e11-unit" data-unit="min"><input id="entry-break" type="number" min="0" max="600" inputmode="numeric" wire:model="entry.break_minutes" class="{{ $input }}"></span>
                     <x-input-error :messages="$errors->get('entry.break_minutes')" class="mt-1" />
                 </div>
                 <div>

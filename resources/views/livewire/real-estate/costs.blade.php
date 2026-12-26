@@ -505,8 +505,8 @@ new class extends Component
                         <x-input-error :messages="$errors->get('cost.label')" class="mt-1" />
                     </div>
                     <div>
-                        <x-input-label for="cost-amount" :value="__('Amount (€)')" />
-                        <input id="cost-amount" inputmode="decimal" wire:model="cost.amount" class="{{ $input }}">
+                        <x-input-label unit for="cost-amount" :value="__('Amount (€)')" />
+                        <span class="e11-unit" data-unit="€"><input id="cost-amount" inputmode="decimal" wire:model="cost.amount" class="{{ $input }}"></span>
                         <x-input-error :messages="$errors->get('cost.amount')" class="mt-1" />
                     </div>
                     <div>
@@ -593,13 +593,13 @@ new class extends Component
                     <input id="done-contractor" wire:model="done.contractor" class="{{ $input }}">
                 </div>
                 <div>
-                    <x-input-label for="done-amount" :value="__('Invoice amount (€)')" />
-                    <input id="done-amount" inputmode="decimal" wire:model="done.amount" class="{{ $input }}">
+                    <x-input-label unit for="done-amount" :value="__('Invoice amount (€)')" />
+                    <span class="e11-unit" data-unit="€"><input id="done-amount" inputmode="decimal" wire:model="done.amount" class="{{ $input }}"></span>
                     <x-input-error :messages="$errors->get('done.amount')" class="mt-1" />
                 </div>
                 <div>
-                    <x-input-label for="done-labor" :value="__('of which labour costs (€)')" />
-                    <input id="done-labor" inputmode="decimal" wire:model="done.labor_amount" class="{{ $input }}">
+                    <x-input-label unit for="done-labor" :value="__('of which labour costs (€)')" />
+                    <span class="e11-unit" data-unit="€"><input id="done-labor" inputmode="decimal" wire:model="done.labor_amount" class="{{ $input }}"></span>
                     <x-input-error :messages="$errors->get('done.labor_amount')" class="mt-1" />
                 </div>
             </div>

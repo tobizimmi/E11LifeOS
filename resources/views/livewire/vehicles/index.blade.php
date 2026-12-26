@@ -87,7 +87,7 @@ new #[Layout('layouts.app')] class extends Component
                             @endforeach
                         </select>
                     </label>
-                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Mileage today (km)') }}<input type="number" min="0" wire:model="vehicle.odometer_start" class="{{ $input }}"><x-input-error :messages="$errors->get('vehicle.odometer_start')" /></label>
+                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{!! \App\Support\Unit::label(__('Mileage today (km)')) !!}<span class="e11-unit" data-unit="km"><input type="number" min="0" wire:model="vehicle.odometer_start" class="{{ $input }}"></span><x-input-error :messages="$errors->get('vehicle.odometer_start')" /></label>
                     <label class="flex items-center gap-2 text-sm text-gray-700 sm:col-span-6 dark:text-gray-300"><input type="checkbox" wire:model="vehicle.private" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Only visible to me') }}</label>
                     <div class="flex gap-2 sm:col-span-6">
                         <x-primary-button>{{ __('Create') }}</x-primary-button>

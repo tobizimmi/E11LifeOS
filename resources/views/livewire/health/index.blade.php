@@ -289,7 +289,7 @@ new #[Layout('layouts.app')] class extends Component
                     <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('Health insurance & number') }}<input type="text" wire:model="person.insurance" class="{{ $input }}"></label>
                     <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('Emergency contact') }}<input type="text" wire:model="person.emergency_contact" class="{{ $input }}" placeholder="{{ __('Name, relation, phone') }}"></label>
                     <label class="text-sm text-gray-700 sm:col-span-6 dark:text-gray-300">{{ __('Doctors (one per line)') }}<textarea wire:model="person.doctors" rows="3" class="{{ $input }}" placeholder="{{ __('e.g. Family doctor Dr. Meier, 089 123456') }}"></textarea></label>
-                    <div class="flex items-center gap-2 sm:col-span-6">
+                    <div class="e11-actions flex items-center gap-2 sm:col-span-6">
                         <x-primary-button>{{ __('Save') }}</x-primary-button>
                         @if ($profile)
                             <x-secondary-button type="button" wire:click="cancelProfile">{{ __('Cancel') }}</x-secondary-button>
@@ -413,7 +413,7 @@ new #[Layout('layouts.app')] class extends Component
                             <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Next time') }}<input type="date" wire:model="entry.next_due_on" class="{{ $input }}"></label>
                         @endif
                         <label class="text-sm text-gray-700 sm:col-span-6 dark:text-gray-300">{{ __('Note') }}<input type="text" wire:model="entry.notes" class="{{ $input }}"></label>
-                        <div class="sm:col-span-6"><x-primary-button>{{ __('Add') }}</x-primary-button></div>
+                        <div class="e11-actions sm:col-span-6"><x-primary-button>{{ __('Add') }}</x-primary-button></div>
                     </form>
                 @endif
             @endif

@@ -101,7 +101,7 @@ new #[Layout('layouts.app')] class extends Component
                     <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('Destination') }}<input type="text" wire:model="trip.destination" class="{{ $input }}"></label>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('From') }}<input type="date" wire:model="trip.starts_on" class="{{ $input }}"><x-input-error :messages="$errors->get('trip.starts_on')" /></label>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Until') }}<input type="date" wire:model="trip.ends_on" class="{{ $input }}"><x-input-error :messages="$errors->get('trip.ends_on')" /></label>
-                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Budget (€)') }}<input type="text" inputmode="decimal" wire:model="trip.budget" class="{{ $input }}"><x-input-error :messages="$errors->get('trip.budget')" /></label>
+                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{!! \App\Support\Unit::label(__('Budget (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="trip.budget" class="{{ $input }}"></span><x-input-error :messages="$errors->get('trip.budget')" /></label>
                     <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('Travellers') }}<input type="text" wire:model="trip.travelers" class="{{ $input }}" placeholder="{{ __('e.g. Tobi, Anna, Mia') }}"></label>
                     <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('Packing list') }}
                         <select wire:model="trip.template" class="{{ $input }}">

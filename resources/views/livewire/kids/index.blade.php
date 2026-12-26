@@ -383,7 +383,7 @@ new #[Layout('layouts.app')] class extends Component
                     </select>
                 </label>
                 <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Savings goal') }}<input type="text" wire:model="kid.goal_title" class="{{ $input }}" placeholder="{{ __('e.g. Lego set') }}"></label>
-                <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Goal amount (€)') }}<input type="text" inputmode="decimal" wire:model="kid.goal_amount" class="{{ $input }}"><x-input-error :messages="$errors->get('kid.goal_amount')" /></label>
+                <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{!! \App\Support\Unit::label(__('Goal amount (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="kid.goal_amount" class="{{ $input }}"></span><x-input-error :messages="$errors->get('kid.goal_amount')" /></label>
                 <label class="flex items-center gap-2 text-sm text-gray-700 sm:col-span-4 dark:text-gray-300"><input type="checkbox" wire:model="kid.auto_approve" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Credit done chores without confirmation') }}</label>
             </form>
             <x-slot name="footer">
@@ -402,7 +402,7 @@ new #[Layout('layouts.app')] class extends Component
             <form wire:submit="saveChore" id="chore-form" class="grid gap-3 p-5 sm:grid-cols-4">
                 <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('Chore') }}<input type="text" wire:model="chore.title" class="{{ $input }}" placeholder="{{ __('e.g. Tidy your room') }}"><x-input-error :messages="$errors->get('chore.title')" /></label>
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Emoji') }}<input type="text" wire:model="chore.emoji" class="{{ $input }} text-center"></label>
-                <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Reward (€)') }}<input type="text" inputmode="decimal" wire:model="chore.reward" class="{{ $input }}"><x-input-error :messages="$errors->get('chore.reward')" /></label>
+                <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{!! \App\Support\Unit::label(__('Reward (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="chore.reward" class="{{ $input }}"></span><x-input-error :messages="$errors->get('chore.reward')" /></label>
                 <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('How often') }}
                     <select wire:model="chore.frequency" class="{{ $input }}">
                         @foreach ($frequencies as $key => $label)
@@ -434,7 +434,7 @@ new #[Layout('layouts.app')] class extends Component
         <x-sheet close="closeSheet" :label="$kindLabels[$money['kind']] ?? ''" size="md">
             <x-slot name="header"><h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ $kindLabels[$money['kind']] ?? '' }}</h3></x-slot>
             <form wire:submit="saveMoney" id="money-form" class="grid gap-3 p-5 sm:grid-cols-3">
-                <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Amount (€)') }}<input type="text" inputmode="decimal" wire:model="money.amount" class="{{ $input }}" autofocus><x-input-error :messages="$errors->get('money.amount')" /></label>
+                <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Amount (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="money.amount" class="{{ $input }}" autofocus></span><x-input-error :messages="$errors->get('money.amount')" /></label>
                 <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('What for?') }}<input type="text" wire:model="money.label" class="{{ $input }}" placeholder="{{ $money['kind'] === 'spend' ? __('e.g. Comic, ice cream') : __('e.g. Good school report, birthday money') }}"><x-input-error :messages="$errors->get('money.label')" /></label>
             </form>
             <x-slot name="footer">

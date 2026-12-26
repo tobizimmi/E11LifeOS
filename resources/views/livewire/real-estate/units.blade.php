@@ -201,8 +201,8 @@ new class extends Component
                     </select>
                 </div>
                 <div>
-                    <x-input-label for="unit-area" :value="__('Living area (m²)')" />
-                    <input id="unit-area" inputmode="decimal" wire:model="unit.area" class="{{ $input }}">
+                    <x-input-label unit for="unit-area" :value="__('Living area (m²)')" />
+                    <span class="e11-unit" data-unit="m²"><input id="unit-area" inputmode="decimal" wire:model="unit.area" class="{{ $input }}"></span>
                     <x-input-error :messages="$errors->get('unit.area')" class="mt-1" />
                 </div>
                 <div>

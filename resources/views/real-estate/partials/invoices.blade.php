@@ -38,7 +38,7 @@
         <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Invoice date') }}<input type="date" wire:model="invoice.invoice_date" class="{{ $input }}"><x-input-error :messages="$errors->get('invoice.invoice_date')" /></label>
         <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Due on') }}<input type="date" wire:model="invoice.due_on" class="{{ $input }}"></label>
         <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Amount (gross, €)') }}<input type="number" step="0.01" wire:model="invoice.amount" class="{{ $input }}"><x-input-error :messages="$errors->get('invoice.amount')" /></label>
-        <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Labour costs (€)') }}<input type="number" step="0.01" min="0" wire:model="invoice.labor_amount" class="{{ $input }}" title="{{ __('Labour, machine and travel costs incl. VAT – shown separately on the invoice; relevant for § 35a.') }}"><x-input-error :messages="$errors->get('invoice.labor_amount')" /></label>
+        <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Labour costs (€)')) !!}<span class="e11-unit" data-unit="€"><input type="number" step="0.01" min="0" wire:model="invoice.labor_amount" class="{{ $input }}" title="{{ __('Labour, machine and travel costs incl. VAT – shown separately on the invoice; relevant for § 35a.') }}"></span><x-input-error :messages="$errors->get('invoice.labor_amount')" /></label>
         <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Paid on') }}<input type="date" wire:model="invoice.paid_on" class="{{ $input }}"></label>
         <label class="text-sm text-gray-700 lg:col-span-2 dark:text-gray-300">{{ __('Tax treatment') }}
             <select wire:model="invoice.tax_treatment" class="{{ $input }}">
@@ -50,7 +50,7 @@
         </label>
         @if ($model->rentalShare() > 0)
             <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Work done on') }}<input type="date" wire:model="invoice.work_done_on" title="{{ __('Counts for the 15 % limit; empty means the invoice date.') }}" class="{{ $input }}"><x-input-error :messages="$errors->get('invoice.work_done_on')" /></label>
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Net amount (€)') }}<input type="number" step="0.01" min="0" wire:model="invoice.net_amount" placeholder="{{ __('if not 19 % VAT') }}" class="{{ $input }}"><x-input-error :messages="$errors->get('invoice.net_amount')" /></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Net amount (€)')) !!}<span class="e11-unit" data-unit="€"><input type="number" step="0.01" min="0" wire:model="invoice.net_amount" placeholder="{{ __('if not 19 % VAT') }}" class="{{ $input }}"></span><x-input-error :messages="$errors->get('invoice.net_amount')" /></label>
             <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Deduct maintenance') }}
                 <select wire:model="invoice.spread_years" class="{{ $input }}">
                     <option value="">{{ __('in the year of payment') }}</option>
@@ -63,7 +63,7 @@
         @unless ($editingInvoiceId)
             <p class="text-xs text-gray-500 sm:col-span-2 lg:col-span-4 dark:text-gray-400">📄 {{ __('After saving you can attach any number of further documents, e.g. instalment invoices, quotes or the final invoice.') }}</p>
         @endunless
-        <div class="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
+        <div class="e11-actions flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
             <x-primary-button>{{ $editingInvoiceId ? __('Save') : '+ '.__('Add invoice') }}</x-primary-button>
             @if ($editingInvoiceId)
                 <x-secondary-button type="button" wire:click="cancelInvoice">{{ __('Cancel') }}</x-secondary-button>

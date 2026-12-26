@@ -204,8 +204,8 @@ new #[Layout('layouts.app')] class extends Component
                     </select>
                 </div>
                 <div>
-                    <x-input-label for="plan-amount" :value="__('Amount (€)')" />
-                    <x-text-input id="plan-amount" wire:model="form.amount" inputmode="decimal" class="mt-1 block w-full" placeholder="100" />
+                    <x-input-label unit for="plan-amount" :value="__('Amount (€)')" />
+                    <x-text-input unit="€" id="plan-amount" wire:model="form.amount" inputmode="decimal" class="mt-1 block w-full" placeholder="100" />
                     <x-input-error :messages="$errors->get('form.amount')" class="mt-1" />
                 </div>
                 <div>

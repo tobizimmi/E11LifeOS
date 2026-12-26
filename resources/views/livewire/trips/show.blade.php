@@ -1420,7 +1420,7 @@ new #[Layout('layouts.app')] class extends Component
                     <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('Destination') }}<input type="text" wire:model="details.destination" class="{{ $input }}"></label>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('From') }}<input type="date" wire:model="details.starts_on" class="{{ $input }}"></label>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Until') }}<input type="date" wire:model="details.ends_on" class="{{ $input }}"><x-input-error :messages="$errors->get('details.ends_on')" /></label>
-                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Budget (€)') }}<input type="text" inputmode="decimal" wire:model="details.budget" class="{{ $input }}"><x-input-error :messages="$errors->get('details.budget')" /></label>
+                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{!! \App\Support\Unit::label(__('Budget (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="details.budget" class="{{ $input }}"></span><x-input-error :messages="$errors->get('details.budget')" /></label>
                     <label class="text-sm text-gray-700 sm:col-span-4 dark:text-gray-300">{{ __('Travellers') }}<input type="text" wire:model="details.travelers" class="{{ $input }}"></label>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Local currency') }}
                         <select wire:model="details.currency" class="{{ $input }}">
@@ -1435,7 +1435,7 @@ new #[Layout('layouts.app')] class extends Component
                     @if ($trip->created_by === auth()->id())
                         <label class="flex items-center gap-2 text-sm text-gray-700 sm:col-span-6 dark:text-gray-300"><input type="checkbox" wire:model="details.private" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Only visible to me') }}</label>
                     @endif
-                    <div class="flex flex-wrap gap-2 sm:col-span-6">
+                    <div class="e11-actions flex flex-wrap gap-2 sm:col-span-6">
                         <x-primary-button>{{ __('Save') }}</x-primary-button>
                         @if ($trip->household_id === $householdId)
                             <button type="button" wire:click="deleteTrip" wire:confirm="{{ __('Delete this trip with all bookings and the packing list?') }}" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete trip') }}</button>
@@ -1919,7 +1919,7 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
                     <label class="text-sm text-gray-700 sm:col-span-6 dark:text-gray-300">{{ __('Notes') }}<input type="text" wire:model="booking.notes" class="{{ $input }}"></label>
                     <label class="flex items-center gap-2 text-sm text-gray-700 sm:col-span-6 dark:text-gray-300"><input type="checkbox" wire:model="booking.paid" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Already paid') }}</label>
-                    <div class="flex gap-2 sm:col-span-6">
+                    <div class="e11-actions flex gap-2 sm:col-span-6">
                         <x-primary-button>{{ $editingBookingId ? __('Save') : __('Add') }}</x-primary-button>
                         @if ($editingBookingId)
                             <x-secondary-button type="button" wire:click="cancelBooking">{{ __('Cancel') }}</x-secondary-button>
@@ -2136,7 +2136,7 @@ new #[Layout('layouts.app')] class extends Component
                         @endforeach
                     </select>
                 </label>
-                <label class="block text-sm text-gray-700 dark:text-gray-300">{{ __('Cost (€)') }}<input type="text" inputmode="decimal" wire:model="stop.cost" class="{{ $input }}"><x-input-error :messages="$errors->get('stop.cost')" /></label>
+                <label class="block text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Cost (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="stop.cost" class="{{ $input }}"></span><x-input-error :messages="$errors->get('stop.cost')" /></label>
                 <label class="block text-sm text-gray-700 dark:text-gray-300">{{ __('Notes') }}<textarea wire:model="stop.notes" rows="3" class="{{ $input }}" placeholder="{{ __('Opening hours, tickets, tips …') }}"></textarea></label>
             </form>
             <x-slot:footer>

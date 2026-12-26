@@ -52,6 +52,14 @@ class AppVersion
      */
     public static function releases(): array
     {
+        return once(fn (): array => self::read());
+    }
+
+    /**
+     * @return list<array{version: string, date: ?string, sections: list<array{title: string, items: list<string>}>}>
+     */
+    private static function read(): array
+    {
         $file = base_path('CHANGELOG.md');
 
         if (! is_file($file)) {

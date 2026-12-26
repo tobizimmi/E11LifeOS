@@ -41,7 +41,7 @@
                     @endforeach
                 </select>
             </label>
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Amount (€)') }}<input type="number" step="100" min="0" wire:model="subsidy.amount" class="{{ $input }}"></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Amount (€)')) !!}<span class="e11-unit" data-unit="€"><input type="number" step="100" min="0" wire:model="subsidy.amount" class="{{ $input }}"></span></label>
             <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Status') }}
                 <select wire:model="subsidy.status" class="{{ $input }}">
                     @foreach (\App\Models\RealEstateSubsidy::statusLabels() as $key => $label)
@@ -61,7 +61,7 @@
             <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Applied on') }}<input type="date" wire:model="subsidy.applied_on" class="{{ $input }}"></label>
             <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Approved on') }}<input type="date" wire:model="subsidy.approved_on" class="{{ $input }}"></label>
             <label class="text-sm text-gray-700 sm:col-span-2 lg:col-span-3 dark:text-gray-300">{{ __('Notes') }}<input type="text" wire:model="subsidy.notes" class="{{ $input }}"></label>
-            <div class="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-3">
+            <div class="e11-actions flex flex-wrap gap-2 sm:col-span-2 lg:col-span-3">
                 <x-primary-button>{{ $editingSubsidyId ? __('Save') : '+ '.__('Add subsidy') }}</x-primary-button>
                 @if ($editingSubsidyId || $subsidy['title'] !== '')
                     <x-secondary-button type="button" wire:click="cancelSubsidy">{{ __('Cancel') }}</x-secondary-button>

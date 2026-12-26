@@ -467,7 +467,7 @@ new #[Layout('layouts.app')] class extends Component
                 <textarea id="invoice-closing" wire:model="closing" rows="2" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200"></textarea>
             </section>
 
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="e11-actions e11-actions-bar flex flex-wrap items-center gap-3">
                 <x-primary-button type="button" wire:click="save(true)" wire:confirm="{{ __('Issue the document now? It gets the next number and can then no longer be changed.') }}">✓ {{ match ($type) { 'quote' => __('Issue quote'), 'credit_note' => __('Issue credit note'), default => __('Issue invoice') } }}</x-primary-button>
                 <x-secondary-button type="submit">{{ __('Save draft') }}</x-secondary-button>
                 <span class="text-xs text-gray-500 dark:text-gray-400">{{ __('Drafts have no number yet and can be changed any time.') }}</span>

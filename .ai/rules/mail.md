@@ -23,7 +23,8 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
   eigene Regeln (`mail_rules`) → Kontakte/Unterhaltungen → Muster im Betreff. Ohne KI. Im Zweifel `personal`; `null` = noch nicht sortiert, zählt als persönlich.
 - `sender_hash` = HMAC der Adresse (die Adresse selbst ist verschlüsselt) → alle Mails eines Absenders per SQL.
 - `MailTidy` verschiebt ins **echte** Archiv (`MailAccount::archiveFolder()`, vom Server erkannt), nie in den Papierkorb. `tidy_mode`: off/suggest/auto; nur `auto`
-  läuft stündlich (`mail:tidy`). Vor jedem Verschieben wird der Server nach den Flags gefragt. Jede Verschiebung → `mail_moves` (90 Tage, `undo()` über die Message-ID).
+  läuft stündlich (`mail:tidy`). Vor jedem Verschieben wird der Server nach den Flags gefragt. Immer
+  **viele UIDs je Befehl** (`Mailbox::flagsOf()`, `uidMove([...])`), nie eine Mail pro Befehl; `tidyNow()` arbeitet in Schritten zu 100 und ruft sich über `$this->js()` selbst weiter. Jede Verschiebung → `mail_moves` (90 Tage, `undo()` über die Message-ID).
 - `MailMark` (To-do, Für später, Unwichtig) = Entscheidung des Nutzers, `mail_messages.mark`; markierte Mails fallen aus den Gruppen (`inCategory`). Setzen nur über
   `MailMarks::set()` (To-do legt eine **private** Aufgabe an, `task_id`). Archiviert wird automatisch nur „Unwichtig“ (ab `marked_at`).
   Regeln können Markierungen setzen (`todo` erst nach dem Abgleich in `MailRuleActions`, sonst in `MailSorter::sort()`, nur bei neuen Mails). `MailHabits` zählt gleiche

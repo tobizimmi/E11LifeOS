@@ -147,8 +147,8 @@ new class extends Component
                 <x-input-error :messages="$errors->get('valuation.valued_on')" class="mt-1" />
             </div>
             <div>
-                <x-input-label for="valuation-value" :value="__('Value (€)')" />
-                <input id="valuation-value" inputmode="decimal" wire:model="valuation.value" class="{{ $input }}">
+                <x-input-label unit for="valuation-value" :value="__('Value (€)')" />
+                <span class="e11-unit" data-unit="€"><input id="valuation-value" inputmode="decimal" wire:model="valuation.value" class="{{ $input }}"></span>
                 <x-input-error :messages="$errors->get('valuation.value')" class="mt-1" />
             </div>
             <div>

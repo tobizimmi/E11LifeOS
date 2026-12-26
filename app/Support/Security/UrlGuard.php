@@ -2,6 +2,8 @@
 
 namespace App\Support\Security;
 
+use Closure;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
@@ -71,6 +73,34 @@ class UrlGuard
         $ips = self::resolve($host);
 
         return $ips !== [] && collect($ips)->every(fn (string $ip) => ! IpUtils::checkIp($ip, self::LOCAL_RANGES));
+    }
+
+    /**
+     * Whether a host is known to point back at the server itself. Unlike isNotLocalHost() a name
+     * that cannot be resolved right now is not refused.
+     */
+    public static function isLocalHost(string $host): bool
+    {
+        return in_array(strtolower($host), ['localhost', 'metadata.google.internal'], true)
+            || collect(self::resolve($host))->contains(fn (string $ip) => IpUtils::checkIp($ip, self::LOCAL_RANGES));
+    }
+
+    /**
+     * HTTP client options that check every redirect as well: a public page must not lead the server
+     * to an address it would have refused in the first place.
+     *
+     * @param  Closure(string): bool|null  $allowed  Gets the target address; by default only public hosts pass.
+     * @return array{allow_redirects: array{max: int, on_redirect: Closure}}
+     */
+    public static function redirects(?Closure $allowed = null): array
+    {
+        $allowed ??= fn (string $url): bool => self::isPublicHost((string) parse_url($url, PHP_URL_HOST));
+
+        return ['allow_redirects' => ['max' => 5, 'on_redirect' => function ($request, $response, $uri) use ($allowed): void {
+            if (! $allowed((string) $uri)) {
+                throw new RuntimeException('redirect to an address that is not allowed');
+            }
+        }]];
     }
 
     /**

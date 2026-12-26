@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\AppSettings;
 use App\Support\Life\MapHttp;
 use App\Support\PrefixAwareSignedUploadUrl;
+use App\Support\RequestMemo;
 use App\Support\Security\EncryptedFilesystemAdapter;
 use App\Support\Symbols;
 use Facades\Livewire\Features\SupportFileUploads\GenerateSignedUploadUrl;
@@ -17,6 +18,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
@@ -46,6 +48,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Keys and mail settings entered on the admin page override .env.
         AppSettings::apply();
+
+        // Answers kept for a request (RequestMemo) are dropped as soon as their tables change.
+        DB::listen(RequestMemo::watch(...));
 
         // Emojis in the templates appear as one-colour line icons.
         Blade::prepareStringsForCompilationUsing(Symbols::compile(...));

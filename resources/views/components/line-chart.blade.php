@@ -34,9 +34,9 @@
      x-data="{ index: null, points: {{ \Illuminate\Support\Js::from(collect($points)->map(fn ($point) => ['label' => $point['label'], 'value' => $format($point['value']), 'compare' => isset($point['compare']) ? $format($point['compare']) : null])->values()) }},
                move(clientX, element) { const box = element.getBoundingClientRect(); const share = Math.min(1, Math.max(0, (clientX - box.left) / box.width)); this.index = Math.round(share * (this.points.length - 1)); } }">
     <style>
-        .line-chart { --chart-up: #0f8a5f; --chart-down: #c2410c; --chart-compare: #9ca3af; --chart-grid: #e5e7eb; }
-        @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .line-chart { --chart-up: #34c38f; --chart-down: #f97316; --chart-compare: #6b7280; --chart-grid: #374151; } }
-        :root[data-theme="dark"] .line-chart { --chart-up: #34c38f; --chart-down: #f97316; --chart-compare: #6b7280; --chart-grid: #374151; }
+        .line-chart { --chart-up: #0f8a5f; --chart-down: #c2410c; --chart-compare: #9ca3af; --chart-grid: #e4e4e7; }
+        @media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .line-chart { --chart-up: #34c38f; --chart-down: #f97316; --chart-compare: #6b7280; --chart-grid: #323236; } }
+        :root[data-theme="dark"] .line-chart { --chart-up: #34c38f; --chart-down: #f97316; --chart-compare: #6b7280; --chart-grid: #323236; }
     </style>
 
     @if ($count < 2)

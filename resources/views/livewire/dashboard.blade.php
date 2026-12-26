@@ -543,12 +543,12 @@ new #[Layout('layouts.app')] class extends Component
                         $onboardingDone = collect($onboarding)->where('done', true)->count();
                         $onboardingTotal = count($onboarding);
                     @endphp
-                    <section class="rounded-2xl bg-indigo-50 p-4 shadow-xs sm:p-5 dark:bg-indigo-900/20" aria-labelledby="onboarding-heading" x-data="{ showDone: false, all: false }">
+                    <section class="rounded-2xl bg-white p-4 shadow-xs sm:p-5 dark:bg-gray-800" aria-labelledby="onboarding-heading" x-data="{ showDone: false, all: false }">
                         <div class="flex items-start justify-between gap-3">
                             <div class="min-w-0 flex-1">
                                 <h3 id="onboarding-heading" class="font-semibold text-gray-900 dark:text-gray-100">👋 {{ __('First steps') }}</h3>
                                 <p class="text-sm text-gray-600 dark:text-gray-300">{{ __(':done of :total done – a few minutes to get the most out of :app.', ['done' => $onboardingDone, 'total' => $onboardingTotal, 'app' => config('app.name')]) }}</p>
-                                <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-indigo-100 dark:bg-indigo-950" role="progressbar" aria-valuenow="{{ $onboardingDone }}" aria-valuemin="0" aria-valuemax="{{ $onboardingTotal }}" aria-label="{{ __('First steps') }}">
+                                <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700" role="progressbar" aria-valuenow="{{ $onboardingDone }}" aria-valuemin="0" aria-valuemax="{{ $onboardingTotal }}" aria-label="{{ __('First steps') }}">
                                     <div class="h-full rounded-full bg-indigo-600 dark:bg-indigo-400" style="width: {{ round($onboardingDone / max(1, $onboardingTotal) * 100) }}%"></div>
                                 </div>
                             </div>
@@ -557,7 +557,7 @@ new #[Layout('layouts.app')] class extends Component
                         <ol class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                             @foreach (collect($onboarding)->sortBy('done') as $step)
                                 <li wire:key="onboarding-{{ $step['key'] }}" @if (! $loop->first && ! $step['done']) x-bind:class="{ 'max-sm:hidden': ! all }" class="max-sm:hidden" @endif @if ($step['done']) x-show="showDone" x-cloak @endif>
-                                    <a href="{{ $step['url'] }}" wire:navigate @class(['flex h-full gap-3 rounded-xl bg-white p-3 text-sm shadow-xs hover:ring-1 hover:ring-indigo-300 dark:bg-gray-800', 'opacity-60' => $step['done']])>
+                                    <a href="{{ $step['url'] }}" wire:navigate @class(['flex h-full gap-3 rounded-xl bg-gray-50 p-3 text-sm hover:bg-gray-100 dark:bg-gray-700/50 dark:hover:bg-gray-700', 'opacity-60' => $step['done']])>
                                         <span aria-hidden="true">{{ $step['done'] ? '✅' : '⬜' }}</span>
                                         <span>
                                             <span @class(['block font-medium text-gray-900 dark:text-gray-100', 'line-through' => $step['done']])>{{ $step['label'] }}<span class="sr-only">{{ $step['done'] ? ' – '.__('done') : '' }}</span></span>

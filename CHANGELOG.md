@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.259.0] – 2026-12-26
+
+### Verbessert (Design)
+- **Neuer Look**: Im dunklen Modus ist alles ruhiges Anthrazit ohne Blaustich, im hellen Modus neutrales Weiß und Grau. Lila ist die einzige Akzentfarbe und zeigt, was wichtig oder ausgewählt ist.
+- **Knöpfe und Umschalter** sind überall rund, Karten und Felder haben weichere Ecken.
+- **Eingabefelder** heben sich im dunklen Modus klar von der Karte ab.
+- **Hinweise** wie „Neu für dich“ und „Erste Schritte“ drängen sich nicht mehr in den Vordergrund.
+
 ## [1.258.0] – 2026-12-26
 
 ### Neu (Immobilien)

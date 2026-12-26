@@ -85,16 +85,16 @@ new class extends Component
 <div>
     @if ($about)
         <aside class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8" aria-label="{{ __('Help for this area') }}">
-            <div class="flex items-start gap-3 rounded-2xl bg-indigo-50 p-4 text-sm text-indigo-950 dark:bg-indigo-900/30 dark:text-indigo-100">
+            <div class="flex items-start gap-3 rounded-2xl bg-white p-4 text-sm text-gray-900 shadow-xs dark:bg-gray-800 dark:text-gray-100">
                 <x-icon :name="$about['icon']" class="mt-0.5 h-6 w-6 shrink-0 text-indigo-600 dark:text-indigo-300" />
                 <div class="min-w-0 flex-1">
                     <p class="font-semibold">{{ __('New here: :area', ['area' => $about['label']]) }}</p>
                     <p class="mt-0.5">{{ $about['why'] }}</p>
-                    <p class="mt-1 text-indigo-900/80 dark:text-indigo-200/80">{{ __('Example') }}: {{ $about['example'] }}</p>
+                    <p class="mt-1 text-gray-600 dark:text-gray-400">{{ __('Example') }}: {{ $about['example'] }}</p>
                     <div class="mt-1 flex flex-wrap gap-x-5">
-                        <button type="button" wire:click="show" class="min-h-9 font-semibold underline">{{ __('How to start') }}</button>
-                        <button type="button" wire:click="closeHint" class="min-h-9 underline">{{ __('Got it') }}</button>
-                        <button type="button" wire:click="noHints" class="min-h-9 underline opacity-80">{{ __('No more hints') }}</button>
+                        <button type="button" wire:click="show" class="min-h-9 font-semibold text-indigo-600 dark:text-indigo-300">{{ __('How to start') }}</button>
+                        <button type="button" wire:click="closeHint" class="min-h-9 text-indigo-600 dark:text-indigo-300">{{ __('Got it') }}</button>
+                        <button type="button" wire:click="noHints" class="min-h-9 text-gray-500 dark:text-gray-400">{{ __('No more hints') }}</button>
                     </div>
                 </div>
             </div>

@@ -127,7 +127,16 @@ class PdfTheme
             $font = 'sans';
         }
 
+        // Apple's Helvetica draws the euro sign wider than the PDF reserves for it; without extra room the
+        // next word touches it. Only text in the body, never attributes or the title.
+        $body = $font === 'helvetica' ? stripos($html, '<body') : false;
+
+        if ($body !== false) {
+            $html = substr($html, 0, $body).(preg_replace('/€(?=[^<>]*<)/u', '<span class="euro">€</span>', substr($html, $body)) ?? substr($html, $body));
+        }
+
         $css = '<style>body{font-family:'.self::FONTS[$font]['css'].';}.accent{color:'.$theme['accent'].';}'
+            .'.euro{letter-spacing:.17em;}'
             .'.pdf-footer{position:fixed;left:0;right:0;bottom:-8mm;font-size:7.5pt;color:#8e8e93;text-align:center;}</style>';
         $footerText = $footer ? trim(implode(' · ', array_filter([e((string) $theme['footer']), $theme['date'] ? now()->format('d.m.Y') : null]))) : '';
         $html = str_contains($html, '</head>') ? str_replace('</head>', $css.'</head>', $html) : $css.$html;

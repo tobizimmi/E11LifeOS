@@ -367,7 +367,7 @@ class RecommendationEngine
      * Historical test of the drop strategy: every day the price is at least $threshold % below
      * the high of the previous $dropDays days counts as a buy signal, sold after $holdDays.
      *
-     * @param  Collection<string, Collection<int, SecurityPrice>>  $pricesBySymbol
+     * @param  Collection<array-key, Collection<int, SecurityPrice>>  $pricesBySymbol
      * @return array{signals: int, win_rate: ?float, average: ?float, median: ?float, best: ?float, worst: ?float, symbols: int}
      */
     public static function backtest(Collection $pricesBySymbol, float $threshold, int $dropDays, int $holdDays): array
@@ -432,6 +432,18 @@ class RecommendationEngine
             ->merge(WatchlistItem::where('user_id', $user->id)->pluck('symbol'));
 
         return Security::where('scanned_at', '>=', now()->subWeek())->orWhereIn('symbol', $own)->get();
+    }
+
+    /**
+     * The drop strategy over the last two years, with the scanned and the user's own securities.
+     *
+     * @return array{signals: int, win_rate: ?float, average: ?float, median: ?float, best: ?float, worst: ?float, symbols: int}
+     */
+    public static function backtestFor(User $user, float $threshold, int $dropDays, int $holdDays): array
+    {
+        $prices = SecurityPrice::whereIn('symbol', self::universe($user)->pluck('symbol'))->where('date', '>=', now()->subYears(2)->toDateString())->orderBy('date')->get(['symbol', 'date', 'close'])->toBase()->groupBy('symbol');
+
+        return self::backtest($prices, $threshold, $dropDays, $holdDays);
     }
 
     /**

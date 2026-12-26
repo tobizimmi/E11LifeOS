@@ -85,8 +85,7 @@ new class extends Component
         }
 
         $collection = $this->collection();
-        $valid = ['title', 'new', 'skip', ...$collection->properties->map(fn (CollectionProperty $property) => 'property:'.$property->id)->all()];
-        $mapping = collect($table['headers'])->keys()->mapWithKeys(fn (int $index) => [$index => in_array($this->mapping[$index] ?? 'skip', $valid, true) ? $this->mapping[$index] : 'skip'])->all();
+        $mapping = CollectionImporter::cleanMapping($collection, $table['headers'], $this->mapping);
 
         $count = CollectionImporter::import($collection, $table['headers'], $table['rows'], $mapping, $this->currentUser(), (int) $this->householdId);
 

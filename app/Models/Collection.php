@@ -102,6 +102,25 @@ class Collection extends Model
         return $this->visibility === Item::VISIBILITY_PRIVATE;
     }
 
+    /**
+     * The view it opens in without a saved one: the chosen default, otherwise what suits its fields.
+     */
+    public function startView(): string
+    {
+        if ($this->default_view || $this->isTasks()) {
+            return $this->default_view ?: 'board';
+        }
+
+        // Collections with deadlines (contracts, pantry …) read best as cards.
+        foreach ($this->properties as $property) {
+            if ($property instanceof CollectionProperty && $property->remindDays() !== null) {
+                return 'cards';
+            }
+        }
+
+        return 'table';
+    }
+
     public function displayIcon(): string
     {
         return $this->icon ?: self::DEFAULT_ICON;

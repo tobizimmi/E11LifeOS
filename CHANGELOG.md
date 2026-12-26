@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.267.0] – 2026-12-26
+
+### Neu (App: Sammlungen und gemeinsames Arbeiten)
+- **Sammlungen in der iPhone-App** kennen jetzt auch Tabelle, Board, Karten, Kalender und Zeitachse, dazu Filter, Sortierung und die gespeicherten Ansichten aus der Web-Version. CSV- und Excel-Dateien lassen sich direkt am iPhone importieren.
+- **Kommentare und Verlauf** gibt es in der App bei Aufgaben und Einträgen.
+- **Verknüpfen**: Seiten, Aufgaben, Einträge und Rezepte lassen sich in der App miteinander verbinden.
+- **Mit Gruppen teilen** geht in der App direkt an Reise, Seite, Einkaufsliste, Sammlung, Kostenteilung, Rezept und Ort.
+
 ## [1.266.0] – 2026-12-26
 
 ### Verbessert (Bedienung)

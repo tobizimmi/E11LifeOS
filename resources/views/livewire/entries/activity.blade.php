@@ -4,9 +4,8 @@ use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Comment;
 use App\Models\Item;
-use App\Models\User;
 use App\Support\ActivityLog;
-use App\Support\WebPush;
+use App\Support\EntryComments;
 use Livewire\Attributes\Locked;
 use Livewire\Volt\Component;
 
@@ -39,22 +38,13 @@ new class extends Component
         return $this->itemOrNull() ?? abort(404);
     }
 
-    public function addComment(WebPush $push): void
+    public function addComment(): void
     {
         $this->validate(['body' => ['required', 'string', 'max:5000']], attributes: ['body' => __('Comment')]);
         $item = $this->item();
 
-        $item->comments()->create(['user_id' => $this->currentUser()->id, 'body' => trim($this->body)]);
+        EntryComments::add($item, $this->currentUser(), $this->body);
         $this->reset('body');
-
-        if (! $item->isPrivate()) {
-            $assignee = $item->collection?->systemProperty('assignee');
-            $recipients = collect([$item->created_by, $assignee ? $item->propertyValue($assignee) : null])
-                ->filter()->map(fn ($id) => (int) $id)->unique()->reject(fn (int $id) => $id === $this->currentUser()->id);
-
-            User::whereIn('id', $recipients)->whereHas('households', fn ($query) => $query->whereKey($this->householdId))->get()
-                ->each(fn (User $user) => $push->send($user, '💬 '.__(':name commented', ['name' => $this->currentUser()->name]), $item->title, route('items.show', $item)));
-        }
     }
 
     public function deleteComment(int $commentId): void

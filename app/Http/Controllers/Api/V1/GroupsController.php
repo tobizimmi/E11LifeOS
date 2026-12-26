@@ -22,7 +22,7 @@ class GroupsController extends ApiController
         $groups = ShareGroup::query()->ofMember($user)->with(['members.user', 'households'])->orderBy('name')->get();
         $shares = Share::query()->whereIn('share_group_id', $groups->pluck('id'))->with(['shareable', 'group', 'sharer'])->latest()->get();
         $existing = collect(Sharing::existing($shares));
-        $describe = fn (Share $share) => ['id' => $share->id, 'title' => Sharing::titleOf($share->shareable), 'group' => $share->group->name, 'by' => $share->sharer->name] + Sharing::describe($share->shareable);
+        $describe = fn (Share $share) => ['id' => $share->id, 'title' => Sharing::titleOf($share->shareable), 'group' => $share->group->name, 'by' => $share->sharer->name, 'type' => Sharing::typeOf($share->shareable), 'target' => $share->shareable_id, 'own_household' => (int) $share->shareable->getAttribute('household_id') === $user->currentHousehold()?->id] + Sharing::describe($share->shareable);
 
         return $this->ok([
             'groups' => array_map(fn (ShareGroup $group) => $this->groupData($group), $groups->all()),

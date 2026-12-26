@@ -52,6 +52,7 @@ class ProfitabilityAnalysis
             'repayment_rate' => $weighted('repayment_rate', (float) $defaults['repayment_rate']),
             'fixed_years' => $loans->min('fixed_years'),
             'rent' => $realEstate->monthly_rent,
+            'local_rent_per_sqm' => $realEstate->local_rent,
             'non_allocable_costs' => RunningCosts::monthlyOwn($realEstate),
             'tax_rate' => $realEstate->tax_rate,
         ], fn (mixed $value) => ! in_array($value, [null, ''], true)));

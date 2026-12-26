@@ -406,6 +406,24 @@ class UtilityStatements
     }
 
     /**
+     * The suggested advance payments with costs that will certainly rise. Each tenant bears the same part of
+     * them as of this statement; a flat extra without a reason is not allowed (BGH VIII ZR 294/10).
+     *
+     * @param  array<string, mixed>  $result  {@see calculate()}
+     * @return array<string, mixed>
+     */
+    public static function withExpected(array $result, float $more): array
+    {
+        if ($more <= 0 || $result['total'] <= 0) {
+            return $result;
+        }
+
+        $result['tenants'] = array_map(fn (array $row): array => ['suggested_advance' => $row['suggested_advance'] === null ? null : (float) ceil($row['suggested_advance'] + $more * max(0, $row['costs']) / $result['total'] / 12 * $result['period_days'] / max(1, $row['days']))] + $row, $result['tenants']);
+
+        return $result;
+    }
+
+    /**
      * What every tenant and all flats together used of one kind. Hot water is water as well.
      *
      * @param  Collection<int, RealEstateMeter>  $meters

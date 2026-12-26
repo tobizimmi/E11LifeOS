@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Models\RealEstate;
 use App\Models\RealEstateBudgetItem;
 use App\Models\RealEstateInvoice;
+use App\Support\RealEstate\EstateEffect;
 use App\Support\RealEstate\EstateFigures;
 use App\Support\RealEstate\EstateTasks;
 use App\Support\RealEstate\RealEstatePlan;
@@ -97,11 +98,13 @@ class RealEstateController extends ApiController
             'equity' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000000'],
             'monthly_rent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000'],
             'monthly_costs' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000'],
+            'local_rent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:5000'],
         ]);
+        $before = EstateEffect::figures($item);
         $item->update($data);
 
-        return $this->ok($this->detail($item->refresh()));
+        return $this->ok($this->detail($item->refresh()) + ['changed' => EstateEffect::compare($before, EstateEffect::figures($item))]);
     }
 
     public function destroy(int $estate): JsonResponse
@@ -294,6 +297,7 @@ class RealEstateController extends ApiController
             'equity' => (float) $estate->equity,
             'monthly_rent' => (float) $estate->monthly_rent,
             'monthly_costs' => (float) $estate->monthly_costs,
+            'local_rent' => $estate->local_rent,
             'notes' => $estate->notes,
             'purchase' => $summary['purchase'],
             'renovation' => $summary['renovation'],

@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $purchase_date
  * @property ?array<string, mixed> $earnings_inputs
  * @property ?array<string, mixed> $tax_case
+ * @property ?float $local_rent
  * @property ?array<string, array<string, mixed>> $expose
  */
 #[Fillable([
@@ -29,7 +30,7 @@ use Illuminate\Support\Carbon;
     'living_area', 'plot_area', 'construction_year', 'equity', 'monthly_rent', 'monthly_costs', 'tax_rate', 'notes',
     'applicant_token', 'applicant_intro', 'applicant_rent', 'landlord_name', 'landlord_address', 'landlord_iban',
     'clock_token', 'clock_registration', 'clock_ranking', 'tight_market', 'savings_rate', 'liquid_funds',
-    'depreciation_method', 'depreciation_rate', 'special_depreciation_base', 'earnings_inputs', 'expose', 'tax_case',
+    'depreciation_method', 'depreciation_rate', 'special_depreciation_base', 'earnings_inputs', 'expose', 'tax_case', 'local_rent',
 ])]
 #[Hidden(['applicant_token', 'applicant_token_encrypted', 'clock_token', 'clock_token_encrypted'])]
 class RealEstate extends Model
@@ -110,6 +111,7 @@ class RealEstate extends Model
             'earnings_inputs' => 'array',
             'expose' => 'array',
             'tax_case' => 'array',
+            'local_rent' => 'float',
         ];
     }
 

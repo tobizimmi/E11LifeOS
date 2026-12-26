@@ -11,6 +11,12 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 - **Eingabefelder** heben sich im dunklen Modus klar von der Karte ab.
 - **Hinweise** wie „Neu für dich“ und „Erste Schritte“ drängen sich nicht mehr in den Vordergrund.
 
+## [1.258.1] – 2026-12-26
+
+### Behoben (PDFs)
+- **Euro-Beträge**: Nach dem €-Zeichen ist jetzt in allen PDFs genug Abstand, auch auf iPhone und Mac.
+- **Brief zur Indexmiete**: Der interne Hinweis „Vorlage bitte prüfen“ steht nicht mehr im Brief an den Mieter. Die IBAN ist in Viererblöcken geschrieben, auch in der Zahlungserinnerung.
+
 ## [1.258.0] – 2026-12-26
 
 ### Neu (Immobilien)

@@ -52,6 +52,18 @@ class PdfDesignTest extends TestCase
         $this->assertStringNotContainsString('pdf-footer">', PdfTheme::document('<body>Brief</body>', null, false, $theme));
     }
 
+    public function test_the_euro_sign_gets_room_in_helvetica_but_only_in_the_text(): void
+    {
+        $theme = ['accent' => '#e5484d', 'font' => 'helvetica', 'footer' => '', 'date' => false];
+        $page = '<html><head><title>5 €</title></head><body><p title="6 €">7 € monatlich</p></body></html>';
+
+        $html = PdfTheme::document($page, null, false, $theme);
+        $this->assertStringContainsString('<title>5 €</title>', $html);
+        $this->assertStringContainsString('<p title="6 €">7 <span class="euro">€</span> monatlich</p>', $html);
+
+        $this->assertStringContainsString('7 € monatlich', PdfTheme::document($page, null, false, ['font' => 'sans'] + $theme));
+    }
+
     public function test_the_recipe_pdf_uses_saved_or_draft_settings(): void
     {
         [$user, $household] = $this->memberWithHousehold();

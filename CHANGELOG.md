@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.257.2] – 2026-12-26
+
+### Behoben (Immobilien)
+- **Exposé und Jahresbericht**: Überschriften bleiben im PDF bei ihrem Text und stehen nicht mehr allein unten auf der Seite. Die Monatsübersicht im Jahresbericht wird nicht mehr zerteilt.
+
 ## [1.257.1] – 2026-12-26
 
 ### Geändert (Immobilien)

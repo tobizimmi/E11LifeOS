@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.260.0] – 2026-12-26
+
+### Verbessert (Design)
+- **Einheitliche Symbole**: Statt bunter Emojis zeigen Menüs, Reiter, Knöpfe und Listen überall die gleichen einfarbigen Linien-Symbole. Emojis, die du selbst gewählt hast (Listen, Gewohnheiten, Seiten), bleiben bunt.
+- **Hinweis auf neue Versionen**: Bleibt die App lange offen, meldet sie sich beim Zurückkehren, sobald es eine neue Version gibt. Ein Tipp auf „Neu laden“ genügt.
+
 ## [1.259.0] – 2026-12-26
 
 ### Verbessert (Design)

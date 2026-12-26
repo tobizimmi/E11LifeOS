@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Models\PushMessage;
 use App\Models\PushSubscription;
 use App\Notifications\TaskDueNow;
+use App\Support\Symbols;
 use App\Support\WebPush;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -56,7 +57,7 @@ class TaskRemindersTest extends TestCase
         $this->assertSame(['2026-09-26', '18:00'], [$task->dueDate(), $task->due_time]);
 
         $other = $this->task($tasks, 'Ohne Datum', null, null);
-        Volt::test('tasks.index')->call('showList', 'all')->call('setTime', $other->id, '09:00')->assertSee('📅 Morgen')->assertSee('· 09:00');
+        Volt::test('tasks.index')->call('showList', 'all')->call('setTime', $other->id, '09:00')->assertSeeHtml(Symbols::svg('📅').' Morgen')->assertSee('· 09:00');
         $this->assertSame(['2026-09-26', '09:00'], [$other->fresh()->dueDate(), $other->fresh()->due_time]);
 
         $task->forceFill(['reminded_at' => now()])->saveQuietly();

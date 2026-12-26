@@ -1446,7 +1446,7 @@ new #[Layout('layouts.app')] class extends Component
                 </details>
             @elseif ($tab === 'plan')
                 <form wire:submit="addIdea" class="flex flex-wrap gap-2">
-                    <input type="text" wire:model="idea" class="block min-w-0 flex-1 basis-full rounded-xl sm:basis-0 border-gray-300 text-sm shadow-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300" placeholder="💡 {{ __('Add an idea – plan it on a day later …') }}" aria-label="{{ __('Add an idea') }}">
+                    <input type="text" wire:model="idea" class="block min-w-0 flex-1 basis-full rounded-xl sm:basis-0 border-gray-300 text-sm shadow-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300" placeholder="{{ __('Add an idea – plan it on a day later …') }}" aria-label="{{ __('Add an idea') }}">
                     <x-secondary-button type="submit" class="flex-1 justify-center sm:flex-none">💡 {{ __('Add idea') }}</x-secondary-button>
                     <x-primary-button type="button" wire:click="openStop" class="flex-1 justify-center sm:flex-none">+ {{ __('Entry') }}</x-primary-button>
                 </form>
@@ -1588,7 +1588,7 @@ new #[Layout('layouts.app')] class extends Component
                             </span>
                             <div class="min-w-0 flex-1">
                                 <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ $day['date']->translatedFormat('l, j. F') }}@if ($dayWeather = $weather[$day['date']->toDateString()] ?? null) <span class="ms-1 whitespace-nowrap text-sm font-normal text-gray-500 dark:text-gray-400" title="{{ \App\Support\Weather::summary($dayWeather) }}">{{ $dayWeather['icon'] }} {{ $dayWeather['max'] }}°/{{ $dayWeather['min'] }}°@if ($dayWeather['rain'] >= 40) · 💧{{ $dayWeather['rain'] }} %@endif</span>@endif</h3>
-                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ $day['date']->isToday() ? __('Today').' · ' : '' }}{{ trans_choice(':count entry|:count entries', $day['stops']->count() + count($day['bookings'])) }}@if ($dayRoute = $routes['days'][$day['date']->toDateString()] ?? null) · {{ $legText($dayRoute) }}@endif</p>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ $day['date']->isToday() ? __('Today').' · ' : '' }}{{ trans_choice(':count entry|:count entries', $day['stops']->count() + count($day['bookings'])) }}@if ($dayRoute = $routes['days'][$day['date']->toDateString()] ?? null) · {!! \App\Support\Symbols::html($legText($dayRoute)) !!}@endif</p>
                             </div>
                             @if ($day['route'])
                                 <a href="{{ $day['route'] }}" target="_blank" rel="noopener noreferrer" class="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200">🗺️ {{ __('Route') }}</a>
@@ -1646,7 +1646,7 @@ new #[Layout('layouts.app')] class extends Component
                             @endforeach
                         </div>
                         <div class="mt-3 flex flex-wrap items-center gap-3">
-                            <input type="search" wire:model.live.debounce.300ms="discoverSearch" placeholder="🔎 {{ __('Search by name') }}" aria-label="{{ __('Search by name') }}" class="min-w-0 flex-1 rounded-full border-gray-300 px-4 py-1.5 text-sm dark:border-gray-700">
+                            <input type="search" wire:model.live.debounce.300ms="discoverSearch" placeholder="{{ __('Search by name') }}" aria-label="{{ __('Search by name') }}" class="min-w-0 flex-1 rounded-full border-gray-300 px-4 py-1.5 text-sm dark:border-gray-700">
                             @if ($discover['visitedCount'] > 0)
                                 <label class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300"><input type="checkbox" wire:model.live="showVisited" class="rounded-sm border-gray-300 text-indigo-600"> {{ trans_choice('Show :count visited|Show :count visited', $discover['visitedCount']) }}</label>
                             @endif
@@ -1721,7 +1721,7 @@ new #[Layout('layouts.app')] class extends Component
                     <div x-ref="data" class="hidden" data-groups="{{ json_encode($mapGroups) }}" data-area="{{ json_encode($trip->map_area) }}"></div>
                     <div class="relative z-[500] flex flex-wrap gap-2 p-3">
                         <div class="relative min-w-0 flex-1 basis-full sm:basis-0" x-on:click.outside="closeResults()">
-                            <input type="search" x-model="query" x-on:input.debounce.250ms="search()" x-on:keydown.escape="closeResults()" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)" x-on:keydown.enter.prevent="chooseActive()" x-on:focus="query.trim().length > 1 && results.length === 0 && search()" placeholder="🔎 {{ __('Search a place, sight or restaurant …') }}" aria-label="{{ __('Search a place') }}" autocomplete="off" enterkeyhint="search" class="block w-full rounded-xl border-gray-300 pe-9 text-sm shadow-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                            <input type="search" x-model="query" x-on:input.debounce.250ms="search()" x-on:keydown.escape="closeResults()" x-on:keydown.arrow-down.prevent="move(1)" x-on:keydown.arrow-up.prevent="move(-1)" x-on:keydown.enter.prevent="chooseActive()" x-on:focus="query.trim().length > 1 && results.length === 0 && search()" placeholder="{{ __('Search a place, sight or restaurant …') }}" aria-label="{{ __('Search a place') }}" autocomplete="off" enterkeyhint="search" class="block w-full rounded-xl border-gray-300 pe-9 text-sm shadow-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
                             <span x-show="searching" x-cloak class="absolute end-3 top-2.5 h-4 w-4 animate-spin rounded-full border-2 border-gray-300 border-t-indigo-600" aria-hidden="true"></span>
                             <div x-show="results.length > 0 || (searched && query.trim().length > 1)" x-cloak x-transition.opacity.duration.150ms class="absolute inset-x-0 top-full z-[1000] mt-1 max-h-80 overflow-y-auto rounded-xl bg-white py-1 shadow-lg ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
                                 <ul role="listbox">
@@ -1802,13 +1802,13 @@ new #[Layout('layouts.app')] class extends Component
                 @foreach ($mappedDays as $day)
                     <section class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800" wire:key="map-day-{{ $day['number'] }}">
                         <div class="flex items-center justify-between gap-3">
-                            <div class="min-w-0"><h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ $dayLabel($day['date'], $day['number']) }}</h3>@if ($dayRoute = $routes['days'][$day['date']->toDateString()] ?? null)<p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Whole route') }}: {{ $legText($dayRoute) }}</p>@endif</div>
+                            <div class="min-w-0"><h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ $dayLabel($day['date'], $day['number']) }}</h3>@if ($dayRoute = $routes['days'][$day['date']->toDateString()] ?? null)<p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Whole route') }}: {!! \App\Support\Symbols::html($legText($dayRoute)) !!}</p>@endif</div>
                             <a href="{{ $day['route'] }}" target="_blank" rel="noopener noreferrer" class="rounded-full bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500">🧭 {{ __('Open route') }}</a>
                         </div>
                         <ol class="mt-3 space-y-2">
                             @foreach ($day['stops']->filter(fn ($entry) => $entry->mapsUrl() && $entry->kind !== 'note')->values() as $index => $entry)
                                 @if (isset($legs[$entry->id]))
-                                    <li class="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400" wire:key="map-leg-{{ $entry->id }}"><span class="flex w-7 justify-center" aria-hidden="true"><span class="h-4 border-l-2 border-dashed border-gray-300 dark:border-gray-600"></span></span>{{ $legText($legs[$entry->id]) }}</li>
+                                    <li class="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400" wire:key="map-leg-{{ $entry->id }}"><span class="flex w-7 justify-center" aria-hidden="true"><span class="h-4 border-l-2 border-dashed border-gray-300 dark:border-gray-600"></span></span>{!! \App\Support\Symbols::html($legText($legs[$entry->id])) !!}</li>
                                 @endif
                                 <li class="flex items-center gap-3 text-sm" wire:key="map-stop-{{ $entry->id }}">
                                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style="background-color: {{ $scheme['to'] }}">{{ $index + 1 }}</span>

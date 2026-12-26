@@ -158,7 +158,7 @@ new #[Layout('layouts.app')] class extends Component
                             <li wire:key="notification-{{ $notification->id }}" @class(['flex items-start gap-3 px-4 py-3', 'bg-indigo-50/60 dark:bg-indigo-900/20' => $notification->unread()])>
                                 <span @class(['mt-2 h-2 w-2 shrink-0 rounded-full', 'bg-indigo-500' => $notification->unread(), 'bg-transparent' => $notification->read()]) aria-hidden="true"></span>
                                 <button type="button" wire:click="open('{{ $notification->id }}')" class="min-w-0 flex-1 text-start">
-                                    <span @class(['block text-sm text-gray-900 dark:text-gray-100', 'font-semibold' => $notification->unread()])>{{ $notification->data['title'] ?? '' }}</span>
+                                    <span @class(['block text-sm text-gray-900 dark:text-gray-100', 'font-semibold' => $notification->unread()])>{!! \App\Support\Symbols::leading($notification->data['title'] ?? '') !!}</span>
                                     @if (filled($notification->data['body'] ?? null))
                                         <span class="mt-0.5 block whitespace-pre-line text-sm text-gray-600 dark:text-gray-300">{{ \Illuminate\Support\Str::limit($notification->data['body'], 300) }}</span>
                                     @endif

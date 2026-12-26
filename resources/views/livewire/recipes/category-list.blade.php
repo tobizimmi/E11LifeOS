@@ -126,7 +126,7 @@ new class extends Component
     </ul>
 
     <form wire:submit="create" class="flex flex-wrap items-center gap-2">
-        <x-text-input wire:model="icon" class="block w-14 text-center" maxlength="16" placeholder="🥗" aria-label="{{ __('Icon') }}" />
+        <x-text-input wire:model="icon" class="block w-14 text-center" maxlength="16" placeholder="" aria-label="{{ __('Icon') }}" />
         <x-text-input wire:model="name" class="block min-w-0 flex-1" required placeholder="{{ __('New category, e.g. Desserts') }}" aria-label="{{ __('New category') }}" />
         <x-primary-button>{{ __('Add') }}</x-primary-button>
         <x-input-error :messages="$errors->get('name')" class="w-full" />

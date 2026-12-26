@@ -12,6 +12,7 @@ use App\Models\RealEstateInvoice;
 use App\Models\Transaction;
 use App\Support\Finance\FinanceReceiptAi;
 use App\Support\Paperless\PaperlessClassifierAi;
+use App\Support\Symbols;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Livewire\Volt\Volt;
@@ -183,8 +184,8 @@ class PaperlessInboxTest extends TestCase
             ->assertSee('Mit KI einordnen')
             ->call('classifyWithAi')
             ->assertSee('2 Dokumente von der KI eingeordnet')
-            ->assertSee('Ablegen · ✨ Aufgabe')
-            ->assertSee('Ablegen · ✨ Immobilien-Rechnung')
+            ->assertSeeHtml('Ablegen · '.Symbols::svg('✨').' Aufgabe')
+            ->assertSeeHtml('Ablegen · '.Symbols::svg('✨').' Immobilien-Rechnung')
             ->assertDontSee('Mit KI einordnen')
             ->call('assign', 42)
             ->assertSet('form.target', 'real_estate')

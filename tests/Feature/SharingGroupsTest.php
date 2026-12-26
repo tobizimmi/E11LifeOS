@@ -12,6 +12,7 @@ use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Models\Trip;
 use App\Models\User;
+use App\Support\Symbols;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
@@ -79,7 +80,7 @@ class SharingGroupsTest extends TestCase
         Volt::test('trips.index')->assertDontSee('Skiurlaub');
 
         $this->actingAs($me);
-        Volt::test('trips.index')->assertSee('👥 Freunde');
+        Volt::test('trips.index')->assertSeeHtml(Symbols::svg('👥').' Freunde');
 
         $this->actingAs($me);
         Volt::test('groups.index')->assertSee('Skiurlaub')->call('unshare', $trip->shares()->sole()->id);

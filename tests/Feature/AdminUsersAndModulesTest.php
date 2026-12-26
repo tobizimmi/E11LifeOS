@@ -14,6 +14,7 @@ use App\Support\CalendarEvents;
 use App\Support\DashboardWidgets;
 use App\Support\Modules\ModuleAccess;
 use App\Support\Navigation;
+use App\Support\Symbols;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
@@ -143,7 +144,7 @@ class AdminUsersAndModulesTest extends TestCase
         $this->actingAs($owner);
 
         $events = fn () => collect(CalendarEvents::between($owner, $household->id, now()->startOfDay(), now()->addDays(10), array_keys(CalendarEvents::sources($owner))))->pluck('title')->implode(' ');
-        Volt::test('search-palette')->set('query', 'Wienreise')->assertSee('🧳 Wienreise');
+        Volt::test('search-palette')->set('query', 'Wienreise')->assertSeeHtml(Symbols::svg('🧳').' Wienreise');
         $this->assertStringContainsString('Wien', $events());
         $this->withToken($token)->getJson('/api/v1/shopping')->assertOk();
 
@@ -151,7 +152,7 @@ class AdminUsersAndModulesTest extends TestCase
         ModuleRights::set($admin, 'household', $household->id, 'journal', 'blocked');
         ModuleRights::set($admin, 'household', $household->id, 'shopping', 'blocked');
 
-        Volt::test('search-palette')->set('query', 'Wienreise')->assertDontSee('🧳 Wienreise');
+        Volt::test('search-palette')->set('query', 'Wienreise')->assertDontSeeHtml(Symbols::svg('🧳').' Wienreise');
         Volt::test('search-palette')->set('query', 'reise')->assertDontSee(route('trips.index'), false);
         $this->assertStringNotContainsString('Wien', $events());
         $this->assertSame(['tasks'], array_values(array_filter(DashboardWidgets::forUser($owner->fresh()), fn (string $key) => DashboardWidgets::allowedFor($owner, $key))));

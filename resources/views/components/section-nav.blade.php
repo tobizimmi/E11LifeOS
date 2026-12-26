@@ -37,7 +37,7 @@
             @foreach ($all as $key => $item)
                 <a {!! $link((string) $key, $item) !!} @if ((string) $key === (string) $active) aria-current="page" @endif
                     @class(['flex min-h-10 min-w-0 flex-1 md:flex-auto items-center justify-center rounded-lg py-1.5 text-center font-medium transition-colors', 'flex-col gap-0.5 px-1 sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm' => $count >= 3, 'text-xs' => $count === 3, 'text-[0.6875rem] tracking-tight' => $count === 4, 'gap-1.5 px-3 text-sm' => $count < 3, 'bg-white text-gray-900 shadow-xs dark:bg-gray-700 dark:text-gray-100' => (string) $key === (string) $active, 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100' => (string) $key !== (string) $active])>
-                    <span aria-hidden="true">{{ $item[0] }}</span><span class="max-w-full leading-tight hyphens-auto md:whitespace-nowrap">{{ $item[1] }}</span>@if ($badge($item))<span class="text-xs opacity-70">{{ $badge($item) }}</span>@endif
+                    <span aria-hidden="true">{!! \App\Support\Symbols::html($item[0]) !!}</span><span class="max-w-full leading-tight hyphens-auto md:whitespace-nowrap">{{ $item[1] }}</span>@if ($badge($item))<span class="text-xs opacity-70">{{ $badge($item) }}</span>@endif
                 </a>
             @endforeach
         </div>
@@ -45,7 +45,7 @@
         {{-- Phone --}}
         <button type="button" x-on:click="open = true" aria-haspopup="dialog" x-bind:aria-expanded="open"
             @class(['flex w-full items-center gap-3 rounded-xl px-4 py-3 text-start shadow-xs ring-1 ring-gray-200 active:scale-[0.99] dark:ring-gray-700 md:hidden', 'bg-white/90 backdrop-blur-sm dark:bg-gray-800/90' => $sticky, 'bg-white dark:bg-gray-800' => ! $sticky])>
-            <span class="text-lg" aria-hidden="true">{{ $current[0] }}</span>
+            <span class="text-lg" aria-hidden="true">{!! \App\Support\Symbols::html($current[0]) !!}</span>
             <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium text-gray-900 dark:text-gray-100">{{ $current[1] }}</span>
                 <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $label }} · {{ trans_choice(':count section|:count sections', $count) }}</span>
@@ -79,7 +79,7 @@
                             <li class="border-b border-gray-200/70 last:border-0 dark:border-gray-700/70">
                                 <a {!! $link((string) $key, $item) !!} x-on:click="open = false" @if ((string) $key === (string) $active) aria-current="page" @endif
                                     class="flex min-h-11 items-center gap-3 px-4 py-2.5 text-[0.9375rem] text-gray-900 active:bg-gray-200 dark:text-gray-100 dark:active:bg-gray-700">
-                                    <span class="w-6 text-center" aria-hidden="true">{{ $item[0] }}</span>
+                                    <span class="w-6 text-center" aria-hidden="true">{!! \App\Support\Symbols::html($item[0]) !!}</span>
                                     <span class="flex-1">{{ $item[1] }}</span>
                                     @if ($badge($item))<span class="text-sm text-gray-500 dark:text-gray-400">{{ $badge($item) }}</span>@endif
                                     @if ((string) $key === (string) $active)
@@ -103,7 +103,7 @@
                 @endif
                 @foreach ($items as $key => $item)
                     <a {!! $link((string) $key, $item) !!} @if ((string) $key === (string) $active) aria-current="page" @endif @if ($loop->first && $group !== '') title="{{ $group }}" @endif
-                        @class(['rounded-lg px-3 py-1.5 text-sm whitespace-nowrap transition-colors', 'bg-indigo-600 text-white' => (string) $key === (string) $active, 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700' => (string) $key !== (string) $active])>{{ $item[0] }} {{ $item[1] }}@if ($badge($item)) <span class="opacity-70">{{ $badge($item) }}</span>@endif</a>
+                        @class(['rounded-lg px-3 py-1.5 text-sm whitespace-nowrap transition-colors', 'bg-indigo-600 text-white' => (string) $key === (string) $active, 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700' => (string) $key !== (string) $active])>{!! \App\Support\Symbols::html($item[0]) !!} {{ $item[1] }}@if ($badge($item)) <span class="opacity-70">{{ $badge($item) }}</span>@endif</a>
                 @endforeach
             @endforeach
         </div>

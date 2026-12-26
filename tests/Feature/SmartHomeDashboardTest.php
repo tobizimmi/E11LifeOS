@@ -104,7 +104,7 @@ class SmartHomeDashboardTest extends TestCase
 
         $this->actingAs($member);
         Volt::test('smart-home.index')->assertSee('Mein Board')->assertSee('Erdgeschoss');
-        Volt::test('smart-home.dashboard', ['dashboardId' => $shared->id])->assertDontSee('✏️')->call('toggleEditing')->assertForbidden();
+        Volt::test('smart-home.dashboard', ['dashboardId' => $shared->id])->assertDontSee('toggleEditing')->call('toggleEditing')->assertForbidden();
         Volt::test('smart-home.dashboard', ['dashboardId' => $shared->id])->call('deleteDashboard')->assertForbidden();
         Volt::test('smart-home.dashboard', ['dashboardId' => $personal->id])->call('toggleEditing')->assertSet('editing', true);
 

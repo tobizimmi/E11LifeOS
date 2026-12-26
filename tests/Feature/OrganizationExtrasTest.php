@@ -8,6 +8,7 @@ use App\Models\PageRevision;
 use App\Models\PaperlessInstance;
 use App\Models\PushMessage;
 use App\Models\Trip;
+use App\Support\Symbols;
 use App\Support\WebPush;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -39,8 +40,8 @@ class OrganizationExtrasTest extends TestCase
         Http::fake(['paperless.test/api/documents/*' => Http::response(['results' => [['id' => 7, 'title' => 'Mietvertrag Palma', 'created' => '2024-05-01T10:00:00Z']]])]);
 
         Volt::test('search-palette')->set('query', 'palm')
-            ->assertSee('🧳 Mallorca')
-            ->assertSee('👤 Oma Palmira')
+            ->assertSeeHtml(Symbols::svg('🧳').' Mallorca')
+            ->assertSeeHtml(Symbols::svg('👤').' Oma Palmira')
             ->assertViewHas('sources', ['paperless' => 'Dokumente in Paperless']);
         // The palette itself never waits for paperless; the source searches on its own.
         Http::assertNothingSent();

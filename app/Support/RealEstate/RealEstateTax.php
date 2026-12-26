@@ -38,6 +38,12 @@ class RealEstateTax
      */
     public static function buildingCost(RealEstate $realEstate): float
     {
+        $inherited = TaxCase::of($realEstate)->building();
+
+        if ($inherited !== null) {
+            return $inherited;
+        }
+
         $realEstate->loadMissing('assets');
         $boughtWithIt = (float) $realEstate->assets->where('in_purchase_price', true)->sum('cost');
 
@@ -64,34 +70,43 @@ class RealEstateTax
         $owner = null;
 
         if ($share > 0) {
-            $months = self::monthsOwned($realEstate, $year);
+            $case = TaxCase::of($realEstate);
+            $months = $case->monthsIn($year);
+            $until = $case->lastDayIn($year);
+            $entries = TaxEntries::of($realEstate, $year);
+            // Days the owner spends in a holiday flat take their part of all costs.
+            $used = TaxEntries::letShare($entries);
+            $costShare = $share * $used;
             // Later costs of the building count from the year they arise.
             $baseIn = fn (int $until): float => $buildingCost + (float) $classified['capitalized_invoices']->filter(fn (RealEstateInvoice $invoice): bool => $invoice->workDate()->year <= $until)->sum('amount');
             $depreciationBase = $baseIn($year);
             ['regular' => $depreciation, 'special' => $special] = BuildingDepreciation::in($realEstate, $year, $baseIn);
-            $items = (float) $realEstate->assets->where('kind', RealEstateAsset::ITEM)->sum(fn (RealEstateAsset $asset): float => $asset->depreciationIn($year));
+            $items = (float) $realEstate->assets->where('kind', RealEstateAsset::ITEM)->sum(fn (RealEstateAsset $asset): float => $asset->depreciationIn($year)) * ($case->soldOn() ? $months / 12 : 1) * $used;
             $monument = (float) $realEstate->assets->where('kind', RealEstateAsset::MONUMENT)->sum(fn (RealEstateAsset $asset): float => $asset->depreciationIn($year));
-            $interest = (float) $realEstate->loans->sum(fn (RealEstateLoan $loan) => $loan->interestIn($year));
+            $interest = (float) $realEstate->loans->sum(fn (RealEstateLoan $loan): float => $loan->interestIn($year, $until) + $loan->disagioIn($year));
             [$spread, $spreadTotal] = self::spread($classified['maintenance'], $year);
             $maintenance = (float) $classified['maintenance']->filter(fn (RealEstateInvoice $invoice) => $invoice->paid_on?->year === $year && ! self::isSpread($invoice))->sum('amount');
             // Rent actually received from tenants, otherwise the planned monthly rent.
             $received = $realEstate->exists && ! $planned ? RentalAccounting::receivedIn($realEstate, $year) : 0.0;
-            $rent = $received > 0 ? $received : ($planned ? self::agreedRent($realEstate, $year) : null) ?? (float) $realEstate->monthly_rent * $months;
+            $rent = $received > 0 ? $received : ($planned ? self::agreedRent($realEstate, $year, $until) : null) ?? (float) $realEstate->monthly_rent * $months;
             // Single costs count when they are paid. What the tenants pay back is part of the rent received,
             // so it is a cost here as well; the planned rent is cold and leaves both out.
-            $running = $realEstate->costs->isNotEmpty() ? RunningCosts::paidIn($realEstate, $year) : ['own' => (float) $realEstate->monthly_costs * $months, 'recoverable' => 0.0];
+            $running = $realEstate->costs->isNotEmpty() ? ($until ? RunningCosts::paidBetween($realEstate, Carbon::create($year, 1, 1), $until) : ['own' => 0.0, 'recoverable' => 0.0]) : ['own' => (float) $realEstate->monthly_costs * $months, 'recoverable' => 0.0];
             $recoverable = $received > 0 ? $running['recoverable'] : 0.0;
             $costs = $running['own'] + $recoverable;
-            $entries = TaxEntries::of($realEstate, $year);
             $other = ($entries['other'] ?? 0) + ($entries['trips_km'] ?? 0) * TaxEntries::KM_RATE;
             $extraIncome = array_sum(array_intersect_key($entries, array_flip(TaxEntries::INCOME)));
             $cut = TaxEntries::cut($entries);
             // Kitchens and furniture stand in the let flat, and the owner enters only what belongs to the letting.
-            $expenses = ($depreciation + $special + $monument + $interest + $maintenance + array_sum($spread) + $costs) * $share + $items + $other + ($entries['financing'] ?? 0) + ($entries['annuities'] ?? 0);
+            $expenses = ($depreciation + $special + $monument + $interest + $maintenance + array_sum($spread) + $costs) * $costShare + $items + $other + ($entries['financing'] ?? 0) + ($entries['annuities'] ?? 0);
             $result = $rent + $extraIncome - $expenses * (1 - $cut / 100);
 
             if (($entries['rent_ratio'] ?? 0) >= 50 && $entries['rent_ratio'] < 66) {
                 $warnings[] = __('Between 50 % and 66 % of the local rent all costs count only if the letting makes a surplus in the long run. The tax office can ask for a forecast over 30 years.');
+            }
+
+            if ($used < 1) {
+                $warnings[] = __('You also use the flat yourself: only :percent % of the costs count. The tax office asks for a forecast over 30 years.', ['percent' => number_format($used * 100, 1, ',', '.')]);
             }
 
             if ($cut > 0) {
@@ -100,21 +115,22 @@ class RealEstateTax
 
             $rental = [
                 'rent' => round($rent, 2),
-                'depreciation' => round($depreciation * $share, 2),
+                'depreciation' => round($depreciation * $costShare, 2),
                 'depreciation_base' => round($depreciationBase, 2),
-                'interest' => round($interest * $share, 2),
-                'maintenance' => round($maintenance * $share, 2),
-                'costs' => round($costs * $share, 2),
-                'costs_recoverable' => round($recoverable * $share, 2),
-                'special' => round($special * $share, 2),
-                'monument' => round($monument * $share, 2),
+                'interest' => round($interest * $costShare, 2),
+                'maintenance' => round($maintenance * $costShare, 2),
+                'costs' => round($costs * $costShare, 2),
+                'costs_recoverable' => round($recoverable * $costShare, 2),
+                'special' => round($special * $costShare, 2),
+                'monument' => round($monument * $costShare, 2),
                 'items' => round($items, 2),
-                'spread' => array_map(fn (float $amount): float => round($amount * $share, 2), $spread),
-                'spread_total' => round($spreadTotal * $share, 2),
+                'spread' => array_map(fn (float $amount): float => round($amount * $costShare, 2), $spread),
+                'spread_total' => round($spreadTotal * $costShare, 2),
                 'other' => round($other, 2),
                 'extra_income' => round($extraIncome, 2),
                 'cut' => $cut,
                 'entries' => $entries,
+                'cost_share' => round($costShare * 100, 2),
                 'result' => round($result, 2),
                 // A loss lowers the tax, a surplus raises it.
                 'effect' => round(-$result * $realEstate->tax_rate / 100, 2),
@@ -196,8 +212,9 @@ class RealEstateTax
 
         // 15 % rule: renovation within three years after the purchase, compared without VAT.
         // Work that comes back every year does not count (Satz 2).
-        $inTime = fn (RealEstateInvoice $invoice): bool => $realEstate->purchase_date && ! self::isYearly($invoice)
-            && $invoice->workDate()->between($realEstate->purchase_date, $realEstate->purchase_date->copy()->addYears(3));
+        $limitStart = TaxCase::of($realEstate)->limitStart();
+        $inTime = fn (RealEstateInvoice $invoice): bool => $limitStart && ! self::isYearly($invoice)
+            && $invoice->workDate()->between($limitStart, $limitStart->copy()->addYears(3));
         $withinThreeYears = $maintenance->filter($inTime);
         $counted = $withinThreeYears->concat($improvements->filter($inTime))->unique('id')->values();
         $capitalized = $buildingCost > 0 && $counted->sum(fn (RealEstateInvoice $invoice): float => FifteenPercentLimit::net($invoice)) > $buildingCost * 0.15;
@@ -251,7 +268,7 @@ class RealEstateTax
     /**
      * Larger maintenance the owner spreads over two to five years (§ 82b EStDV).
      */
-    private static function isSpread(RealEstateInvoice $invoice): bool
+    public static function isSpread(RealEstateInvoice $invoice): bool
     {
         return $invoice->spread_years !== null && $invoice->spread_years >= 2;
     }
@@ -283,7 +300,7 @@ class RealEstateTax
     /**
      * What the leases bring in a year, with the utilities only when they are a cost here as well; null without tenants.
      */
-    private static function agreedRent(RealEstate $realEstate, int $year): ?float
+    private static function agreedRent(RealEstate $realEstate, int $year, ?Carbon $until): ?float
     {
         $tenants = $realEstate->tenants()->with('rentChanges')->get();
 
@@ -291,7 +308,7 @@ class RealEstateTax
             return null;
         }
 
-        return (float) collect(range(1, 12))->sum(fn (int $month): float => (float) $tenants
+        return $until === null ? 0.0 : (float) collect(range(1, $until->month))->sum(fn (int $month): float => (float) $tenants
             ->filter(fn (RealEstateTenant $tenant): bool => $tenant->livesInMonth(Carbon::create($year, $month, 1)))
             ->sum(fn (RealEstateTenant $tenant): float => $tenant->coldRentIn(Carbon::create($year, $month, 1))));
     }
@@ -305,7 +322,9 @@ class RealEstateTax
     {
         $rows = [];
 
-        for ($year = max((int) now()->year, $realEstate->purchase_date->year ?? (int) now()->year); count($rows) < $years; $year++) {
+        $last = TaxCase::of($realEstate)->soldOn()->year ?? PHP_INT_MAX;
+
+        for ($year = max((int) now()->year, $realEstate->purchase_date->year ?? (int) now()->year); count($rows) < $years && $year <= $last; $year++) {
             $rental = self::forYear($realEstate, $year, planned: true)['rental'];
 
             if ($rental === null) {
@@ -373,16 +392,5 @@ class RealEstateTax
         }
 
         return max(0, min($total, self::ENERGY_MAX - $before));
-    }
-
-    private static function monthsOwned(RealEstate $realEstate, int $year): int
-    {
-        $start = $realEstate->purchase_date;
-
-        return match (true) {
-            ! $start || $start->year > $year => 0,
-            $start->year === $year => 13 - $start->month,
-            default => 12,
-        };
     }
 }

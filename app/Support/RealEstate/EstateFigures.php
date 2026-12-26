@@ -20,7 +20,7 @@ class EstateFigures
      */
     public static function of(RealEstate $realEstate): ?array
     {
-        if ($realEstate->rentalShare() === 0 || in_array($realEstate->status, ['search', 'planning'], true)) {
+        if ($realEstate->rentalShare() === 0 || in_array($realEstate->status, ['search', 'planning'], true) || TaxCase::of($realEstate)->isSold()) {
             return null;
         }
 

@@ -3,6 +3,17 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.256.0] – 2026-12-26
+
+### Neu (Steuer bei Immobilien)
+- **Rechenweg für jede Zeile**: Unter „Steuer“ siehst du zu jeder Zeile der Anlage V, wie sie entsteht und welche Rechnungen, Mieten oder Zinsen darin stecken. Trag daneben ein, was WISO zeigt, und du siehst Unterschiede sofort.
+- **Bis zum Jahresende**: Schon im laufenden Jahr siehst du, was am Ende herauskommt und wie viel Ausgaben noch passen, bis keine Steuer bleibt.
+- **Steuerjahr**: Alle Objekte auf einer Seite. Dort prüfst du auch, ob deine Vorauszahlungen ans Finanzamt passen.
+- **Geerbt oder geschenkt**: Die Abschreibung läuft mit den Werten des Vorbesitzers weiter.
+- **Verkauf**: Die App rechnet Gewinn, Steuer und die Zehn-Jahres-Frist aus. Abschreibung und Kosten enden mit der Übergabe.
+- **Ferienwohnung**: Nutzt du sie auch selbst, zählen die Kosten nur anteilig nach Tagen.
+- **Disagio und Gutachten**: Ein Disagio zählt sofort oder wird verteilt. Die Restnutzungsdauer aus einem Gutachten gilt jetzt genau, nicht als gerundeter Satz.
+
 ## [1.255.0] – 2026-12-26
 
 ### Neu (Immobilien)

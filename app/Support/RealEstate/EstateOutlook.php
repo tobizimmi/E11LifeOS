@@ -298,6 +298,6 @@ class EstateOutlook
      */
     public static function taxFreeFrom(RealEstate $realEstate): ?Carbon
     {
-        return $realEstate->purchase_date?->copy()->addYearsNoOverflow(10)->addDay();
+        return TaxCase::of($realEstate)->contractOn()?->copy()->addYearsNoOverflow(10)->addDay();
     }
 }

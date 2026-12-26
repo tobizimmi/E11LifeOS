@@ -22,9 +22,10 @@ use Spatie\LaravelPasskeys\Models\Concerns\InteractsWithPasskeys;
  * @property array{pinned?: list<string>, hidden?: list<string>, tabs?: list<string>, board?: int|null, start?: array<string, mixed>, day_minutes?: array<string, int>, guide_seen?: list<string>, guide_off?: bool, finance_closed?: string, week_sync?: string, level?: string, levels?: array<string, string>, display?: array{text?: string, contrast?: bool}}|null $nav_preferences
  * @property array{topics?: array<string, string>, times?: list<int>, times_asked?: bool}|null $notification_prefs
  * @property array<string, mixed>|null $focus_data
+ * @property array{income: float}|null $estate_prepayment
  * @property array<int, mixed>|null $dashboard_widgets
  */
-#[Fillable(['name', 'email', 'password', 'reminder_emails', 'weekly_digest', 'weekly_digest_day', 'weekly_digest_hour', 'morning_briefing', 'morning_briefing_hour', 'weather_place', 'weather_latitude', 'weather_longitude', 'tax_rate', 'tax_children', 'tax_auto_mark', 'postal_address', 'insurance_answers', 'retirement_plan', 'pension_plan', 'cashflow_manual_only', 'cashflow_categories', 'career_profile', 'dismissed_subscriptions', 'bank_alerts', 'calendar_feed_options', 'push_quiet_from', 'push_quiet_until', 'push_bundle', 'pushover_all', 'mail_swipe_right', 'mail_swipe_left', 'mail_groups', 'notification_prefs', 'focus_data'])]
+#[Fillable(['name', 'email', 'password', 'reminder_emails', 'weekly_digest', 'weekly_digest_day', 'weekly_digest_hour', 'morning_briefing', 'morning_briefing_hour', 'weather_place', 'weather_latitude', 'weather_longitude', 'tax_rate', 'tax_children', 'tax_auto_mark', 'postal_address', 'insurance_answers', 'retirement_plan', 'pension_plan', 'cashflow_manual_only', 'cashflow_categories', 'career_profile', 'dismissed_subscriptions', 'bank_alerts', 'calendar_feed_options', 'push_quiet_from', 'push_quiet_until', 'push_bundle', 'pushover_all', 'mail_swipe_right', 'mail_swipe_left', 'mail_groups', 'notification_prefs', 'focus_data', 'estate_prepayment'])]
 #[Hidden(['calendar_token_encrypted', 'password', 'remember_token', 'calendar_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements HasPasskeys
 {
@@ -110,6 +111,7 @@ class User extends Authenticatable implements HasPasskeys
             'nav_preferences' => 'array',
             'notification_prefs' => 'array',
             'focus_data' => 'array',
+            'estate_prepayment' => 'array',
             'presence_at' => 'datetime',
             'insurance_answers' => 'array',
             'dismissed_subscriptions' => 'array',

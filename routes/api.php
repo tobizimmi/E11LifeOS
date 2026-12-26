@@ -763,6 +763,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('real-estate/{estate}/expose/{purpose}', [RealEstateValueController::class, 'expose'])->whereNumber('estate')->name('real-estate.expose.show');
         Route::put('real-estate/{estate}/expose/{purpose}', [RealEstateValueController::class, 'saveExpose'])->whereNumber('estate')->name('real-estate.expose.update');
         Route::get('real-estate/{realEstate}/expose/{purpose}/pdf', [RealEstateExposeController::class, 'expose'])->whereNumber('realEstate')->middleware('throttle:api-20')->name('real-estate.expose.pdf');
+        Route::get('real-estate/tax-year', [RealEstateTaxController::class, 'taxYear'])->name('real-estate.tax-year.show');
+        Route::put('real-estate/tax-year/prepayment', [RealEstateTaxController::class, 'prepayment'])->name('real-estate.tax-year.prepayment');
+        Route::put('real-estate/{estate}/tax/special', [RealEstateTaxController::class, 'special'])->whereNumber('estate')->name('real-estate.tax.special');
+        Route::put('real-estate/{estate}/tax/compare', [RealEstateTaxController::class, 'compare'])->whereNumber('estate')->name('real-estate.tax.compare');
         Route::get('real-estate/bank', [RealEstateValueController::class, 'bank'])->name('real-estate.bank.show');
         Route::get('real-estate/bank/pdf', [RealEstateExposeController::class, 'bank'])->middleware('throttle:api-20')->name('real-estate.bank.pdf');
         Route::post('real-estate/{estate}/tasks/snooze', [RealEstateController::class, 'snooze'])->whereNumber('estate')->name('real-estate.tasks.snooze');

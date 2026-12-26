@@ -30,6 +30,8 @@ class TaxEntries
             'annuities' => ['label' => __('Annuities and lasting burdens'), 'hint' => '', 'unit' => '€'],
             'trips_km' => ['label' => __('Kilometres driven for the property'), 'hint' => __('There and back, 0.30 € each'), 'unit' => 'km'],
             'other' => ['label' => __('Other costs'), 'hint' => __('Adverts, tax adviser, landlord association'), 'unit' => '€'],
+            'let_days' => ['label' => __('Holiday flat: nights let'), 'hint' => __('Only when you also use it yourself'), 'unit' => __('days')],
+            'own_days' => ['label' => __('Holiday flat: used by yourself'), 'hint' => __('Family for free counts as well'), 'unit' => __('days')],
             'rent_ratio' => ['label' => __('Rent in % of the local rent'), 'hint' => __('Only when you let below the local rent, e.g. to family'), 'unit' => '%'],
         ];
     }
@@ -59,7 +61,11 @@ class TaxEntries
             $negative = str_starts_with($value, '-');
             $number = AmountInput::normalise(ltrim($value, '-'));
 
-            if (! is_numeric($number) || (float) $number > ($key === 'rent_ratio' ? 100 : 100000000) || ($negative && $key !== 'utilities_settled')) {
+            if (! is_numeric($number) || (float) $number > match ($key) {
+                'rent_ratio' => 100,
+                'let_days', 'own_days' => 366,
+                default => 100000000,
+            } || ($negative && $key !== 'utilities_settled')) {
                 return false;
             }
 
@@ -70,6 +76,20 @@ class TaxEntries
         $realEstate->unsetRelation('taxYears');
 
         return true;
+    }
+
+    /**
+     * The part of the costs that belongs to the letting when the owner also uses the flat: days let to days
+     * used by anyone. Empty days are split the same way.
+     *
+     * @param  array<string, float>  $entries
+     */
+    public static function letShare(array $entries): float
+    {
+        $own = $entries['own_days'] ?? 0.0;
+        $let = $entries['let_days'] ?? 0.0;
+
+        return $own > 0 ? $let / ($let + $own) : 1.0;
     }
 
     /**

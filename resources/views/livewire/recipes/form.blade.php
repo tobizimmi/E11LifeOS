@@ -411,13 +411,13 @@ new #[Layout('layouts.app')] class extends Component
 
                 <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div>
-                        <x-input-label for="prepTime" :value="__('Prep (min)')" />
-                        <x-text-input wire:model="prepTime" id="prepTime" type="number" min="0" class="mt-1 block w-full" />
+                        <x-input-label unit for="prepTime" :value="__('Prep (min)')" />
+                        <x-text-input unit="min" wire:model="prepTime" id="prepTime" type="number" min="0" class="mt-1 block w-full" />
                         <x-input-error :messages="$errors->get('prepTime')" class="mt-1" />
                     </div>
                     <div>
-                        <x-input-label for="cookTime" :value="__('Cooking (min)')" />
-                        <x-text-input wire:model="cookTime" id="cookTime" type="number" min="0" class="mt-1 block w-full" />
+                        <x-input-label unit for="cookTime" :value="__('Cooking (min)')" />
+                        <x-text-input unit="min" wire:model="cookTime" id="cookTime" type="number" min="0" class="mt-1 block w-full" />
                         <x-input-error :messages="$errors->get('cookTime')" class="mt-1" />
                     </div>
                     <div>
@@ -558,8 +558,8 @@ new #[Layout('layouts.app')] class extends Component
                 <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
                     @foreach (['calories' => __('Calories (kcal)'), 'protein' => __('Protein (g)'), 'carbs' => __('Carbohydrates (g)'), 'fat' => __('Fat (g)'), 'fiber' => __('Fiber (g)')] as $key => $label)
                         <div>
-                            <x-input-label for="nutrition-{{ $key }}" :value="$label" />
-                            <x-text-input wire:model="nutrition.{{ $key }}" id="nutrition-{{ $key }}" type="number" min="0" class="mt-1 block w-full" />
+                            <x-input-label for="nutrition-{{ $key }}" unit :value="$label" />
+                            <x-text-input :unit="\App\Support\Unit::of($label)" wire:model="nutrition.{{ $key }}" id="nutrition-{{ $key }}" type="number" min="0" class="mt-1 block w-full" />
                         </div>
                     @endforeach
                 </div>
@@ -600,7 +600,7 @@ new #[Layout('layouts.app')] class extends Component
                 @endif
             </section>
 
-            <div class="flex items-center gap-3">
+            <div class="e11-actions e11-actions-bar flex items-center gap-3">
                 <x-primary-button wire:loading.attr="disabled" wire:target="photo,newPhotos,save">{{ $recipeId ? __('Save changes') : __('Create recipe') }}</x-primary-button>
                 <a href="{{ $recipeId ? route('recipes.show', $recipeId) : route('recipes.index') }}" wire:navigate class="text-sm text-gray-500 dark:text-gray-400 underline">{{ __('Cancel') }}</a>
             </div>

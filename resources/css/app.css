@@ -217,6 +217,93 @@
     }
 }
 
+/*
+ * Save / cancel of a long form: stays in reach at the bottom of the screen while the form is longer
+ * than it (above the tab bar on phones), and sits in its place at the end.
+ */
+.e11-actions {
+    --card: var(--color-white);
+    background-color: var(--card);
+    bottom: calc(3.9rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -0.75rem 0.75rem -0.5rem var(--card);
+    padding-block: 0.625rem;
+    position: sticky;
+    z-index: 10;
+
+    .fixed & {
+        bottom: 0;
+    }
+}
+
+/* Below several cards instead of inside one. */
+.e11-actions-bar {
+    border-radius: 1.25rem;
+    padding-inline: 1.25rem;
+}
+
+form.bg-gray-50 .e11-actions {
+    --card: var(--color-gray-50);
+}
+
+@media (min-width: 64rem) {
+    .e11-actions {
+        bottom: 0;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    .e11-actions {
+        --card: var(--color-gray-800);
+
+        .fixed .dark\:bg-gray-900 & {
+            --card: var(--color-gray-900);
+        }
+    }
+}
+
+/* Unit inside a field (App\Support\Unit): <span class="e11-unit" data-unit="€"><input …></span> */
+.e11-unit {
+    display: block;
+    position: relative;
+
+    &:has(> [class*='!w-'], > .w-28, > .w-24) {
+        width: fit-content;
+    }
+
+    > input {
+        appearance: textfield;
+        padding-inline-end: 2.75rem;
+
+        &::-webkit-inner-spin-button,
+        &::-webkit-outer-spin-button {
+            appearance: none;
+            margin: 0;
+        }
+    }
+
+    &::after {
+        bottom: 0;
+        color: var(--color-gray-500);
+        content: attr(data-unit);
+        font-size: 0.875rem;
+        inset-inline-end: 0.875rem;
+        line-height: 1.25rem;
+        padding-bottom: 0.625rem;
+        pointer-events: none;
+        position: absolute;
+    }
+
+    &[data-unit='']::after {
+        content: none;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    .e11-unit::after {
+        color: var(--color-gray-400);
+    }
+}
+
 /* Dark fields: slightly lighter than the card they sit on, with a clear outline. */
 @media (prefers-color-scheme: dark) {
     :is(select, textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='submit'], [type='button'])):not(.border-0, .border-none, .border-transparent, .bg-transparent) {

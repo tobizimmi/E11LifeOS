@@ -309,19 +309,19 @@ new #[Layout('layouts.app')] class extends Component
 
                         <label class="{{ $label }} sm:col-span-2">{{ $isLeasing ? __('List price (optional)') : __('Loan amount') }} (€)<input type="text" inputmode="decimal" wire:model="form.amount" class="{{ $input }}"><x-input-error :messages="$errors->get('form.amount')" /></label>
                         <label class="{{ $label }} sm:col-span-2">{{ $isLeasing ? __('Special payment at the start') : __('Of which paid at once (down payment)') }} (€)<input type="text" inputmode="decimal" wire:model="form.down_payment" class="{{ $input }}"><x-input-error :messages="$errors->get('form.down_payment')" /></label>
-                        <label class="{{ $label }} sm:col-span-2">{{ __('Instalment per month') }} (€)<input type="text" inputmode="decimal" wire:model="form.monthly_rate" class="{{ $input }}"><x-input-error :messages="$errors->get('form.monthly_rate')" /></label>
+                        <label class="{{ $label }} sm:col-span-2">{!! \App\Support\Unit::label(__('Instalment per month').' (€)') !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="form.monthly_rate" class="{{ $input }}"></span><x-input-error :messages="$errors->get('form.monthly_rate')" /></label>
 
                         <label class="{{ $label }} sm:col-span-2">{{ __('First instalment') }}<input type="date" wire:model="form.starts_on" class="{{ $input }}"><x-input-error :messages="$errors->get('form.starts_on')" /></label>
                         <label class="{{ $label }} sm:col-span-2">{{ __('Term in months') }}<input type="number" min="1" max="600" wire:model="form.term_months" class="{{ $input }}" @unless ($isLeasing) placeholder="{{ __('optional') }}" @endunless><x-input-error :messages="$errors->get('form.term_months')" /></label>
                         @if ($isLeasing)
-                            <label class="{{ $label }} sm:col-span-2">{{ __('Purchase price at the end') }} (€)<input type="text" inputmode="decimal" wire:model="form.final_payment" class="{{ $input }}" placeholder="{{ __('optional') }}"></label>
+                            <label class="{{ $label }} sm:col-span-2">{!! \App\Support\Unit::label(__('Purchase price at the end').' (€)') !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="form.final_payment" class="{{ $input }}" placeholder="{{ __('optional') }}"></span></label>
                             <label class="{{ $label }} sm:col-span-2">{{ __('Kilometres per year') }}<input type="number" min="0" wire:model="form.km_per_year" class="{{ $input }}"><x-input-error :messages="$errors->get('form.km_per_year')" /></label>
                             <label class="{{ $label }} sm:col-span-2">{{ __('Odometer at handover') }}<input type="number" min="0" wire:model="form.km_start" class="{{ $input }}"></label>
-                            <label class="{{ $label }} sm:col-span-2">{{ __('Cost per extra kilometre') }} (€)<input type="text" inputmode="decimal" wire:model="form.km_extra_cost" class="{{ $input }}" placeholder="0,08"><x-input-error :messages="$errors->get('form.km_extra_cost')" /></label>
+                            <label class="{{ $label }} sm:col-span-2">{!! \App\Support\Unit::label(__('Cost per extra kilometre').' (€)') !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="form.km_extra_cost" class="{{ $input }}" placeholder="0,08"></span><x-input-error :messages="$errors->get('form.km_extra_cost')" /></label>
                         @else
-                            <label class="{{ $label }} sm:col-span-2">{{ __('Final payment') }} (€)<input type="text" inputmode="decimal" wire:model="form.final_payment" class="{{ $input }}" placeholder="{{ __('optional') }}"></label>
+                            <label class="{{ $label }} sm:col-span-2">{!! \App\Support\Unit::label(__('Final payment').' (€)') !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="form.final_payment" class="{{ $input }}" placeholder="{{ __('optional') }}"></span></label>
                             <label class="{{ $label }} sm:col-span-2">{{ __('Interest rate') }} (% {{ __('p.a.') }})<input type="text" inputmode="decimal" wire:model="form.interest_rate" class="{{ $input }}" placeholder="{{ __('calculated from the term if empty') }}"><x-input-error :messages="$errors->get('form.interest_rate')" /></label>
-                            <label class="{{ $label }} sm:col-span-2">{{ __('Debt according to the bank') }} (€)<input type="text" inputmode="decimal" wire:model="form.balance" class="{{ $input }}" placeholder="{{ __('optional') }}"><x-input-error :messages="$errors->get('form.balance')" /></label>
+                            <label class="{{ $label }} sm:col-span-2">{!! \App\Support\Unit::label(__('Debt according to the bank').' (€)') !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="form.balance" class="{{ $input }}" placeholder="{{ __('optional') }}"></span><x-input-error :messages="$errors->get('form.balance')" /></label>
                             <label class="{{ $label }} sm:col-span-2">{{ __('As of') }}<input type="date" wire:model="form.balance_on" class="{{ $input }}"><x-input-error :messages="$errors->get('form.balance_on')" /></label>
                         @endif
                     </div>
@@ -353,7 +353,7 @@ new #[Layout('layouts.app')] class extends Component
                             <label class="{{ $label }} sm:col-span-6">{{ __('Notes') }}<textarea wire:model="form.notes" rows="2" class="{{ $input }}"></textarea></label>
                         </div>
                     </details>
-                    <div class="mt-4 flex flex-wrap gap-2">
+                    <div class="e11-actions mt-4 flex flex-wrap gap-2">
                         <x-primary-button>{{ __('Save') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="cancel">{{ __('Cancel') }}</x-secondary-button>
                         @if ($editingId)
@@ -442,8 +442,8 @@ new #[Layout('layouts.app')] class extends Component
                                         <div class="rounded-xl bg-emerald-50 p-4 dark:bg-emerald-900/20">
                                             <p class="font-medium text-emerald-900 dark:text-emerald-100">💡 {{ __('What if I pay more?') }}</p>
                                             <div class="mt-2 grid gap-3 sm:grid-cols-2">
-                                                <label class="{{ $label }}">{{ __('Extra per month') }} (€)<input type="text" inputmode="decimal" wire:model.live.debounce.400ms="extraMonthly" class="{{ $input }}" placeholder="50"></label>
-                                                <label class="{{ $label }}">{{ __('Once, now') }} (€)<input type="text" inputmode="decimal" wire:model.live.debounce.400ms="extraOnce" class="{{ $input }}" placeholder="1000"></label>
+                                                <label class="{{ $label }}">{!! \App\Support\Unit::label(__('Extra per month').' (€)') !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model.live.debounce.400ms="extraMonthly" class="{{ $input }}" placeholder="50"></span></label>
+                                                <label class="{{ $label }}">{!! \App\Support\Unit::label(__('Once, now').' (€)') !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model.live.debounce.400ms="extraOnce" class="{{ $input }}" placeholder="1000"></span></label>
                                             </div>
                                             @if ($whatIf)
                                                 <p class="mt-3 text-sm text-emerald-900 dark:text-emerald-100">{{ __('You save :interest interest and are finished :months months earlier (:date).', ['interest' => $euro($whatIf['interest']), 'months' => $whatIf['months'], 'date' => $whatIf['ends_on']?->translatedFormat('M Y') ?? '–']) }}</p>

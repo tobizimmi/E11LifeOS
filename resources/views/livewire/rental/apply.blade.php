@@ -201,8 +201,8 @@ new #[Layout('layouts.guest')] class extends Component
                         <x-input-error :messages="$errors->get('form.employed_since')" class="mt-1" />
                     </div>
                     <div>
-                        <x-input-label for="apply-income" :value="__('Monthly net income of the household (€)')" />
-                        <input id="apply-income" inputmode="decimal" wire:model="form.net_income" class="{{ $input }}">
+                        <x-input-label unit for="apply-income" :value="__('Monthly net income of the household (€)')" />
+                        <span class="e11-unit" data-unit="€"><input id="apply-income" inputmode="decimal" wire:model="form.net_income" class="{{ $input }}"></span>
                         <x-input-error :messages="$errors->get('form.net_income')" class="mt-1" />
                     </div>
                 </div>

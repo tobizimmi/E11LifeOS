@@ -364,8 +364,8 @@ new #[Layout('layouts.app')] class extends Component
                     <x-input-error :messages="$errors->get('form.duration')" class="mt-1" />
                 </div>
                 <div class="sm:col-span-2">
-                    <x-input-label for="time-rate" :value="__('Hourly rate (€, optional)')" />
-                    <x-text-input id="time-rate" wire:model="form.hourly_rate" inputmode="decimal" class="mt-1 block w-full" />
+                    <x-input-label unit for="time-rate" :value="__('Hourly rate (€, optional)')" />
+                    <x-text-input unit="€" id="time-rate" wire:model="form.hourly_rate" inputmode="decimal" class="mt-1 block w-full" />
                 </div>
             </form>
 

@@ -118,7 +118,7 @@ new class extends Component
             <label class="{{ $label }}">{{ __('Building part') }}<input type="text" wire:model="part.name" class="{{ $input }}"><x-input-error :messages="$errors->get('part.name')" /></label>
             <label class="{{ $label }}">{{ __('Put in (year)') }}<input type="text" inputmode="numeric" wire:model="part.built_year" class="{{ $input }}"><x-input-error :messages="$errors->get('part.built_year')" /></label>
             <label class="{{ $label }}">{{ __('Lasts (years)') }}<input type="text" inputmode="numeric" wire:model="part.lifetime" class="{{ $input }}"><x-input-error :messages="$errors->get('part.lifetime')" /></label>
-            <label class="{{ $label }}">{{ __('Cost of a new one (€)') }}<input type="text" inputmode="decimal" wire:model="part.cost" class="{{ $input }}"><x-input-error :messages="$errors->get('part.cost')" /></label>
+            <label class="{{ $label }}">{!! \App\Support\Unit::label(__('Cost of a new one (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="part.cost" class="{{ $input }}"></span><x-input-error :messages="$errors->get('part.cost')" /></label>
             <label class="{{ $label }} sm:col-span-4">{{ __('Note') }}<input type="text" wire:model="part.notes" class="{{ $input }}"><x-input-error :messages="$errors->get('part.notes')" /></label>
             <div class="flex flex-wrap items-center gap-2 sm:col-span-4">
                 <x-primary-button class="min-h-10">{{ __('Save') }}</x-primary-button><x-secondary-button type="button" wire:click="$set('part', null)" class="min-h-10">{{ __('Cancel') }}</x-secondary-button>

@@ -381,19 +381,19 @@ new #[Layout('layouts.app')] class extends Component
                             </div>
                         @elseif ($kind === 'modernisation')
                             <div>
-                                <x-input-label for="increase-costs" :value="__('Costs (€)')" />
-                                <input id="increase-costs" inputmode="decimal" wire:model.live.debounce.400ms="increase.costs" class="{{ $input }}">
+                                <x-input-label unit for="increase-costs" :value="__('Costs (€)')" />
+                                <span class="e11-unit" data-unit="€"><input id="increase-costs" inputmode="decimal" wire:model.live.debounce.400ms="increase.costs" class="{{ $input }}"></span>
                                 <x-input-error :messages="$errors->get('costs')" class="mt-1" />
                             </div>
                             @unless ($increase['simplified'])
                                 <div>
-                                    <x-input-label for="increase-maintenance" :value="__('Of which maintenance (€)')" />
-                                    <input id="increase-maintenance" inputmode="decimal" wire:model.live.debounce.400ms="increase.maintenance" class="{{ $input }}">
+                                    <x-input-label unit for="increase-maintenance" :value="__('Of which maintenance (€)')" />
+                                    <span class="e11-unit" data-unit="€"><input id="increase-maintenance" inputmode="decimal" wire:model.live.debounce.400ms="increase.maintenance" class="{{ $input }}"></span>
                                 </div>
                             @endunless
                             <div>
-                                <x-input-label for="increase-subsidies" :value="__('Subsidies (€)')" />
-                                <input id="increase-subsidies" inputmode="decimal" wire:model.live.debounce.400ms="increase.subsidies" class="{{ $input }}">
+                                <x-input-label unit for="increase-subsidies" :value="__('Subsidies (€)')" />
+                                <span class="e11-unit" data-unit="€"><input id="increase-subsidies" inputmode="decimal" wire:model.live.debounce.400ms="increase.subsidies" class="{{ $input }}"></span>
                             </div>
                             <div class="space-y-1 sm:col-span-2">
                                 @foreach (['whole_house' => __('These are the costs of the whole house (split by living area)'), 'announced' => __('Announced at least three months before the work'), 'simplified' => __('Simplified procedure (up to 10,000 € per flat, 30 % off for maintenance)')] as $field => $label)
@@ -412,15 +412,15 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
                         @if ($kind !== 'advance')
                             <div>
-                                <x-input-label for="increase-cold" :value="in_array($kind, ['comparison', 'modernisation'], true) ? __('Ask for less (cold rent, optional)') : __('New cold rent (€)')" />
-                                <input id="increase-cold" inputmode="decimal" wire:model.live.debounce.400ms="increase.cold_rent" class="{{ $input }}">
+                                <x-input-label unit for="increase-cold" :value="in_array($kind, ['comparison', 'modernisation'], true) ? __('Ask for less (cold rent, optional)') : __('New cold rent (€)')" />
+                                <span class="e11-unit" data-unit="€"><input id="increase-cold" inputmode="decimal" wire:model.live.debounce.400ms="increase.cold_rent" class="{{ $input }}"></span>
                                 <x-input-error :messages="$errors->get('cold_rent')" class="mt-1" />
                             </div>
                         @endif
                         @if (in_array($kind, ['advance', 'agreement'], true))
                             <div>
-                                <x-input-label for="increase-advance" :value="__('New advance payment (€)')" />
-                                <input id="increase-advance" inputmode="decimal" wire:model.live.debounce.400ms="increase.advance" class="{{ $input }}">
+                                <x-input-label unit for="increase-advance" :value="__('New advance payment (€)')" />
+                                <span class="e11-unit" data-unit="€"><input id="increase-advance" inputmode="decimal" wire:model.live.debounce.400ms="increase.advance" class="{{ $input }}"></span>
                                 <x-input-error :messages="$errors->get('advance')" class="mt-1" />
                             </div>
                         @endif
@@ -447,7 +447,7 @@ new #[Layout('layouts.app')] class extends Component
                         </div>
                     @endif
                     <x-input-error :messages="$errors->get('increase')" />
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="e11-actions flex flex-wrap items-center gap-2">
                         <x-primary-button>{{ __('Save') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="$set('increase', null)">{{ __('Cancel') }}</x-secondary-button>
                     </div>
@@ -496,18 +496,18 @@ new #[Layout('layouts.app')] class extends Component
                         <form wire:submit="saveDeposit" class="mt-3 space-y-4">
                             <div class="grid gap-3 sm:grid-cols-3">
                                 <div>
-                                    <x-input-label for="deposit-amount" :value="__('Deposit received (€)')" />
-                                    <input id="deposit-amount" inputmode="decimal" wire:model="deposit.deposit" class="{{ $input }}">
+                                    <x-input-label unit for="deposit-amount" :value="__('Deposit received (€)')" />
+                                    <span class="e11-unit" data-unit="€"><input id="deposit-amount" inputmode="decimal" wire:model="deposit.deposit" class="{{ $input }}"></span>
                                     <x-input-error :messages="$errors->get('deposit.deposit')" class="mt-1" />
                                 </div>
                                 <div>
-                                    <x-input-label for="deposit-interest" :value="__('Interest (€)')" />
-                                    <input id="deposit-interest" inputmode="decimal" wire:model="deposit.interest" class="{{ $input }}">
+                                    <x-input-label unit for="deposit-interest" :value="__('Interest (€)')" />
+                                    <span class="e11-unit" data-unit="€"><input id="deposit-interest" inputmode="decimal" wire:model="deposit.interest" class="{{ $input }}"></span>
                                     <x-input-error :messages="$errors->get('deposit.interest')" class="mt-1" />
                                 </div>
                                 <div>
-                                    <x-input-label for="deposit-retained" :value="__('Kept for the utility statement (€)')" />
-                                    <input id="deposit-retained" inputmode="decimal" wire:model="deposit.retained" class="{{ $input }}">
+                                    <x-input-label unit for="deposit-retained" :value="__('Kept for the utility statement (€)')" />
+                                    <span class="e11-unit" data-unit="€"><input id="deposit-retained" inputmode="decimal" wire:model="deposit.retained" class="{{ $input }}"></span>
                                     <x-input-error :messages="$errors->get('deposit.retained')" class="mt-1" />
                                 </div>
                             </div>
@@ -531,7 +531,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <div><x-input-label for="deposit-paid" :value="__('Paid back on')" /><input id="deposit-paid" type="date" wire:model="deposit.paid_out_on" class="{{ $input }}"></div>
                                 <div class="sm:col-span-3"><x-input-label for="deposit-notes" :value="__('Note in the letter')" /><textarea id="deposit-notes" rows="2" wire:model="deposit.notes" class="{{ $input }}"></textarea></div>
                             </div>
-                            <div class="flex gap-2"><x-primary-button>{{ __('Save') }}</x-primary-button><x-secondary-button type="button" wire:click="$set('deposit', null)">{{ __('Cancel') }}</x-secondary-button></div>
+                            <div class="e11-actions flex gap-2"><x-primary-button>{{ __('Save') }}</x-primary-button><x-secondary-button type="button" wire:click="$set('deposit', null)">{{ __('Cancel') }}</x-secondary-button></div>
                         </form>
                     @elseif ($settlement = $tenant->depositSettlement)
                         <dl class="mt-2 space-y-1 text-sm">

@@ -278,18 +278,18 @@ new #[Layout('layouts.app')] class extends Component
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Next inspection (TÜV)') }}<input type="date" wire:model="details.inspection_due" class="{{ $input }}"><x-input-error :messages="$errors->get('details.inspection_due')" /></label>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Next service') }}<input type="date" wire:model="details.service_due" class="{{ $input }}"></label>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('… or at km') }}<input type="number" min="0" wire:model="details.service_due_km" class="{{ $input }}"></label>
-                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Vehicle tax per year (€)') }}<input type="text" inputmode="decimal" wire:model="details.tax_yearly" class="{{ $input }}"><x-input-error :messages="$errors->get('details.tax_yearly')" /></label>
-                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Insurance per year (€)') }}<input type="text" inputmode="decimal" wire:model="details.insurance_yearly" class="{{ $input }}"><x-input-error :messages="$errors->get('details.insurance_yearly')" /></label>
-                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Mileage at start (km)') }}<input type="number" min="0" wire:model="details.odometer_start" class="{{ $input }}"></label>
+                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{!! \App\Support\Unit::label(__('Vehicle tax per year (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="details.tax_yearly" class="{{ $input }}"></span><x-input-error :messages="$errors->get('details.tax_yearly')" /></label>
+                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{!! \App\Support\Unit::label(__('Insurance per year (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="details.insurance_yearly" class="{{ $input }}"></span><x-input-error :messages="$errors->get('details.insurance_yearly')" /></label>
+                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{!! \App\Support\Unit::label(__('Mileage at start (km)')) !!}<span class="e11-unit" data-unit="km"><input type="number" min="0" wire:model="details.odometer_start" class="{{ $input }}"></span></label>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Purchased on') }}<input type="date" wire:model="details.purchase_date" class="{{ $input }}"></label>
-                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Purchase price (€)') }}<input type="text" inputmode="decimal" wire:model="details.purchase_price" class="{{ $input }}"><x-input-error :messages="$errors->get('details.purchase_price')" /></label>
-                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Current value (€)') }}<input type="text" inputmode="decimal" wire:model="details.current_value" class="{{ $input }}"><x-input-error :messages="$errors->get('details.current_value')" /></label>
+                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{!! \App\Support\Unit::label(__('Purchase price (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="details.purchase_price" class="{{ $input }}"></span><x-input-error :messages="$errors->get('details.purchase_price')" /></label>
+                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{!! \App\Support\Unit::label(__('Current value (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="details.current_value" class="{{ $input }}"></span><x-input-error :messages="$errors->get('details.current_value')" /></label>
                     <label class="text-sm text-gray-700 sm:col-span-6 dark:text-gray-300">{{ __('Notes') }}<textarea wire:model="details.notes" rows="3" class="{{ $input }}"></textarea></label>
                     <label class="flex items-center gap-2 text-sm text-gray-700 sm:col-span-3 dark:text-gray-300"><input type="checkbox" wire:model="details.tyre_reminders" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Remind me of tyre changes (O to O)') }}</label>
                     @if ($vehicle->created_by === auth()->id())
                         <label class="flex items-center gap-2 text-sm text-gray-700 sm:col-span-3 dark:text-gray-300"><input type="checkbox" wire:model="details.private" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Only visible to me') }}</label>
                     @endif
-                    <div class="flex items-center gap-2 sm:col-span-6">
+                    <div class="e11-actions flex items-center gap-2 sm:col-span-6">
                         <x-primary-button>{{ __('Save') }}</x-primary-button>
                         <button type="button" wire:click="deleteVehicle" wire:confirm="{{ __('Delete this vehicle with its log?') }}" class="ms-auto text-sm text-red-600 hover:underline">{{ __('Delete vehicle') }}</button>
                     </div>
@@ -308,9 +308,9 @@ new #[Layout('layouts.app')] class extends Component
                         </label>
                     @endif
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Date') }}<input type="date" wire:model="entry.date" class="{{ $input }}"><x-input-error :messages="$errors->get('entry.date')" /></label>
-                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Mileage (km)') }}<input type="number" min="0" wire:model="entry.odometer" class="{{ $input }}"><x-input-error :messages="$errors->get('entry.odometer')" /></label>
+                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{!! \App\Support\Unit::label(__('Mileage (km)')) !!}<span class="e11-unit" data-unit="km"><input type="number" min="0" wire:model="entry.odometer" class="{{ $input }}"></span><x-input-error :messages="$errors->get('entry.odometer')" /></label>
                     @if ($tab === 'trips')
-                        <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Distance (km)') }}<input type="number" min="1" wire:model="entry.distance_km" class="{{ $input }}"><x-input-error :messages="$errors->get('entry.distance_km')" /></label>
+                        <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{!! \App\Support\Unit::label(__('Distance (km)')) !!}<span class="e11-unit" data-unit="km"><input type="number" min="1" wire:model="entry.distance_km" class="{{ $input }}"></span><x-input-error :messages="$errors->get('entry.distance_km')" /></label>
                         <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Trip purpose') }}
                             <select wire:model="entry.purpose" class="{{ $input }}">
                                 @foreach ($purposes as $key => $label)
@@ -320,13 +320,13 @@ new #[Layout('layouts.app')] class extends Component
                         </label>
                         <label class="text-sm text-gray-700 sm:col-span-4 dark:text-gray-300">{{ __('Destination / occasion') }}<input type="text" wire:model="entry.destination" class="{{ $input }}"></label>
                     @else
-                        <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Amount (€)') }}<input type="text" inputmode="decimal" wire:model="entry.amount" class="{{ $input }}"><x-input-error :messages="$errors->get('entry.amount')" /></label>
+                        <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{!! \App\Support\Unit::label(__('Amount (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="entry.amount" class="{{ $input }}"></span><x-input-error :messages="$errors->get('entry.amount')" /></label>
                         @if ($entry['kind'] === 'fuel')
-                            <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ $vehicle->isElectric() ? __('Charged (kWh)') : __('Litres') }}<input type="text" inputmode="decimal" wire:model="entry.quantity" class="{{ $input }}"><x-input-error :messages="$errors->get('entry.quantity')" /></label>
+                            <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{!! \App\Support\Unit::label($vehicle->isElectric() ? __('Charged (kWh)') : __('Litres')) !!}<span class="e11-unit" data-unit="{{ $vehicle->isElectric() ? 'kWh' : 'l' }}"><input type="text" inputmode="decimal" wire:model="entry.quantity" class="{{ $input }}"></span><x-input-error :messages="$errors->get('entry.quantity')" /></label>
                         @endif
                         <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Note') }}<input type="text" wire:model="entry.notes" class="{{ $input }}"></label>
                     @endif
-                    <div class="sm:col-span-6"><x-primary-button>{{ __('Add') }}</x-primary-button></div>
+                    <div class="e11-actions sm:col-span-6"><x-primary-button>{{ __('Add') }}</x-primary-button></div>
                 </form>
 
                 @if ($tab === 'trips')

@@ -135,8 +135,8 @@ new #[Layout('layouts.app')] class extends Component
                 <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ __('Set a target weight for each security (across all portfolios). The table shows how much to buy or sell to get back to the targets – or how to split a new investment so that nothing has to be sold.') }}</p>
                 <div class="mt-4 flex flex-wrap items-end gap-4">
                     <div>
-                        <x-input-label for="rebalance-additional" :value="__('New money to invest (€)')" />
-                        <x-text-input id="rebalance-additional" wire:model.live.debounce.500ms="additional" inputmode="decimal" class="mt-1 block w-40" placeholder="0" />
+                        <x-input-label unit for="rebalance-additional" :value="__('New money to invest (€)')" />
+                        <x-text-input unit="€" id="rebalance-additional" wire:model.live.debounce.500ms="additional" inputmode="decimal" class="mt-1 block w-40" placeholder="0" />
                     </div>
                     <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" wire:model.live="buyOnly" class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900">{{ __('Only buy, do not sell') }}</label>
                     <div class="w-full sm:ms-auto sm:w-72">

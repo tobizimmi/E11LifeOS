@@ -286,7 +286,7 @@ new #[Layout('layouts.app')] class extends Component
             @if ($showForm)
                 <form wire:submit="saveExpense" class="grid gap-3 rounded-2xl bg-white p-5 shadow-xs sm:grid-cols-6 dark:bg-gray-800">
                     <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('What for?') }}<input type="text" wire:model="expense.title" class="{{ $input }}" placeholder="{{ __('e.g. Supermarket, dinner, fuel') }}" autofocus><x-input-error :messages="$errors->get('expense.title')" /></label>
-                    <label class="text-sm text-gray-700 sm:col-span-1 dark:text-gray-300">{{ __('Amount') }} (€)<input type="text" inputmode="decimal" wire:model="expense.amount" class="{{ $input }}"><x-input-error :messages="$errors->get('expense.amount')" /></label>
+                    <label class="text-sm text-gray-700 sm:col-span-1 dark:text-gray-300">{!! \App\Support\Unit::label(__('Amount').' (€)') !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="expense.amount" class="{{ $input }}"></span><x-input-error :messages="$errors->get('expense.amount')" /></label>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Paid by') }}
                         <select wire:model="expense.paid_by" class="{{ $input }}">
                             @foreach ($group->members as $member)
@@ -324,7 +324,7 @@ new #[Layout('layouts.app')] class extends Component
                         <x-input-error :messages="$errors->get('participants')" class="mt-1" />
                     </fieldset>
                     <label class="text-sm text-gray-700 sm:col-span-6 dark:text-gray-300">{{ __('Note') }}<input type="text" wire:model="expense.notes" class="{{ $input }}"></label>
-                    <div class="flex flex-wrap gap-2 sm:col-span-6">
+                    <div class="e11-actions flex flex-wrap gap-2 sm:col-span-6">
                         <x-primary-button>{{ $editingExpenseId ? __('Save') : __('Add') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="cancelExpense">{{ __('Cancel') }}</x-secondary-button>
                         @if ($editingExpenseId)

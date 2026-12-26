@@ -575,7 +575,7 @@ new class extends Component
                             {{ __('Remove the inbox tag in paperless') }}
                         </label>
 
-                        <div class="flex flex-wrap items-center gap-2">
+                        <div class="e11-actions flex flex-wrap items-center gap-2">
                             <x-primary-button>{{ __('File and link') }}</x-primary-button>
                             @if (($form['target'] ?? '') !== 'task' && FinanceReceiptAi::isConfigured())
                                 <x-secondary-button type="button" wire:click="prefill" wire:loading.attr="disabled" wire:target="prefill">✨ {{ __('Read with AI') }}</x-secondary-button>

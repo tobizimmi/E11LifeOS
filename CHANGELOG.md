@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.260.1] – 2026-12-26
+
+### Sicherheit
+- Das Paket für Datum und Uhrzeit (Carbon) ist auf 3.17.0 aktualisiert. Damit sind zwei Sicherheitslücken geschlossen.
+
 ## [1.260.0] – 2026-12-26
 
 ### Verbessert (Design)

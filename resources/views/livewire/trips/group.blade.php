@@ -1,7 +1,6 @@
 <?php
 
 use App\Livewire\Concerns\InteractsWithHousehold;
-use App\Models\Item;
 use App\Models\Trip;
 use App\Models\TripParticipant;
 use App\Support\Life\GroupTrip;
@@ -66,8 +65,7 @@ new #[Layout('layouts.app')] class extends Component
      */
     private function updateFolderOptions(array $changes): void
     {
-        $trip = $this->findTrip();
-        $trip->update(['folder_options' => array_merge(GroupTrip::folderOptions($trip), $changes)]);
+        GroupTrip::updateFolderOptions($this->findTrip(), $changes);
     }
 
     public function updatedFolderShows(): void
@@ -80,20 +78,13 @@ new #[Layout('layouts.app')] class extends Component
      */
     public function addPage(int $pageId): void
     {
-        $page = Item::query()->forHousehold((int) $this->householdId)->visibleTo(Auth::user())->ofType(Item::TYPE_NOTE)
-            ->where('items.visibility', Item::VISIBILITY_SHARED)->find($pageId) ?? abort(404);
-        $pages = GroupTrip::folderOptions($this->findTrip())['pages'];
-
-        if (! in_array($page->id, $pages, true)) {
-            $this->updateFolderOptions(['pages' => array_slice([...$pages, $page->id], 0, 30)]);
-        }
-
+        GroupTrip::addPage($this->findTrip(), GroupTrip::selectablePages(Auth::user(), (int) $this->householdId)->find($pageId) ?? abort(404));
         $this->reset('pageSearch');
     }
 
     public function removePage(int $pageId): void
     {
-        $this->updateFolderOptions(['pages' => array_values(array_diff(GroupTrip::folderOptions($this->findTrip())['pages'], [$pageId]))]);
+        GroupTrip::removePage($this->findTrip(), $pageId);
     }
 
     public function addLink(): void
@@ -102,17 +93,13 @@ new #[Layout('layouts.app')] class extends Component
             'newLink.title' => ['nullable', 'string', 'max:150'],
             'newLink.url' => ['required', 'url:http,https', 'max:1000'],
         ], attributes: ['newLink.url' => __('Address')])['newLink'];
-        $links = GroupTrip::folderOptions($this->findTrip())['links'];
-        $links[] = ['title' => trim((string) $data['title']) ?: (parse_url($data['url'], PHP_URL_HOST) ?: $data['url']), 'url' => $data['url']];
-        $this->updateFolderOptions(['links' => array_slice($links, 0, 30)]);
+        GroupTrip::addLink($this->findTrip(), $data['title'], $data['url']);
         $this->reset('newLink');
     }
 
     public function removeLink(int $index): void
     {
-        $links = GroupTrip::folderOptions($this->findTrip())['links'];
-        unset($links[$index]);
-        $this->updateFolderOptions(['links' => array_values($links)]);
+        GroupTrip::removeLink($this->findTrip(), $index);
     }
 
     private function findTrip(?int $id = null): Trip
@@ -131,16 +118,7 @@ new #[Layout('layouts.app')] class extends Component
     public function addParticipants(): void
     {
         $this->validate(['names' => ['required', 'string', 'max:3000']], attributes: ['names' => __('Names')]);
-        $trip = $this->findTrip();
-        $existing = $trip->participants->map(fn (TripParticipant $participant) => mb_strtolower($participant->name))->all();
-        $position = (int) $trip->participants()->max('position');
-
-        collect(preg_split('/[,;\n]+/', $this->names))->map(fn ($name) => mb_substr(trim($name), 0, 100))->filter()
-            ->reject(fn ($name) => in_array(mb_strtolower($name), $existing, true))->unique()->take(200)
-            ->each(function (string $name) use ($trip, &$position) {
-                $trip->participants()->create(['name' => $name, 'position' => ++$position, 'share_token' => Str::random(40)]);
-            });
-
+        GroupTrip::addParticipants($this->findTrip(), $this->names);
         $this->reset('names');
     }
 
@@ -260,8 +238,8 @@ new #[Layout('layouts.app')] class extends Component
             'files' => GroupTrip::files($trip),
             'folderPages' => GroupTrip::folderPages($trip),
             'folderLinks' => GroupTrip::folderOptions($trip)['links'],
-            'pageResults' => trim($this->pageSearch) === '' ? collect() : Item::query()->forHousehold((int) $this->householdId)->visibleTo(Auth::user())->ofType(Item::TYPE_NOTE)
-                ->where('items.visibility', Item::VISIBILITY_SHARED)->whereRaw('LOWER(items.title) LIKE ?', ['%'.mb_strtolower(trim($this->pageSearch)).'%'])
+            'pageResults' => trim($this->pageSearch) === '' ? collect() : GroupTrip::selectablePages(Auth::user(), (int) $this->householdId)
+                ->whereRaw('LOWER(items.title) LIKE ?', ['%'.mb_strtolower(trim($this->pageSearch)).'%'])
                 ->orderBy('title')->limit(8)->get(['id', 'title', 'icon']),
         ];
     }

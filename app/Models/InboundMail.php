@@ -51,6 +51,16 @@ class InboundMail extends Model
         return $this->belongsTo(Trip::class);
     }
 
+    /**
+     * Removes a booking draft that was taken over or is not wanted.
+     */
+    public function dropDraft(int $index): void
+    {
+        $drafts = $this->drafts ?? [];
+        unset($drafts[$index]);
+        $this->update(['drafts' => array_values($drafts) ?: null]);
+    }
+
     public static function statusLabel(string $status): string
     {
         return match ($status) {

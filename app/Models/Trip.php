@@ -157,7 +157,27 @@ class Trip extends Model
 
     public function coverUrl(): ?string
     {
-        return $this->cover_path ? route('trips.cover', ['trip' => $this->id, 'v' => substr(md5($this->cover_path), 0, 8)]) : null;
+        return $this->cover_path ? route('trips.cover', ['trip' => $this->id, 'v' => $this->coverVersion()]) : null;
+    }
+
+    /**
+     * Changes with every new cover photo, so that apps and browsers may keep it.
+     */
+    private function coverVersion(): ?string
+    {
+        return $this->cover_path ? substr(md5($this->cover_path), 0, 8) : null;
+    }
+
+    /**
+     * Header colours and version of the cover photo for the mobile app.
+     *
+     * @return array{color_from: string, color_to: string, cover: ?string}
+     */
+    public function look(): array
+    {
+        $scheme = $this->colorScheme();
+
+        return ['color_from' => $scheme['from'], 'color_to' => $scheme['to'], 'cover' => $this->coverVersion()];
     }
 
     /**

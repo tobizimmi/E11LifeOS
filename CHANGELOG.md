@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.268.0] – 2026-12-26
+
+### Neu (App: Reisen und PDFs)
+- **Gruppenreisen in der iPhone-App**: Teilnehmende anlegen, Zusagen sehen und persönliche Links per WhatsApp verschicken. Auch die Reisemappe mit Passwort, Ablaufdatum, Seiten und Links lässt sich dort einrichten.
+- **Buchungen** zeigt die App jetzt mit Zeiten, Preis und Währung. Bestätigungsmails liest sie aus eingefügtem Text oder einer Datei, und Buchungen aus deinem Mail-Eingang übernimmst du mit einem Tipp.
+- **Farbe und Titelbild** einer Reise kannst du in der App wählen.
+- **PDFs in der App**: Reiseplan, Rezept, Essensplan der Woche, Impfübersicht und Notfallordner. Dazu alle Rezepte als ZIP und die Helferzeiten einer Immobilie als Tabelle.
+
 ## [1.267.0] – 2026-12-26
 
 ### Neu (App: Sammlungen und gemeinsames Arbeiten)

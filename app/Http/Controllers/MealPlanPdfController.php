@@ -28,7 +28,7 @@ class MealPlanPdfController extends Controller
         $end = $start->copy()->endOfWeek(Carbon::SUNDAY);
 
         $plans = MealPlan::query()->visibleTo($user, $household->id)
-            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->whereDate('date', '>=', $start->toDateString())->whereDate('date', '<=', $end->toDateString())
             ->with('recipe:id,title')
             ->orderBy('date')
             ->get()

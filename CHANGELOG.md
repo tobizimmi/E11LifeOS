@@ -15,6 +15,7 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
 ### Sicherheit
 - **Kalender-Abos und Vorschaubilder**: Adressen und Weiterleitungen, die auf den Server selbst zeigen, werden jetzt überall abgewiesen.
+- **Bauwerkzeug der Oberfläche** (vite) aktualisiert.
 
 ## [1.261.0] – 2026-12-26
 

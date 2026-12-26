@@ -12,7 +12,6 @@ use App\Models\RealEstateLoan;
 use App\Models\User;
 use App\Support\Addons;
 use App\Support\RealEstate\RealEstateLink;
-use App\Support\RealEstate\TaxCase;
 
 /**
  * Net worth of a member across the modules: bank accounts with an entered balance, portfolios
@@ -44,7 +43,7 @@ class NetWorth
         }
 
         if ($household) {
-            $properties = RealEstateLink::properties($user, $household->id)->reject(fn (RealEstate $realEstate): bool => TaxCase::of($realEstate)->isSold())->load(['valuations', 'loans']);
+            $properties = RealEstateLink::properties($user, $household->id)->filter(fn (RealEstate $realEstate): bool => $realEstate->isOwned())->load(['valuations', 'loans']);
             $groups[] = self::group('real_estate', __('Real estate'), '🏠', $properties->map(fn (RealEstate $realEstate) => [
                 'label' => $realEstate->name,
                 'value' => ($valuation = $realEstate->valuations->sortByDesc('valued_on')->first())?->value ?? $realEstate->purchase_price,

@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.257.1] – 2026-12-26
+
+### Geändert (Immobilien)
+- **Vermögen**: Immobilien, deren Kauf du erst planst, zählen nicht mehr zu deinem Vermögen. Fehlt dort eine Immobilie, die dir schon gehört, stelle sie auf „Gekauft“ oder trage das Kaufdatum ein.
+- **Was ist zu tun?** Zu verkauften Immobilien erscheint nur noch, was wirklich übrig ist, zum Beispiel offene Rechnungen, die letzte Nebenkostenabrechnung und die Steuer.
+
 ## [1.257.0] – 2026-12-26
 
 ### Neu (Vermietung)

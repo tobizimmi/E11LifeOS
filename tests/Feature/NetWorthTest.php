@@ -33,7 +33,7 @@ class NetWorthTest extends TestCase
         $account = BankAccount::factory()->create(['user_id' => $user->id, 'household_id' => $household->id, 'name' => 'Girokonto', 'balance' => 2000, 'balance_on' => '2026-09-01']);
         Transaction::factory()->create(['user_id' => $user->id, 'household_id' => $household->id, 'bank_account_id' => $account->id, 'booked_on' => '2026-08-30', 'amount' => -999]);
         Transaction::factory()->create(['user_id' => $user->id, 'household_id' => $household->id, 'bank_account_id' => $account->id, 'booked_on' => '2026-09-15', 'amount' => -500]);
-        $house = RealEstate::factory()->create(['household_id' => $household->id, 'created_by' => $user->id, 'purchase_price' => 300000]);
+        $house = RealEstate::factory()->create(['household_id' => $household->id, 'created_by' => $user->id, 'status' => 'purchased', 'purchase_price' => 300000]);
         $house->valuations()->create(['valued_on' => '2026-06-01', 'value' => 350000, 'source' => 'estimate']);
         $house->loans()->create(['lender' => 'Bank', 'kind' => 'annuity', 'amount' => 200000, 'interest_rate' => 3, 'repayment_rate' => 2, 'start_on' => '2026-10-01']);
         NetWorthItem::factory()->create(['user_id' => $user->id, 'name' => 'Auto', 'value' => 15000]);

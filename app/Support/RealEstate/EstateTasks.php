@@ -75,10 +75,15 @@ class EstateTasks
     {
         $realEstate->loadMissing(['invoices', 'subsidies', 'maintenances', 'repairs', 'loans', 'tenants.rentChanges', 'tenants.payments', 'tenants.depositSettlement', 'utilityStatements', 'budgetItems.invoices', 'assets', 'taxYears', 'costs']);
 
-        return [
+        $tasks = [
             ...self::money($realEstate), ...self::upkeep($realEstate), ...self::tenants($realEstate),
             ...self::statements($realEstate), ...self::loans($realEstate), ...self::tax($realEstate),
         ];
+
+        // After the sale only what is left to finish: bills, arrears, old deposits, the last statement and the tax.
+        return TaxCase::of($realEstate)->isSold()
+            ? array_values(array_filter($tasks, fn (array $task): bool => preg_match('/^(invoice-|receipts$|hours$|arrears-|deposit-\d|utilities-|filed-)/', $task['key']) === 1))
+            : $tasks;
     }
 
     // ── Invoices, subsidies, receipts ────────────────────────────────────

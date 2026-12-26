@@ -146,6 +146,37 @@ class ProfitabilityAnalysis
     }
 
     /**
+     * What changes when interest, vacancy, rent or value turn out differently than expected.
+     *
+     * @param  array<string, float|int|string>  $in
+     * @return list<array{key: string, label: string, monthly: float, monthly_change: float, irr: ?float, irr_change: ?float}>
+     */
+    public static function sensitivity(array $in): array
+    {
+        $base = self::calculate($in);
+        $value = fn (string $key): float => (float) ($in[$key] ?? 0);
+        $cases = [
+            'interest_up' => [__('Interest 1 % higher'), ['interest_rate' => $value('interest_rate') + 1]],
+            'interest_down' => [__('Interest 1 % lower'), ['interest_rate' => max(0, $value('interest_rate') - 1)]],
+            'vacancy' => [__('Vacancy 5 % higher'), ['vacancy_rate' => min(100, $value('vacancy_rate') + 5)]],
+            'rent' => [__('Rent 10 % lower'), ['rent' => $value('rent') * 0.9]],
+            'upkeep' => [__('Maintenance 50 % more expensive'), ['maintenance_per_sqm' => $value('maintenance_per_sqm') * 1.5]],
+            'value' => [__('Value grows 1 % less per year'), ['value_increase' => $value('value_increase') - 1]],
+        ];
+        $rows = [['key' => 'base', 'label' => __('As entered'), 'monthly' => round($base['cashflow_after_tax'] / 12, 2), 'monthly_change' => 0.0, 'irr' => $base['irr'], 'irr_change' => null]];
+
+        foreach ($cases as $key => [$label, $change]) {
+            $result = self::calculate($change + $in);
+            $rows[] = [
+                'key' => $key, 'label' => $label, 'monthly' => round($result['cashflow_after_tax'] / 12, 2), 'monthly_change' => round(($result['cashflow_after_tax'] - $base['cashflow_after_tax']) / 12, 2),
+                'irr' => $result['irr'], 'irr_change' => $result['irr'] === null || $base['irr'] === null ? null : round($result['irr'] - $base['irr'], 1),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
      * Living in the property instead of letting it: you earn no rent (and get no depreciation or
      * rental tax effect), but you save the cold rent you would otherwise pay – tax-free – and a
      * later owner-occupied sale is free of speculation tax. A simplified, clearly-bounded

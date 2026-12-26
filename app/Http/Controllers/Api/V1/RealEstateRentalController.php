@@ -102,7 +102,10 @@ class RealEstateRentalController extends ApiController
             'cold_rent' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'utilities_advance' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'deposit' => ['nullable', 'numeric', 'min:0'],
-            'deposit_paid_on' => ['nullable', 'date'],
+            'deposit_paid_on' => ['sometimes', 'nullable', 'date'],
+            // Unknown to older apps: what they leave out stays as it is.
+            'garage_rent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'lte:cold_rent'],
+            'deposit_account' => ['sometimes', 'nullable', 'string', 'max:120'],
             'lease_end_on' => ['nullable', 'date', 'after:move_in_on'],
             'notice_months' => ['sometimes', 'integer', 'min:1', 'max:12'],
             'rent_adjustment' => ['sometimes', Rule::in(RealEstateTenant::RENT_ADJUSTMENTS)],
@@ -126,7 +129,6 @@ class RealEstateRentalController extends ApiController
             'cold_rent' => (float) $data['cold_rent'],
             'utilities_advance' => (float) ($data['utilities_advance'] ?? 0),
             'deposit' => (float) ($data['deposit'] ?? 0),
-            'deposit_paid_on' => $data['deposit_paid_on'] ?? null,
             'lease_end_on' => $data['lease_end_on'] ?? null,
             'notice_months' => (int) ($data['notice_months'] ?? 3),
             'rent_adjustment' => $data['rent_adjustment'] ?? 'none',
@@ -134,7 +136,7 @@ class RealEstateRentalController extends ApiController
             'index_base_month' => $data['index_base_month'] ?? null,
             'due_day' => (int) ($data['due_day'] ?? 3),
             'notes' => $data['notes'] ?? null,
-        ];
+        ] + array_intersect_key($data, ['garage_rent' => true, 'deposit_paid_on' => true, 'deposit_account' => true]);
     }
 
     /**
@@ -173,6 +175,8 @@ class RealEstateRentalController extends ApiController
                 'cold_rent' => $tenant->cold_rent,
                 'utilities_advance' => $tenant->utilities_advance,
                 'monthly_total' => $tenant->monthlyTotal(),
+                'garage_rent' => $tenant->garage_rent,
+                'deposit_account' => $tenant->deposit_account,
                 'deposit' => $tenant->deposit,
                 'deposit_paid_on' => $this->date($tenant->deposit_paid_on),
                 'lease_end_on' => $this->date($tenant->lease_end_on),

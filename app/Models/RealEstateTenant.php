@@ -31,7 +31,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'real_estate_id', 'created_by', 'unit', 'name', 'email', 'phone', 'previous_address', 'persons', 'area', 'move_in_on', 'move_out_on',
-    'cold_rent', 'utilities_advance', 'deposit', 'deposit_paid_on', 'payment_reference', 'lease_end_on', 'notice_months', 'rent_adjustment',
+    'cold_rent', 'utilities_advance', 'garage_rent', 'deposit', 'deposit_paid_on', 'deposit_account', 'payment_reference', 'lease_end_on', 'notice_months', 'rent_adjustment',
     'index_base', 'index_base_month', 'last_rent_change_on', 'portal_token', 'due_day', 'special_terms', 'notes',
     'unit_id', 'notice_received_on', 'notice_by', 'new_address', 'lease_texts',
 ])]
@@ -70,6 +70,7 @@ class RealEstateTenant extends Model
             'move_out_on' => 'date',
             'cold_rent' => 'float',
             'utilities_advance' => 'float',
+            'garage_rent' => 'float',
             'deposit' => 'float',
             'deposit_paid_on' => 'date',
             'lease_end_on' => 'date',

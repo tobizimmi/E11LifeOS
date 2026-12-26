@@ -59,14 +59,16 @@ class AnnexV
     public static function values(RealEstate $realEstate, int $year, array $rental): array
     {
         $utilities = self::utilities($realEstate, $year);
+        $garages = self::garages($realEstate, $year);
         $recoverable = $rental['costs_recoverable'];
         // Without single costs nobody knows what is passed on: all of it once the tenants pay in advance.
         $shared = $realEstate->costs->isNotEmpty() ? $recoverable : ($utilities > 0 ? $rental['costs'] : 0.0);
 
         return [
-            'rent' => round($rental['rent'] - $utilities, 2),
+            'rent' => round($rental['rent'] - $utilities - $garages, 2),
             'utilities' => $utilities,
             ...array_map(fn (string $key): float => $rental['entries'][$key] ?? 0.0, array_combine(TaxEntries::INCOME, TaxEntries::INCOME)),
+            'garages' => round(($rental['entries']['garages'] ?? 0.0) + $garages, 2),
             'afa' => $rental['depreciation'],
             'afa_special' => $rental['special'],
             'afa_monument' => $rental['monument'],
@@ -126,14 +128,30 @@ class AnnexV
      */
     public static function utilities(RealEstate $realEstate, int $year): float
     {
+        return self::partOfRent($realEstate, $year, fn (RealEstateTenant $tenant, array $rent): float => $rent['advance']);
+    }
+
+    /**
+     * The part of the received rent for garages and parking spaces.
+     */
+    public static function garages(RealEstate $realEstate, int $year): float
+    {
+        return self::partOfRent($realEstate, $year, fn (RealEstateTenant $tenant, array $rent): float => min((float) $tenant->garage_rent, $rent['cold']));
+    }
+
+    /**
+     * @param  callable(RealEstateTenant, array{cold: float, advance: float}): float  $part  of the monthly rent
+     */
+    private static function partOfRent(RealEstate $realEstate, int $year, callable $part): float
+    {
         $sum = 0.0;
 
         foreach (RealEstateTenant::where('real_estate_id', $realEstate->id)->with('rentChanges')->get() as $tenant) {
-            // The rent of the month a payment is for decides how much of it is advance payment.
+            // The rent of the month a payment is for decides how much of it belongs to the part.
             foreach (RealEstateRentPayment::where('tenant_id', $tenant->id)->whereBetween('paid_on', [$year.'-01-01', $year.'-12-31'])->get() as $payment) {
                 $rent = $tenant->rentOn($payment->month);
                 $total = $rent['cold'] + $rent['advance'];
-                $sum += $total > 0 ? $payment->amount * $rent['advance'] / $total : 0;
+                $sum += $total > 0 ? $payment->amount * $part($tenant, $rent) / $total : 0;
             }
         }
 

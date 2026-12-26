@@ -783,6 +783,7 @@ new class extends Component
                 </div>
             </section>
         @endif
+        <livewire:real-estate.parts :real-estate-id="$realEstateId" wire:key="parts" />
     @endif
 
     {{-- ── Meters ────────────────────────────────────────────────── --}}

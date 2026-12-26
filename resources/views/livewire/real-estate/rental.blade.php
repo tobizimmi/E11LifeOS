@@ -9,6 +9,7 @@ use App\Models\RealEstateTenant;
 use App\Models\RealEstateUtilityStatement;
 use App\Support\Addons;
 use App\Support\Finance\AmountInput;
+use App\Support\RealEstate\Landlord;
 use App\Support\RealEstate\RentalAccounting;
 use App\Support\RealEstate\RentPayments;
 use App\Support\RealEstate\UtilityStatements;
@@ -56,6 +57,9 @@ new class extends Component
      * @var array{landlord_name: string, landlord_address: string, landlord_iban: string}
      */
     public array $landlord = [];
+
+    /** The landlord's details go to the member's other properties as well. */
+    public bool $landlordEverywhere = false;
 
     public ?string $message = null;
 
@@ -188,15 +192,11 @@ new class extends Component
 
     public function saveLandlord(): void
     {
-        $this->landlord['landlord_iban'] = strtoupper(str_replace(' ', '', (string) $this->landlord['landlord_iban']));
-        $data = $this->validate([
-            'landlord.landlord_name' => ['required', 'string', 'max:255'],
-            'landlord.landlord_address' => ['nullable', 'string', 'max:255'],
-            'landlord.landlord_iban' => ['nullable', 'regex:/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/'],
-        ], attributes: ['landlord.landlord_iban' => 'IBAN'])['landlord'];
-
-        $this->realEstate()->update(array_map(fn ($value) => $value === '' ? null : $value, $data));
-        $this->message = __('Saved.');
+        $this->landlord['landlord_iban'] = Landlord::iban((string) $this->landlord['landlord_iban']);
+        $data = $this->validate(Landlord::rules('landlord.'), attributes: ['landlord.landlord_iban' => 'IBAN'])['landlord'];
+        $count = Landlord::save($this->realEstate(), $data, Auth::user(), $this->landlordEverywhere);
+        $this->reset('landlordEverywhere');
+        $this->message = $count > 0 ? trans_choice('Saved, also for :count other property.|Saved, also for :count other properties.', $count, ['count' => $count]) : __('Saved.');
     }
 
     // ── Tenants ──────────────────────────────────────────────────────────
@@ -208,7 +208,7 @@ new class extends Component
         $this->tenant = [
             'unit' => '', 'name' => '', 'email' => '', 'phone' => '', 'previous_address' => '', 'persons' => '1', 'area' => $realEstate->living_area ? (string) $realEstate->living_area : '',
             'move_in_on' => today()->addMonthNoOverflow()->startOfMonth()->toDateString(), 'move_out_on' => '',
-            'cold_rent' => $realEstate->monthly_rent ? (string) $realEstate->monthly_rent : '', 'utilities_advance' => '', 'deposit' => '', 'deposit_paid_on' => '',
+            'cold_rent' => $realEstate->monthly_rent ? (string) $realEstate->monthly_rent : '', 'garage_rent' => '', 'utilities_advance' => '', 'deposit' => '', 'deposit_paid_on' => '', 'deposit_account' => '',
             'payment_reference' => '', 'lease_end_on' => '', 'notice_months' => '3', 'rent_adjustment' => 'none', 'index_base' => '', 'index_base_month' => '', 'due_day' => '3', 'special_terms' => '', 'notes' => '',
         ];
     }
@@ -251,7 +251,7 @@ new class extends Component
 
     public function saveTenant(): void
     {
-        foreach (['cold_rent', 'utilities_advance', 'deposit', 'area', 'index_base'] as $field) {
+        foreach (['cold_rent', 'garage_rent', 'utilities_advance', 'deposit', 'area', 'index_base'] as $field) {
             $this->tenant[$field] = self::number($this->tenant[$field] ?? '');
         }
 
@@ -266,10 +266,12 @@ new class extends Component
             'tenant.move_in_on' => ['required', 'date'],
             'tenant.move_out_on' => ['nullable', 'date', 'after_or_equal:tenant.move_in_on'],
             'tenant.cold_rent' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'tenant.garage_rent' => ['nullable', 'numeric', 'min:0', 'lte:tenant.cold_rent'],
             'tenant.utilities_advance' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             // § 551 BGB: at most three monthly cold rents.
             'tenant.deposit' => ['nullable', 'numeric', 'min:0', fn ($attribute, $value, $fail) => (float) $value > 3 * (float) $this->tenant['cold_rent'] + 0.001 ? $fail(__('The deposit may be at most three monthly cold rents (§ 551 BGB).')) : null],
             'tenant.deposit_paid_on' => ['nullable', 'date'],
+            'tenant.deposit_account' => ['nullable', 'string', 'max:120'],
             'tenant.payment_reference' => ['nullable', 'string', 'max:255'],
             'tenant.lease_end_on' => ['nullable', 'date', 'after:tenant.move_in_on'],
             'tenant.notice_months' => ['required', 'integer', 'min:1', 'max:12'],
@@ -282,6 +284,7 @@ new class extends Component
         ], attributes: [
             'tenant.name' => __('Name'),
             'tenant.cold_rent' => __('Cold rent (€)'),
+            'tenant.garage_rent' => __('of it garage or parking space (€)'),
             'tenant.deposit' => __('Deposit (€)'),
             'tenant.move_in_on' => __('Move-in'),
             'tenant.move_out_on' => __('Move-out'),
@@ -726,6 +729,9 @@ new class extends Component
             'rent' => $this->section === 'rent' ? RentalAccounting::rentOverview($realEstate, $this->year) : null,
             'rentCell' => $this->section === 'rent' && $this->rentMonth ? ['name' => ($rentTenant = $tenants->firstWhere('id', $this->rentMonth['tenant']))?->name] + ($rentTenant ? RentPayments::month($rentTenant, Carbon::create($this->year, $this->rentMonth['month'], 1)) : []) : null,
             'statementModel' => $statementModel,
+            'statementSteps' => $this->section === 'utilities' ? UtilityStatements::steps($statementModel?->setRelation('realEstate', $realEstate)) : [],
+            'statementHints' => $this->section === 'utilities' && isset($this->statement['costs']) ? UtilityStatements::hints(array_map(fn (array $cost): array => ['amount' => self::number($cost['amount'] ?? '')] + $cost, $this->statement['costs']), rescue(fn () => Carbon::parse($this->statement['period_start']), Carbon::create($this->year, 1, 1), false)) : [],
+            'hasOtherProperties' => $this->section === 'tenants' && Landlord::others($realEstate, Auth::user())->exists(),
             'hasRunningCosts' => $this->section === 'utilities' && $realEstate->costs()->where('recoverable', true)->exists(),
             'statementResult' => $statementModel ? RentalAccounting::utilityStatement($statementModel->setRelation('realEstate', $realEstate), $tenants) : null,
             'applicants' => $applicants,
@@ -840,6 +846,11 @@ new class extends Component
                             <x-input-error :messages="$errors->get('tenant.cold_rent')" class="mt-1" />
                         </div>
                         <div>
+                            <x-input-label for="tenant-garage" :value="__('of it garage or parking space (€)')" />
+                            <input id="tenant-garage" inputmode="decimal" wire:model="tenant.garage_rent" class="{{ $input }}">
+                            <x-input-error :messages="$errors->get('tenant.garage_rent')" class="mt-1" />
+                        </div>
+                        <div>
                             <x-input-label for="tenant-advance" :value="__('Advance for utilities (€)')" />
                             <input id="tenant-advance" inputmode="decimal" wire:model="tenant.utilities_advance" class="{{ $input }}">
                             <x-input-error :messages="$errors->get('tenant.utilities_advance')" class="mt-1" />
@@ -856,6 +867,11 @@ new class extends Component
                         <div>
                             <x-input-label for="tenant-deposit-paid" :value="__('Deposit received on')" />
                             <input id="tenant-deposit-paid" type="date" wire:model="tenant.deposit_paid_on" class="{{ $input }}">
+                        </div>
+                        <div>
+                            <x-input-label for="tenant-deposit-account" :value="__('Where the deposit lies')" />
+                            <input id="tenant-deposit-account" wire:model="tenant.deposit_account" placeholder="{{ __('e.g. savings account at the Sparkasse') }}" class="{{ $input }}">
+                            <x-input-error :messages="$errors->get('tenant.deposit_account')" class="mt-1" />
                         </div>
                         <div>
                             <x-input-label for="tenant-reference" :value="__('Reference in bank transfers')" />
@@ -1014,7 +1030,9 @@ new class extends Component
                     <x-input-error :messages="$errors->get('landlord.landlord_iban')" class="mt-1" />
                 </div>
                 <x-secondary-button type="submit" class="justify-center">{{ __('Save') }}</x-secondary-button>
+                @if ($hasOtherProperties)<label class="flex min-h-10 items-center gap-2 text-sm text-gray-700 sm:col-span-4 dark:text-gray-300"><input type="checkbox" wire:model="landlordEverywhere" class="size-5 rounded-sm border-gray-300 text-indigo-600"> {{ __('Also for my other properties') }}</label>@endif
             </form>
+            <a href="{{ route('real-estate.deposits') }}" wire:navigate class="mt-2 inline-flex min-h-10 items-center text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Deposits of all properties') }}</a>
         </section>
     @endif
 
@@ -1242,6 +1260,15 @@ new class extends Component
             <h3 id="utilities-heading" class="font-semibold text-gray-900 dark:text-gray-100">🧮 {{ __('Utility statement :year', ['year' => $year]) }}</h3>
             <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('Enter the allocatable operating costs of the year (§ 2 BetrKV). They are split per tenant by the key and the days lived there.') }}</p>
 
+            <ol class="mt-4 grid gap-2 sm:grid-cols-5">
+                @foreach ($statementSteps as $step)
+                    <li @class(['flex items-start gap-2 rounded-xl p-3 text-sm sm:flex-col', 'bg-green-50 dark:bg-green-950/30' => $step['done'], 'bg-indigo-50 ring-1 ring-indigo-200 dark:bg-indigo-950/40 dark:ring-indigo-800' => $step['current'], 'bg-gray-50 dark:bg-gray-900/40' => ! $step['done'] && ! $step['current']])>
+                        <span @class(['flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold', 'bg-green-600 text-white' => $step['done'], 'bg-indigo-600 text-white' => $step['current'], 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200' => ! $step['done'] && ! $step['current']]) aria-hidden="true">{{ $step['done'] ? '✓' : $loop->iteration }}</span>
+                        <span class="min-w-0"><span class="block font-medium text-gray-900 dark:text-gray-100">{{ $step['title'] }}<span class="sr-only"> {{ $step['done'] ? __('done') : __('open') }}</span></span>@if ($step['current'])<span class="block text-gray-600 dark:text-gray-300">{{ $step['text'] }}</span>@endif</span>
+                    </li>
+                @endforeach
+            </ol>
+
             <form wire:submit="saveStatement" class="mt-4 space-y-4">
                 <div class="grid gap-3 sm:grid-cols-4">
                     <div>
@@ -1317,6 +1344,13 @@ new class extends Component
                         </div>
                     @endforeach
                 </div>
+
+                @if ($statementHints !== [])
+                    <div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                        <p class="font-medium">{{ __('Can this be passed on?') }}</p>
+                        <ul class="mt-1 list-disc space-y-1 ps-5">@foreach ($statementHints as $hint)<li>{{ $hint }}</li>@endforeach</ul>
+                    </div>
+                @endif
 
                 @if (collect($statement['costs'])->contains('type', 'heating'))
                     <fieldset x-data="{ none: @js($statement['co2']['none']) }" class="rounded-xl bg-gray-50 p-4 dark:bg-gray-900/40">

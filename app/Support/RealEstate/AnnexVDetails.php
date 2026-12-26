@@ -59,7 +59,7 @@ class AnnexVDetails
         $invoices = fn (Collection $found): array => array_values($found->sortBy('paid_on')->map(fn (RealEstateInvoice $invoice): array => self::item((string) $invoice->vendor, $invoice->paid_on, $invoice->amount))->all());
 
         return match (true) {
-            $key === 'rent' || $key === 'utilities' => [[], self::rents($realEstate, $year, $key)],
+            in_array($key, ['rent', 'utilities', 'garages'], true) => [$key === 'garages' && ($own = $rental['entries']['garages'] ?? 0) > 0 ? [__('Entered by you: :amount', ['amount' => self::euro($own)])] : [], self::rents($realEstate, $year, $key)],
             $key === 'afa' => [[...self::building($realEstate, $year, $rental), ...$share], array_values($classified['capitalized_invoices']->filter(fn (RealEstateInvoice $invoice): bool => $invoice->workDate()->year <= $year)->map(fn (RealEstateInvoice $invoice): array => self::item((string) $invoice->vendor, $invoice->workDate(), $invoice->amount))->all())],
             $key === 'afa_special' => [[__(':rate % of :base', ['rate' => 5, 'base' => self::euro((float) $realEstate->special_depreciation_base)]), ...$share], []],
             $key === 'afa_monument' => [$share, self::assets($realEstate, $year, RealEstateAsset::MONUMENT)],
@@ -88,8 +88,13 @@ class AnnexVDetails
             foreach (RealEstateRentPayment::where('tenant_id', $tenant->id)->whereBetween('paid_on', [$year.'-01-01', $year.'-12-31'])->get() as $payment) {
                 $rent = $tenant->rentOn($payment->month);
                 $total = $rent['cold'] + $rent['advance'];
-                $advance = $total > 0 ? $payment->amount * $rent['advance'] / $total : 0.0;
-                $sum += $key === 'utilities' ? $advance : $payment->amount - $advance;
+                $garage = min((float) $tenant->garage_rent, $rent['cold']);
+                $part = match ($key) {
+                    'utilities' => $rent['advance'],
+                    'garages' => $garage,
+                    default => $rent['cold'] - $garage,
+                };
+                $sum += $total > 0 ? $payment->amount * $part / $total : ($key === 'rent' ? $payment->amount : 0.0);
             }
 
             if ($sum >= 0.005) {

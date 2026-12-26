@@ -229,6 +229,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('ledger/{year}.csv', 'csv')->name('real-estate.ledger-csv');
         Route::get('receipts/{year}.zip', 'zip')->name('real-estate.receipts-zip');
     });
+    Volt::route('real-estate/deposits', 'real-estate.deposits')->name('real-estate.deposits')->middleware('addon:real_estate');
     Volt::route('real-estate/tax-year', 'real-estate.tax-year')->name('real-estate.tax-year')->middleware('addon:real_estate');
     Volt::route('real-estate/bank', 'real-estate.bank')->name('real-estate.bank')->middleware('addon:real_estate');
     Route::controller(RealEstateExposeController::class)->middleware(['addon:real_estate', 'throttle:30,1'])->group(function () {

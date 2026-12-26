@@ -85,6 +85,7 @@ use App\Http\Controllers\Api\V1\RealEstateAnalysisController;
 use App\Http\Controllers\Api\V1\RealEstateApplicantsController;
 use App\Http\Controllers\Api\V1\RealEstateController;
 use App\Http\Controllers\Api\V1\RealEstateCostsController;
+use App\Http\Controllers\Api\V1\RealEstateDepositsController;
 use App\Http\Controllers\Api\V1\RealEstateFinanceController;
 use App\Http\Controllers\Api\V1\RealEstateFinancingController;
 use App\Http\Controllers\Api\V1\RealEstateHandoverController;
@@ -763,6 +764,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('real-estate/{estate}/expose/{purpose}', [RealEstateValueController::class, 'expose'])->whereNumber('estate')->name('real-estate.expose.show');
         Route::put('real-estate/{estate}/expose/{purpose}', [RealEstateValueController::class, 'saveExpose'])->whereNumber('estate')->name('real-estate.expose.update');
         Route::get('real-estate/{realEstate}/expose/{purpose}/pdf', [RealEstateExposeController::class, 'expose'])->whereNumber('realEstate')->middleware('throttle:api-20')->name('real-estate.expose.pdf');
+        Route::get('real-estate/deposits', [RealEstateDepositsController::class, 'index'])->name('real-estate.deposits.index');
+        Route::put('real-estate/deposits/{tenant}', [RealEstateDepositsController::class, 'update'])->whereNumber('tenant')->name('real-estate.deposits.update');
+        Route::get('real-estate/{estate}/landlord', [RealEstateDepositsController::class, 'landlord'])->whereNumber('estate')->name('real-estate.landlord.show');
+        Route::put('real-estate/{estate}/landlord', [RealEstateDepositsController::class, 'saveLandlord'])->whereNumber('estate')->name('real-estate.landlord.update');
         Route::get('real-estate/tax-year', [RealEstateTaxController::class, 'taxYear'])->name('real-estate.tax-year.show');
         Route::put('real-estate/tax-year/prepayment', [RealEstateTaxController::class, 'prepayment'])->name('real-estate.tax-year.prepayment');
         Route::put('real-estate/{estate}/tax/special', [RealEstateTaxController::class, 'special'])->whereNumber('estate')->name('real-estate.tax.special');
@@ -841,7 +846,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('real-estate/{estate}/applicants/{applicant}', [RealEstateApplicantsController::class, 'destroy'])->whereNumber(['estate', 'applicant'])->name('real-estate.applicants.destroy');
         Route::post('real-estate/{estate}/applicants/{applicant}/accept', [RealEstateApplicantsController::class, 'accept'])->whereNumber(['estate', 'applicant'])->name('real-estate.applicants.accept');
         Route::get('real-estate/{estate}/applicants/{applicant}/pdf', [RealEstateApplicantsController::class, 'pdf'])->whereNumber(['estate', 'applicant'])->middleware('throttle:api-30')->name('real-estate.applicants.pdf');
-        Route::controller(RealEstateCostsController::class)->prefix('real-estate/{estate}')->name('real-estate.')->whereNumber(['estate', 'cost', 'repair', 'maintenance', 'meter', 'reading'])->group(function () {
+        Route::controller(RealEstateCostsController::class)->prefix('real-estate/{estate}')->name('real-estate.')->whereNumber(['estate', 'cost', 'repair', 'maintenance', 'meter', 'reading', 'part'])->group(function () {
             Route::get('costs', 'index')->name('costs.index');
             Route::post('costs', 'storeCost')->name('costs.store');
             Route::post('costs/adopt', 'adopt')->name('costs.adopt');
@@ -857,6 +862,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::put('maintenance/{maintenance}', 'updateMaintenance')->name('maintenance.update');
             Route::delete('maintenance/{maintenance}', 'destroyMaintenance')->name('maintenance.destroy');
             Route::post('maintenance/{maintenance}/done', 'finishMaintenance')->name('maintenance.done');
+            Route::post('parts', 'storePart')->name('parts.store');
+            Route::put('parts/{part}', 'updatePart')->name('parts.update');
+            Route::delete('parts/{part}', 'destroyPart')->name('parts.destroy');
             Route::post('meters', 'storeMeter')->name('meters.store');
             Route::put('meters/{meter}', 'updateMeter')->name('meters.update');
             Route::delete('meters/{meter}', 'destroyMeter')->name('meters.destroy');

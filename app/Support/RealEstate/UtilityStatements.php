@@ -185,6 +185,67 @@ class UtilityStatements
         return $rows;
     }
 
+    // ── What may be passed on ────────────────────────────────────────────
+
+    /**
+     * Notes on costs the tenants must not or only partly pay (BetrKV).
+     *
+     * @param  list<array<string, mixed>>  $costs
+     * @return list<string>
+     */
+    public static function hints(array $costs, Carbon $start): array
+    {
+        $hints = [];
+
+        foreach ($costs as $cost) {
+            if ((float) ($cost['amount'] ?? 0) <= 0) {
+                continue;
+            }
+
+            $label = (string) ($cost['label'] ?? '');
+            $name = ['cost' => $label];
+
+            if (($cost['type'] ?? '') === 'cable' || preg_match('/kabel(tv|fernseh|anschluss|gebühr)/iu', $label)) {
+                $hints[] = $start->gte('2024-07-01')
+                    ? __(':cost: Fees for cable TV can no longer be passed on since 1 July 2024, only the power and upkeep of an antenna.', $name)
+                    : __(':cost: Fees for cable TV can only be passed on until 30 June 2024.', $name);
+            } elseif (preg_match('/verwalt|kontoführ|bankgeb|porto|rechtsschutz|mietausfall|steuerberat/iu', $label)) {
+                $hints[] = __(':cost: This is administration, you bear it yourself (§ 1 BetrKV).', $name);
+            } elseif (preg_match('/reparatur|instandhalt|instandsetz|rücklage|erneuer|sanier|austausch/iu', $label)) {
+                $hints[] = __(':cost: Repairs and reserves are yours, only regular care and checks can be passed on (§ 1 BetrKV).', $name);
+            } elseif (($cost['type'] ?? '') === 'caretaker' || ($cost['type'] ?? '') === 'elevator') {
+                $hints[] = __(':cost: Take out the part for repairs and administration first.', $name);
+            } elseif (($cost['type'] ?? '') === 'other') {
+                $hints[] = __(':cost: “Other operating costs” have to be named in the lease one by one.', $name);
+            }
+        }
+
+        return array_values(array_unique($hints));
+    }
+
+    /**
+     * The five steps to a finished statement with what is done so far.
+     *
+     * @return list<array{key: string, title: string, text: string, done: bool, current: bool}>
+     */
+    public static function steps(?RealEstateUtilityStatement $statement): array
+    {
+        $costs = collect($statement->costs ?? [])->filter(fn (array $cost): bool => (float) ($cost['amount'] ?? 0) > 0);
+        $heated = $costs->contains('type', 'heating');
+        $step = fn (string $key, string $title, string $text, bool $done): array => ['key' => $key, 'title' => $title, 'text' => $text, 'done' => $done];
+
+        $steps = [
+            $step('period', __('Period and area'), __('At most twelve months, usually the calendar year.'), $statement !== null),
+            $step('costs', __('Costs'), __('Take over the running costs and add the bills of the year.'), $costs->isNotEmpty()),
+            $step('heating', __('Heating and CO₂'), __('CO₂ costs and emissions are on the bill of the supplier.'), $costs->isNotEmpty() && (! $heated || $statement->co2 !== null)),
+            $step('check', __('Check the result'), __('Compare with last year. What stays with you is vacancy.'), $statement?->sent_on !== null || ($costs->isNotEmpty() && self::calculate($statement)['warnings'] === [])),
+            $step('send', __('Send it'), __('It has to arrive within twelve months after the period.'), $statement?->sent_on !== null),
+        ];
+        $current = array_search(false, array_column($steps, 'done'), true);
+
+        return array_map(fn (array $row, int $index): array => $row + ['current' => $index === $current], $steps, array_keys($steps));
+    }
+
     // ── Calculation ──────────────────────────────────────────────────────
 
     /**

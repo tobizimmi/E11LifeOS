@@ -228,6 +228,8 @@ class RealEstateLettingController extends ApiController
             'labor_kinds' => RealEstateUtilityStatement::laborLabels(),
             'running_costs' => UtilityStatements::fromRunningCosts($property, $statement->period_start ?? Carbon::create($year, 1, 1), $statement->period_end ?? Carbon::create($year, 12, 31)),
             'result' => $result,
+            'hints' => UtilityStatements::hints($costs, $statement->period_start ?? Carbon::create($year, 1, 1)),
+            'steps' => UtilityStatements::steps($statement),
         ];
     }
 

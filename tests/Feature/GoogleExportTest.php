@@ -185,4 +185,16 @@ class GoogleExportTest extends TestCase
         Volt::test('profile.calendar-sync-form')->call('disconnect');
         $this->assertSame([[], 0], [$this->google, CalendarConnection::count()]);
     }
+
+    public function test_the_app_chooses_what_goes_to_google(): void
+    {
+        $token = $this->postJson('/api/v1/auth/login', ['username' => $this->user->email, 'password' => 'password', 'device_name' => 'iPhone'])->json('data.token');
+        $headers = ['Authorization' => 'Bearer '.$token];
+
+        $this->getJson('/api/v1/account', $headers)->assertOk()->assertJsonPath('data.google_calendar.sources.0', ['key' => 'tasks', 'label' => 'Aufgaben', 'on' => true]);
+        $this->putJson('/api/v1/account/google-calendar/export', ['source' => 'dates', 'on' => true], $headers)->assertOk();
+        $this->putJson('/api/v1/account/google-calendar/export', ['source' => 'tasks', 'on' => false], $headers)->assertOk();
+        $this->assertSame(['dates'], $this->connection->refresh()->exportSources());
+        $this->putJson('/api/v1/account/google-calendar/export', ['source' => 'google', 'on' => true], $headers)->assertUnprocessable();
+    }
 }

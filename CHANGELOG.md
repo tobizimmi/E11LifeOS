@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.269.0] – 2026-12-26
+
+### Neu (App: Smart Home, Depot und Dokumente)
+- **Smart Home in der iPhone-App**: Dashboards zeigen jetzt Kamerabilder, Wetter, Termine, Szenen, Regler, Rundanzeigen und Verläufe. Karten lassen sich an Bedingungen knüpfen.
+- **Wertpapier-Seite in der App** mit Kursverlauf, Kennzahlen, Punktesystem, Analysten und Nachrichten. Deine Anlage-These, Notizen und eigenen Punkte pflegst du dort auch unterwegs.
+- **Paperless-Eingang in der App**: Neue Scans als Ausgabe, Immobilien-Rechnung, Beleg oder Aufgabe ablegen, auf Wunsch von der KI vorsortiert und ausgelesen.
+- **Google Kalender**: In der App wählst du, welche Einträge in deinen Google Kalender geschrieben werden.
+
 ## [1.268.0] – 2026-12-26
 
 ### Neu (App: Reisen und PDFs)

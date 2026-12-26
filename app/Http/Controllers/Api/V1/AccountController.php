@@ -10,6 +10,8 @@ use App\Models\PaperlessInstance;
 use App\Models\SecurityEvent;
 use App\Models\User;
 use App\Support\Calendar\GoogleCalendar;
+use App\Support\Calendar\GoogleExport;
+use App\Support\CalendarEvents;
 use App\Support\CalendarFeed;
 use App\Support\MorningBriefing;
 use App\Support\Paperless\PaperlessClient;
@@ -73,6 +75,9 @@ class AccountController extends ApiController
                 'email' => $google?->google_email,
                 'synced_at' => $google?->last_synced_at?->toIso8601String(),
                 'writes' => $google?->exportSources() ?? [],
+                'sources' => $google ? collect($this->googleSources())->map(fn (array $source, string $key): array => ['key' => $key, 'label' => $source['label'], 'on' => in_array($key, $google->exportSources(), true)])->values()->all() : [],
+                'days' => GoogleExport::DAYS,
+                'error' => $google?->last_error,
             ],
             'paperless' => PaperlessInstance::query()->availableTo($user)->with('user')->orderBy('name')->get()->map(fn (PaperlessInstance $instance) => [
                 'id' => $instance->id,
@@ -245,12 +250,48 @@ class AccountController extends ApiController
         $connection = CalendarConnection::where('user_id', $this->user()->id)->where('provider', 'google')->first() ?? abort(404);
 
         if ($action === 'sync') {
-            GoogleCalendar::sync($connection);
+            $this->syncGoogle($connection);
         } else {
             GoogleCalendar::disconnect($connection);
         }
 
         return $this->ok();
+    }
+
+    /**
+     * Chooses which entries are written to the member's Google calendar, and syncs right away.
+     */
+    public function googleExport(Request $request): JsonResponse
+    {
+        $connection = CalendarConnection::where('user_id', $this->user()->id)->where('provider', 'google')->first() ?? abort(404);
+        $data = $request->validate(['source' => ['required', Rule::in(array_keys($this->googleSources()))], 'on' => ['required', 'boolean']]);
+        $chosen = array_values(array_diff($connection->exportSources(), [$data['source']]));
+        $connection->update(['export_sources' => $data['on'] ? [...$chosen, $data['source']] : $chosen]);
+        $this->syncGoogle($connection);
+
+        return $this->ok();
+    }
+
+    /**
+     * @return array<string, array{label: string, icon: string, color: string}>
+     */
+    private function googleSources(): array
+    {
+        return array_intersect_key(CalendarEvents::sources($this->user()), array_flip(GoogleExport::SOURCES));
+    }
+
+    /**
+     * An unreachable Google is noted at the connection; the hourly sync tries again.
+     */
+    private function syncGoogle(CalendarConnection $connection): void
+    {
+        try {
+            GoogleCalendar::sync($connection);
+        } catch (Throwable $exception) {
+            report($exception);
+            $connection->forceFill(['last_error' => mb_substr($exception->getMessage(), 0, 250)])->save();
+            abort(502, __('Google could not be reached. The app tries again every hour.'));
+        }
     }
 
     /**

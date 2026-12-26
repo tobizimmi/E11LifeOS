@@ -3,14 +3,22 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\HouseholdMember;
+use App\Models\SmartHomeConnection;
 use App\Models\SmartHomeDashboard;
 use App\Models\SmartHomeDashboardCard;
 use App\Models\SmartHomeEntity;
+use App\Support\Security\ApiTaskLens;
 use App\Support\SmartHome\EnergyRecorder;
 use App\Support\SmartHome\EntityControl;
+use App\Support\SmartHome\EntityStates;
+use App\Support\TodayView;
+use App\Support\Weather;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Throwable;
 
 /**
  * Smart home dashboards for the app: open one with live values, create, rename and delete them, and
@@ -21,7 +29,12 @@ class SmartHomeDashboardsController extends ApiController
     public function show(int $dashboard): JsonResponse
     {
         $model = $this->visible($dashboard);
-        $household = $this->user()->currentHousehold() ?? abort(404);
+        $user = $this->user();
+        $household = $user->currentHousehold() ?? abort(404);
+        $cards = $model->cards()->with('entity')->get();
+        $has = fn (string $kind): bool => $cards->contains('kind', $kind);
+        $weather = $has('weather') && $user->weather_latitude !== null ? Weather::today($user->weather_latitude, $user->weather_longitude) : null;
+        $agenda = $has('agenda') ? TodayView::for($user, $household->id, hiddenTaskIds: ApiTaskLens::workTaskIds($household->id))['events'] : [];
 
         return $this->ok([
             'id' => $model->id,
@@ -31,18 +44,28 @@ class SmartHomeDashboardsController extends ApiController
             'editable' => $this->mayEdit($model),
             'may_control' => EntityControl::mayControl($this->user(), $household->id),
             'energy' => EnergyRecorder::latest($household->id) ?: null,
-            'cards' => $model->cards()->with('entity')->get()->map(fn (SmartHomeDashboardCard $card): array => [
+            'cards' => $cards->map(fn (SmartHomeDashboardCard $card): array => [
                 'id' => $card->id,
                 'kind' => $card->kind,
                 'display' => $card->display,
                 'size' => $card->size,
                 'title' => $card->title,
+                'options' => (object) array_filter($card->options ?? [], fn (mixed $value): bool => $value !== null),
+                // Conditions ("only when …"): the app hides the card unless the dashboard is being edited.
+                'visible' => $card->isVisible(fn (string $entityId): ?string => EntityStates::get($household->id, $entityId)),
+                'history' => $card->entity && $card->display === 'history' ? $card->history($household->id) : null,
                 'displays' => $card->entity ? SmartHomeDashboardCard::displaysFor($card->entity) : [],
                 'device' => $card->entity ? $this->device($card->entity) : null,
             ])->all(),
+            'weather' => $weather,
+            'agenda' => array_map(fn (array $event): array => ['time' => $event['time'], 'title' => $event['title'], 'past' => $event['past']], array_slice($agenda, 0, 6)),
+            'scenes' => $has('scenes') ? SmartHomeEntity::scenes($household->id)->map(fn (SmartHomeEntity $scene): array => $this->device($scene))->all() : [],
+            'history_hours' => SmartHomeDashboardCard::HISTORY_HOURS,
+            'has_energy' => SmartHomeConnection::where('household_id', $household->id)->where('type', SmartHomeConnection::EVCC)->exists(),
+            'on_overview' => (int) ($user->nav_preferences['board'] ?? 0) === $model->id,
             'sizes' => collect(SmartHomeDashboardCard::sizeLabels())->map(fn (string $label, string $key): array => ['key' => $key, 'label' => $label])->values()->all(),
             'display_labels' => SmartHomeDashboardCard::displayLabels(),
-            'devices' => SmartHomeEntity::where('household_id', $household->id)->orderBy('position')->orderBy('name')->get(['id', 'name', 'area'])->map(fn (SmartHomeEntity $entity): array => ['id' => $entity->id, 'name' => $entity->name, 'area' => $entity->area])->all(),
+            'devices' => SmartHomeEntity::where('household_id', $household->id)->orderBy('position')->orderBy('name')->get(['id', 'entity_id', 'name', 'area'])->map(fn (SmartHomeEntity $entity): array => ['id' => $entity->id, 'entity_id' => $entity->entity_id, 'name' => $entity->name, 'area' => $entity->area])->all(),
         ]);
     }
 
@@ -75,6 +98,50 @@ class SmartHomeDashboardsController extends ApiController
         ]);
 
         return $this->ok();
+    }
+
+    /**
+     * Shows the dashboard on the member's overview or removes it there.
+     */
+    public function overview(Request $request, int $dashboard): JsonResponse
+    {
+        $on = $request->validate(['on' => ['required', 'boolean']])['on'];
+        $model = $this->visible($dashboard);
+        $user = $this->user();
+        $current = (int) ($user->nav_preferences['board'] ?? 0);
+
+        if ($on) {
+            $user->nav_preferences = array_merge($user->nav_preferences ?? [], ['board' => $model->id]);
+
+            // A member with an own card order gets the card added.
+            if (is_array($user->dashboard_widgets) && ! in_array('smart_home_board', $user->dashboard_widgets, true)) {
+                $user->dashboard_widgets = [...$user->dashboard_widgets, 'smart_home_board'];
+            }
+        } elseif ($current === $model->id) {
+            $user->nav_preferences = array_merge($user->nav_preferences ?? [], ['board' => null]);
+        }
+
+        $user->save();
+
+        return $this->ok();
+    }
+
+    /**
+     * The current picture of a camera, fetched by the server so the token stays there.
+     */
+    public function camera(int $entity): Response
+    {
+        $household = $this->user()->currentHousehold() ?? abort(404);
+        $camera = SmartHomeEntity::where('household_id', $household->id)->with('connection')->findOrFail($entity);
+        abort_unless($camera->domain() === 'camera', 404);
+
+        try {
+            $image = $camera->connection->homeAssistant()->cameraImage($camera->entity_id);
+        } catch (Throwable) {
+            abort(502, __('Camera not reachable'));
+        }
+
+        return response($image, 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function destroy(int $dashboard): JsonResponse
@@ -127,7 +194,21 @@ class SmartHomeDashboardsController extends ApiController
     public function updateCard(Request $request, int $card): JsonResponse
     {
         $model = $this->card($card);
-        $data = $request->validate(['display' => ['sometimes', 'string'], 'size' => ['sometimes', 'in:'.implode(',', SmartHomeDashboardCard::SIZES)], 'title' => ['sometimes', 'nullable', 'string', 'max:80']]);
+        $data = $request->validate([
+            'display' => ['sometimes', 'string'],
+            'size' => ['sometimes', Rule::in(SmartHomeDashboardCard::SIZES)],
+            'title' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'options' => ['sometimes', 'array:min,max,hours,when_entity,when_state'],
+            'options.min' => ['nullable', 'numeric'],
+            'options.max' => ['nullable', 'numeric'],
+            'options.hours' => ['nullable', Rule::in(SmartHomeDashboardCard::HISTORY_HOURS)],
+            'options.when_entity' => ['nullable', 'string', 'max:120'],
+            'options.when_state' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        if (isset($data['options'])) {
+            $data['options'] = array_merge($model->options ?? [], $data['options']);
+        }
 
         if (isset($data['display'])) {
             abort_unless($model->entity && in_array($data['display'], SmartHomeDashboardCard::displaysFor($model->entity), true), 422);
@@ -223,6 +304,10 @@ class SmartHomeDashboardsController extends ApiController
             'on' => $entity->isOn(),
             'switchable' => $entity->isSwitchable() || $entity->isRunnable(),
             'critical' => EntityControl::isCritical($entity),
+            'runnable' => $entity->isRunnable(),
+            'slider' => $entity->slider(),
+            'current' => $entity->domain() === 'climate' && isset($entity->ha_attributes['current_temperature']) ? number_format((float) $entity->ha_attributes['current_temperature'], 1, ',', '.').' °C' : null,
+            'camera' => $entity->domain() === 'camera',
         ];
     }
 }

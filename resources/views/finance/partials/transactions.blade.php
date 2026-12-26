@@ -218,7 +218,7 @@
                                 <div class="mt-2 flex flex-wrap items-center gap-2">
                                     <x-primary-button type="submit">{{ __('Save') }}</x-primary-button>
                                     <button type="button" wire:click="cancelEditTransaction" class="rounded-lg px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700">{{ __('Cancel') }}</button>
-                                    <button type="button" wire:click="deleteTransaction({{ $transaction->id }})" wire:confirm="{{ __('Delete this booking? This cannot be undone.') }}" class="ms-auto rounded-lg px-3 py-1.5 text-sm text-red-700 ring-1 ring-red-200 hover:bg-red-50 dark:text-red-300 dark:ring-red-800 dark:hover:bg-gray-700">🗑 {{ __('Delete') }}</button>
+                                    <button type="button" wire:click="deleteTransaction({{ $transaction->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question($transaction, __('Delete this booking?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto rounded-lg px-3 py-1.5 text-sm text-red-700 ring-1 ring-red-200 hover:bg-red-50 dark:text-red-300 dark:ring-red-800 dark:hover:bg-gray-700">🗑 {{ __('Delete') }}</button>
                                 </div>
                             </form>
                         @endif

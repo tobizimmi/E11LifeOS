@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Item;
 use App\Models\LoyaltyCard;
@@ -13,6 +14,7 @@ use Livewire\WithFileUploads;
 
 new #[Layout('layouts.app')] class extends Component
 {
+    use DeletesWithUndo;
     use InteractsWithHousehold, WithFileUploads;
 
     public bool $adding = false;
@@ -180,7 +182,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function delete(int $id): void
     {
-        $this->find($id)->delete();
+        $this->deleteWithUndo($this->find($id));
         $this->showingId = null;
     }
 
@@ -311,7 +313,7 @@ new #[Layout('layouts.app')] class extends Component
 
                 <div class="flex items-center justify-between gap-2 pt-1">
                     <button type="button" wire:click="startEditing({{ $showing->id }})" class="text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Edit') }}</button>
-                    <button type="button" wire:click="delete({{ $showing->id }})" wire:confirm="{{ __('Delete this card?') }}" class="text-sm text-red-600 hover:underline">{{ __('Delete') }}</button>
+                    <button type="button" wire:click="delete({{ $showing->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question($showing, __('Delete this card?'))) wire:confirm="{{ $undoQuestion }}" @endif class="text-sm text-red-600 hover:underline">{{ __('Delete') }}</button>
                 </div>
             </div>
         </div>

@@ -67,7 +67,7 @@
             <x-primary-button>{{ $editingInvoiceId ? __('Save') : '+ '.__('Add invoice') }}</x-primary-button>
             @if ($editingInvoiceId)
                 <x-secondary-button type="button" wire:click="cancelInvoice">{{ __('Cancel') }}</x-secondary-button>
-                <button type="button" wire:click="deleteInvoice({{ $editingInvoiceId }})" wire:confirm="{{ __('Delete this invoice?') }}" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
+                <button type="button" wire:click="deleteInvoice({{ $editingInvoiceId }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\RealEstateInvoice::find($editingInvoiceId), __('Delete this invoice?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
             @endif
         </div>
     </form>

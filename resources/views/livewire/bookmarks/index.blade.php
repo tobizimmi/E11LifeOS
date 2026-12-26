@@ -332,7 +332,7 @@ new #[Layout('layouts.app')] class extends Component
     public function deleteCategory(int $id): void
     {
         $category = BookmarkCategory::where('household_id', $this->householdId)->findOrFail($id);
-        $category->delete(); // bookmarks keep (category_id set null)
+        $this->deleteWithUndo($category); // bookmarks keep (category_id set null)
 
         if ($this->filter === (string) $id) {
             $this->filter = '';
@@ -395,7 +395,7 @@ new #[Layout('layouts.app')] class extends Component
                 @foreach ($categories as $category)
                     <span class="inline-flex items-center overflow-hidden rounded-full {{ $filter === (string) $category->id ? 'ring-2 ring-indigo-500' : '' }}">
                         <button type="button" wire:click="$set('filter', '{{ $category->id }}')" class="px-3 py-1 text-sm text-white" style="background: {{ $category->color ?? '#4b5563' }}">{{ $category->icon }} {{ $category->name }} <span class="opacity-80">· {{ $category->bookmarks_count }}</span></button>
-                        <button type="button" wire:click="deleteCategory({{ $category->id }})" wire:confirm="{{ __('Delete this area? The links stay.') }}" class="bg-black/15 px-1.5 py-1 text-xs text-white hover:bg-black/30" aria-label="{{ __('Delete') }}">✕</button>
+                        <button type="button" wire:click="deleteCategory({{ $category->id }})" class="bg-black/15 px-1.5 py-1 text-xs text-white hover:bg-black/30" aria-label="{{ __('Delete') }}">✕</button>
                     </span>
                 @endforeach
                 <button type="button" wire:click="$set('filter', 'none')" @class(['rounded-full px-3 py-1 text-sm', 'bg-indigo-600 text-white' => $filter === 'none', 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' => $filter !== 'none'])>{{ __('No area') }}</button>

@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.266.0] – 2026-12-26
+
+### Verbessert (Bedienung)
+- **„Rückgängig“ statt „Wirklich?“** an weiteren Stellen: Buchungen, Kundenkarten, Lesezeichen-Bereiche, Geschäfte, Kunden, Artikel, Entwürfe, Automationen, Dashboards, Depot-Positionen, Einträge in Sammlungen sowie Rechnungen, Budget, Abrufe und Förderungen bei Immobilien.
+- Hängt eine Datei daran, zum Beispiel ein Beleg, fragt die App weiter nach. Dateien lassen sich nicht zurückholen.
+
 ## [1.265.0] – 2026-12-26
 
 ### Neu (Kalender)

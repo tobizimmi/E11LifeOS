@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithBusiness;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Customer;
@@ -10,6 +11,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] class extends Component
 {
+    use DeletesWithUndo;
     use InteractsWithBusiness;
     use InteractsWithHousehold;
 
@@ -79,7 +81,7 @@ new #[Layout('layouts.app')] class extends Component
     public function deleteCustomer(int $customerId): void
     {
         // Invoices keep the printed recipient address.
-        ($this->customers()->find($customerId) ?? abort(404))->delete();
+        $this->deleteWithUndo($this->customers()->find($customerId) ?? abort(404));
         $this->showForm = false;
     }
 
@@ -169,7 +171,7 @@ new #[Layout('layouts.app')] class extends Component
                 @if ($editingId)
                     <a href="{{ route('business.invoices.create', ['customer' => $editingId]) }}" wire:navigate class="rounded-lg px-3 py-2 text-sm text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-gray-700">🧾 {{ __('New invoice') }}</a>
                     <a href="{{ route('business.invoices.create', ['customer' => $editingId, 'type' => 'quote']) }}" wire:navigate class="rounded-lg px-3 py-2 text-sm text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-gray-700">📝 {{ __('New quote') }}</a>
-                    <button type="button" wire:click="deleteCustomer({{ $editingId }})" wire:confirm="{{ __('Delete this customer? Existing invoices keep the address.') }}" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete') }}</button>
+                    <button type="button" wire:click="deleteCustomer({{ $editingId }})" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete') }}</button>
                 @endif
             </x-slot:footer>
         </x-sheet>

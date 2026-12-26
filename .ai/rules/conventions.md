@@ -71,7 +71,7 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
 - Kurzbestätigung: `$this->dispatch('toast', message: …, action: [...])` (Layout rendert es, optional „Undo"-Button).
 - Löschen ohne Rückfrage: Trait `DeletesWithUndo` → `$this->deleteWithUndo($model, message, leaving: Seitenwechsel)`; `App\Support\UndoDelete` merkt sich Zeile,
   Kaskaden, Verweise und Verknüpfungen 10 Minuten (Cache, verschlüsselt), `layout/undo` stellt wieder her. `wire:confirm` nur über `UndoDelete::question()` (Dateien wären
-  weg) oder bei wirklich Endgültigem (Konten, Verbindungen). Models mit eigener Datei-Spalte (Belege, Karten, Rezepte) NICHT darüber löschen, solange `hasFiles()` sie nicht kennt.
+  weg) oder bei wirklich Endgültigem (Konten, Verbindungen). Eigene Datei-Spalten (Beleg, Kartenfoto) kennt `UndoDelete::FILE_COLUMNS`; andere (Rezeptbild …) erst dort eintragen. Weiter mit Rückfrage: Zahlungen und Depot-Buchungen (Folgewerte werden neu gerechnet), Zugänge, Freigaben, Bewerberdaten.
 - Listenzeile zum Wegwischen: `<x-swipe-delete call="delete(1)" inner="bg-… p-…">` (`call` null bei Dateien; für Listen `UndoDelete::withFiles($records)` einmal vorab).
 - Zuweisen von Aufgaben: `ItemObserver` ordnet neue gemeinsame Aufgaben ohne Person über `Life/HouseholdAreas` zu und merkt sich in
   `content['assigned_by']`, von wem sie kommt; Antworten (annehmen, zurückgeben …) nur über `Today/TaskHandover` (signierte Links `push.task`).

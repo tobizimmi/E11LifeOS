@@ -416,7 +416,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteStore(int $id): void
     {
-        $this->findStore($id)->delete();
+        $this->deleteWithUndo($this->findStore($id));
         $this->sortingStoreId = null;
     }
 
@@ -881,7 +881,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <span class="font-medium text-gray-900 dark:text-gray-100">{{ $store->name }}</span>
                                 @if ($store->chainName())<span class="text-xs text-gray-500"> · {{ $store->chainName() }}</span>@endif
                             </button>
-                            <button type="button" wire:click="deleteStore({{ $store->id }})" wire:confirm="{{ __('Delete this store?') }}" class="text-xs text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
+                            <button type="button" wire:click="deleteStore({{ $store->id }})" class="text-xs text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
                         </div>
                         @if ($sortingStoreId === $store->id)
                             <label class="flex items-start gap-2 border-t border-gray-100 px-3 py-3 text-sm text-gray-700 dark:border-gray-700 dark:text-gray-300"><input type="checkbox" wire:click="toggleLearning({{ $store->id }})" @checked($store->learns) class="mt-0.5 rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900"><span>{{ __('Learn the order from ticking off') }}<span class="block text-xs text-gray-500 dark:text-gray-400">{{ $store->learned ? __('Adapted to your last shopping trips.') : __('After two or three trips the order fits your way.') }}</span></span></label>

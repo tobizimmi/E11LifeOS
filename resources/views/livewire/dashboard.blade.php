@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Collection;
 use App\Models\Dashboard;
@@ -20,6 +21,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] class extends Component
 {
+    use DeletesWithUndo;
     use InteractsWithHousehold;
 
     /**
@@ -167,7 +169,7 @@ new #[Layout('layouts.app')] class extends Component
             return;
         }
 
-        $dashboards->firstWhere('id', $id)?->delete();
+        $this->deleteWithUndo($dashboards->firstWhere('id', $id));
 
         if ($this->activeDashboardId === $id) {
             $this->activeDashboardId = Dashboards::forUser($this->currentUser())->first()?->id;
@@ -501,7 +503,7 @@ new #[Layout('layouts.app')] class extends Component
                                             <option value="desktop" @selected($dash->device === 'desktop')>💻 {{ __('Computer') }}</option>
                                         </select>
                                         @if ($dashboards->count() > 1)
-                                            <button type="button" wire:click="deleteDashboard({{ $dash->id }})" wire:confirm="{{ __('Delete this dashboard?') }}" class="shrink-0 px-1 text-sm text-red-600 hover:text-red-700 dark:text-red-400" aria-label="{{ __('Delete dashboard :name', ['name' => $dash->name]) }}">✕</button>
+                                            <button type="button" wire:click="deleteDashboard({{ $dash->id }})" class="shrink-0 px-1 text-sm text-red-600 hover:text-red-700 dark:text-red-400" aria-label="{{ __('Delete dashboard :name', ['name' => $dash->name]) }}">✕</button>
                                         @endif
                                     </li>
                                 @endforeach

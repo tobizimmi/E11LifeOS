@@ -309,7 +309,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <p class="mt-1 text-xl font-semibold text-gray-900 dark:text-gray-100">{{ $profile->name }}</p>
                                 <p class="text-sm text-gray-500 dark:text-gray-400">{{ $profile->birth_date ? __('born :date', ['date' => $profile->birth_date->format('d.m.Y')]).' · '.__(':age years', ['age' => $profile->age()]) : '' }}</p>
                             </div>
-                            <button type="button" wire:click="editProfile" class="text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
+                            <button type="button" wire:click="editProfile" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
                         </div>
                         <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                             @foreach ([__('Blood type') => $profile->blood_type, __('Allergies & intolerances') => $profile->allergies, __('Pre-existing conditions') => $profile->conditions, __('Current medication') => $entries->where('kind', 'medication')->where('active', true)->map(fn ($medication) => trim($medication->title.' '.$medication->dosage))->implode(', '), __('Health insurance & number') => $profile->insurance, __('Emergency contact') => $profile->emergency_contact] as $label => $value)
@@ -369,7 +369,7 @@ new #[Layout('layouts.app')] class extends Component
                                     @if ($item->kind === 'medication')
                                         <button type="button" wire:click="toggleActive({{ $item->id }})" class="text-xl" title="{{ $item->active ? __('Pause') : __('Resume') }}">{{ $item->active ? '💊' : '⏸️' }}</button>
                                     @else
-                                        <button type="button" wire:click="done({{ $item->id }})" class="rounded-full p-1 text-gray-400 hover:text-emerald-600 pointer-coarse:min-h-11 pointer-coarse:min-w-11" title="{{ __('Mark as done') }}" aria-label="{{ __('Mark as done') }}"><x-icon name="check-circle" class="h-6 w-6" /></button>
+                                        <button type="button" wire:click="done({{ $item->id }})" class="rounded-full p-1 text-gray-500 dark:text-gray-400 hover:text-emerald-600 pointer-coarse:min-h-11 pointer-coarse:min-w-11" title="{{ __('Mark as done') }}" aria-label="{{ __('Mark as done') }}"><x-icon name="check-circle" class="h-6 w-6" /></button>
                                     @endif
                                     <div class="min-w-0 flex-1">
                                         <p class="font-medium text-gray-900 dark:text-gray-100">{{ $item->kind === 'vaccination' ? '💉 ' : '' }}{{ $item->title }}@if ($item->dosage) <span class="font-normal text-gray-500 dark:text-gray-400">· {{ $item->dosage }}</span>@endif</p>
@@ -385,7 +385,7 @@ new #[Layout('layouts.app')] class extends Component
                                     @if ($item->next_due_on)
                                         <span @class(['shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums', 'bg-red-50 text-red-800 dark:bg-red-900/40 dark:text-red-200' => $item->isOverdue(), 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => ! $item->isOverdue()])>{{ $item->next_due_on->format('d.m.Y') }}</span>
                                     @endif
-                                    <button type="button" wire:click="deleteEntry({{ $item->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question($item, __('Delete this entry?'))) wire:confirm="{{ $undoQuestion }}" @endif class="text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                    <button type="button" wire:click="deleteEntry({{ $item->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question($item, __('Delete this entry?'))) wire:confirm="{{ $undoQuestion }}" @endif class="text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                                     <x-documents type="health_entry" :id="$item->id" />
                                 </x-swipe-delete>
                             @empty

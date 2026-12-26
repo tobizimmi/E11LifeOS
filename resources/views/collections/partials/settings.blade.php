@@ -62,11 +62,11 @@
                                             <span class="rounded-full bg-amber-50 px-1.5 text-[0.6875rem] text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{{ __('required') }}</span>
                                         @endif
                                         <span class="ms-auto inline-flex">
-                                            <button type="button" wire:click="moveProperty({{ $property->id }}, -1)" @disabled($loop->first) class="rounded-sm px-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30 dark:hover:bg-gray-700" aria-label="{{ __('Move up') }}">↑</button>
-                                            <button type="button" wire:click="moveProperty({{ $property->id }}, 1)" @disabled($loop->last) class="rounded-sm px-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30 dark:hover:bg-gray-700" aria-label="{{ __('Move down') }}">↓</button>
+                                            <button type="button" wire:click="moveProperty({{ $property->id }}, -1)" @disabled($loop->first) class="rounded-sm px-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30 dark:hover:bg-gray-700" aria-label="{{ __('Move up') }}">↑</button>
+                                            <button type="button" wire:click="moveProperty({{ $property->id }}, 1)" @disabled($loop->last) class="rounded-sm px-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30 dark:hover:bg-gray-700" aria-label="{{ __('Move down') }}">↓</button>
                                         </span>
                                         @if ($property->isSystem())
-                                            <span class="text-xs text-gray-400">({{ __('built-in') }})</span>
+                                            <span class="text-xs text-gray-500 dark:text-gray-400">({{ __('built-in') }})</span>
                                         @else
                                             <button type="button" wire:click="deleteProperty({{ $property->id }})" wire:confirm="{{ __('Delete this property and its values?') }}" class="text-xs text-red-600 dark:text-red-400 underline">{{ __('Delete') }}</button>
                                         @endif
@@ -154,7 +154,7 @@
                                                 ƒ {{ __('Formula') }}
                                                 <input type="text" value="{{ $property->formulaExpression() }}" wire:change="setPropertyFormula({{ $property->id }}, $event.target.value)" placeholder="{{ __('e.g. {Price} * {Quantity}') }}" aria-label="{{ __('Formula') }}" class="min-w-[14rem] flex-1 rounded-md border-gray-300 py-0.5 font-mono text-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
                                             </label>
-                                            <p class="text-xs text-gray-400">
+                                            <p class="text-xs text-gray-500 dark:text-gray-400">
                                                 {{ __('Use + − × ÷ and ( ). Reference columns in braces:') }}
                                                 @if ($numericColumns->isNotEmpty())
                                                     <span class="font-mono">{{ $numericColumns->map(fn ($n) => '{'.$n.'}')->implode(' ') }}</span>
@@ -192,7 +192,7 @@
                                                         <input type="text" value="{{ $rollup['target'] }}" wire:change="setRollupOption({{ $property->id }}, 'target', $event.target.value)" placeholder="{{ __('target column name') }}" aria-label="{{ __('Target column') }}" class="w-36 rounded-md border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
                                                     @endif
                                                 </div>
-                                                <p class="text-xs text-gray-400">{{ __('Aggregates the linked entries of the chosen relation; for sum/average/min/max name a number column on those entries.') }}</p>
+                                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Aggregates the linked entries of the chosen relation; for sum/average/min/max name a number column on those entries.') }}</p>
                                             @endif
                                         </div>
                                     @endif
@@ -211,9 +211,9 @@
                                             @foreach ($property->selectOptions() as $option)
                                                 <span wire:key="option-{{ $property->id }}-{{ $option['id'] }}" class="inline-flex items-center gap-1">
                                                     <x-option-badge :option="$option" />
-                                                    <button type="button" x-data x-on:click="const name = window.prompt(@js(__('Rename option:')), @js($option['name'])); if (name) { $wire.renameOption({{ $property->id }}, @js($option['id']), name) }" class="text-xs text-gray-400 hover:text-gray-700" title="{{ __('Rename') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
+                                                    <button type="button" x-data x-on:click="const name = window.prompt(@js(__('Rename option:')), @js($option['name'])); if (name) { $wire.renameOption({{ $property->id }}, @js($option['id']), name) }" class="text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700" title="{{ __('Rename') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
                                                     @unless ($property->isSystem())
-                                                        <button type="button" wire:click="deleteOption({{ $property->id }}, @js($option['id']))" wire:confirm="{{ __('Delete this option?') }}" class="text-xs text-gray-400 hover:text-red-600" title="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                                        <button type="button" wire:click="deleteOption({{ $property->id }}, @js($option['id']))" wire:confirm="{{ __('Delete this option?') }}" class="text-xs text-gray-500 dark:text-gray-400 hover:text-red-600" title="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                                                     @endunless
                                                 </span>
                                             @endforeach

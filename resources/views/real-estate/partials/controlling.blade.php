@@ -99,7 +99,7 @@
                                         @if ($row->planned_on){{ __('requested :date', ['date' => $row->planned_on->translatedFormat('j. M Y')]) }}@endif
                                         @if ($row->actual_on) · {{ __('paid :date', ['date' => $row->actual_on->translatedFormat('j. M Y')]) }}@endif
                                     </p>
-                                    @if ($row->notes)<p class="text-xs text-gray-400 dark:text-gray-500">{{ $row->notes }}</p>@endif
+                                    @if ($row->notes)<p class="text-xs text-gray-500 dark:text-gray-400">{{ $row->notes }}</p>@endif
                                 </td>
                                 <td class="px-3 py-2 text-end tabular-nums text-gray-700 dark:text-gray-300">{{ $euro($row->planned_amount) }}</td>
                                 <td class="px-3 py-2 text-end tabular-nums text-gray-700 dark:text-gray-300">{{ $euro($row->actual_amount) }}</td>
@@ -112,8 +112,8 @@
                                     </div>
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-2 text-end">
-                                    <button type="button" wire:click="markDrawDone({{ $row->id }})" class="text-gray-400 hover:text-emerald-600" title="{{ __('Mark as fully disbursed') }}" aria-label="{{ __('Mark as fully disbursed') }}">{{ $util >= 100 ? '↩︎' : '✓' }}</button>
-                                    <button type="button" wire:click="editDraw({{ $row->id }})" class="ms-1 text-gray-400 hover:text-indigo-600" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
+                                    <button type="button" wire:click="markDrawDone({{ $row->id }})" class="text-gray-500 dark:text-gray-400 hover:text-emerald-600" title="{{ __('Mark as fully disbursed') }}" aria-label="{{ __('Mark as fully disbursed') }}">{{ $util >= 100 ? '↩︎' : '✓' }}</button>
+                                    <button type="button" wire:click="editDraw({{ $row->id }})" class="ms-1 text-gray-500 dark:text-gray-400 hover:text-indigo-600" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
                                 </td>
                             </tr>
                         @endforeach

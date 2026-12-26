@@ -519,7 +519,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <x-text-input wire:model="ingredients.{{ $index }}.unit" class="block w-20" placeholder="g" aria-label="{{ __('Unit') }}" />
                                 <x-text-input wire:model="ingredients.{{ $index }}.name" class="block flex-1 min-w-0" placeholder="{{ __('Flour') }}" aria-label="{{ __('Ingredient') }}" />
                             @endif
-                            <div class="flex shrink-0 items-center text-gray-400">
+                            <div class="flex shrink-0 items-center text-gray-500 dark:text-gray-400">
                                 <button type="button" wire:click="moveIngredient({{ $index }}, -1)" class="px-1 hover:text-gray-700 disabled:opacity-30" @disabled($loop->first) aria-label="{{ __('Move up') }}">↑</button>
                                 <button type="button" wire:click="moveIngredient({{ $index }}, 1)" class="px-1 hover:text-gray-700 disabled:opacity-30" @disabled($loop->last) aria-label="{{ __('Move down') }}">↓</button>
                                 <button type="button" wire:click="removeIngredient({{ $index }})" class="px-1 hover:text-red-600" aria-label="{{ __('Remove') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
@@ -541,7 +541,7 @@ new #[Layout('layouts.app')] class extends Component
                         <div wire:key="step-row-{{ $index }}" class="flex items-start gap-2">
                             <span class="mt-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white">{{ $index + 1 }}</span>
                             <textarea wire:model="steps.{{ $index }}" rows="2" class="block flex-1 rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 shadow-xs" placeholder="{{ __('Step :number …', ['number' => $index + 1]) }}" aria-label="{{ __('Step :number', ['number' => $index + 1]) }}"></textarea>
-                            <div class="mt-2 flex shrink-0 flex-col text-gray-400">
+                            <div class="mt-2 flex shrink-0 flex-col text-gray-500 dark:text-gray-400">
                                 <button type="button" wire:click="moveStep({{ $index }}, -1)" class="px-1 hover:text-gray-700 disabled:opacity-30" @disabled($loop->first) aria-label="{{ __('Move up') }}">↑</button>
                                 <button type="button" wire:click="moveStep({{ $index }}, 1)" class="px-1 hover:text-gray-700 disabled:opacity-30" @disabled($loop->last) aria-label="{{ __('Move down') }}">↓</button>
                                 <button type="button" wire:click="removeStep({{ $index }})" class="px-1 hover:text-red-600" aria-label="{{ __('Remove') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>

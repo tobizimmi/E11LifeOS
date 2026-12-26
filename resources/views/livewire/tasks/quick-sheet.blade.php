@@ -195,7 +195,7 @@ new class extends Component
             <x-slot:header>
                 <span aria-hidden="true">✅</span>
                 <span class="truncate">{{ __('Task') }}</span>
-                <span class="ms-2 text-xs font-normal text-gray-400" x-data="{ saved: false }" x-on:task-autosaved.window="saved = true; setTimeout(() => saved = false, 1500)" x-show="saved" x-transition.opacity>✓ {{ __('Saved') }}</span>
+                <span class="ms-2 text-xs font-normal text-gray-500 dark:text-gray-400" x-data="{ saved: false }" x-on:task-autosaved.window="saved = true; setTimeout(() => saved = false, 1500)" x-show="saved" x-transition.opacity>✓ {{ __('Saved') }}</span>
             </x-slot:header>
 
             <div class="space-y-5">
@@ -206,7 +206,7 @@ new class extends Component
                     aria-label="{{ __('Title') }}">{{ $task->title }}</textarea>
 
                 <div>
-                    <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">📅 {{ __('Due') }}@if ($due !== '') · <span class="normal-case text-gray-600 dark:text-gray-300">{{ Carbon::parse($due)->translatedFormat('l, j. F') }}@if ($task->due_time), {{ $task->due_time }}@endif</span>@endif</h4>
+                    <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">📅 {{ __('Due') }}@if ($due !== '') · <span class="normal-case text-gray-600 dark:text-gray-300">{{ Carbon::parse($due)->translatedFormat('l, j. F') }}@if ($task->due_time), {{ $task->due_time }}@endif</span>@endif</h4>
                     <div class="flex flex-wrap gap-1.5">
                         @foreach (['today' => __('Today'), 'tomorrow' => __('Tomorrow'), 'next_week' => __('Next week'), 'none' => __('No date')] as $preset => $label)
                             <button type="button" wire:click="setDue('{{ $preset }}')" class="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700 hover:bg-indigo-50 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">{{ $label }}</button>
@@ -216,7 +216,7 @@ new class extends Component
                 </div>
 
                 <div>
-                    <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">⚑ {{ __('Priority') }}</h4>
+                    <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">⚑ {{ __('Priority') }}</h4>
                     <div class="inline-flex overflow-hidden rounded-lg text-sm ring-1 ring-gray-200 dark:ring-gray-600" role="radiogroup" aria-label="{{ __('Priority') }}">
                         @foreach (['' => __('None'), 'low' => __('Low'), 'medium' => __('Medium'), 'high' => __('High')] as $value => $label)
                             <button type="button" role="radio" aria-checked="{{ $priority === $value ? 'true' : 'false' }}" wire:click="setPriority('{{ $value }}')" @class(['border-l border-gray-200 px-3 py-1.5 first:border-l-0 dark:border-gray-600', 'bg-indigo-600 text-white' => $priority === $value, 'text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700' => $priority !== $value])>{{ $label }}</button>
@@ -225,12 +225,12 @@ new class extends Component
                 </div>
 
                 <div>
-                    <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">☑ {{ __('Subtasks') }}</h4>
+                    <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">☑ {{ __('Subtasks') }}</h4>
                     <ul class="space-y-1">
                         @foreach ($subtasks as $subtask)
                             <li wire:key="quick-subtask-{{ $subtask['id'] }}" class="flex items-center gap-2">
                                 <input type="checkbox" wire:click="toggleSubtask('{{ $subtask['id'] }}')" @checked($subtask['done'] ?? false) class="h-4 w-4 rounded-sm border-gray-300 text-green-600 dark:border-gray-600" aria-label="{{ $subtask['text'] }}" />
-                                <span @class(['flex-1 text-sm', 'text-gray-400 line-through' => $subtask['done'] ?? false, 'text-gray-800 dark:text-gray-200' => ! ($subtask['done'] ?? false)])>{{ $subtask['text'] }}</span>
+                                <span @class(['flex-1 text-sm', 'text-gray-500 dark:text-gray-400 line-through' => $subtask['done'] ?? false, 'text-gray-800 dark:text-gray-200' => ! ($subtask['done'] ?? false)])>{{ $subtask['text'] }}</span>
                                 @if (($subtask['qty'] ?? 1) > 1)
                                     <div class="flex shrink-0 items-center gap-0.5 rounded-lg ring-1 ring-gray-200 dark:ring-gray-600" role="group" aria-label="{{ $subtask['text'] }}">
                                         <button type="button" wire:click="adjustSubtask('{{ $subtask['id'] }}', -1)" @disabled(($subtask['packed'] ?? 0) <= 0) class="px-2 py-0.5 text-gray-500 hover:text-indigo-600 disabled:opacity-30 dark:text-gray-400" aria-label="{{ __('One less') }}">−</button>
@@ -248,7 +248,7 @@ new class extends Component
                 </div>
 
                 <label class="block">
-                    <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">📝 {{ __('Notes') }}</span>
+                    <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">📝 {{ __('Notes') }}</span>
                     <textarea rows="4" wire:key="quick-notes-{{ $task->id }}"
                         x-on:input.debounce.700ms="$wire.saveNotes($event.target.value).then(() => $dispatch('task-autosaved'))"
                         placeholder="{{ __('Add notes … (saves automatically)') }}"

@@ -124,7 +124,7 @@ new class extends Component
     @endif
     <div class="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <x-private-checkbox id="quick-capture-private" wire:model="isPrivate" />
-        <span class="text-xs text-gray-400">
+        <span class="text-xs text-gray-500 dark:text-gray-400">
             @if ($target === 'auto')
                 {{ __('Shopping list, expense, appointment, device or inbox – recognised from the text.') }}
             @else

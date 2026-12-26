@@ -184,7 +184,7 @@ new #[Layout('layouts.app')] class extends Component
         <details class="group rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
             <summary class="flex cursor-pointer items-center justify-between text-sm font-medium text-gray-800 marker:content-none dark:text-gray-100">
                 <span>ℹ️ {{ $intro['title'] }}</span>
-                <span class="text-gray-400 transition group-open:rotate-180" aria-hidden="true">⌄</span>
+                <span class="text-gray-500 dark:text-gray-400 transition group-open:rotate-180" aria-hidden="true">⌄</span>
             </summary>
             <p class="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-300">{{ $intro['body'] }}</p>
         </details>
@@ -229,7 +229,7 @@ new #[Layout('layouts.app')] class extends Component
         </section>
 
         <div class="flex items-center justify-between">
-            <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-400">{{ __('All impulses') }}</h3>
+            <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('All impulses') }}</h3>
             @if ($keptCount > 0 || $onlyKept)
                 <button type="button" wire:click="$toggle('onlyKept')" class="text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ $onlyKept ? __('Show all') : __('Only kept (:count)', ['count' => $keptCount]) }}</button>
             @endif
@@ -292,7 +292,7 @@ new #[Layout('layouts.app')] class extends Component
 
         {{-- My own notes --}}
         <section class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
-            <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-400">📝 {{ __('My notes') }}</h3>
+            <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">📝 {{ __('My notes') }}</h3>
             <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ __('Your own insights, methods and reminders for learning.') }}</p>
 
             <form wire:submit="addNote" class="mt-3 flex items-start gap-2">
@@ -307,16 +307,16 @@ new #[Layout('layouts.app')] class extends Component
                             <div class="min-w-0 flex-1">
                                 <p class="whitespace-pre-line break-words text-sm text-gray-800 dark:text-gray-100">{{ $note['text'] }}</p>
                                 @if (! empty($note['created']))
-                                    <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">{{ \Illuminate\Support\Carbon::parse($note['created'])->format('d.m.Y') }}</p>
+                                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ \Illuminate\Support\Carbon::parse($note['created'])->format('d.m.Y') }}</p>
                                 @endif
                             </div>
-                            <button type="button" wire:click="removeNote('{{ $note['id'] }}')" class="shrink-0 text-gray-400 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100" aria-label="{{ __('Remove') }}">×</button>
+                            <button type="button" wire:click="removeNote('{{ $note['id'] }}')" class="shrink-0 text-gray-500 dark:text-gray-400 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100" aria-label="{{ __('Remove') }}">×</button>
                         </li>
                     @endforeach
                 </ul>
             @endif
         </section>
 
-        <p class="text-xs text-gray-400 dark:text-gray-500">{{ __('Based on the approaches of Vera F. Birkenbihl. Original summaries for learning purposes.') }}</p>
+        <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Based on the approaches of Vera F. Birkenbihl. Original summaries for learning purposes.') }}</p>
     </div>
 </div>

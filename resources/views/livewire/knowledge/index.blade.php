@@ -184,7 +184,7 @@ new #[Layout('layouts.app')] class extends Component
                                     <span class="mt-0.5 block font-semibold text-gray-900 dark:text-gray-100">{{ $tip['title'] }}</span>
                                     <span class="mt-1 block text-sm text-gray-600 dark:text-gray-300">{{ $tip['summary'] }}</span>
                                 </button>
-                                <button type="button" wire:click="toggleTip('{{ $key }}')" @class(['rounded-full p-2 transition pointer-coarse:min-h-11 pointer-coarse:min-w-11', 'text-amber-500' => $isFavorite, 'text-gray-400 hover:text-amber-500' => ! $isFavorite]) title="{{ $isFavorite ? __('Remove from favourites') : __('Mark as favourite') }}" aria-pressed="{{ $isFavorite ? 'true' : 'false' }}">
+                                <button type="button" wire:click="toggleTip('{{ $key }}')" @class(['rounded-full p-2 transition pointer-coarse:min-h-11 pointer-coarse:min-w-11', 'text-amber-500' => $isFavorite, 'text-gray-500 dark:text-gray-400 hover:text-amber-500' => ! $isFavorite]) title="{{ $isFavorite ? __('Remove from favourites') : __('Mark as favourite') }}" aria-pressed="{{ $isFavorite ? 'true' : 'false' }}">
                                     <x-icon name="star" @class(['h-6 w-6', 'fill-current' => $isFavorite]) />
                                     <span class="sr-only">{{ $isFavorite ? __('Remove from favourites') : __('Mark as favourite') }}</span>
                                 </button>
@@ -214,7 +214,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <a href="{{ $article['url'] }}" target="_blank" rel="noopener noreferrer" class="font-medium text-gray-900 hover:underline dark:text-gray-100">{{ $article['title'] }}</a>
                                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ $article['source'] ?? 'Google News' }}@if ($article['published_at']) · {{ $article['published_at']->diffForHumans() }}@endif</p>
                             </div>
-                            <button type="button" wire:click="toggleNews('{{ $article['key'] }}')" @class(['rounded-full p-2 transition pointer-coarse:min-h-11 pointer-coarse:min-w-11', 'text-amber-500' => $isFavorite, 'text-gray-400 hover:text-amber-500' => ! $isFavorite]) title="{{ $isFavorite ? __('Remove from favourites') : __('Mark as favourite') }}" aria-pressed="{{ $isFavorite ? 'true' : 'false' }}">
+                            <button type="button" wire:click="toggleNews('{{ $article['key'] }}')" @class(['rounded-full p-2 transition pointer-coarse:min-h-11 pointer-coarse:min-w-11', 'text-amber-500' => $isFavorite, 'text-gray-500 dark:text-gray-400 hover:text-amber-500' => ! $isFavorite]) title="{{ $isFavorite ? __('Remove from favourites') : __('Mark as favourite') }}" aria-pressed="{{ $isFavorite ? 'true' : 'false' }}">
                                 <x-icon name="star" @class(['h-6 w-6', 'fill-current' => $isFavorite]) />
                                 <span class="sr-only">{{ $isFavorite ? __('Remove from favourites') : __('Mark as favourite') }}</span>
                             </button>

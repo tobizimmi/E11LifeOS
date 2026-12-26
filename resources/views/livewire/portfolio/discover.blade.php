@@ -102,9 +102,9 @@ new #[Layout('layouts.app')] class extends Component
                                 <span class="w-24 text-end tabular-nums text-gray-900 dark:text-gray-100">{{ $security->last_price ? number_format($security->last_price, 2, ',', '.').' '.$security->currency : '—' }}</span>
                                 <span class="w-20 text-end tabular-nums {{ $tone($security->changePercent() ?? 0) }}">{{ $signed($security->changePercent()) }}</span>
                                 @if ($watched->has($security->symbol))
-                                    <span class="w-6 text-center text-gray-400" title="{{ __('On the watchlist') }}">★</span>
+                                    <span class="w-6 text-center text-gray-500 dark:text-gray-400" title="{{ __('On the watchlist') }}">★</span>
                                 @else
-                                    <button type="button" wire:click="addToWatchlist('{{ $security->symbol }}')" class="w-6 text-center text-gray-400 hover:text-indigo-600" title="{{ __('Add to watchlist') }}" aria-label="{{ __('Add to watchlist') }}">☆</button>
+                                    <button type="button" wire:click="addToWatchlist('{{ $security->symbol }}')" class="w-6 text-center text-gray-500 dark:text-gray-400 hover:text-indigo-600" title="{{ __('Add to watchlist') }}" aria-label="{{ __('Add to watchlist') }}">☆</button>
                                 @endif
                             </li>
                         @endforeach

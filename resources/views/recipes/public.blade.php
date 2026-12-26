@@ -83,7 +83,7 @@
                             </form>
                         @endif
                     </div>
-                    <p class="no-print mt-1 text-xs text-gray-400 dark:text-gray-500">{{ __('Tap to check off') }}</p>
+                    <p class="no-print mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Tap to check off') }}</p>
                     <ul class="mt-3 space-y-0.5 text-indigo-600 dark:text-indigo-400">
                         @foreach ($ingredients as $ingredient)
                             @if ($ingredient['isSection'])

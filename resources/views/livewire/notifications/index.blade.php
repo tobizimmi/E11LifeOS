@@ -163,7 +163,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <span class="mt-0.5 block whitespace-pre-line text-sm text-gray-600 dark:text-gray-300">{{ \Illuminate\Support\Str::limit($notification->data['body'], 300) }}</span>
                                     @endif
                                     @php($lane = \App\Enums\NotificationCategory::fromValue($notification->data['category'] ?? null))
-                                    <span class="mt-1 block text-xs text-gray-400" title="{{ $notification->created_at->format('d.m.Y H:i') }}">
+                                    <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400" title="{{ $notification->created_at->format('d.m.Y H:i') }}">
                                         @if ($lane !== \App\Enums\NotificationCategory::General)<span class="me-1 font-medium text-gray-500 dark:text-gray-400">{{ $lane->icon() }} {{ $lane->label() }}</span>·@endif
                                         {{ $notification->created_at->diffForHumans() }}
                                     </span>

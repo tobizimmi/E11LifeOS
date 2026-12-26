@@ -134,7 +134,7 @@ new class extends Component
                         <button type="button" wire:click="toggle('{{ $group }}', {{ $index }})" aria-expanded="{{ $isOpen ? 'true' : 'false' }}" class="flex min-h-12 w-full items-center gap-3 text-start">
                             <span class="w-8 shrink-0 tabular-nums {{ $muted }}">{{ $group === 'clauses' ? '§ ' : '' }}{{ $index + 1 }}</span>
                             <span class="min-w-0 flex-1 truncate text-gray-900 dark:text-gray-100">{{ $row['title'] ?: __('New text') }}</span>
-                            <x-icon name="chevron-down" class="size-5 shrink-0 text-gray-400 transition-transform motion-reduce:transition-none {{ $isOpen ? 'rotate-180' : '' }}" />
+                            <x-icon name="chevron-down" class="size-5 shrink-0 text-gray-500 dark:text-gray-400 transition-transform motion-reduce:transition-none {{ $isOpen ? 'rotate-180' : '' }}" />
                         </button>
                         @if ($isOpen || $errors->has("texts.$group.$index.*"))
                             <div class="space-y-3 pb-4">

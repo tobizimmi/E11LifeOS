@@ -272,7 +272,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <img src="{{ route('admin.roadmap.image', $image) }}" alt="{{ $image->caption }}" class="h-32 w-full bg-gray-50 object-cover dark:bg-gray-900">
                                         <div class="flex items-center gap-1 p-2">
                                             <input type="text" wire:model="imageCaptions.{{ $image->id }}" class="flex-1 rounded-md border-gray-300 text-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200" placeholder="{{ __('Caption (optional)') }}" aria-label="{{ __('Caption') }}">
-                                            <button type="button" wire:click="deleteImage({{ $image->id }})" wire:confirm="{{ __('Delete this image?') }}" class="rounded-sm p-1 text-gray-400 hover:bg-gray-100 hover:text-red-600 dark:hover:bg-gray-700" aria-label="{{ __('Delete') }}">🗑</button>
+                                            <button type="button" wire:click="deleteImage({{ $image->id }})" wire:confirm="{{ __('Delete this image?') }}" class="rounded-sm p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-red-600 dark:hover:bg-gray-700" aria-label="{{ __('Delete') }}">🗑</button>
                                         </div>
                                     </div>
                                 @endforeach

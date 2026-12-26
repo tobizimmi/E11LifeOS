@@ -131,7 +131,7 @@ new #[Layout('layouts.app')] class extends Component
                         :aria-expanded="open.toString()"
                     >
                         <span class="font-semibold text-gray-900 dark:text-gray-100">🗂 {{ __('paperless inbox') }}</span>
-                        <span class="text-gray-400 transition-transform" :class="open && 'rotate-180'" aria-hidden="true">▾</span>
+                        <span class="text-gray-500 dark:text-gray-400 transition-transform" :class="open && 'rotate-180'" aria-hidden="true">▾</span>
                     </button>
                     <div x-show="open" x-cloak class="border-t border-gray-100 dark:border-gray-700">
                         <livewire:paperless-inbox lazy />

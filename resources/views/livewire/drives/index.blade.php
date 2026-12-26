@@ -239,7 +239,7 @@ new #[Layout('layouts.app')] class extends Component
                         <nav class="flex flex-wrap items-center gap-1 text-sm" aria-label="{{ __('Folder') }}">
                             <button type="button" wire:click="open({{ $current->id }})" class="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">🗄️ {{ $current->name }}</button>
                             @foreach ($crumbs as $index => $crumb)
-                                <span class="text-gray-400">/</span>
+                                <span class="text-gray-500 dark:text-gray-400">/</span>
                                 <button type="button" wire:click="open({{ $current->id }}, @js($crumbs->take($index + 1)->implode('/')))" class="text-indigo-600 hover:underline dark:text-indigo-400">{{ $crumb }}</button>
                             @endforeach
                         </nav>

@@ -19,7 +19,7 @@
             ])>
                 <span x-sort:handle class="hidden lg:block cursor-grab px-0.5 text-gray-300 opacity-0 group-hover:opacity-100 hover:text-gray-500 dark:text-gray-600" title="{{ __('Drag to move') }}" aria-hidden="true">⠿</span>
                 @if ($children !== [])
-                    <button type="button" x-on:click="open = ! open" class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" :aria-expanded="open" aria-label="{{ __('Show subpages') }}">
+                    <button type="button" x-on:click="open = ! open" class="p-1 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" :aria-expanded="open" aria-label="{{ __('Show subpages') }}">
                         <svg class="h-3 w-3 transition-transform" :class="open && 'rotate-90'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
                         </svg>
@@ -39,7 +39,7 @@
                     @endif
                 </a>
 
-                <a href="{{ route('pages.index', ['create' => 1, 'parent' => $page->id]) }}" wire:navigate class="px-1 lg:hidden lg:group-hover:block lg:group-focus-within:block text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" title="{{ __('Add subpage') }}">
+                <a href="{{ route('pages.index', ['create' => 1, 'parent' => $page->id]) }}" wire:navigate class="px-1 lg:hidden lg:group-hover:block lg:group-focus-within:block text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" title="{{ __('Add subpage') }}">
                     <span aria-hidden="true">+</span><span class="sr-only">{{ __('Add subpage') }}</span>
                 </a>
             </div>

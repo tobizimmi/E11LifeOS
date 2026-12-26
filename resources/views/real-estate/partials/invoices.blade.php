@@ -119,9 +119,9 @@
                                 <button type="button" wire:click="editInvoice({{ $row->id }})" class="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 hover:bg-indigo-50 hover:text-indigo-700 dark:bg-gray-700 dark:text-gray-300" title="{{ __('Show documents') }}">📄 {{ $invoiceDocumentCounts[$row->id] }}</button>
                             @endif
                             @if ($row->receipt_path)
-                                <a href="{{ route('real-estate.receipt', $row) }}" target="_blank" class="text-gray-400 hover:text-indigo-600" title="{{ __('Open receipt') }}" aria-label="{{ __('Open receipt') }}">📎</a>
+                                <a href="{{ route('real-estate.receipt', $row) }}" target="_blank" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" title="{{ __('Open receipt') }}" aria-label="{{ __('Open receipt') }}">📎</a>
                             @endif
-                            <button type="button" wire:click="editInvoice({{ $row->id }})" class="text-gray-400 hover:text-indigo-600" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
+                            <button type="button" wire:click="editInvoice({{ $row->id }})" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
                         </div>
                     </li>
                 @endforeach

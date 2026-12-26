@@ -319,7 +319,7 @@ new #[Layout('layouts.app')] class extends Component
                                     @foreach ($quadrantMeta as $q => $meta)
                                         <button type="button" wire:click="setQuadrant({{ $entry->id }}, '{{ $q }}')" class="rounded px-1.5 py-0.5 text-[0.6875rem] font-medium ring-1 ring-gray-300 hover:bg-white dark:ring-gray-600 dark:hover:bg-gray-700" title="{{ $meta['label'] }} · {{ $meta['hint'] }}">{{ strtoupper($q) }}</button>
                                     @endforeach
-                                    <button type="button" wire:click="removeEntry({{ $entry->id }})" class="ms-1 text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                    <button type="button" wire:click="removeEntry({{ $entry->id }})" class="ms-1 text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                                 </span>
                             </li>
                         @endforeach
@@ -341,14 +341,14 @@ new #[Layout('layouts.app')] class extends Component
                                 @forelse ($byQuadrant[$q] as $entry)
                                     <li wire:key="q-{{ $entry->id }}" class="flex items-center gap-2 text-sm">
                                         <input type="checkbox" wire:click="toggleDone({{ $entry->id }})" @checked($entry->done) class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900" />
-                                        <span @class(['min-w-0 flex-1 break-words text-gray-900 dark:text-gray-100', 'text-gray-400 line-through' => $entry->done])>{{ $entry->title }}</span>
+                                        <span @class(['min-w-0 flex-1 break-words text-gray-900 dark:text-gray-100', 'text-gray-500 dark:text-gray-400 line-through' => $entry->done])>{{ $entry->title }}</span>
                                         @if (in_array($q, ['q1', 'q2'], true))
                                             <button type="button" wire:click="toggleMit({{ $entry->id }})" class="shrink-0 {{ $entry->is_mit ? 'text-amber-500' : 'text-gray-300 hover:text-amber-400 dark:text-gray-600' }}" title="{{ __('Most important task') }}" aria-label="{{ __('Most important task') }}">★</button>
                                         @endif
                                         <button type="button" wire:click="clearQuadrant({{ $entry->id }})" class="shrink-0 text-gray-300 hover:text-gray-600 dark:text-gray-600" title="{{ __('Back to brain dump') }}" aria-label="{{ __('Back to brain dump') }}">↩</button>
                                     </li>
                                 @empty
-                                    <li class="text-xs text-gray-400">{{ __('Empty') }}</li>
+                                    <li class="text-xs text-gray-500 dark:text-gray-400">{{ __('Empty') }}</li>
                                 @endforelse
                             </ul>
                         </div>
@@ -368,7 +368,7 @@ new #[Layout('layouts.app')] class extends Component
                         <ul class="mt-1 space-y-1">
                             @foreach ($mits as $entry)
                                 <li wire:key="mit-{{ $entry->id }}" class="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm dark:bg-amber-900/20">
-                                    <span @class(['min-w-0 flex-1 break-words text-gray-900 dark:text-gray-100', 'text-gray-400 line-through' => $entry->done])>{{ $entry->title }}</span>
+                                    <span @class(['min-w-0 flex-1 break-words text-gray-900 dark:text-gray-100', 'text-gray-500 dark:text-gray-400 line-through' => $entry->done])>{{ $entry->title }}</span>
                                     @if ($entry->timeRange())
                                         <span class="rounded bg-white px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-gray-800 dark:text-amber-200">⏰ {{ $entry->timeRange() }}</span>
                                     @endif
@@ -386,12 +386,12 @@ new #[Layout('layouts.app')] class extends Component
                         <div wire:key="sched-{{ $entry->id }}" class="mt-1 flex items-center gap-3 rounded-lg border-l-4 border-indigo-400 bg-gray-50 px-3 py-2 dark:bg-gray-900/60">
                             <span class="w-24 shrink-0 text-sm font-medium tabular-nums text-gray-700 dark:text-gray-200">{{ $entry->timeRange() }}</span>
                             <input type="checkbox" wire:click="toggleDone({{ $entry->id }})" @checked($entry->done) class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900" />
-                            <span @class(['min-w-0 flex-1 break-words text-sm text-gray-900 dark:text-gray-100', 'text-gray-400 line-through' => $entry->done])>{{ $entry->is_mit ? '⭐ ' : '' }}{{ $entry->title }}</span>
-                            <button type="button" wire:click="openSchedule({{ $entry->id }})" class="shrink-0 text-gray-400 hover:text-indigo-600" aria-label="{{ __('Change time') }}"><x-icon name="pencil" class="h-4 w-4" stroke-width="2" /></button>
-                            <button type="button" wire:click="unschedule({{ $entry->id }})" class="shrink-0 text-gray-400 hover:text-red-600" title="{{ __('Remove from plan') }}" aria-label="{{ __('Remove from plan') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                            <span @class(['min-w-0 flex-1 break-words text-sm text-gray-900 dark:text-gray-100', 'text-gray-500 dark:text-gray-400 line-through' => $entry->done])>{{ $entry->is_mit ? '⭐ ' : '' }}{{ $entry->title }}</span>
+                            <button type="button" wire:click="openSchedule({{ $entry->id }})" class="shrink-0 text-gray-500 dark:text-gray-400 hover:text-indigo-600" aria-label="{{ __('Change time') }}"><x-icon name="pencil" class="h-4 w-4" stroke-width="2" /></button>
+                            <button type="button" wire:click="unschedule({{ $entry->id }})" class="shrink-0 text-gray-500 dark:text-gray-400 hover:text-red-600" title="{{ __('Remove from plan') }}" aria-label="{{ __('Remove from plan') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                         </div>
                     @empty
-                        <p class="mt-1 text-sm text-gray-400">{{ __('Nothing scheduled yet. Mark the day\'s top tasks above and set a time.') }}</p>
+                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('Nothing scheduled yet. Mark the day\'s top tasks above and set a time.') }}</p>
                     @endforelse
                 </div>
             </section>

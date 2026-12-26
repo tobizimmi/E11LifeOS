@@ -279,7 +279,7 @@ new class extends Component
                         <label class="{{ $muted }}">{{ __('Name') }}<input wire:model="owners.{{ $index }}.name" class="{{ $input }}"></label>
                         <label class="{{ $muted }} col-span-3 row-start-2 sm:col-span-1 sm:row-start-auto">{{ __('Address') }}<input wire:model="owners.{{ $index }}.address" class="{{ $input }}"></label>
                         <label class="{{ $muted }}">{{ __('Share %') }}<input inputmode="decimal" wire:model="owners.{{ $index }}.share" class="{{ $input }}"></label>
-                        <button type="button" wire:click="removeOwner({{ $index }})" class="flex size-11 items-center justify-center text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
+                        <button type="button" wire:click="removeOwner({{ $index }})" class="flex size-11 items-center justify-center text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
                     </div>
                 @endforeach
                 <x-input-error :messages="array_merge($errors->get('owners'), \Illuminate\Support\Arr::flatten($errors->get('owners.*')))" />

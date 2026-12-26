@@ -134,7 +134,7 @@ new class extends Component
                             <p class="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{{ $header }}</p>
                             <p class="truncate text-xs text-gray-500 dark:text-gray-400">{{ collect($preview)->pluck($index)->filter()->take(3)->implode(' · ') ?: '—' }}</p>
                         </div>
-                        <span class="text-gray-400" aria-hidden="true">→</span>
+                        <span class="text-gray-500 dark:text-gray-400" aria-hidden="true">→</span>
                         <select wire:model="mapping.{{ $index }}" aria-label="{{ __('Target for :column', ['column' => $header]) }}" class="w-52 rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
                             <option value="title">{{ __('Title') }}</option>
                             <option value="new">＋ {{ __('New field “:name”', ['name' => \Illuminate\Support\Str::limit($header, 24)]) }}</option>

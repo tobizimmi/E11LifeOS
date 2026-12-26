@@ -69,7 +69,7 @@ new #[Layout('layouts.app')] class extends Component
         <div class="mx-auto max-w-4xl space-y-5 px-4 sm:px-6 lg:px-8">
             <label class="relative block">
                 <span class="sr-only">{{ __('What would you like to know?') }}</span>
-                <x-search-icon class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <x-search-icon class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
                 <x-text-input type="search" wire:model.live.debounce.250ms="search" class="block min-h-11 w-full rounded-xl ps-9" placeholder="{{ __('What would you like to know?') }}" />
             </label>
 
@@ -125,9 +125,9 @@ new #[Layout('layouts.app')] class extends Component
                                 @php($isOpen = $area === $card['key'])
                                 <div wire:key="card-{{ $card['key'] }}" id="guide-{{ $card['key'] }}" class="scroll-mt-20" @if ($isOpen) x-data x-init="$el.scrollIntoView({ block: 'start' })" @endif>
                                     <button type="button" wire:click="show('{{ $card['key'] }}')" aria-expanded="{{ $isOpen ? 'true' : 'false' }}" class="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-start">
-                                        <x-icon :name="$card['icon']" class="h-5 w-5 shrink-0 text-gray-400" />
+                                        <x-icon :name="$card['icon']" class="h-5 w-5 shrink-0 text-gray-500 dark:text-gray-400" />
                                         <span class="min-w-0 flex-1"><span class="block font-medium text-gray-900 dark:text-gray-100">{{ $card['label'] }}</span>@unless ($isOpen)<span class="block truncate text-sm text-gray-500 dark:text-gray-400">{{ $card['why'] }}</span>@endunless</span>
-                                        <x-icon name="chevron-down" @class(['h-4 w-4 shrink-0 text-gray-400', 'rotate-180' => $isOpen]) />
+                                        <x-icon name="chevron-down" @class(['h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400', 'rotate-180' => $isOpen]) />
                                     </button>
                                     @if ($isOpen)
                                         <div class="px-5 pb-5">

@@ -3,6 +3,19 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.263.0] – 2026-12-26
+
+### Verbessert (Bedienung)
+- **Besser lesbar**: Graue Texte sind überall deutlich kräftiger, hell wie dunkel.
+- **Leichter zu treffen**: Kleine Textlinks reagieren am Handy auch, wenn der Finger etwas daneben liegt.
+- **Kürzere Hinweise**: „Neu für dich“ ist nur noch eine Zeile. Die Erklärung öffnet sich auf Tipp.
+- **Rezepte** laden in Portionen, weitere kommen beim Scrollen.
+- **Alles auf Deutsch**: Rund 60 Texte, die noch englisch waren, sind übersetzt, vor allem in den Sammlungen und in der App.
+
+### Verbessert (Tempo)
+- **Weniger Daten**: Seiten werden komprimiert übertragen, das hilft vor allem unterwegs.
+- **Finanz-Überblick und Kredite** rechnen Tilgungspläne nur noch einmal statt mehrfach.
+
 ## [1.262.0] – 2026-12-26
 
 ### Verbessert (Tempo)

@@ -160,7 +160,7 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
                     </li>
                     @foreach ($status as $label => $ready)
-                        <li class="flex items-center gap-2"><span @class(['text-emerald-600' => $ready, 'text-gray-400' => ! $ready])>{{ $ready ? '✓' : '–' }}</span> {{ $label }}</li>
+                        <li class="flex items-center gap-2"><span @class(['text-emerald-600' => $ready, 'text-gray-500 dark:text-gray-400' => ! $ready])>{{ $ready ? '✓' : '–' }}</span> {{ $label }}</li>
                     @endforeach
                 </ul>
                 @if ($remoteBackup)

@@ -868,7 +868,7 @@ new class extends Component
                                                 <li wire:key="reading-{{ $entry->id }}" class="flex items-center gap-4">
                                                     <span class="w-24 text-gray-500 dark:text-gray-400">{{ $entry->read_on->format('d.m.Y') }}</span>
                                                     <span class="tabular-nums text-gray-900 dark:text-gray-100">{{ $number($entry->value) }} {{ $gauge->measure() }}</span>
-                                                    <button type="button" wire:click="deleteReading({{ $entry->id }})" class="flex size-11 items-center justify-center text-gray-400 hover:text-red-600" aria-label="{{ __('Delete the reading of :date', ['date' => $entry->read_on->format('d.m.Y')]) }}">×</button>
+                                                    <button type="button" wire:click="deleteReading({{ $entry->id }})" class="flex size-11 items-center justify-center text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete the reading of :date', ['date' => $entry->read_on->format('d.m.Y')]) }}">×</button>
                                                 </li>
                                             @endforeach
                                         </ul>

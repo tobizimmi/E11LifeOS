@@ -411,7 +411,7 @@ new #[Layout('layouts.app')] class extends Component
                             <span class="mt-1 text-xs font-semibold uppercase tracking-wide {{ $accent[$key] }}">{{ $variant['label'] }}</span>
                             <span class="mt-1 font-medium text-gray-900 dark:text-gray-100">{{ $plan && $plan->isStarted() ? ($plan->title ?: __('(untitled)')) : __('Not filled in yet') }}</span>
                             @if ($plan && $plan->isStarted())
-                                <span class="text-xs text-gray-400 dark:text-gray-500">{{ __('Last saved :time', ['time' => $plan->updated_at->diffForHumans()]) }}</span>
+                                <span class="text-xs text-gray-500 dark:text-gray-400">{{ __('Last saved :time', ['time' => $plan->updated_at->diffForHumans()]) }}</span>
                             @endif
                             <dl class="mt-3 space-y-1.5">
                                 @foreach ($gaugeMeta as $gaugeKey => $gauge)
@@ -422,7 +422,7 @@ new #[Layout('layouts.app')] class extends Component
                                             <span class="block h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700" role="meter" aria-valuemin="0" aria-valuemax="{{ $gaugeMax }}" aria-valuenow="{{ $value }}" aria-label="{{ $gauge['label'] }}">
                                                 <span class="block h-full rounded-full {{ $bar[$key] }}" style="width: {{ $value / $gaugeMax * 100 }}%"></span>
                                             </span>
-                                            <span class="w-6 shrink-0 text-right text-xs tabular-nums text-gray-400 dark:text-gray-500">{{ $value }}/{{ $gaugeMax }}</span>
+                                            <span class="w-6 shrink-0 text-right text-xs tabular-nums text-gray-500 dark:text-gray-400">{{ $value }}/{{ $gaugeMax }}</span>
                                         </dd>
                                     </div>
                                 @endforeach
@@ -518,7 +518,7 @@ new #[Layout('layouts.app')] class extends Component
                     <span class="font-semibold">{{ $variant['icon'] }} {{ $variant['label'] }}</span>
                     <p class="mt-1 text-gray-600 dark:text-gray-300">{{ $variant['prompt'] }}</p>
                     @unless ($readonly)
-                        <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">{{ __('Changes are saved automatically.') }}@if ($plan && $plan->isStarted()) · {{ __('Last saved :time', ['time' => $plan->updated_at->diffForHumans()]) }}@endif</p>
+                        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Changes are saved automatically.') }}@if ($plan && $plan->isStarted()) · {{ __('Last saved :time', ['time' => $plan->updated_at->diffForHumans()]) }}@endif</p>
                     @endunless
                 </section>
 

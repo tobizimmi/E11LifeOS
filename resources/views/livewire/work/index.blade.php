@@ -360,7 +360,7 @@ new #[Layout('layouts.app')] class extends Component
                                         </span>
                                     </button>
                                     <span class="w-16 shrink-0 text-right text-sm tabular-nums text-gray-900 dark:text-gray-100">{{ $row['actual'] || $row['day'] ? $fmt($row['actual']) : '' }}</span>
-                                    <span @class(['w-16 shrink-0 text-right text-xs tabular-nums', 'text-emerald-700 dark:text-emerald-300' => $row['diff'] > 0, 'text-red-700 dark:text-red-300' => $row['diff'] < 0, 'text-gray-400' => $row['diff'] === 0])>{{ $row['diff'] !== 0 ? $fmt($row['diff'], true) : '' }}</span>
+                                    <span @class(['w-16 shrink-0 text-right text-xs tabular-nums', 'text-emerald-700 dark:text-emerald-300' => $row['diff'] > 0, 'text-red-700 dark:text-red-300' => $row['diff'] < 0, 'text-gray-500 dark:text-gray-400' => $row['diff'] === 0])>{{ $row['diff'] !== 0 ? $fmt($row['diff'], true) : '' }}</span>
                                 </div>
                                 @if ($row['hint'])
                                     <p class="mt-1 ps-[5.75rem] text-xs text-amber-700 dark:text-amber-300">⚠️ {{ $row['hint'] }}</p>

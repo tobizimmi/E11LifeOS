@@ -588,7 +588,7 @@ new #[Layout('layouts.app')] class extends Component
                                             <text x="18" y="21.5" text-anchor="middle" class="fill-gray-700 text-[9px] font-semibold dark:fill-gray-200">{{ $stat['planned'] > 0 ? $stat['rate'] : '–' }}</text>
                                         </svg>
                                     </div>
-                                    <button type="button" wire:click="editHabit({{ $habit->id }})" class="rounded-lg px-2 py-1 text-sm text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-700" aria-label="{{ __('Edit :habit', ['habit' => $habit->name]) }}">✎</button>
+                                    <button type="button" wire:click="editHabit({{ $habit->id }})" class="rounded-lg px-2 py-1 text-sm text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-700" aria-label="{{ __('Edit :habit', ['habit' => $habit->name]) }}">✎</button>
                                 </li>
                             @endforeach
                         </ul>
@@ -651,7 +651,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <li wire:key="archived-{{ $habit->id }}" class="flex items-center gap-2">
                                     <span class="min-w-0 flex-1 text-gray-600 dark:text-gray-300">{{ $habit->icon }} {{ $habit->name }}</span>
                                     <button type="button" wire:click="archiveHabit({{ $habit->id }})" class="text-xs text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Restore') }}</button>
-                                    <button type="button" wire:click="deleteHabit({{ $habit->id }})" class="text-xs text-gray-400 hover:text-red-600">{{ __('Delete') }}</button>
+                                    <button type="button" wire:click="deleteHabit({{ $habit->id }})" class="text-xs text-gray-500 dark:text-gray-400 hover:text-red-600">{{ __('Delete') }}</button>
                                 </li>
                             @endforeach
                         </ul>
@@ -707,7 +707,7 @@ new #[Layout('layouts.app')] class extends Component
                             <div class="mt-2 flex items-center gap-2 text-sm">
                                 <span class="min-w-0 flex-1 truncate text-gray-800 dark:text-gray-200">{{ $row['label'] }} <span class="text-xs text-gray-500">({{ $row['count'] }}×)</span></span>
                                 <span class="tabular-nums text-gray-600 dark:text-gray-300">Ø {{ number_format($row['average'], 1, ',', '.') }}</span>
-                                <span @class(['w-12 text-end text-xs font-semibold tabular-nums', 'text-emerald-600 dark:text-emerald-400' => $row['diff'] > 0, 'text-red-600 dark:text-red-400' => $row['diff'] < 0, 'text-gray-400' => $row['diff'] == 0])>{{ $row['diff'] > 0 ? '+' : '' }}{{ number_format($row['diff'], 1, ',', '.') }}</span>
+                                <span @class(['w-12 text-end text-xs font-semibold tabular-nums', 'text-emerald-600 dark:text-emerald-400' => $row['diff'] > 0, 'text-red-600 dark:text-red-400' => $row['diff'] < 0, 'text-gray-500 dark:text-gray-400' => $row['diff'] == 0])>{{ $row['diff'] > 0 ? '+' : '' }}{{ number_format($row['diff'], 1, ',', '.') }}</span>
                             </div>
                         @empty
                             <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ __('Tag your days with activities to see which ones go with a good mood.') }}</p>

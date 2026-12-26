@@ -50,7 +50,7 @@
                         <x-option-badge :option="$option" />
                     @endif
                 @empty
-                    <span class="text-gray-400">—</span>
+                    <span class="text-gray-500 dark:text-gray-400">—</span>
                 @endforelse
             </button>
             <div x-show="open" x-cloak class="absolute z-30 mt-1 w-56 rounded-md bg-white dark:bg-gray-800 p-2 shadow-lg ring-1 ring-gray-200 dark:ring-gray-700 space-y-1">
@@ -90,7 +90,7 @@
                         </span>
                     @endif
                 @endforeach
-                <button type="button" x-on:click="open = true; $nextTick(() => { $refs.search.focus(); search() })" class="rounded-sm px-1 text-sm text-gray-400 hover:text-indigo-600" aria-label="{{ __('Add link') }}: {{ $label }}">+</button>
+                <button type="button" x-on:click="open = true; $nextTick(() => { $refs.search.focus(); search() })" class="rounded-sm px-1 text-sm text-gray-500 dark:text-gray-400 hover:text-indigo-600" aria-label="{{ __('Add link') }}: {{ $label }}">+</button>
             </div>
             <div x-show="open" x-cloak class="absolute z-30 mt-1 w-72 rounded-md bg-white dark:bg-gray-800 p-2 shadow-lg ring-1 ring-gray-200 dark:ring-gray-700">
                 <input x-ref="search" x-model="query" x-on:input.debounce.250ms="search()" type="search" placeholder="{{ __('Search pages, tasks, entries, recipes …') }}" class="block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm" />
@@ -100,7 +100,7 @@
                             <button type="button" x-on:click="add(node)" class="flex w-full items-center gap-2 rounded-sm px-2 py-1 text-start text-sm hover:bg-gray-100 dark:hover:bg-gray-700">
                                 <span x-text="node.icon"></span>
                                 <span class="min-w-0 flex-1 truncate" x-text="node.title"></span>
-                                <span class="shrink-0 text-xs text-gray-400" x-text="node.kind"></span>
+                                <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400" x-text="node.kind"></span>
                             </button>
                         </li>
                     </template>
@@ -168,7 +168,7 @@
     @case(CollectionProperty::TYPE_PROGRESS)
         <div class="flex items-center gap-1">
             <input type="number" min="0" max="100" step="5" aria-label="{{ $label }}" value="{{ $value }}" wire:change="{{ $call('$event.target.value') }}" class="{{ $field }}" />
-            <span class="text-xs text-gray-400">%</span>
+            <span class="text-xs text-gray-500 dark:text-gray-400">%</span>
         </div>
         @break
 
@@ -180,7 +180,7 @@
             @if ($computed)
                 {{ $property->type === CollectionProperty::TYPE_FORMULA ? 'ƒ' : 'Σ' }} {{ $computed['text'] }}
             @else
-                <span class="text-gray-400">—</span>
+                <span class="text-gray-500 dark:text-gray-400">—</span>
             @endif
         </span>
         @break
@@ -196,7 +196,7 @@
                     ? trans_choice(':count image|:count images', $count)
                     : trans_choice(':count file|:count files', $count) }}
             @else
-                <span class="text-gray-400">—</span>
+                <span class="text-gray-500 dark:text-gray-400">—</span>
             @endif
         </span>
         @break

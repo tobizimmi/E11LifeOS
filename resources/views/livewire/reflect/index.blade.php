@@ -199,14 +199,14 @@ new #[Layout('layouts.app')] class extends Component
                     <x-swipe-delete :call="'deleteEntry('.$entry->id.')'" class="rounded-2xl shadow-xs" inner="bg-white p-4 dark:bg-gray-800" wire:key="auf-{{ $entry->id }}">
                         <div class="flex items-start justify-between gap-2">
                             <p class="min-w-0 flex-1 font-medium text-gray-900 dark:text-gray-100">😤 {{ $entry->data['trigger'] ?? $entry->title }}</p>
-                            <span class="shrink-0 text-xs text-gray-400">{{ $entry->created_at?->isoFormat('DD.MM.YY') }}</span>
+                            <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">{{ $entry->created_at?->isoFormat('DD.MM.YY') }}</span>
                         </div>
                         @foreach (['control' => '🎯', 'learn' => '💡', 'advice' => '🤝'] as $field => $icon)
                             @if (trim((string) ($entry->data[$field] ?? '')) !== '')
                                 <p class="mt-1.5 text-sm text-gray-600 dark:text-gray-300">{{ $icon }} {{ $entry->data[$field] }}</p>
                             @endif
                         @endforeach
-                        <button type="button" aria-label="{{ __('Delete') }}" wire:click="deleteEntry({{ $entry->id }})" class="mt-2 text-xs text-gray-400 hover:text-red-600">🗑 {{ __('Delete') }}</button>
+                        <button type="button" aria-label="{{ __('Delete') }}" wire:click="deleteEntry({{ $entry->id }})" class="mt-2 text-xs text-gray-500 dark:text-gray-400 hover:text-red-600">🗑 {{ __('Delete') }}</button>
                     </x-swipe-delete>
                 @empty
                     <p class="rounded-2xl bg-white p-5 text-sm text-gray-500 shadow-xs dark:bg-gray-800 dark:text-gray-400">{{ __('No entries yet. Next time something bugs you, write it down here and reframe it.') }}</p>
@@ -228,8 +228,8 @@ new #[Layout('layouts.app')] class extends Component
                 @forelse ($gratitudeEntries as $entry)
                     <x-swipe-delete :call="'deleteEntry('.$entry->id.')'" class="rounded-2xl shadow-xs" inner="bg-white p-4 dark:bg-gray-800" wire:key="grat-{{ $entry->id }}">
                         <div class="flex items-start justify-between gap-2">
-                            <span class="shrink-0 text-xs text-gray-400">{{ $entry->created_at?->isoFormat('DD.MM.YY') }}</span>
-                            <button type="button" aria-label="{{ __('Delete') }}" wire:click="deleteEntry({{ $entry->id }})" class="text-xs text-gray-400 hover:text-red-600">🗑</button>
+                            <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">{{ $entry->created_at?->isoFormat('DD.MM.YY') }}</span>
+                            <button type="button" aria-label="{{ __('Delete') }}" wire:click="deleteEntry({{ $entry->id }})" class="text-xs text-gray-500 dark:text-gray-400 hover:text-red-600">🗑</button>
                         </div>
                         <ul class="mt-1 space-y-0.5 text-sm text-gray-700 dark:text-gray-300">
                             @foreach (($entry->data['items'] ?? []) as $good)
@@ -266,14 +266,14 @@ new #[Layout('layouts.app')] class extends Component
                     <x-swipe-delete :call="'deleteEntry('.$entry->id.')'" class="rounded-2xl shadow-xs" inner="bg-white p-4 dark:bg-gray-800" wire:key="retro-{{ $entry->id }}">
                         <div class="flex items-start justify-between gap-2">
                             <p class="min-w-0 flex-1 font-medium text-gray-900 dark:text-gray-100">🔄 {{ $entry->title }}</p>
-                            <span class="shrink-0 text-xs text-gray-400">{{ $entry->created_at?->isoFormat('DD.MM.YY') }}</span>
+                            <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">{{ $entry->created_at?->isoFormat('DD.MM.YY') }}</span>
                         </div>
                         @foreach (['good' => '✅', 'keep' => '🔁', 'change' => '🔧'] as $field => $icon)
                             @if (trim((string) ($entry->data[$field] ?? '')) !== '')
                                 <p class="mt-1.5 text-sm text-gray-600 dark:text-gray-300">{{ $icon }} {{ $entry->data[$field] }}</p>
                             @endif
                         @endforeach
-                        <button type="button" aria-label="{{ __('Delete') }}" wire:click="deleteEntry({{ $entry->id }})" class="mt-2 text-xs text-gray-400 hover:text-red-600">🗑 {{ __('Delete') }}</button>
+                        <button type="button" aria-label="{{ __('Delete') }}" wire:click="deleteEntry({{ $entry->id }})" class="mt-2 text-xs text-gray-500 dark:text-gray-400 hover:text-red-600">🗑 {{ __('Delete') }}</button>
                     </x-swipe-delete>
                 @empty
                     <p class="rounded-2xl bg-white p-5 text-sm text-gray-500 shadow-xs dark:bg-gray-800 dark:text-gray-400">{{ __('No reviews yet. A short weekly look back makes the next week clearer.') }}</p>
@@ -289,7 +289,7 @@ new #[Layout('layouts.app')] class extends Component
                 <div class="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3">
                     @foreach ($letters as $letter)
                         <label class="flex items-center gap-2 text-sm">
-                            <span class="w-4 shrink-0 font-semibold text-gray-400">{{ $letter }}</span>
+                            <span class="w-4 shrink-0 font-semibold text-gray-500 dark:text-gray-400">{{ $letter }}</span>
                             <input type="text" wire:model="abc.{{ $letter }}" class="min-w-0 flex-1 rounded-md border-gray-300 py-1 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
                         </label>
                     @endforeach
@@ -302,14 +302,14 @@ new #[Layout('layouts.app')] class extends Component
                     <x-swipe-delete :call="'deleteEntry('.$entry->id.')'" class="rounded-2xl shadow-xs" inner="bg-white p-4 dark:bg-gray-800" wire:key="abc-{{ $entry->id }}">
                         <div class="flex items-start justify-between gap-2">
                             <p class="min-w-0 flex-1 font-medium text-gray-900 dark:text-gray-100">🔤 {{ $entry->title }}</p>
-                            <span class="shrink-0 text-xs text-gray-400">{{ $entry->created_at?->isoFormat('DD.MM.YY') }}</span>
+                            <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">{{ $entry->created_at?->isoFormat('DD.MM.YY') }}</span>
                         </div>
                         <div class="mt-1.5 flex flex-wrap gap-1.5">
                             @foreach (($entry->data['items'] ?? []) as $letter => $text)
-                                <span class="rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200"><span class="font-semibold text-gray-400">{{ $letter }}</span> {{ $text }}</span>
+                                <span class="rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200"><span class="font-semibold text-gray-500 dark:text-gray-400">{{ $letter }}</span> {{ $text }}</span>
                             @endforeach
                         </div>
-                        <button type="button" aria-label="{{ __('Delete') }}" wire:click="deleteEntry({{ $entry->id }})" class="mt-2 text-xs text-gray-400 hover:text-red-600">🗑 {{ __('Delete') }}</button>
+                        <button type="button" aria-label="{{ __('Delete') }}" wire:click="deleteEntry({{ $entry->id }})" class="mt-2 text-xs text-gray-500 dark:text-gray-400 hover:text-red-600">🗑 {{ __('Delete') }}</button>
                     </x-swipe-delete>
                 @empty
                     <p class="rounded-2xl bg-white p-5 text-sm text-gray-500 shadow-xs dark:bg-gray-800 dark:text-gray-400">{{ __('No ABC lists yet. Pick a topic and fill in three minutes – you know more than you think.') }}</p>

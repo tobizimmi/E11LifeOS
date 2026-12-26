@@ -6,7 +6,7 @@
 @if ($msg->folder === 'INBOX')
     <div class="relative mt-3 flex flex-wrap items-center gap-2 text-sm" x-data="{ menu: null }" x-on:keydown.escape.window="menu = null">
         <div>
-            <button type="button" x-on:click="menu = menu === 'group' ? null : 'group'" :aria-expanded="menu === 'group'" class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-gray-300 px-3 dark:border-gray-700">{{ $category->label() }} <x-icon name="chevron-down" class="h-4 w-4 text-gray-400" /></button>
+            <button type="button" x-on:click="menu = menu === 'group' ? null : 'group'" :aria-expanded="menu === 'group'" class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-gray-300 px-3 dark:border-gray-700">{{ $category->label() }} <x-icon name="chevron-down" class="h-4 w-4 text-gray-500 dark:text-gray-400" /></button>
             <div x-show="menu === 'group'" x-cloak x-transition x-on:click.outside="menu = null" class="absolute start-0 top-10 z-20 w-56 rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
                 <p class="px-3 py-1.5 text-xs text-gray-500 dark:text-gray-400">{{ __('Sort into') }}</p>
                 @foreach (MailCategory::cases() as $option)

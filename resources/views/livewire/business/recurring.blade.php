@@ -132,7 +132,7 @@ new #[Layout('layouts.app')] class extends Component
                         <li wire:key="recurring-{{ $template->id }}" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
                             <button type="button" wire:click="edit({{ $template->id }})" class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-start">
                                 <span class="min-w-[10rem] flex-1">
-                                    <span @class(['block truncate text-sm font-medium', 'text-gray-900 dark:text-gray-100' => $template->active, 'text-gray-400 line-through' => ! $template->active])>{{ $template->name }}</span>
+                                    <span @class(['block truncate text-sm font-medium', 'text-gray-900 dark:text-gray-100' => $template->active, 'text-gray-500 dark:text-gray-400 line-through' => ! $template->active])>{{ $template->name }}</span>
                                     <span class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ $template->customer?->name ?: strtok($template->recipient, "\n") }} · {{ $frequencies[$template->frequency] }} · {{ trans_choice(':count invoice|:count invoices', $template->invoices_count) }}</span>
                                 </span>
                                 <span class="text-xs text-gray-600 dark:text-gray-300">

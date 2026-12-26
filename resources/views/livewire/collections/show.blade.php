@@ -1782,7 +1782,7 @@ new #[Layout('layouts.app')] class extends Component
                 @foreach ($savedViews as $savedView)
                     <span wire:key="view-{{ $savedView->id }}" class="group inline-flex items-center">
                         <button type="button" role="tab" aria-selected="{{ $activeView === (string) $savedView->id ? 'true' : 'false' }}" wire:click="applyView({{ $savedView->id }})" @class(['rounded-md px-3 py-1 text-sm', 'bg-indigo-600 text-white dark:bg-indigo-500' => $activeView === (string) $savedView->id, 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700' => $activeView !== (string) $savedView->id])>{{ $savedView->name }}</button>
-                        <button type="button" wire:click="deleteView({{ $savedView->id }})" class="px-1 text-xs text-gray-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-red-600" aria-label="{{ __('Delete view :name', ['name' => $savedView->name]) }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                        <button type="button" wire:click="deleteView({{ $savedView->id }})" class="px-1 text-xs text-gray-500 dark:text-gray-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-red-600" aria-label="{{ __('Delete view :name', ['name' => $savedView->name]) }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                     </span>
                 @endforeach
                 <span class="flex-1"></span>
@@ -1844,7 +1844,7 @@ new #[Layout('layouts.app')] class extends Component
                                     />
                                 @endif
                             @endif
-                            <button type="button" wire:click="removeFilter({{ $index }})" class="text-gray-400 hover:text-red-600" aria-label="{{ __('Remove filter') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                            <button type="button" wire:click="removeFilter({{ $index }})" class="text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove filter') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                         </div>
                     @endforeach
                     <button type="button" wire:click="addFilter" class="text-sm text-indigo-600 dark:text-indigo-400 underline">+ {{ __('Add filter') }}</button>
@@ -1902,7 +1902,7 @@ new #[Layout('layouts.app')] class extends Component
                     'danger' => 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300',
                     'warning' => 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200',
                     'success' => 'text-green-700 dark:text-green-400',
-                    'muted' => 'text-gray-400',
+                    'muted' => 'text-gray-500 dark:text-gray-400',
                     'normal' => 'text-gray-700 dark:text-gray-200',
                 ];
                 $deadlineProperty = $visibleProperties->first(fn ($property) => $property->type === \App\Models\CollectionProperty::TYPE_DATE && ($property->remindDays() !== null || $property->system_key === 'due'))
@@ -1939,7 +1939,7 @@ new #[Layout('layouts.app')] class extends Component
                         <button type="button" wire:key="card-{{ $entry->id }}" wire:click="openEntry({{ $entry->id }})" class="group flex flex-col gap-3 rounded-2xl bg-white p-4 text-start shadow-xs ring-1 ring-gray-200 transition hover:shadow-md hover:ring-indigo-300 dark:bg-gray-800 dark:ring-gray-700 dark:hover:ring-indigo-500">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
-                                    <p @class(['font-semibold leading-snug break-words', 'line-through text-gray-400' => $isDone, 'text-gray-900 dark:text-gray-100' => ! $isDone])>{{ $entry->title }}</p>
+                                    <p @class(['font-semibold leading-snug break-words', 'line-through text-gray-500 dark:text-gray-400' => $isDone, 'text-gray-900 dark:text-gray-100' => ! $isDone])>{{ $entry->title }}</p>
                                     @if ($entry->tags->isNotEmpty() || ($entry->isPrivate() && ! $collection->isPrivate()))
                                         <p class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-indigo-600 dark:text-indigo-300">
                                             @foreach ($entry->tags->sortBy('name') as $entryTag)
@@ -1953,7 +1953,7 @@ new #[Layout('layouts.app')] class extends Component
                                 </div>
                                 <span class="flex shrink-0 items-center gap-1.5">
                                     @if ($entry->attachments_count > 0)
-                                        <span class="text-xs text-gray-400" title="{{ __('Documents') }}">📎 {{ $entry->attachments_count }}</span>
+                                        <span class="text-xs text-gray-500 dark:text-gray-400" title="{{ __('Documents') }}">📎 {{ $entry->attachments_count }}</span>
                                     @endif
                                     @if ($badge)
                                         <x-option-badge :option="$badge['options'][0]" />
@@ -2008,7 +2008,7 @@ new #[Layout('layouts.app')] class extends Component
                         <li wire:key="list-{{ $entry->id }}">
                             <button type="button" wire:click="openEntry({{ $entry->id }})" class="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-gray-50 dark:hover:bg-gray-700/40">
                                 <div class="min-w-0 flex-1">
-                                    <p @class(['truncate font-medium', 'line-through text-gray-400' => $isDone, 'text-gray-900 dark:text-gray-100' => ! $isDone])>{{ $entry->title }}{{ $entry->attachments_count > 0 ? ' 📎' : '' }}</p>
+                                    <p @class(['truncate font-medium', 'line-through text-gray-500 dark:text-gray-400' => $isDone, 'text-gray-900 dark:text-gray-100' => ! $isDone])>{{ $entry->title }}{{ $entry->attachments_count > 0 ? ' 📎' : '' }}</p>
                                     @if ($secondary->isNotEmpty())
                                         <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
                                             @foreach ($secondary as $display)
@@ -2059,7 +2059,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @if ($collection->system_key === null)
                                     <th class="w-10 px-3 py-2">
                                         <div x-data="{ open: false }" class="relative">
-                                            <button type="button" x-on:click="open = !open" class="rounded-md px-1.5 text-base leading-none text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" title="{{ __('Add column') }}" aria-label="{{ __('Add column') }}">+</button>
+                                            <button type="button" x-on:click="open = !open" class="rounded-md px-1.5 text-base leading-none text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" title="{{ __('Add column') }}" aria-label="{{ __('Add column') }}">+</button>
                                             <div x-show="open" x-cloak x-on:click.outside="open = false" x-transition class="absolute end-0 z-20 mt-1 w-60 rounded-lg bg-white p-3 text-start shadow-lg ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
                                                 <form wire:submit="addProperty" x-on:submit="open = false" class="space-y-2">
                                                     <x-text-input wire:model="newPropertyName" class="block w-full text-sm" placeholder="{{ __('e.g. Priority') }}" aria-label="{{ __('New property') }}" />
@@ -2099,7 +2099,7 @@ new #[Layout('layouts.app')] class extends Component
                                                 @else
                                                     {{ __('No :name', ['name' => $groupProperty->name]) }}
                                                 @endif
-                                                <span class="font-normal text-gray-400">{{ $groupEntries->count() }}</span>
+                                                <span class="font-normal text-gray-500 dark:text-gray-400">{{ $groupEntries->count() }}</span>
                                             </span>
                                         </td>
                                     </tr>
@@ -2188,12 +2188,12 @@ new #[Layout('layouts.app')] class extends Component
                                             'inline-flex h-6 w-6 items-center justify-center rounded-full text-xs',
                                             'bg-indigo-600 text-white font-semibold' => $day['isToday'],
                                             'text-gray-700 dark:text-gray-300' => ! $day['isToday'] && $day['inMonth'],
-                                            'text-gray-400' => ! $day['isToday'] && ! $day['inMonth'],
+                                            'text-gray-500 dark:text-gray-400' => ! $day['isToday'] && ! $day['inMonth'],
                                         ])>{{ $day['day'] }}</span>
                                         <button
                                             type="button"
                                             wire:click="newEntry(null, '{{ $day['date'] }}')"
-                                            class="px-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
+                                            class="px-1 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
                                             title="{{ __('New entry on this day') }}"
                                         >+</button>
                                     </div>
@@ -2316,7 +2316,7 @@ new #[Layout('layouts.app')] class extends Component
                                         wire:key="card-{{ $card->id }}"
                                         class="cursor-grab rounded-md bg-white dark:bg-gray-800 p-3 shadow-xs ring-1 ring-gray-200 dark:ring-gray-700 hover:ring-indigo-300"
                                     >
-                                        <button type="button" wire:click="openEntry({{ $card->id }})" x-sort:ignore @class(['block w-full text-start text-sm font-medium', 'line-through text-gray-400' => $collection->isTasks() && $card->done, 'text-gray-900 dark:text-gray-100' => ! ($collection->isTasks() && $card->done)])>
+                                        <button type="button" wire:click="openEntry({{ $card->id }})" x-sort:ignore @class(['block w-full text-start text-sm font-medium', 'line-through text-gray-500 dark:text-gray-400' => $collection->isTasks() && $card->done, 'text-gray-900 dark:text-gray-100' => ! ($collection->isTasks() && $card->done)])>
                                             {{ $card->title }}
                                         </button>
                                         <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
@@ -2393,7 +2393,7 @@ new #[Layout('layouts.app')] class extends Component
                 'danger' => 'text-red-700 dark:text-red-300',
                 'warning' => 'text-amber-700 dark:text-amber-300',
                 'success' => 'text-green-700 dark:text-green-400',
-                'muted' => 'text-gray-400',
+                'muted' => 'text-gray-500 dark:text-gray-400',
                 'normal' => 'text-gray-900 dark:text-gray-100',
             ];
         @endphp
@@ -2415,7 +2415,7 @@ new #[Layout('layouts.app')] class extends Component
                             'border-gray-300 hover:bg-green-50 dark:border-gray-500' => ! $openEntry->done,
                         ])>{{ $openEntry->done ? '✓' : '' }}</button>
                     @endif
-                    <h2 @class(['text-2xl font-bold leading-tight break-words', 'line-through text-gray-400' => $collection->isTasks() && $openEntry->done, 'text-gray-900 dark:text-gray-100' => ! ($collection->isTasks() && $openEntry->done)])>{{ $openEntry->title }}</h2>
+                    <h2 @class(['text-2xl font-bold leading-tight break-words', 'line-through text-gray-500 dark:text-gray-400' => $collection->isTasks() && $openEntry->done, 'text-gray-900 dark:text-gray-100' => ! ($collection->isTasks() && $openEntry->done)])>{{ $openEntry->title }}</h2>
                 </div>
 
                 @if ($filled->isNotEmpty())
@@ -2446,7 +2446,7 @@ new #[Layout('layouts.app')] class extends Component
                     </dl>
                 @endif
                 @if ($emptyCount > 0)
-                    <button type="button" wire:click="editEntry({{ $openEntry->id }})" class="-mt-3 text-sm text-gray-400 hover:text-indigo-600">{{ trans_choice(':count empty field – fill in|:count empty fields – fill in', $emptyCount) }} →</button>
+                    <button type="button" wire:click="editEntry({{ $openEntry->id }})" class="-mt-3 text-sm text-gray-500 dark:text-gray-400 hover:text-indigo-600">{{ trans_choice(':count empty field – fill in|:count empty fields – fill in', $emptyCount) }} →</button>
                 @endif
 
                 @foreach ($fileProperties as $fileProperty)
@@ -2495,13 +2495,13 @@ new #[Layout('layouts.app')] class extends Component
                                                     <span class="block text-xs text-gray-500">{{ $file->sizeLabel() }}</span>
                                                 </span>
                                             </a>
-                                            <button type="button" wire:click="removePropertyFile({{ $fileProperty->id }}, {{ $file->id }})" wire:confirm="{{ __('Remove this file?') }}" class="px-1 text-gray-400 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100" aria-label="{{ __('Remove') }}">×</button>
+                                            <button type="button" wire:click="removePropertyFile({{ $fileProperty->id }}, {{ $file->id }})" wire:confirm="{{ __('Remove this file?') }}" class="px-1 text-gray-500 dark:text-gray-400 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100" aria-label="{{ __('Remove') }}">×</button>
                                         </li>
                                     @endforeach
                                 </ul>
                             @endif
                         @else
-                            <p class="text-sm text-gray-400">{{ __('Nothing here yet.') }}</p>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('Nothing here yet.') }}</p>
                         @endif
                         @if ($columnTargetId === $fileProperty->id)
                             <x-input-error :messages="array_merge($errors->get('columnUpload'), $errors->get('columnUpload.*'))" class="mt-1" />
@@ -2559,7 +2559,7 @@ new #[Layout('layouts.app')] class extends Component
 
                 <x-drop-zone model="documentUploads" multiple>
                     <div class="mb-2 flex items-center justify-between gap-2">
-                        <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">📎 {{ __('Documents') }} <span class="hidden font-normal normal-case text-gray-400 sm:inline">· {{ __('or drop files here') }}</span></h3>
+                        <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">📎 {{ __('Documents') }} <span class="hidden font-normal normal-case text-gray-500 dark:text-gray-400 sm:inline">· {{ __('or drop files here') }}</span></h3>
                         <label class="cursor-pointer text-sm text-indigo-600 hover:underline dark:text-indigo-400">
                             + {{ __('Add files') }}
                             <input type="file" multiple wire:model="documentUploads" accept=".{{ implode(',.', \App\Models\Attachment::EXTENSIONS) }}" class="sr-only" />
@@ -2582,12 +2582,12 @@ new #[Layout('layouts.app')] class extends Component
                                             <span class="block text-xs text-gray-500">{{ $document->sizeLabel() }} · {{ $document->created_at->translatedFormat('j. M Y') }}</span>
                                         </span>
                                     </a>
-                                    <button type="button" wire:click="deleteDocument({{ $document->id }})" wire:confirm="{{ __('Delete this document?') }}" class="px-1 text-gray-400 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100" aria-label="{{ __('Delete') }}">×</button>
+                                    <button type="button" wire:click="deleteDocument({{ $document->id }})" wire:confirm="{{ __('Delete this document?') }}" class="px-1 text-gray-500 dark:text-gray-400 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100" aria-label="{{ __('Delete') }}">×</button>
                                 </li>
                             @endforeach
                         </ul>
                     @else
-                        <p class="text-sm text-gray-400">{{ __('No documents yet.') }}</p>
+                        <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('No documents yet.') }}</p>
                     @endif
                 </x-drop-zone>
 
@@ -2596,7 +2596,7 @@ new #[Layout('layouts.app')] class extends Component
                     <livewire:links-panel type="item" :id="$openEntry->id" :wire:key="'links-entry-'.$openEntry->id" />
                 </div>
 
-                <dl class="border-t border-gray-100 pt-3 text-xs text-gray-400 dark:border-gray-700 dark:text-gray-500">
+                <dl class="border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
                     <div class="flex flex-wrap gap-x-1">
                         <dt>{{ __('Created') }}:</dt>
                         <dd>{{ $openEntry->created_at?->translatedFormat('j. M Y, H:i') }}@if ($openEntry->creator) · {{ __('by :name', ['name' => $openEntry->creator->name]) }}@endif</dd>
@@ -2632,7 +2632,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <button type="button" x-on:click="run('toggleTaskList')" :class="isActive('taskList') && 'is-active'" title="{{ __('Checklist') }}">☐</button>
                                     </div>
                                     <div x-ref="editor" class="editor-frame">
-                                        <p x-show="mode === 'loading'" class="p-3 text-sm text-gray-400">{{ __('Loading editor …') }}</p>
+                                        <p x-show="mode === 'loading'" class="p-3 text-sm text-gray-500 dark:text-gray-400">{{ __('Loading editor …') }}</p>
                                     </div>
                                 </div>
                                 <p x-show="uploadStatus" x-cloak x-text="uploadStatus" class="mt-1 text-xs text-gray-500 dark:text-gray-400" role="status"></p>
@@ -2651,7 +2651,7 @@ new #[Layout('layouts.app')] class extends Component
                         @if ($openEntry->body() !== '')
                             <div class="note-content">{!! $openEntryHtml !!}</div>
                         @else
-                            <button type="button" wire:click="editBody" class="text-sm text-gray-400 hover:text-gray-600">{{ __('Add notes, checklists or links …') }}</button>
+                            <button type="button" wire:click="editBody" class="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-600">{{ __('Add notes, checklists or links …') }}</button>
                         @endif
                     @endif
                 </section>
@@ -2660,7 +2660,7 @@ new #[Layout('layouts.app')] class extends Component
                     <livewire:entries.activity :item-id="$openEntry->id" :wire:key="'activity-entry-'.$openEntry->id" />
                 </div>
 
-                <p class="text-xs text-gray-400">
+                <p class="text-xs text-gray-500 dark:text-gray-400">
                     {{ __('Created') }} {{ $openEntry->created_at->translatedFormat('j. F Y') }}@if ($openEntry->creator) · {{ $openEntry->creator->name }}@endif
                     @if (! $collection->isPrivate() && $openEntry->visibilityCanBeChangedBy(auth()->user()))
                         · <button type="button" wire:click="toggleEntryVisibility({{ $openEntry->id }})" class="underline hover:text-gray-600">{{ $openEntry->isPrivate() ? __('Private – share with household') : __('Shared – make private') }}</button>
@@ -2718,7 +2718,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <li wire:key="form-document-{{ $index }}" class="flex items-center gap-2">
                                     <span aria-hidden="true">{{ str_starts_with((string) $document->getMimeType(), 'image/') ? '🖼️' : '📄' }}</span>
                                     <span class="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-200">{{ $document->getClientOriginalName() }}</span>
-                                    <button type="button" wire:click="removeFormDocument({{ $index }})" class="text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
+                                    <button type="button" wire:click="removeFormDocument({{ $index }})" class="text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
                                 </li>
                             @endforeach
                         </ul>
@@ -2729,7 +2729,7 @@ new #[Layout('layouts.app')] class extends Component
                             </button>
                         @endif
                     @else
-                        <p class="mt-1 text-xs text-gray-400">{{ $documentAiAvailable ? __('Contract, policy, invoice or photo – the AI can fill in the fields from it.') : __('Contract, policy, invoice or photo.') }}</p>
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ $documentAiAvailable ? __('Contract, policy, invoice or photo – the AI can fill in the fields from it.') : __('Contract, policy, invoice or photo.') }}</p>
                     @endif
                     @if ($aiFillMessage)
                         <p class="mt-2 text-sm text-gray-700 dark:text-gray-200" role="status">{{ $aiFillMessage }}</p>
@@ -2745,7 +2745,7 @@ new #[Layout('layouts.app')] class extends Component
                 <div>
                     <label for="form-body" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">📝 {{ __('Notes') }}</label>
                     <textarea id="form-body" rows="4" wire:model="form.body" placeholder="{{ __('Notes, details, checklists (- [ ] …) …') }}" class="block w-full rounded-lg border-gray-300 text-sm shadow-xs focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"></textarea>
-                    <p class="mt-1 text-xs text-gray-400">{{ __('Images and files can be added in the entry afterwards (Notes → Edit).') }}</p>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Images and files can be added in the entry afterwards (Notes → Edit).') }}</p>
                 </div>
             </form>
 

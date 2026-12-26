@@ -69,7 +69,7 @@
                 <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                     @foreach ($taxData['deductions'] as $key => $row)
                         <tr>
-                            <td class="py-1.5" title="{{ $taxCategories[$key]['hint'] }}">{{ $taxCategories[$key]['icon'] }} {{ $taxCategories[$key]['label'] }} <span class="text-xs text-gray-400">· {{ $taxCategories[$key]['form'] }}</span></td>
+                            <td class="py-1.5" title="{{ $taxCategories[$key]['hint'] }}">{{ $taxCategories[$key]['icon'] }} {{ $taxCategories[$key]['label'] }} <span class="text-xs text-gray-500 dark:text-gray-400">· {{ $taxCategories[$key]['form'] }}</span></td>
                             <td class="whitespace-nowrap py-1.5 ps-2 text-end tabular-nums text-gray-600 dark:text-gray-300">{{ $euro($row['spent']) }}</td>
                             <td class="whitespace-nowrap py-1.5 ps-2 text-end tabular-nums font-medium text-gray-900 dark:text-gray-100">{{ $euro($row['deductible']) }}</td>
                         </tr>
@@ -83,7 +83,7 @@
             <h3 id="credits-heading" class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Direct tax reductions') }}</h3>
             <dl class="mt-3 space-y-1.5 text-sm">
                 <div class="flex justify-between gap-2"><dt class="text-gray-600 dark:text-gray-300">🧹 {{ __('Household services: 20 % of :amount', ['amount' => $euro($taxData['credits']['household_services']['spent'])]) }}</dt><dd class="whitespace-nowrap font-medium">{{ $euro($taxData['credits']['household_services']['credit']) }}</dd></div>
-                <div class="flex justify-between gap-2"><dt class="text-gray-600 dark:text-gray-300">🔧 {{ __('Craftsmen: 20 % of :amount labour', ['amount' => $euro($taxData['credits']['craftsman']['spent'])]) }}@if ($taxData['credits']['craftsman']['from_properties'] > 0) <span class="text-xs text-gray-400">({{ __(':amount from properties', ['amount' => $euro($taxData['credits']['craftsman']['from_properties'])]) }})</span>@endif</dt><dd class="whitespace-nowrap font-medium">{{ $euro($taxData['credits']['craftsman']['credit']) }}</dd></div>
+                <div class="flex justify-between gap-2"><dt class="text-gray-600 dark:text-gray-300">🔧 {{ __('Craftsmen: 20 % of :amount labour', ['amount' => $euro($taxData['credits']['craftsman']['spent'])]) }}@if ($taxData['credits']['craftsman']['from_properties'] > 0) <span class="text-xs text-gray-500 dark:text-gray-400">({{ __(':amount from properties', ['amount' => $euro($taxData['credits']['craftsman']['from_properties'])]) }})</span>@endif</dt><dd class="whitespace-nowrap font-medium">{{ $euro($taxData['credits']['craftsman']['credit']) }}</dd></div>
                 <div class="flex justify-between gap-2"><dt class="text-gray-600 dark:text-gray-300">🌱 {{ __('Energy renovation (§ 35c)') }}</dt><dd class="whitespace-nowrap font-medium">{{ $euro($taxData['credits']['energy']['credit']) }}</dd></div>
             </dl>
             <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Enter the labour costs of a booking below – only they count for § 35a. Caps: 4,000 € and 1,200 € per household.') }}</p>

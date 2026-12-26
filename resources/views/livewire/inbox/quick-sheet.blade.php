@@ -136,7 +136,7 @@ new class extends Component
                 @endif
 
                 <div>
-                    <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">{{ __('Sort into') }}</h4>
+                    <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Sort into') }}</h4>
                     <div class="grid gap-2 sm:grid-cols-3">
                         <button type="button" wire:click="toTask" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">✅ {{ __('As task') }}</button>
                         <button type="button" wire:click="toPage" class="rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-800 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600">📄 {{ __('As page') }}</button>

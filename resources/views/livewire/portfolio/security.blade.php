@@ -532,7 +532,7 @@ new #[Layout('layouts.app')] class extends Component
                                                             <button type="button" wire:click="rateFactor('{{ $row['key'] }}', {{ $option }})" aria-pressed="{{ $row['points'] === $option ? 'true' : 'false' }}" @class(['h-6 w-6 rounded-full text-xs font-semibold tabular-nums sm:h-7 sm:w-7', 'bg-indigo-600 text-white' => $row['points'] === $option, 'ring-2 ring-indigo-200 dark:ring-indigo-800' => $row['own'] && $row['auto'] === $option, 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600' => $row['points'] !== $option])>{{ $option }}</button>
                                                         @endforeach
                                                         @if ($row['own'] || ($row['manual'] && $row['points'] !== null))
-                                                            <button type="button" wire:click="rateFactor('{{ $row['key'] }}')" class="ms-1 text-xs text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" title="{{ $row['auto'] !== null ? __('Back to the points from the figures') : __('Remove rating') }}" aria-label="{{ __('Reset') }}">↺</button>
+                                                            <button type="button" wire:click="rateFactor('{{ $row['key'] }}')" class="ms-1 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" title="{{ $row['auto'] !== null ? __('Back to the points from the figures') : __('Remove rating') }}" aria-label="{{ __('Reset') }}">↺</button>
                                                         @endif
                                                     </div>
                                                 </td>
@@ -593,7 +593,7 @@ new #[Layout('layouts.app')] class extends Component
                     <dl class="mt-3 space-y-2 text-sm">
                         @foreach ([[__('Why I own it'), $savedThesis->thesis], [__('Competitive advantage (moat)'), $savedThesis->moat], [__('Risks'), $savedThesis->risks], [__('I sell if …'), $savedThesis->sell_if]] as [$label, $text])
                             @if ($text)
-                                <div><dt class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ $label }}</dt><dd class="whitespace-pre-line text-gray-800 dark:text-gray-200">{{ $text }}</dd></div>
+                                <div><dt class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $label }}</dt><dd class="whitespace-pre-line text-gray-800 dark:text-gray-200">{{ $text }}</dd></div>
                             @endif
                         @endforeach
                         <p class="text-xs text-gray-500 dark:text-gray-400">
@@ -617,7 +617,7 @@ new #[Layout('layouts.app')] class extends Component
                     @foreach ($notes as $savedNote)
                         <li wire:key="note-{{ $savedNote->id }}" class="flex gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900/40">
                             <span class="min-w-0 flex-1"><span class="block text-xs text-gray-500 dark:text-gray-400">{{ $savedNote->created_at->format('d.m.Y') }}</span><span class="whitespace-pre-line text-gray-800 dark:text-gray-200">{{ $savedNote->body }}</span></span>
-                            <button type="button" wire:click="deleteNote({{ $savedNote->id }})" class="self-start text-xs text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}">✕</button>
+                            <button type="button" wire:click="deleteNote({{ $savedNote->id }})" class="self-start text-xs text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}">✕</button>
                         </li>
                     @endforeach
                 </ul>

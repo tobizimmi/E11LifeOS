@@ -273,7 +273,7 @@ new #[Layout('layouts.app')] class extends Component
             <div class="flex flex-wrap gap-2" aria-label="{{ __('Show in the calendar') }}">
                 @foreach ($sources as $key => $source)
                     <button type="button" wire:click="toggleSource('{{ $key }}')" aria-pressed="{{ in_array($key, $hidden, true) ? 'false' : 'true' }}"
-                        @class(['rounded-full px-3 py-1 text-xs font-medium ring-1 transition', $colors[$source['color']] => ! in_array($key, $hidden, true), 'bg-white text-gray-400 ring-gray-200 line-through dark:bg-gray-800 dark:ring-gray-700' => in_array($key, $hidden, true)])>
+                        @class(['rounded-full px-3 py-1 text-xs font-medium ring-1 transition', $colors[$source['color']] => ! in_array($key, $hidden, true), 'bg-white text-gray-500 dark:text-gray-400 ring-gray-200 line-through dark:bg-gray-800 dark:ring-gray-700' => in_array($key, $hidden, true)])>
                         {{ $source['icon'] }} {{ $source['label'] }}
                     </button>
                 @endforeach
@@ -326,9 +326,9 @@ new #[Layout('layouts.app')] class extends Component
                                     <div wire:key="day-{{ $date }}" wire:click="selectDay('{{ $date }}')"
                                         @class(['group relative cursor-pointer border-b border-e border-gray-100 p-1 dark:border-gray-700', 'min-h-14 sm:min-h-28' => $view === 'month', 'min-h-20 sm:min-h-72' => $view === 'week', 'bg-gray-50/70 dark:bg-gray-900/30' => $view === 'month' && $day->month !== $month, 'ring-2 ring-inset ring-indigo-400' => $date === $selectedDay])>
                                         <div class="flex items-center justify-between px-0.5">
-                                            <span @class(['flex h-6 w-6 items-center justify-center rounded-full text-xs', 'bg-indigo-600 font-semibold text-white' => $day->isToday(), 'text-gray-400' => ! $day->isToday() && $view === 'month' && $day->month !== $month, 'text-gray-700 dark:text-gray-300' => ! $day->isToday() && ($view === 'week' || $day->month === $month)])>{{ $day->day }}</span>
+                                            <span @class(['flex h-6 w-6 items-center justify-center rounded-full text-xs', 'bg-indigo-600 font-semibold text-white' => $day->isToday(), 'text-gray-500 dark:text-gray-400' => ! $day->isToday() && $view === 'month' && $day->month !== $month, 'text-gray-700 dark:text-gray-300' => ! $day->isToday() && ($view === 'week' || $day->month === $month)])>{{ $day->day }}</span>
                                             @if ($dayEvents->count() > 0)
-                                                <span class="text-[0.625rem] text-gray-400 sm:hidden">{{ $dayEvents->count() }}</span>
+                                                <span class="text-[0.625rem] text-gray-500 dark:text-gray-400 sm:hidden">{{ $dayEvents->count() }}</span>
                                             @endif
                                         </div>
                                         {{-- Drop target for tasks; other dates stay where they are --}}
@@ -396,14 +396,14 @@ new #[Layout('layouts.app')] class extends Component
                                         @if ($subscription->error)
                                             <span class="block text-xs text-red-600 dark:text-red-400">{{ __('Could not be loaded: :message', ['message' => \Illuminate\Support\Str::limit($subscription->error, 80)]) }}</span>
                                         @elseif ($subscription->fetched_at)
-                                            <span class="block text-xs text-gray-400">{{ __('Updated :time', ['time' => $subscription->fetched_at->diffForHumans()]) }}</span>
+                                            <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('Updated :time', ['time' => $subscription->fetched_at->diffForHumans()]) }}</span>
                                         @endif
                                     </span>
                                     @if ($subscription->user_id === auth()->id())
                                         <button type="button" wire:click="toggleSubscriptionVisibility({{ $subscription->id }})" class="shrink-0 rounded-full px-2 py-0.5 text-xs ring-1 {{ $subscription->isPrivate() ? 'text-gray-600 ring-gray-200 dark:text-gray-300 dark:ring-gray-600' : 'text-indigo-700 ring-indigo-200 dark:text-indigo-300 dark:ring-indigo-800' }}" title="{{ $subscription->isPrivate() ? __('Only you see this calendar – click to share it with the household') : __('The household sees this calendar – click to make it private') }}">{{ $subscription->isPrivate() ? '🔒 '.__('Private') : '👥 '.__('Shared') }}</button>
-                                        <button type="button" wire:click="deleteSubscription({{ $subscription->id }})" class="text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
+                                        <button type="button" wire:click="deleteSubscription({{ $subscription->id }})" class="text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
                                     @else
-                                        <span class="shrink-0 text-xs text-gray-400">👥 {{ $subscription->user?->name }}</span>
+                                        <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">👥 {{ $subscription->user?->name }}</span>
                                     @endif
                                 </li>
                             @endforeach

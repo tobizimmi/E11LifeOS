@@ -485,9 +485,9 @@ new class extends Component
                             <button type="button" wire:click="markPaid({{ $document->id }})" class="shrink-0 rounded-md px-2 py-0.5 text-xs text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50 dark:text-emerald-300 dark:ring-emerald-800 dark:hover:bg-emerald-900/30" title="{{ __('Tags the document “Paid” in paperless and notes this booking.') }}">✓ {{ __('Mark paid') }}</button>
                         @endif
                         @if ($viewable)
-                            <button type="button" wire:click="editDocument({{ $document->id }})" class="text-gray-400 hover:text-indigo-600" title="{{ __('Title, tag or note in paperless') }}" aria-label="{{ __('Edit in paperless') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
+                            <button type="button" wire:click="editDocument({{ $document->id }})" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" title="{{ __('Title, tag or note in paperless') }}" aria-label="{{ __('Edit in paperless') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
                         @endif
-                        <button type="button" wire:click="unlink({{ $document->id }})" wire:confirm="{{ __('Remove this link? The document itself stays where it is.') }}" class="text-gray-400 hover:text-red-600" aria-label="{{ __('Remove link') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                        <button type="button" wire:click="unlink({{ $document->id }})" wire:confirm="{{ __('Remove this link? The document itself stays where it is.') }}" class="text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove link') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                     </div>
 
                     @if ($editingDocumentId === $document->id)
@@ -513,7 +513,7 @@ new class extends Component
                                     </select>
                                 </label>
                                 @foreach ($paperlessDocument['notes'] as $existingNote)
-                                    <p class="text-xs text-gray-600 dark:text-gray-400">💬 {{ $existingNote['note'] }} <span class="text-gray-400">{{ $existingNote['created'] }}</span></p>
+                                    <p class="text-xs text-gray-600 dark:text-gray-400">💬 {{ $existingNote['note'] }} <span class="text-gray-500 dark:text-gray-400">{{ $existingNote['created'] }}</span></p>
                                 @endforeach
                             @elseif ($error)
                                 <p class="text-xs text-red-600 dark:text-red-400">{{ $error }}</p>

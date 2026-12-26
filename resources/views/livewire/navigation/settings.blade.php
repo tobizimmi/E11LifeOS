@@ -131,7 +131,7 @@ new #[Layout('layouts.app')] class extends Component
                 @else
                     <label class="relative min-w-0 flex-1">
                         <span class="sr-only">{{ __('Find an area') }}</span>
-                        <x-search-icon class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                        <x-search-icon class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500 dark:text-gray-400" />
                         <x-text-input type="search" x-model="filter" class="block w-full rounded-xl ps-9" placeholder="{{ __('Find an area') }}" />
                     </label>
                 @endif
@@ -160,9 +160,9 @@ new #[Layout('layouts.app')] class extends Component
                     <h3 class="mb-1 truncate px-2 text-sm font-semibold text-gray-900 dark:text-gray-100">{{ auth()->user()->name }}</h3>
                     <x-account-links :support-unread="$supportUnread" />
                     <button type="button" wire:click="logout" class="flex w-full items-center gap-2.5 rounded-lg px-2 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/60">
-                        <x-icon name="arrow-right-start-on-rectangle" class="h-5 w-5 text-gray-400" /> {{ __('Log Out') }}
+                        <x-icon name="arrow-right-start-on-rectangle" class="h-5 w-5 text-gray-500 dark:text-gray-400" /> {{ __('Log Out') }}
                     </button>
-                    <p class="mt-2 px-2 text-xs text-gray-400">{{ AppVersion::label() }}</p>
+                    <p class="mt-2 px-2 text-xs text-gray-500 dark:text-gray-400">{{ AppVersion::label() }}</p>
                 </section>
             @else
                 <section class="{{ $card }}">
@@ -203,10 +203,10 @@ new #[Layout('layouts.app')] class extends Component
                             <ul class="mt-2 divide-y divide-gray-100 dark:divide-gray-700" x-sort="$wire.movePinned($item, $position)">
                                 @foreach ($pinned as $key)
                                     <li wire:key="pinned-{{ $key }}" x-sort:item="'{{ $key }}'" class="flex items-center gap-3 py-1.5">
-                                        <span x-sort:handle class="cursor-grab touch-none px-1 text-gray-400" title="{{ __('Drag to move') }}" aria-hidden="true">⠿</span>
+                                        <span x-sort:handle class="cursor-grab touch-none px-1 text-gray-500 dark:text-gray-400" title="{{ __('Drag to move') }}" aria-hidden="true">⠿</span>
                                         <x-icon :name="$modules[$key]['icon']" class="h-5 w-5 text-gray-500 dark:text-gray-400" />
                                         <span class="flex-1 text-sm text-gray-900 dark:text-gray-100">{{ $modules[$key]['label'] }}</span>
-                                        <button type="button" wire:click="togglePinned('{{ $key }}')" class="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700" aria-label="{{ __('Remove from favourites') }}: {{ $modules[$key]['label'] }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                        <button type="button" wire:click="togglePinned('{{ $key }}')" class="rounded-full p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700" aria-label="{{ __('Remove from favourites') }}: {{ $modules[$key]['label'] }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                                     </li>
                                 @endforeach
                             </ul>
@@ -226,7 +226,7 @@ new #[Layout('layouts.app')] class extends Component
                                     @php($isPinned = in_array($key, $preferences['pinned'], true))
                                     <li class="flex min-h-12 items-center gap-3 py-1.5" wire:key="module-{{ $key }}">
                                         <x-icon :name="$module['icon']" @class(['h-5 w-5', 'text-gray-300 dark:text-gray-600' => $hidden, 'text-gray-500 dark:text-gray-400' => ! $hidden]) />
-                                        <span @class(['flex-1 text-sm', 'text-gray-400 dark:text-gray-500' => $hidden, 'text-gray-900 dark:text-gray-100' => ! $hidden])>{{ $module['label'] }}</span>
+                                        <span @class(['flex-1 text-sm', 'text-gray-500 dark:text-gray-400' => $hidden, 'text-gray-900 dark:text-gray-100' => ! $hidden])>{{ $module['label'] }}</span>
                                         @if (! $hidden && Navigation::isHideable($key))
                                             <button type="button" wire:click="togglePinned('{{ $key }}')" aria-pressed="{{ $isPinned ? 'true' : 'false' }}" aria-label="{{ __('Favourite') }}: {{ $module['label'] }}" @class(['rounded-full p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700', 'text-amber-500' => $isPinned, 'text-gray-300 dark:text-gray-600' => ! $isPinned])>
                                                 <x-icon name="star" @class(['h-5 w-5', 'fill-current' => $isPinned]) />

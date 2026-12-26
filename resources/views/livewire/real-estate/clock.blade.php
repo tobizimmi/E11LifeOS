@@ -312,7 +312,7 @@ new #[Layout('layouts.guest')] class extends Component
 
         @if ($entries->isNotEmpty())
             <details class="group rounded-2xl ring-1 ring-gray-200 dark:ring-gray-700" wire:ignore.self>
-                <summary class="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-medium text-gray-900 dark:text-gray-100 [&::-webkit-details-marker]:hidden">{{ __('My last times') }}<x-icon name="chevron-down" class="size-5 text-gray-400 transition-transform group-open:rotate-180 motion-reduce:transition-none" /></summary>
+                <summary class="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-medium text-gray-900 dark:text-gray-100 [&::-webkit-details-marker]:hidden">{{ __('My last times') }}<x-icon name="chevron-down" class="size-5 text-gray-500 dark:text-gray-400 transition-transform group-open:rotate-180 motion-reduce:transition-none" /></summary>
                 <ul class="divide-y divide-gray-100 px-4 pb-2 text-sm dark:divide-gray-700">
                     @foreach ($entries as $entry)
                         <li wire:key="own-{{ $entry->id }}" class="flex items-center justify-between gap-3 py-2">

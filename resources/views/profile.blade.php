@@ -58,7 +58,7 @@
                         <div class="overflow-hidden rounded-2xl bg-white shadow-xs max-lg:divide-y max-lg:divide-gray-100 lg:space-y-0.5 lg:bg-transparent lg:shadow-none dark:bg-gray-800 dark:max-lg:divide-gray-700 dark:lg:bg-transparent">
                             @foreach ($section['entries'] as $row)
                                 <button type="button" data-settings="{{ $row['key'] }}" x-show="search.trim() === '' || @js($row['words']).includes(search.trim().toLowerCase())" x-on:click="show('{{ $row['key'] }}')" x-bind:aria-current="tab === '{{ $row['key'] }}' ? 'page' : 'false'" class="{{ $entry }}" x-bind:class="tab === '{{ $row['key'] }}' ? 'text-gray-900 lg:bg-white lg:shadow-xs dark:text-gray-100 dark:lg:bg-gray-700' : 'text-gray-700 lg:hover:bg-gray-100 dark:text-gray-300 dark:lg:hover:bg-gray-800'">
-                                    <x-icon :name="$row['icon']" class="size-5 shrink-0 text-gray-500 dark:text-gray-400" /><span class="min-w-0 flex-1 truncate">{{ $row['label'] }}</span><x-icon name="chevron-right" class="size-4 shrink-0 text-gray-400 lg:hidden" />
+                                    <x-icon :name="$row['icon']" class="size-5 shrink-0 text-gray-500 dark:text-gray-400" /><span class="min-w-0 flex-1 truncate">{{ $row['label'] }}</span><x-icon name="chevron-right" class="size-4 shrink-0 text-gray-500 dark:text-gray-400 lg:hidden" />
                                 </button>
                             @endforeach
                         </div>

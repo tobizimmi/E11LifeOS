@@ -307,7 +307,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <span class="relative block">
                                             <input type="text" inputmode="decimal" wire:model.live.debounce.400ms="in.{{ $item['key'] }}" class="{{ $input }} {{ $item['suffix'] ? 'pe-12' : '' }}">
                                             @if ($item['suffix'])
-                                                <span class="pointer-events-none absolute inset-y-0 end-3 mt-1 flex items-center text-xs text-gray-400">{{ $item['suffix'] }}</span>
+                                                <span class="pointer-events-none absolute inset-y-0 end-3 mt-1 flex items-center text-xs text-gray-500 dark:text-gray-400">{{ $item['suffix'] }}</span>
                                             @endif
                                         </span>
                                         @if ($item['hint'])
@@ -325,9 +325,9 @@ new #[Layout('layouts.app')] class extends Component
                                             <input type="text" wire:model.live.debounce.500ms="renoItems.{{ $i }}.label" placeholder="{{ __('e.g. new heating') }}" class="min-w-0 flex-1 rounded-md border-gray-300 text-sm shadow-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300" aria-label="{{ __('Item') }}">
                                             <span class="relative w-28 shrink-0">
                                                 <input type="text" inputmode="decimal" wire:model.live.debounce.500ms="renoItems.{{ $i }}.amount" class="w-full rounded-md border-gray-300 pe-7 text-right text-sm shadow-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300" aria-label="{{ __('Cost') }}">
-                                                <span class="pointer-events-none absolute inset-y-0 end-2 flex items-center text-xs text-gray-400">€</span>
+                                                <span class="pointer-events-none absolute inset-y-0 end-2 flex items-center text-xs text-gray-500 dark:text-gray-400">€</span>
                                             </span>
-                                            <button type="button" wire:click="removeRenoItem({{ $i }})" class="shrink-0 rounded-md px-2 py-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400" aria-label="{{ __('Remove') }}">×</button>
+                                            <button type="button" wire:click="removeRenoItem({{ $i }})" class="shrink-0 rounded-md px-2 py-1 text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400" aria-label="{{ __('Remove') }}">×</button>
                                         </div>
                                     @endforeach
                                     <button type="button" wire:click="addRenoItem" class="mt-2 text-sm text-indigo-600 hover:underline dark:text-indigo-400">+ {{ __('Add item') }}</button>
@@ -516,7 +516,7 @@ new #[Layout('layouts.app')] class extends Component
                     <section class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800" x-data="{ open: false }">
                         <button type="button" x-on:click="open = !open" class="flex w-full items-center justify-between gap-2 text-left">
                             <h3 class="font-semibold text-gray-900 dark:text-gray-100">✅ {{ __('Before you buy: what to check') }}</h3>
-                            <svg class="h-5 w-5 shrink-0 text-gray-400 transition-transform" x-bind:class="open && 'rotate-180'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd"/></svg>
+                            <svg class="h-5 w-5 shrink-0 text-gray-500 dark:text-gray-400 transition-transform" x-bind:class="open && 'rotate-180'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd"/></svg>
                         </button>
                         <div x-show="open" x-cloak x-transition class="mt-3 space-y-4">
                             @foreach ($checklist as $group)
@@ -524,7 +524,7 @@ new #[Layout('layouts.app')] class extends Component
                                     <p class="text-sm font-semibold text-gray-800 dark:text-gray-200">{{ $group['icon'] }} {{ $group['title'] }}</p>
                                     <ul class="mt-1 space-y-1 text-sm text-gray-700 dark:text-gray-300">
                                         @foreach ($group['items'] as $item)
-                                            <li class="flex gap-2"><span class="mt-0.5 text-gray-400" aria-hidden="true">☐</span><span>{{ $item }}</span></li>
+                                            <li class="flex gap-2"><span class="mt-0.5 text-gray-500 dark:text-gray-400" aria-hidden="true">☐</span><span>{{ $item }}</span></li>
                                         @endforeach
                                     </ul>
                                 </div>

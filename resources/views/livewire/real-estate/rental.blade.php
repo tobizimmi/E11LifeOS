@@ -1176,7 +1176,7 @@ new class extends Component
                                 <input wire:model="handover.meters.{{ $index }}.label" placeholder="{{ __('Meter') }}" aria-label="{{ __('Meter') }}" class="{{ $input }} mt-0">
                                 <input wire:model="handover.meters.{{ $index }}.number" placeholder="{{ __('Meter number') }}" aria-label="{{ __('Meter number') }}" class="{{ $input }} mt-0">
                                 <input wire:model="handover.meters.{{ $index }}.reading" inputmode="decimal" placeholder="{{ __('Reading') }}" aria-label="{{ __('Reading') }}" class="{{ $input }} mt-0">
-                                <button type="button" wire:click="removeHandoverRow('meters', {{ $index }})" class="px-2 text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
+                                <button type="button" wire:click="removeHandoverRow('meters', {{ $index }})" class="px-2 text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
                             </div>
                         @endforeach
                         <button type="button" wire:click="addHandoverRow('meters')" class="mt-1 text-xs text-indigo-600 underline dark:text-indigo-400">＋ {{ __('Meter') }}</button>
@@ -1188,7 +1188,7 @@ new class extends Component
                             <div wire:key="key-{{ $index }}" class="mt-1 grid grid-cols-[1fr_6rem_auto] gap-2">
                                 <input wire:model="handover.keys.{{ $index }}.label" placeholder="{{ __('Key') }}" aria-label="{{ __('Key') }}" class="{{ $input }} mt-0">
                                 <input type="number" min="0" max="99" wire:model="handover.keys.{{ $index }}.count" placeholder="{{ __('Count') }}" aria-label="{{ __('Count') }}" class="{{ $input }} mt-0">
-                                <button type="button" wire:click="removeHandoverRow('keys', {{ $index }})" class="px-2 text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
+                                <button type="button" wire:click="removeHandoverRow('keys', {{ $index }})" class="px-2 text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
                             </div>
                         @endforeach
                         <button type="button" wire:click="addHandoverRow('keys')" class="mt-1 text-xs text-indigo-600 underline dark:text-indigo-400">＋ {{ __('Key') }}</button>
@@ -1201,7 +1201,7 @@ new class extends Component
                                 <input wire:model="handover.rooms.{{ $index }}.label" placeholder="{{ __('Room') }}" aria-label="{{ __('Room') }}" class="{{ $input }} mt-0">
                                 <label class="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300"><input type="checkbox" wire:model="handover.rooms.{{ $index }}.ok" class="rounded-sm border-gray-300"> {{ __('OK') }}</label>
                                 <input wire:model="handover.rooms.{{ $index }}.notes" placeholder="{{ __('Notes / defects') }}" aria-label="{{ __('Notes / defects') }}" class="{{ $input }} mt-0">
-                                <button type="button" wire:click="removeHandoverRow('rooms', {{ $index }})" class="px-2 text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
+                                <button type="button" wire:click="removeHandoverRow('rooms', {{ $index }})" class="px-2 text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
                             </div>
                         @endforeach
                         <button type="button" wire:click="addHandoverRow('rooms')" class="mt-1 text-xs text-indigo-600 underline dark:text-indigo-400">＋ {{ __('Room') }}</button>
@@ -1316,7 +1316,7 @@ new class extends Component
                                         @endforeach
                                     </select>
                                 </div>
-                                <button type="button" wire:click="removeCost({{ $index }})" class="col-start-2 row-start-1 flex size-11 items-center justify-center text-gray-400 hover:text-red-600 sm:col-start-4" aria-label="{{ __('Remove') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                <button type="button" wire:click="removeCost({{ $index }})" class="col-start-2 row-start-1 flex size-11 items-center justify-center text-gray-500 dark:text-gray-400 hover:text-red-600 sm:col-start-4" aria-label="{{ __('Remove') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                             </div>
                             <div x-show="key === 'consumption'" x-cloak class="mt-2 flex flex-wrap gap-3">
                                 <label class="text-sm text-gray-600 dark:text-gray-300">{{ __('Meters') }}

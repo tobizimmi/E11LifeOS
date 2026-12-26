@@ -40,7 +40,7 @@ new class extends Component
                             <a href="{{ $link['url'] }}" @unless (str_contains($link['url'], '#')) wire:navigate @endunless class="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-gray-50 sm:px-6 dark:hover:bg-gray-700/50">
                                 <x-icon :name="$link['icon']" class="size-5 shrink-0 text-gray-500 dark:text-gray-400" />
                                 <span class="min-w-0 flex-1"><span class="block font-medium text-gray-900 dark:text-gray-100">{{ $link['label'] }}</span><span class="block text-sm text-gray-600 dark:text-gray-400">{{ $link['text'] }}@if ($link['shared']) · {{ __('for the whole household') }}@endif</span></span>
-                                <x-icon name="chevron-right" class="size-4 shrink-0 text-gray-400" />
+                                <x-icon name="chevron-right" class="size-4 shrink-0 text-gray-500 dark:text-gray-400" />
                             </a>
                         </li>
                     @endforeach

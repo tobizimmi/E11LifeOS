@@ -13,7 +13,7 @@
             <p class="text-xs font-medium text-gray-500 dark:text-gray-400">📈 {{ __('Total in depots') }}</p>
             <p class="mt-1 text-2xl font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($depotsTotal, 2) }}</p>
             @if ($depotRows->isEmpty())
-                <p class="mt-0.5 text-xs text-gray-400">{{ __('No depot yet') }}</p>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ __('No depot yet') }}</p>
             @endif
         </div>
         <div class="rounded-2xl bg-indigo-600 p-4 text-white shadow-xs">
@@ -40,7 +40,7 @@
                         class="min-w-40 flex-1 rounded-lg border-transparent bg-transparent px-2 py-1 text-sm font-medium text-gray-900 hover:border-gray-300 focus:border-indigo-400 focus:bg-white dark:text-gray-100 dark:hover:border-gray-600 dark:focus:bg-gray-900"
                         aria-label="{{ __('Account name') }}" />
 
-                    <span class="text-xs text-gray-400">{{ trans_choice(':count booking|:count bookings', $row['bookings']) }}</span>
+                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ trans_choice(':count booking|:count bookings', $row['bookings']) }}</span>
 
                     <label class="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
                         {{ __('Balance') }}
@@ -55,7 +55,7 @@
 
                     <button type="button" wire:click="deleteAccount({{ $account->id }})"
                         wire:confirm="{{ __('Delete this account and all its bookings? This cannot be undone.') }}"
-                        class="rounded-lg px-2 py-1 text-xs text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-gray-700" aria-label="{{ __('Delete') }}">🗑</button>
+                        class="rounded-lg px-2 py-1 text-xs text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-gray-700" aria-label="{{ __('Delete') }}">🗑</button>
                     <x-documents type="bank_account" :id="$account->id" />
                 </li>
             @empty
@@ -74,7 +74,7 @@
                         <a href="{{ route('portfolio.index') }}" wire:navigate class="truncate text-gray-800 hover:underline dark:text-gray-100">{{ $row['portfolio']->name }}</a>
                         <span class="shrink-0 text-right tabular-nums text-gray-900 dark:text-gray-100">
                             {{ $row['value'] !== null ? $euro($row['value'], 2) : '—' }}
-                            @if ($row['date'])<span class="block text-xs font-normal text-gray-400">{{ \Illuminate\Support\Carbon::parse($row['date'])->translatedFormat('j. M Y') }}</span>@endif
+                            @if ($row['date'])<span class="block text-xs font-normal text-gray-500 dark:text-gray-400">{{ \Illuminate\Support\Carbon::parse($row['date'])->translatedFormat('j. M Y') }}</span>@endif
                         </span>
                     </li>
                 @endforeach

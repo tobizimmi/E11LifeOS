@@ -78,7 +78,7 @@ new #[Layout('layouts.app')] class extends Component
                     <section class="space-y-3 rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
                         <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Do the prepayments fit?') }}</h3>
                         <form wire:submit="savePrepayment" class="flex flex-wrap items-end gap-2">
-                            <label class="block min-w-0 flex-1 basis-60 text-sm text-gray-700 dark:text-gray-300">{{ __('Income from letting in the prepayment notice (€)') }}<input type="text" inputmode="text" wire:model="assumed" placeholder="{{ __('e.g. 3,000, a loss with minus') }}" class="mt-1 block min-h-10 w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200"></label>
+                            <label class="block min-w-0 flex-1 basis-60 text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Income from letting in the prepayment notice (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="text" wire:model="assumed" placeholder="{{ __('e.g. 3,000, a loss with minus') }}" class="mt-1 block min-h-10 w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200"></span></label>
                             <x-primary-button class="min-h-10">{{ __('Check them') }}</x-primary-button>
                         </form>
                         <x-input-error :messages="$errors->get('assumed')" />

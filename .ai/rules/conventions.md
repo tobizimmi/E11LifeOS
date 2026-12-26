@@ -10,6 +10,9 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
 `resources/icons/symbols.php`, Lucide). Einfach weiter Emojis im Text schreiben; `$x['icon']` geht automatisch, sonst
 `{!! Symbols::html($text) !!}` (escaped selbst). Selbst gewählte Emojis (`->icon`) bleiben bunt. Neues Emoji → Tabelle ergänzen,
 danach `php artisan view:clear`.
+**Formulare:** Einheit ins Feld: `{!! Unit::label(__('Price (€)')) !!}<span class="e11-unit" data-unit="€"><input …></span>` bzw.
+`<x-input-label unit …>` + `<x-text-input unit="€" …>`. Knopfzeile langer Formulare: Klasse `e11-actions` (bleibt unten sichtbar),
+unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` von `<x-sheet>`.
 
 ## Deploy-Flow (wichtig!)
 - Branches: Feature-Branch → `develop` (**Staging**) → `main` (**Live**). Entwicklungs-Branch dieser Session:

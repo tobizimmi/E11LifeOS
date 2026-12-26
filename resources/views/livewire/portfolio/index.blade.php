@@ -556,14 +556,14 @@ new #[Layout('layouts.app')] class extends Component
                         <p class="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900 sm:col-span-2 dark:bg-sky-900/30 dark:text-sky-100">{{ __('Quantity comes from the transactions. You can correct the purchase price by hand here (it is kept on the next sync) and add labels, notes and price marks.') }}</p>
                     @endif
                     <div class="sm:col-span-2">
-                        <x-input-label for="position-cost-override" :value="__('Purchase price per share (€)')" />
-                        <x-text-input id="position-cost-override" wire:model="positionForm.avg_buy_price" inputmode="decimal" class="mt-1 block w-full" placeholder="{{ __('e.g. 479,16') }}" />
+                        <x-input-label unit for="position-cost-override" :value="__('Purchase price per share (€)')" />
+                        <x-text-input unit="€" id="position-cost-override" wire:model="positionForm.avg_buy_price" inputmode="decimal" class="mt-1 block w-full" placeholder="{{ __('e.g. 479,16') }}" />
                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Leave empty to keep the value from the import. Order fees are added on top.') }}</p>
                         <x-input-error :messages="$errors->get('positionForm.avg_buy_price')" class="mt-1" />
                     </div>
                     <div class="sm:col-span-2">
-                        <x-input-label for="position-cost-fees" :value="__('Purchase fees (€)')" />
-                        <x-text-input id="position-cost-fees" wire:model="positionForm.fees" inputmode="decimal" class="mt-1 block w-full" placeholder="0" />
+                        <x-input-label unit for="position-cost-fees" :value="__('Purchase fees (€)')" />
+                        <x-text-input unit="€" id="position-cost-fees" wire:model="positionForm.fees" inputmode="decimal" class="mt-1 block w-full" placeholder="0" />
                         <x-input-error :messages="$errors->get('positionForm.fees')" class="mt-1" />
                     </div>
                 @else
@@ -591,13 +591,13 @@ new #[Layout('layouts.app')] class extends Component
                         <x-input-error :messages="$errors->get('positionForm.quantity')" class="mt-1" />
                     </div>
                     <div>
-                        <x-input-label for="position-price" :value="__('Average purchase price (€)')" />
-                        <x-text-input id="position-price" wire:model="positionForm.avg_buy_price" inputmode="decimal" class="mt-1 block w-full" />
+                        <x-input-label unit for="position-price" :value="__('Average purchase price (€)')" />
+                        <x-text-input unit="€" id="position-price" wire:model="positionForm.avg_buy_price" inputmode="decimal" class="mt-1 block w-full" />
                         <x-input-error :messages="$errors->get('positionForm.avg_buy_price')" class="mt-1" />
                     </div>
                     <div class="sm:col-span-2">
-                        <x-input-label for="position-fees" :value="$editingPositionId ? __('Further purchase fees (€)') : __('Purchase fees (€)')" />
-                        <x-text-input id="position-fees" wire:model="positionForm.fees" inputmode="decimal" class="mt-1 block w-full" placeholder="0" />
+                        <x-input-label unit for="position-fees" :value="$editingPositionId ? __('Further purchase fees (€)') : __('Purchase fees (€)')" />
+                        <x-text-input unit="€" id="position-fees" wire:model="positionForm.fees" inputmode="decimal" class="mt-1 block w-full" placeholder="0" />
                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Order fees and commissions are added to the average purchase price.') }}</p>
                         <x-input-error :messages="$errors->get('positionForm.fees')" class="mt-1" />
                     </div>
@@ -607,13 +607,13 @@ new #[Layout('layouts.app')] class extends Component
                     <x-text-input id="position-labels" wire:model="positionForm.labels" class="mt-1 block w-full" placeholder="{{ __('e.g. Dividend, Core') }}" />
                 </div>
                 <div>
-                    <x-input-label for="position-stop" :value="__('Stop loss (€)')" />
-                    <x-text-input id="position-stop" wire:model="positionForm.stop_loss_price" inputmode="decimal" class="mt-1 block w-full" />
+                    <x-input-label unit for="position-stop" :value="__('Stop loss (€)')" />
+                    <x-text-input unit="€" id="position-stop" wire:model="positionForm.stop_loss_price" inputmode="decimal" class="mt-1 block w-full" />
                     <x-input-error :messages="$errors->get('positionForm.stop_loss_price')" class="mt-1" />
                 </div>
                 <div>
-                    <x-input-label for="position-target" :value="__('Take profit (€)')" />
-                    <x-text-input id="position-target" wire:model="positionForm.take_profit_price" inputmode="decimal" class="mt-1 block w-full" />
+                    <x-input-label unit for="position-target" :value="__('Take profit (€)')" />
+                    <x-text-input unit="€" id="position-target" wire:model="positionForm.take_profit_price" inputmode="decimal" class="mt-1 block w-full" />
                     <x-input-error :messages="$errors->get('positionForm.take_profit_price')" class="mt-1" />
                 </div>
                 @if ($editingPosition && $editingPosition->avg_buy_price > 0)

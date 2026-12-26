@@ -448,8 +448,8 @@ new class extends Component
                         ['fixed_years', __('Fixed rate (years)'), 'numeric'],
                     ] as [$field, $label, $mode])
                         <div>
-                            <x-input-label for="loan-{{ $field }}" :value="$label" />
-                            <input id="loan-{{ $field }}" inputmode="{{ $mode }}" wire:model="loan.{{ $field }}" class="{{ $input }}">
+                            <x-input-label for="loan-{{ $field }}" unit :value="$label" />
+                            <span class="e11-unit" data-unit="{{ \App\Support\Unit::of($label) }}"><input id="loan-{{ $field }}" inputmode="{{ $mode }}" wire:model="loan.{{ $field }}" class="{{ $input }}"></span>
                             <x-input-error :messages="$errors->get('loan.'.$field)" class="mt-1" />
                         </div>
                     @endforeach
@@ -464,13 +464,13 @@ new class extends Component
                     <legend class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('After the fixed interest (optional)') }}</legend>
                     <div class="mt-1 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div>
-                            <x-input-label for="loan-follow" :value="__('Interest afterwards (%)')" />
-                            <input id="loan-follow" inputmode="decimal" wire:model="loan.follow_up_rate" class="{{ $input }}">
+                            <x-input-label unit for="loan-follow" :value="__('Interest afterwards (%)')" />
+                            <span class="e11-unit" data-unit="%"><input id="loan-follow" inputmode="decimal" wire:model="loan.follow_up_rate" class="{{ $input }}"></span>
                             <x-input-error :messages="$errors->get('loan.follow_up_rate')" class="mt-1" />
                         </div>
                         <div>
-                            <x-input-label for="loan-follow-repayment" :value="__('Repayment afterwards (%)')" />
-                            <input id="loan-follow-repayment" inputmode="decimal" wire:model="loan.follow_up_repayment" class="{{ $input }}">
+                            <x-input-label unit for="loan-follow-repayment" :value="__('Repayment afterwards (%)')" />
+                            <span class="e11-unit" data-unit="%"><input id="loan-follow-repayment" inputmode="decimal" wire:model="loan.follow_up_repayment" class="{{ $input }}"></span>
                             <x-input-error :messages="$errors->get('loan.follow_up_repayment')" class="mt-1" />
                         </div>
                     </div>
@@ -560,8 +560,8 @@ new class extends Component
                                 @endif
                                 <div class="mt-3 flex flex-wrap items-end gap-3 rounded-xl bg-gray-50 p-4 dark:bg-gray-900/50">
                                     <div class="w-40">
-                                        <x-input-label for="savings-{{ $row->id }}" :value="__('Interest on savings (%)')" />
-                                        <input id="savings-{{ $row->id }}" inputmode="decimal" wire:model.blur="savingsRate" class="{{ $input }}">
+                                        <x-input-label for="savings-{{ $row->id }}" unit :value="__('Interest on savings (%)')" />
+                                        <span class="e11-unit" data-unit="%"><input id="savings-{{ $row->id }}" inputmode="decimal" wire:model.blur="savingsRate" class="{{ $input }}"></span>
                                     </div>
                                     <p class="min-w-0 flex-1 basis-60 text-sm text-gray-700 dark:text-gray-300">
                                         {{ match ($advice['better']) {
@@ -581,8 +581,8 @@ new class extends Component
                             @endif
                             <form wire:submit="addExtra" class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                                 <div>
-                                    <x-input-label for="extra-amount" :value="__('Amount (€)')" />
-                                    <input id="extra-amount" inputmode="decimal" wire:model.live.debounce.400ms="extra.amount" class="{{ $input }}">
+                                    <x-input-label unit for="extra-amount" :value="__('Amount (€)')" />
+                                    <span class="e11-unit" data-unit="€"><input id="extra-amount" inputmode="decimal" wire:model.live.debounce.400ms="extra.amount" class="{{ $input }}"></span>
                                     <x-input-error :messages="$errors->get('extra.amount')" class="mt-1" />
                                 </div>
                                 <div>
@@ -796,8 +796,8 @@ new class extends Component
                         ] as $field => $label)
                             @continue($start['share'] === 0 && in_array($field, ['vacancy_rate', 'rent_increase'], true))
                             <div class="flex flex-col justify-end">
-                                <x-input-label for="assume-{{ $field }}" :value="$label" />
-                                <input id="assume-{{ $field }}" inputmode="decimal" wire:model.live.debounce.500ms="assumptions.{{ $field }}" @if ($field === 'follow_up_rate') placeholder="{{ __('as entered per loan') }}" @endif class="{{ $input }}">
+                                <x-input-label for="assume-{{ $field }}" unit :value="$label" />
+                                <span class="e11-unit" data-unit="{{ \App\Support\Unit::of($label) }}"><input id="assume-{{ $field }}" inputmode="decimal" wire:model.live.debounce.500ms="assumptions.{{ $field }}" @if ($field === 'follow_up_rate') placeholder="{{ __('as entered per loan') }}" @endif class="{{ $input }}"></span>
                                 <x-input-error :messages="$errors->get('assumptions.'.$field)" class="mt-1" />
                             </div>
                         @endforeach
@@ -870,8 +870,8 @@ new class extends Component
             @endif
             <form wire:submit="saveFunds" class="mt-4 flex flex-wrap items-end gap-2">
                 <div class="w-56">
-                    <x-input-label for="funds" :value="__('Money available now (€)')" />
-                    <input id="funds" inputmode="decimal" wire:model="funds" class="{{ $input }}">
+                    <x-input-label unit for="funds" :value="__('Money available now (€)')" />
+                    <span class="e11-unit" data-unit="€"><input id="funds" inputmode="decimal" wire:model="funds" class="{{ $input }}"></span>
                 </div>
                 <x-secondary-button type="submit" class="min-h-11">{{ __('Save') }}</x-secondary-button>
                 <x-input-error :messages="$errors->get('funds')" class="w-full" />

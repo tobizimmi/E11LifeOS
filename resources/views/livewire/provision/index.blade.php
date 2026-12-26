@@ -482,7 +482,7 @@ new #[Layout('layouts.app')] class extends Component
                             'inflation' => __('Inflation (% p.a.)'),
                             'withdrawal' => __('Withdrawal rate (%)'),
                         ] as $key => $label)
-                            <label class="text-sm text-gray-700 dark:text-gray-300">{{ $label }}<input type="text" inputmode="decimal" wire:model.blur="plan.{{ $key }}" class="{{ $input }}"><x-input-error :messages="$errors->get('plan.'.$key)" /></label>
+                            <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label($label) !!}<span class="e11-unit" data-unit="{{ \App\Support\Unit::of($label) }}"><input type="text" inputmode="decimal" wire:model.blur="plan.{{ $key }}" class="{{ $input }}"></span><x-input-error :messages="$errors->get('plan.'.$key)" /></label>
                         @endforeach
                     </div>
                     <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ __('The statutory pension is on your yearly pension information letter. All amounts in today’s money; the return is reduced by inflation (real :rate %). 4 % rule: 25 times the yearly withdrawal.', ['rate' => number_format($result['real_return'], 2, ',', '.')]) }}</p>

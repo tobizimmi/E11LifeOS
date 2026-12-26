@@ -344,8 +344,8 @@ new #[Layout('layouts.app')] class extends Component
                         <x-text-input id="days" type="number" min="1" max="7" wire:model="daysPerWeek" class="mt-1 block w-full" />
                     </div>
                     <div>
-                        <x-input-label for="budget" :value="__('Weekly budget (€)')" />
-                        <x-text-input id="budget" inputmode="decimal" wire:model="budget" placeholder="60" class="mt-1 block w-full" />
+                        <x-input-label unit for="budget" :value="__('Weekly budget (€)')" />
+                        <x-text-input unit="€" id="budget" inputmode="decimal" wire:model="budget" placeholder="60" class="mt-1 block w-full" />
                     </div>
                     <div>
                         <x-input-label for="plz" :value="__('Postal code')" />

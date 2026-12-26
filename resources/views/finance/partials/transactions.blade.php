@@ -69,8 +69,8 @@
                     <input type="date" wire:model="manual.booked_on" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
                     <x-input-error :messages="$errors->get('manual.booked_on')" />
                 </label>
-                <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Amount') }} (€)
-                    <input type="text" inputmode="decimal" wire:model="manual.amount" placeholder="12,34" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
+                <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Amount').' (€)') !!}
+                    <span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="manual.amount" placeholder="12,34" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200"></span>
                     <x-input-error :messages="$errors->get('manual.amount')" />
                 </label>
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Shop / payee') }}
@@ -206,8 +206,8 @@
                                     <label class="text-xs text-gray-500 dark:text-gray-400 sm:col-span-2">{{ __('Counterparty') }}
                                         <input type="text" wire:model="txEdit.counterparty" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
                                     </label>
-                                    <label class="text-xs text-gray-500 dark:text-gray-400">{{ __('Amount') }} (€)
-                                        <input type="text" inputmode="decimal" wire:model="txEdit.amount" class="mt-1 block w-full rounded-lg border-gray-300 text-end text-sm tabular-nums dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200" placeholder="-12,30">
+                                    <label class="text-xs text-gray-500 dark:text-gray-400">{!! \App\Support\Unit::label(__('Amount').' (€)') !!}
+                                        <span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="txEdit.amount" class="mt-1 block w-full rounded-lg border-gray-300 text-end text-sm tabular-nums dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200" placeholder="-12,30"></span>
                                     </label>
                                     <label class="text-xs text-gray-500 dark:text-gray-400 sm:col-span-4">{{ __('Purpose') }}
                                         <input type="text" wire:model="txEdit.purpose" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">

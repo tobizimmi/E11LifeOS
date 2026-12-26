@@ -36,43 +36,43 @@
                 </select>
             </label>
             @if ($details['usage'] === 'mixed')
-                <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Let share (%)') }}<input type="number" min="0" max="100" wire:model="details.rental_share" class="{{ $input }}"></label>
+                <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Let share (%)')) !!}<span class="e11-unit" data-unit="%"><input type="number" min="0" max="100" wire:model="details.rental_share" class="{{ $input }}"></span></label>
             @endif
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Living area (m²)') }}<input type="number" step="0.1" min="0" wire:model="details.living_area" class="{{ $input }}"></label>
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Plot (m²)') }}<input type="number" step="1" min="0" wire:model="details.plot_area" class="{{ $input }}"></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Living area (m²)')) !!}<span class="e11-unit" data-unit="m²"><input type="number" step="0.1" min="0" wire:model="details.living_area" class="{{ $input }}"></span></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Plot (m²)')) !!}<span class="e11-unit" data-unit="m²"><input type="number" step="1" min="0" wire:model="details.plot_area" class="{{ $input }}"></span></label>
             <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Year of construction') }}<input type="number" min="1000" max="2100" wire:model="details.construction_year" class="{{ $input }}"></label>
         </div>
 
         <h3 class="pt-2 font-semibold text-gray-900 dark:text-gray-100">{{ __('Purchase') }}</h3>
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Purchase price') }} (€)<input type="number" step="1000" min="0" wire:model="details.purchase_price" class="{{ $input }}"></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Purchase price').' (€)') !!}<span class="e11-unit" data-unit="€"><input type="number" step="1000" min="0" wire:model="details.purchase_price" class="{{ $input }}"></span></label>
             <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Purchase date') }}<input type="date" wire:model="details.purchase_date" class="{{ $input }}"></label>
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Land share of price (%)') }}<input type="number" step="1" min="0" max="100" wire:model="details.land_share" class="{{ $input }}"></label>
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Transfer tax (%)') }}<input type="number" step="0.1" min="0" wire:model="details.transfer_tax_rate" placeholder="{{ number_format($model->transferTaxRate(), 1, '.', '') }}" class="{{ $input }}"></label>
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Notary (%)') }}<input type="number" step="0.1" min="0" wire:model="details.notary_rate" class="{{ $input }}"></label>
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Land registry (%)') }}<input type="number" step="0.1" min="0" wire:model="details.land_registry_rate" class="{{ $input }}"></label>
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Broker (%)') }}<input type="number" step="0.01" min="0" wire:model="details.broker_rate" class="{{ $input }}"></label>
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Equity (€)') }}<input type="number" step="1000" min="0" wire:model="details.equity" class="{{ $input }}"></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Land share of price (%)')) !!}<span class="e11-unit" data-unit="%"><input type="number" step="1" min="0" max="100" wire:model="details.land_share" class="{{ $input }}"></span></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Transfer tax (%)')) !!}<span class="e11-unit" data-unit="%"><input type="number" step="0.1" min="0" wire:model="details.transfer_tax_rate" placeholder="{{ number_format($model->transferTaxRate(), 1, '.', '') }}" class="{{ $input }}"></span></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Notary (%)')) !!}<span class="e11-unit" data-unit="%"><input type="number" step="0.1" min="0" wire:model="details.notary_rate" class="{{ $input }}"></span></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Land registry (%)')) !!}<span class="e11-unit" data-unit="%"><input type="number" step="0.1" min="0" wire:model="details.land_registry_rate" class="{{ $input }}"></span></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Broker (%)')) !!}<span class="e11-unit" data-unit="%"><input type="number" step="0.01" min="0" wire:model="details.broker_rate" class="{{ $input }}"></span></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Equity (€)')) !!}<span class="e11-unit" data-unit="€"><input type="number" step="1000" min="0" wire:model="details.equity" class="{{ $input }}"></span></label>
         </div>
 
         <h3 class="pt-2 font-semibold text-gray-900 dark:text-gray-100">{{ __('Running costs & tax') }}</h3>
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             @if ($details['usage'] !== 'owner')
-                <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Cold rent per month (€)') }}<input type="number" step="10" min="0" wire:model="details.monthly_rent" class="{{ $input }}"></label>
-                <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Local rent per m² (€)') }}<input type="number" step="0.01" min="0" wire:model="details.local_rent" class="{{ $input }}"><span class="mt-1 block text-xs text-gray-600 dark:text-gray-400">{{ __('From the rent index. Counts for rent increases, value and mentor.') }}</span><x-input-error :messages="$errors->get('details.local_rent')" /></label>
+                <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Cold rent per month (€)')) !!}<span class="e11-unit" data-unit="€"><input type="number" step="10" min="0" wire:model="details.monthly_rent" class="{{ $input }}"></span></label>
+                <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Local rent per m² (€)')) !!}<span class="e11-unit" data-unit="€"><input type="number" step="0.01" min="0" wire:model="details.local_rent" class="{{ $input }}"></span><span class="mt-1 block text-xs text-gray-600 dark:text-gray-400">{{ __('From the rent index. Counts for rent increases, value and mentor.') }}</span><x-input-error :messages="$errors->get('details.local_rent')" /></label>
             @endif
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Non-recoverable costs per month (€)') }}<input type="number" step="10" min="0" wire:model="details.monthly_costs" class="{{ $input }}">@if ($model->costs()->exists())<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{ __('Not used: your single costs under “Costs” count.') }}</span>@endif</label>
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Personal tax rate (%)') }}<input type="number" step="1" min="0" max="60" wire:model="details.tax_rate" class="{{ $input }}"></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Non-recoverable costs per month (€)')) !!}<span class="e11-unit" data-unit="€"><input type="number" step="10" min="0" wire:model="details.monthly_costs" class="{{ $input }}"></span>@if ($model->costs()->exists())<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{ __('Not used: your single costs under “Costs” count.') }}</span>@endif</label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Personal tax rate (%)')) !!}<span class="e11-unit" data-unit="%"><input type="number" step="1" min="0" max="60" wire:model="details.tax_rate" class="{{ $input }}"></span></label>
             <label class="text-sm text-gray-700 sm:col-span-2 lg:col-span-3 dark:text-gray-300">{{ __('Notes') }}<textarea wire:model="details.notes" rows="3" class="{{ $input }}"></textarea></label>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="e11-actions flex flex-wrap items-center gap-3">
             <x-primary-button>{{ __('Save') }}</x-primary-button>
             @if ($model->created_by === auth()->id())
                 <label class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400"><input type="checkbox" wire:model="details.private" class="rounded-sm border-gray-300 text-indigo-600"> 🔒 {{ __('Only for me') }}</label>
             @endif
-            <button type="button" wire:click="deleteRealEstate" wire:confirm="{{ __('Delete this property with all invoices, loans and subsidies?') }}" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete property') }}</button>
         </div>
+        <div class="border-t border-gray-100 pt-3 text-end dark:border-gray-700"><button type="button" wire:click="deleteRealEstate" wire:confirm="{{ __('Delete this property with all invoices, loans and subsidies?') }}" class="text-sm text-red-600 underline dark:text-red-400">{{ __('Delete property') }}</button></div>
     </form>
 
     <div class="space-y-5">

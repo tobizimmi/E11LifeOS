@@ -1984,7 +1984,7 @@ new #[Layout('layouts.app')] class extends Component
                     <select wire:model="composeWait" class="rounded-lg border-gray-300 text-sm font-normal dark:border-gray-700 dark:bg-gray-800"><option value="">{{ __('No') }}</option>@foreach (\App\Support\Mail\MailWaits::DAYS as $days)<option value="{{ $days }}">{{ trans_choice('after :count day|after :count days', $days) }}</option>@endforeach</select>
                 </label>
 
-                <div class="mt-5 flex items-center justify-between gap-2">
+                <div class="e11-actions mt-5 flex items-center justify-between gap-2">
                     <button type="button" wire:click="saveDraft" wire:loading.attr="disabled" wire:target="saveDraft" class="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800">
                         💾 {{ __('Save draft') }}
                     </button>

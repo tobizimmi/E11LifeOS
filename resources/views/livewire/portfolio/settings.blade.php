@@ -331,8 +331,8 @@ new #[Layout('layouts.app')] class extends Component
                             <x-input-error :messages="$errors->get('form.benchmark_symbol')" class="mt-1" />
                         </div>
                         <div>
-                            <x-input-label for="settings-allowance" :value="__('Tax-free allowance (€)')" />
-                            <x-text-input id="settings-allowance" wire:model="form.tax_allowance" inputmode="decimal" class="mt-1 block w-full" />
+                            <x-input-label unit for="settings-allowance" :value="__('Tax-free allowance (€)')" />
+                            <x-text-input unit="€" id="settings-allowance" wire:model="form.tax_allowance" inputmode="decimal" class="mt-1 block w-full" />
                             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Freistellungsauftrag: 1,000 € (2,000 € for couples).') }}</p>
                             <x-input-error :messages="$errors->get('form.tax_allowance')" class="mt-1" />
                         </div>
@@ -360,8 +360,8 @@ new #[Layout('layouts.app')] class extends Component
                             </select>
                         </div>
                         <div>
-                            <x-input-label for="settings-drop" :value="__('Minimum price drop (%)')" />
-                            <x-text-input id="settings-drop" wire:model="form.drop_threshold" inputmode="decimal" class="mt-1 block w-full" />
+                            <x-input-label unit for="settings-drop" :value="__('Minimum price drop (%)')" />
+                            <x-text-input unit="%" id="settings-drop" wire:model="form.drop_threshold" inputmode="decimal" class="mt-1 block w-full" />
                             <x-input-error :messages="$errors->get('form.drop_threshold')" class="mt-1" />
                         </div>
                         <div>

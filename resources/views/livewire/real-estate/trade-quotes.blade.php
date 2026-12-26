@@ -159,8 +159,8 @@ new class extends Component
                                     <x-input-error :messages="$errors->get('quote.vendor')" class="mt-1" />
                                 </div>
                                 <div>
-                                    <x-input-label for="quote-amount" :value="__('Amount (€)')" />
-                                    <input id="quote-amount" inputmode="decimal" wire:model="quote.amount" class="{{ $input }}">
+                                    <x-input-label unit for="quote-amount" :value="__('Amount (€)')" />
+                                    <span class="e11-unit" data-unit="€"><input id="quote-amount" inputmode="decimal" wire:model="quote.amount" class="{{ $input }}"></span>
                                     <x-input-error :messages="$errors->get('quote.amount')" class="mt-1" />
                                 </div>
                                 <div>

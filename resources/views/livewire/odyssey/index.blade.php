@@ -591,7 +591,7 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
 
                     @unless ($readonly)
-                        <div class="flex items-center gap-2">
+                        <div class="e11-actions e11-actions-bar flex items-center gap-2">
                             <x-primary-button>{{ __('Save') }}</x-primary-button>
                             <x-secondary-button type="button" wire:click="switchTo('overview')">{{ __('Back to overview') }}</x-secondary-button>
                             @if ($plan && $plan->isStarted())

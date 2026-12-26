@@ -28,7 +28,7 @@
             <input type="text" wire:model="item.title" class="{{ $input }}">
             <x-input-error :messages="$errors->get('item.title')" />
         </label>
-        <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Planned (€)') }}<input type="number" step="100" min="0" wire:model="item.planned_amount" class="{{ $input }}"></label>
+        <label class="text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Planned (€)')) !!}<span class="e11-unit" data-unit="€"><input type="number" step="100" min="0" wire:model="item.planned_amount" class="{{ $input }}"></span></label>
         <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Status') }}
             <select wire:model="item.status" class="{{ $input }}">
                 @foreach (\App\Models\RealEstateBudgetItem::statusLabels() as $key => $label)
@@ -42,7 +42,7 @@
         <label class="flex items-center gap-2 self-end pb-2 text-sm text-gray-700 lg:col-span-2 dark:text-gray-300">
             <input type="checkbox" wire:model="item.energy_measure" class="rounded-sm border-gray-300 text-indigo-600"> 🌱 {{ __('Energy-efficiency measure (subsidies, § 35c)') }}
         </label>
-        <div class="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
+        <div class="e11-actions flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
             <x-primary-button>{{ $editingItemId ? __('Save') : '+ '.__('Add') }}</x-primary-button>
             @if ($editingItemId)
                 <x-secondary-button type="button" wire:click="cancelItem">{{ __('Cancel') }}</x-secondary-button>

@@ -164,8 +164,8 @@ new #[Layout('layouts.app')] class extends Component
                 <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ __('How would it have gone? Each time a price fell by the threshold from its high, it is bought and sold after the holding period (last 2 years, scanned and own securities).') }}</p>
                 <form wire:submit="runBacktest" class="mt-4 flex flex-wrap items-end gap-3">
                     <div>
-                        <x-input-label for="backtest-threshold" :value="__('Drop (%)')" />
-                        <x-text-input id="backtest-threshold" type="number" wire:model="backtest.threshold" class="mt-1 block w-24" />
+                        <x-input-label unit for="backtest-threshold" :value="__('Drop (%)')" />
+                        <x-text-input unit="%" id="backtest-threshold" type="number" wire:model="backtest.threshold" class="mt-1 block w-24" />
                     </div>
                     <div>
                         <x-input-label for="backtest-days" :value="__('from the high of (days)')" />

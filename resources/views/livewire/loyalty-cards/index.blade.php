@@ -438,7 +438,7 @@ new #[Layout('layouts.app')] class extends Component
 
                 <x-private-checkbox id="card-private" wire:model="private" />
 
-                <div class="flex items-center gap-3 pt-1">
+                <div class="e11-actions flex items-center gap-3 pt-1">
                     <x-primary-button>{{ __('Save') }}</x-primary-button>
                     <button type="button" wire:click="$set('adding', false)" class="text-sm text-gray-500 underline">{{ __('Cancel') }}</button>
                 </div>

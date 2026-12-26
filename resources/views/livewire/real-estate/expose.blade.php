@@ -214,7 +214,7 @@ new class extends Component
             </div>
         </section>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="e11-actions e11-actions-bar flex flex-wrap items-center gap-2">
             <x-primary-button type="button" wire:click="save(true)" class="min-h-10">{{ __('Save and open PDF') }}</x-primary-button>
             <x-secondary-button type="submit" class="min-h-10">{{ __('Save') }}</x-secondary-button>
             @if ($bank)<a href="{{ route('real-estate.bank') }}" wire:navigate class="inline-flex min-h-10 items-center text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">{{ __('All properties for the bank') }}</a>@endif

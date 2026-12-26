@@ -834,8 +834,8 @@ new class extends Component
                             <x-input-error :messages="$errors->get('tenant.persons')" class="mt-1" />
                         </div>
                         <div>
-                            <x-input-label for="tenant-area" :value="__('Living area (m²)')" />
-                            <input id="tenant-area" inputmode="decimal" wire:model="tenant.area" class="{{ $input }}">
+                            <x-input-label unit for="tenant-area" :value="__('Living area (m²)')" />
+                            <span class="e11-unit" data-unit="m²"><input id="tenant-area" inputmode="decimal" wire:model="tenant.area" class="{{ $input }}"></span>
                             <x-input-error :messages="$errors->get('tenant.area')" class="mt-1" />
                         </div>
                         <div>
@@ -844,18 +844,18 @@ new class extends Component
                             <x-input-error :messages="$errors->get('tenant.move_in_on')" class="mt-1" />
                         </div>
                         <div>
-                            <x-input-label for="tenant-cold-rent" :value="__('Cold rent (€)')" />
-                            <input id="tenant-cold-rent" inputmode="decimal" wire:model="tenant.cold_rent" class="{{ $input }}">
+                            <x-input-label unit for="tenant-cold-rent" :value="__('Cold rent (€)')" />
+                            <span class="e11-unit" data-unit="€"><input id="tenant-cold-rent" inputmode="decimal" wire:model="tenant.cold_rent" class="{{ $input }}"></span>
                             <x-input-error :messages="$errors->get('tenant.cold_rent')" class="mt-1" />
                         </div>
                         <div>
-                            <x-input-label for="tenant-garage" :value="__('of it garage or parking space (€)')" />
-                            <input id="tenant-garage" inputmode="decimal" wire:model="tenant.garage_rent" class="{{ $input }}">
+                            <x-input-label unit for="tenant-garage" :value="__('of it garage or parking space (€)')" />
+                            <span class="e11-unit" data-unit="€"><input id="tenant-garage" inputmode="decimal" wire:model="tenant.garage_rent" class="{{ $input }}"></span>
                             <x-input-error :messages="$errors->get('tenant.garage_rent')" class="mt-1" />
                         </div>
                         <div>
-                            <x-input-label for="tenant-advance" :value="__('Advance for utilities (€)')" />
-                            <input id="tenant-advance" inputmode="decimal" wire:model="tenant.utilities_advance" class="{{ $input }}">
+                            <x-input-label unit for="tenant-advance" :value="__('Advance for utilities (€)')" />
+                            <span class="e11-unit" data-unit="€"><input id="tenant-advance" inputmode="decimal" wire:model="tenant.utilities_advance" class="{{ $input }}"></span>
                             <x-input-error :messages="$errors->get('tenant.utilities_advance')" class="mt-1" />
                         </div>
                         <div>
@@ -863,8 +863,8 @@ new class extends Component
                             <input id="tenant-due-day" type="number" min="1" max="28" wire:model="tenant.due_day" class="{{ $input }}">
                         </div>
                         <div>
-                            <x-input-label for="tenant-deposit" :value="__('Deposit (€)')" />
-                            <input id="tenant-deposit" inputmode="decimal" wire:model="tenant.deposit" class="{{ $input }}">
+                            <x-input-label unit for="tenant-deposit" :value="__('Deposit (€)')" />
+                            <span class="e11-unit" data-unit="€"><input id="tenant-deposit" inputmode="decimal" wire:model="tenant.deposit" class="{{ $input }}"></span>
                             <x-input-error :messages="$errors->get('tenant.deposit')" class="mt-1" />
                         </div>
                         <div>
@@ -922,7 +922,7 @@ new class extends Component
                             <textarea id="tenant-notes" rows="2" wire:model="tenant.notes" class="{{ $input }}"></textarea>
                         </div>
                     </div>
-                    <div class="flex flex-wrap gap-2">
+                    <div class="e11-actions flex flex-wrap gap-2">
                         <x-primary-button>{{ __('Save') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="cancelTenant">{{ __('Cancel') }}</x-secondary-button>
                     </div>
@@ -1119,7 +1119,7 @@ new class extends Component
                             </ul>
                         @endif
                         <div class="mt-3 flex flex-wrap items-end gap-3">
-                            <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Amount (€)') }}<input type="text" inputmode="decimal" wire:model="payment.amount" class="{{ $input }} max-w-36"></label>
+                            <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Amount (€)')) !!}<span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model="payment.amount" class="{{ $input }} max-w-36"></span></label>
                             <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Received on') }}<input type="date" wire:model="payment.paid_on" max="{{ today()->toDateString() }}" class="{{ $input }}"></label>
                             <x-primary-button class="min-h-10">{{ __('Enter payment') }}</x-primary-button>
                             <x-secondary-button type="button" wire:click="$set('rentMonth', null)" class="min-h-10">{{ __('Close') }}</x-secondary-button>
@@ -1216,7 +1216,7 @@ new class extends Component
                         <x-input-error :messages="array_merge($errors->get('handoverPhotos'), $errors->get('handoverPhotos.*'))" class="mt-1" />
                     </label>
 
-                    <div class="flex flex-wrap gap-2">
+                    <div class="e11-actions flex flex-wrap gap-2">
                         <x-primary-button wire:loading.attr="disabled" wire:target="handoverPhotos,saveHandover">{{ __('Save') }}</x-primary-button>
                         <x-secondary-button type="button" wire:click="cancelHandover">{{ __('Cancel') }}</x-secondary-button>
                     </div>
@@ -1284,8 +1284,8 @@ new class extends Component
                         <x-input-error :messages="$errors->get('statement.period_end')" class="mt-1" />
                     </div>
                     <div>
-                        <x-input-label for="statement-area" :value="__('Total living area (m²)')" />
-                        <input id="statement-area" inputmode="decimal" wire:model="statement.total_area" class="{{ $input }}">
+                        <x-input-label unit for="statement-area" :value="__('Total living area (m²)')" />
+                        <span class="e11-unit" data-unit="m²"><input id="statement-area" inputmode="decimal" wire:model="statement.total_area" class="{{ $input }}"></span>
                         <x-input-error :messages="$errors->get('statement.total_area')" class="mt-1" />
                     </div>
                     <div>
@@ -1324,8 +1324,8 @@ new class extends Component
                                         @foreach (\App\Models\RealEstateMeter::kindLabels() as $meterKind => $meterLabel)<option value="{{ $meterKind }}">{{ $meterLabel['label'] }}</option>@endforeach
                                     </select>
                                 </label>
-                                <label class="text-sm text-gray-600 dark:text-gray-300">{{ __('By consumption (%)') }}
-                                    <input type="number" min="1" max="100" wire:model="statement.costs.{{ $index }}.consumption_share" class="{{ $input }}">
+                                <label class="text-sm text-gray-600 dark:text-gray-300">{!! \App\Support\Unit::label(__('By consumption (%)')) !!}
+                                    <span class="e11-unit" data-unit="%"><input type="number" min="1" max="100" wire:model="statement.costs.{{ $index }}.consumption_share" class="{{ $input }}"></span>
                                 </label>
                                 @if ($cost['type'] === 'heating')<p class="basis-full text-xs text-gray-500 dark:text-gray-400">{{ __('Heating: 50 to 70 % by consumption, the rest by living area (§ 7 HeizkostenV).') }}</p>@endif
                             </div>
@@ -1334,8 +1334,8 @@ new class extends Component
                                 <button type="button" x-show="! open" x-on:click="open = true" class="inline-flex min-h-11 items-center text-sm text-indigo-600 dark:text-indigo-400">{{ __('Add labour costs for the tenants’ tax return') }}</button>
                             @endif
                             <div x-show="open" x-cloak class="mt-2 flex flex-wrap gap-3">
-                                <label class="text-sm text-gray-600 dark:text-gray-300">{{ __('Labour costs on the invoice (€)') }}
-                                    <input inputmode="decimal" wire:model="statement.costs.{{ $index }}.labor" class="{{ $input }}">
+                                <label class="text-sm text-gray-600 dark:text-gray-300">{!! \App\Support\Unit::label(__('Labour costs on the invoice (€)')) !!}
+                                    <span class="e11-unit" data-unit="€"><input inputmode="decimal" wire:model="statement.costs.{{ $index }}.labor" class="{{ $input }}"></span>
                                 </label>
                                 <label class="text-sm text-gray-600 dark:text-gray-300">{{ __('Kind') }}
                                     <select wire:model="statement.costs.{{ $index }}.labor_kind" class="{{ $input }}">
@@ -1360,7 +1360,7 @@ new class extends Component
                         <legend class="float-left w-full font-medium text-gray-900 dark:text-gray-100">{{ __('CO₂ costs of the heating') }}</legend>
                         <p class="clear-both text-sm text-gray-600 dark:text-gray-300">{{ __('Both numbers are on the bill for gas, oil or district heating. The worse the house is insulated, the more of it you bear.') }}</p>
                         <div x-show="! none" class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                            <label class="text-sm text-gray-600 dark:text-gray-300">{{ __('CO₂ costs incl. VAT (€)') }}<input inputmode="decimal" wire:model="statement.co2.costs" class="{{ $input }}"><x-input-error :messages="$errors->get('statement.co2.costs')" class="mt-1" /></label>
+                            <label class="text-sm text-gray-600 dark:text-gray-300">{!! \App\Support\Unit::label(__('CO₂ costs incl. VAT (€)')) !!}<span class="e11-unit" data-unit="€"><input inputmode="decimal" wire:model="statement.co2.costs" class="{{ $input }}"></span><x-input-error :messages="$errors->get('statement.co2.costs')" class="mt-1" /></label>
                             <label class="text-sm text-gray-600 dark:text-gray-300">{{ __('Emissions (kg CO₂)') }}<input inputmode="decimal" wire:model="statement.co2.emissions" class="{{ $input }}"><x-input-error :messages="$errors->get('statement.co2.emissions')" class="mt-1" /></label>
                             <label class="text-sm text-gray-600 sm:col-span-2 dark:text-gray-300">{{ __('Rules that prevent better insulation or heating') }}
                                 <select wire:model="statement.co2.restriction" class="{{ $input }}">
@@ -1375,7 +1375,7 @@ new class extends Component
                     </fieldset>
                 @endif
 
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="e11-actions flex flex-wrap items-center gap-2">
                     <select aria-label="{{ __('Add cost type') }}" x-data x-on:change="$wire.addCost($event.target.value); $event.target.value = ''" class="rounded-md border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
                         <option value="">＋ {{ __('Add cost type') }}</option>
                         @foreach ($costTypes as $key => $type)
@@ -1409,8 +1409,8 @@ new class extends Component
                     <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ $co2['residential'] ? __('CO₂: :specific kg per m² and year, step :step of 10. You bear :percent % (:amount).', ['specific' => \App\Support\RealEstate\Metering::number($co2['specific']), 'step' => $co2['step'], 'percent' => \App\Support\RealEstate\Metering::number($co2['landlord_percent']), 'amount' => $euro($co2['landlord'])]) : __('CO₂: you bear :percent % (:amount).', ['percent' => \App\Support\RealEstate\Metering::number($co2['landlord_percent']), 'amount' => $euro($co2['landlord'])]) }}</p>
                 @endif
                 @if (collect($statementResult['tenants'])->contains(fn ($row) => $row['suggested_advance']))
-                    <label class="mt-3 block text-sm text-gray-700 dark:text-gray-300">{{ __('Costs that will certainly rise, for the whole house a year (€)') }}
-                        <input type="text" inputmode="decimal" wire:model.live.debounce.400ms="expectedMore" class="mt-1 block min-h-10 w-40 rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
+                    <label class="mt-3 block text-sm text-gray-700 dark:text-gray-300">{!! \App\Support\Unit::label(__('Costs that will certainly rise, for the whole house a year (€)')) !!}
+                        <span class="e11-unit" data-unit="€"><input type="text" inputmode="decimal" wire:model.live.debounce.400ms="expectedMore" class="mt-1 block min-h-10 w-40 rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200"></span>
                         <span class="mt-1 block text-xs text-gray-600 dark:text-gray-400">{{ __('Only with a reason, e.g. a new property tax notice. A flat extra such as 10 % is not allowed (BGH VIII ZR 294/10).') }}</span>
                     </label>
                 @endif
@@ -1449,8 +1449,8 @@ new class extends Component
             <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('Share the link with interested parties (e.g. in your listing). Applicants fill in the self-disclosure online; you compare them here and take over the chosen one as tenant.') }}</p>
             <div class="mt-3 space-y-3">
                 <div class="sm:w-64">
-                    <x-input-label for="applicant-rent" :value="__('Total rent of the flat (€)')" />
-                    <input id="applicant-rent" inputmode="decimal" wire:model="applicantRent" class="{{ $input }}">
+                    <x-input-label unit for="applicant-rent" :value="__('Total rent of the flat (€)')" />
+                    <span class="e11-unit" data-unit="€"><input id="applicant-rent" inputmode="decimal" wire:model="applicantRent" class="{{ $input }}"></span>
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Used to compare with the applicants’ income.') }}</p>
                     <x-input-error :messages="$errors->get('applicantRent')" class="mt-1" />
                 </div>

@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.261.0] – 2026-12-26
+
+### Verbessert (Formulare)
+- **Einheiten im Feld**: €, %, m², km und kWh stehen direkt im Eingabefeld, die Beschriftungen sind kürzer.
+- **Speichern immer in Reichweite**: Bei langen Formularen bleiben „Speichern“ und „Abbrechen“ unten am Bildschirm sichtbar, auch beim Schreiben einer Mail.
+- **Immobilie löschen** steht getrennt unter dem Formular, damit du es nicht aus Versehen triffst.
+
 ## [1.260.0] – 2026-12-26
 
 ### Verbessert (Design)

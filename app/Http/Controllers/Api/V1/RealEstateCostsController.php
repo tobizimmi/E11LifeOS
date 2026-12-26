@@ -9,6 +9,7 @@ use App\Models\RealEstateMeter;
 use App\Models\RealEstateMeterReading;
 use App\Models\RealEstateRepair;
 use App\Models\RealEstateUnit;
+use App\Support\RealEstate\BuildingParts;
 use App\Support\RealEstate\Metering;
 use App\Support\RealEstate\RunningCosts;
 use App\Support\RealEstate\Upkeep;
@@ -185,6 +186,32 @@ class RealEstateCostsController extends ApiController
         return $this->deleted($row);
     }
 
+    // ── Building parts ───────────────────────────────────────────────────
+
+    public function storePart(Request $request, int $estate): JsonResponse
+    {
+        $property = $this->find($estate);
+        $property->parts()->create($request->validate(BuildingParts::rules()));
+
+        return $this->page($property, 201);
+    }
+
+    public function updatePart(Request $request, int $estate, int $part): JsonResponse
+    {
+        $property = $this->find($estate);
+        $property->parts()->findOrFail($part)->update($request->validate(BuildingParts::rules()));
+
+        return $this->page($property);
+    }
+
+    public function destroyPart(int $estate, int $part): JsonResponse
+    {
+        $property = $this->find($estate);
+        $property->parts()->findOrFail($part)->delete();
+
+        return $this->page($property);
+    }
+
     // ── Payload ──────────────────────────────────────────────────────────
 
     private function page(RealEstate $property, int $status = 200): JsonResponse
@@ -216,6 +243,8 @@ class RealEstateCostsController extends ApiController
                 'unit' => $unit($row->unit), 'contractor' => $row->contractor, 'notes' => $row->notes, 'done_dates' => $row->done_dates ?? [],
             ]),
             'suggestions' => Upkeep::suggestions($property),
+            'parts' => BuildingParts::overview($property),
+            'common_parts' => array_values(BuildingParts::common()),
             'meters' => array_map(fn (array $row) => [
                 'id' => $row['meter']->id, 'name' => $row['meter']->name, 'kind' => $row['meter']->kind, 'number' => $row['meter']->number, 'measure' => $row['meter']->measure(), 'unit' => $unit($row['meter']->unit),
                 'used' => $row['used'], 'used_since' => $row['since']?->read_on->toDateString(),

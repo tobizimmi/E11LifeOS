@@ -127,6 +127,12 @@ class EstateTasks
     {
         $tasks = [];
 
+        foreach (BuildingParts::overview($realEstate)['parts'] as $part) {
+            if ($part['due']) {
+                $tasks[] = self::task($realEstate, 'part-'.$part['id'], '🏗', __(':part: look at the condition', ['part' => $part['name']]), $part['left'] < 0 ? __('From :built, was expected to last until :due.', ['built' => $part['built_year'], 'due' => $part['due_year']]) : __('From :built, lasts until about :due.', ['built' => $part['built_year'], 'due' => $part['due_year']]), false, null, ['tab' => 'costs', 'section' => 'maintenance'], __('To the building parts'), 'costs');
+            }
+        }
+
         foreach ($realEstate->repairs->where('status', RealEstateRepair::REPORTED) as $repair) {
             $tasks[] = self::task($realEstate, 'repair-'.$repair->id, '🛠', $repair->title, __('Reported on :date, nobody ordered yet.', ['date' => self::day(Carbon::parse($repair->reported_on))]), true, Carbon::parse($repair->reported_on), ['tab' => 'costs', 'section' => 'repairs'], __('To the repair'), 'costs');
         }

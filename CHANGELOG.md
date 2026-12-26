@@ -3,6 +3,16 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.257.0] – 2026-12-26
+
+### Neu (Vermietung)
+- **Nebenkostenabrechnung in fünf Schritten**: Du siehst immer, was als Nächstes dran ist. Hinweise sagen dir, was du nicht umlegen darfst, zum Beispiel Kabelfernsehen, Verwaltung oder Reparaturen.
+- **Kautionen**: Alle Kautionen in einer Liste: vereinbart, erhalten, wo sie liegen und was zurückgezahlt ist.
+- **Vermieterdaten nur einmal eintragen**: Name, Adresse und IBAN gelten auf Wunsch für alle deine Objekte. Neue Objekte übernehmen sie von selbst.
+- **Garage extra**: Trage ein, welcher Teil der Miete auf die Garage entfällt. In der Anlage V landet er in der richtigen Zeile.
+- **Bauteile**: Unter „Kosten“, „Wartung“ siehst du, wie lange Dach, Heizung und Fenster noch halten und was du dafür im Monat zurücklegen solltest.
+- **Was, wenn es anders kommt?** Die Wirtschaftlichkeitsprüfung zeigt, was höhere Zinsen, mehr Leerstand oder weniger Miete ausmachen.
+
 ## [1.256.0] – 2026-12-26
 
 ### Neu (Steuer bei Immobilien)

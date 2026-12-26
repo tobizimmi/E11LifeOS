@@ -61,6 +61,13 @@ class RealEstate extends Model
 
     protected static function booted(): void
     {
+        // The landlord's details are entered once: a new property takes them from the last one of its owner.
+        static::creating(function (RealEstate $realEstate): void {
+            if ($realEstate->landlord_name === null && $realEstate->created_by !== null) {
+                $last = self::where('household_id', $realEstate->household_id)->where('created_by', $realEstate->created_by)->whereNotNull('landlord_name')->latest('id')->first();
+                $realEstate->fill($last?->only(['landlord_name', 'landlord_address', 'landlord_iban']) ?? []);
+            }
+        });
         // Invoices one by one, so their receipts and document links are removed too.
         static::deleting(function (RealEstate $realEstate): void {
             $realEstate->invoices()->get()->each->delete();
@@ -297,6 +304,14 @@ class RealEstate extends Model
     public function timeEntries(): HasMany
     {
         return $this->hasMany(RealEstateTimeEntry::class)->orderByDesc('started_at');
+    }
+
+    /**
+     * @return HasMany<RealEstatePart, $this>
+     */
+    public function parts(): HasMany
+    {
+        return $this->hasMany(RealEstatePart::class);
     }
 
     /**

@@ -58,7 +58,9 @@ class RealEstateAnalysisController extends ApiController
     {
         $this->household();
 
-        return $this->ok(ProfitabilityAnalysis::calculate($this->inputs($request)));
+        $inputs = $this->inputs($request);
+
+        return $this->ok(ProfitabilityAnalysis::calculate($inputs) + ['sensitivity' => ProfitabilityAnalysis::sensitivity($inputs)]);
     }
 
     public function show(int $analysis): JsonResponse

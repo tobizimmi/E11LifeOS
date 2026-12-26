@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.257.3] – 2026-12-26
+
+### Behoben (PDFs)
+- **Euro-Beträge**: Nach dem €-Zeichen ist jetzt in allen PDFs genug Abstand, auch auf iPhone und Mac.
+- **Brief zur Indexmiete**: Der interne Hinweis „Vorlage bitte prüfen“ steht nicht mehr im Brief an den Mieter. Die IBAN ist in Viererblöcken geschrieben, auch in der Zahlungserinnerung.
+
 ## [1.257.2] – 2026-12-26
 
 ### Behoben (Immobilien)

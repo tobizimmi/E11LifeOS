@@ -34,7 +34,7 @@
         </tbody>
     </table>
 
-    <p>Bitte überweisen Sie den offenen Betrag von <strong>{{ $euro($total) }}</strong> bis spätestens <strong>{{ $deadline->format('d.m.Y') }}</strong>@if ($realEstate->landlord_iban) auf das Konto IBAN {{ $realEstate->landlord_iban }}@endif@if ($tenant->payment_reference) mit dem Verwendungszweck „{{ $tenant->payment_reference }}“@endif.</p>
+    <p>Bitte überweisen Sie den offenen Betrag von <strong>{{ $euro($total) }}</strong> bis spätestens <strong>{{ $deadline->format('d.m.Y') }}</strong>@if ($realEstate->landlord_iban) auf das Konto IBAN {{ trim(chunk_split($realEstate->landlord_iban, 4, ' ')) }}@endif@if ($tenant->payment_reference) mit dem Verwendungszweck „{{ $tenant->payment_reference }}“@endif.</p>
     @if ($level > 1)
         <p>Wir weisen darauf hin, dass ein Zahlungsrückstand in Höhe von zwei Monatsmieten nach § 543 Abs. 2 Nr. 3 BGB zur fristlosen Kündigung berechtigen kann.</p>
     @else

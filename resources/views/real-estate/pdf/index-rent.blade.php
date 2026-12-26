@@ -28,11 +28,11 @@
 
     <p>Die Nettokaltmiete erhöht sich damit um {{ $euro($calculation['increase']) }} auf {{ $euro($calculation['new']) }} monatlich. Die neue Miete ist ab dem <strong>{{ $calculation['effective_on']->format('d.m.Y') }}</strong> zu zahlen (Beginn des übernächsten Monats nach Zugang dieser Erklärung, § 557b Abs. 3 BGB). Die Vorauszahlung für die Betriebskosten von {{ $euro($tenant->utilities_advance) }} bleibt unverändert; ab dann beträgt Ihre monatliche Gesamtmiete {{ $euro($calculation['new'] + $tenant->utilities_advance) }}.</p>
     @if ($realEstate->landlord_iban)
-        <p>Bitte passen Sie Ihren Dauerauftrag an (IBAN {{ $realEstate->landlord_iban }}).</p>
+        <p>Bitte passen Sie Ihren Dauerauftrag an (IBAN {{ trim(chunk_split($realEstate->landlord_iban, 4, ' ')) }}).</p>
     @endif
     <p>Mit freundlichen Grüßen</p>
 
     <table class="signature"><tr><td><div class="line">{{ $realEstate->landlordNames() ?: 'Vermieter' }}</div></td><td></td></tr></table>
-    <p class="small muted" style="margin-top: 18pt;">Hinweis: Diese Vorlage bitte vor dem Versand prüfen. Die Indexwerte finden Sie bei Destatis (Verbraucherpreisindex, Tabelle 61111-0002).</p>
+    <p class="small muted" style="margin-top: 18pt;">Die Indexwerte veröffentlicht das Statistische Bundesamt (Verbraucherpreisindex, Tabelle 61111-0002).</p>
 </body>
 </html>

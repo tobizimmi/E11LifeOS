@@ -73,6 +73,20 @@ jobs:
             grep -hE "Allowed memory size|Maximum execution time|FatalError|PHP Fatal" "$APP_PATH"/storage/logs/laravel*.log 2>/dev/null | tail -n 5 | cut -c1-300 || true
             echo "== Errors around the market scan and medication reminders – last 6"
             grep -hE "market-scan|medication-reminders|MarketData|RunMarketScan" "$APP_PATH"/storage/logs/laravel*.log 2>/dev/null | tail -n 6 | cut -c1-400 || true
+            echo "== Memory, processors, load"
+            free -m 2>/dev/null | sed 's/^/  /'; echo "  processors: $(nproc 2>/dev/null)  load: $(cut -d' ' -f1-3 /proc/loadavg)"
+            echo "== Worker processes of the app and OPcache"
+            for pid in $(pgrep -f "127.0.0.1:$APP_PORT"); do echo "  pid $pid: $(ps -o rss= -p "$pid" | awk '{printf "%d MB", $1/1024}')"; done
+            php -r 'echo "  opcache loaded: ", extension_loaded("Zend OPcache") ? "yes" : "no", ", enabled: ", ini_get("opcache.enable"), ", memory: ", ini_get("opcache.memory_consumption"), ", files: ", ini_get("opcache.max_accelerated_files"), "\n";'
+            echo "== Slowest pages of this week (average, slowest, requests)"
+            (cd "$APP_PATH" && php -r '
+              require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+              $store = Illuminate\Support\Facades\Cache::store("monitoring");
+              $routes = $store->get("perf:routes", []);
+              uasort($routes, fn ($a, $b) => $b["total"] <=> $a["total"]);
+              foreach (array_slice($routes, 0, 25, true) as $route => $r) { printf("  %-42s %6d ms %7d ms %6d\n", $route, $r["total"] / max(1, $r["count"]), $r["max"], $r["count"]); }
+              echo "  -- last slow requests\n";
+              foreach (array_slice($store->get("perf:slow", []), 0, 15) as $s) { printf("  %s %-42s %6d ms %5d queries\n", $s["at"], $s["route"], $s["ms"], $s["queries"]); }') || echo "  not readable"
             echo "== PHP memory limit (CLI)"
             php -r 'echo "  ".ini_get("memory_limit")."\n";'
             echo "== Laravel errors (last 10)"

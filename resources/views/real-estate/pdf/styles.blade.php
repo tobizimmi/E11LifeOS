@@ -1,7 +1,7 @@
 @page { margin: 18mm 18mm 20mm 20mm; }
 body { font-family: 'DejaVu Sans', sans-serif; font-size: 9.5pt; color: #111827; line-height: 1.45; }
 h1 { font-size: 16pt; margin: 0 0 4pt; }
-h2 { font-size: 11pt; margin: 14pt 0 4pt; }
+h2 { font-size: 11pt; margin: 14pt 0 4pt; page-break-after: avoid; }
 p { margin: 0 0 6pt; }
 .muted { color: #6b7280; }
 .small { font-size: 8pt; }

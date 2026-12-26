@@ -50,6 +50,7 @@
         @foreach (array_filter($vacancy, fn ($row) => $row['days'] > 0) as $row)<p class="small">Leerstand {{ $row['unit'] }}: {{ $row['days'] }} {{ $row['days'] === 1 ? 'Tag' : 'Tage' }}</p>@endforeach
     @endif
 
+    <div style="page-break-inside: avoid;">
     <h2>Monat für Monat</h2>
     <table class="grid">
         <thead><tr><th>Monat</th><th class="num">Einnahmen</th><th class="num">Ausgaben</th><th class="num">Saldo</th></tr></thead>
@@ -60,5 +61,6 @@
         <tr class="total"><td>Summe</td><td class="num">{{ $euro($ledger['income']) }}</td><td class="num">{{ $euro($ledger['expenses']) }}</td><td class="num">{{ $euro($ledger['balance']) }}</td></tr>
     </table>
     <p class="small muted" style="margin-top: 8pt;">Mieten und Rechnungen zählen am Tag der Zahlung. Laufende Kosten und Kreditraten stammen aus deinen Angaben. Kautionen sind nicht enthalten.</p>
+    </div>
 </body>
 </html>

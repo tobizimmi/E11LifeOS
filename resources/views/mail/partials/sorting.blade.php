@@ -95,7 +95,7 @@
                     <li class="flex items-center gap-3 py-2.5" wire:key="rule-{{ $entry->id }}">
                         <span class="min-w-0 flex-1"><span class="block break-words">{{ MailRule::fieldLabel($entry->field) }} <strong class="font-semibold text-gray-900 dark:text-gray-100">{{ $entry->value }}</strong></span>
                             <span class="{{ $quiet }}">→ {{ collect([$entry->category?->label(), ...array_map(fn ($action) => MailRule::actionLabel($action), $entry->actions ?? []), $entry->forward_to, $entry->mail_account_id ? $this->accounts->firstWhere('id', $entry->mail_account_id)?->label : null])->filter()->implode(' · ') }}</span></span>
-                        <button type="button" wire:click="removeRule({{ $entry->id }})" class="flex h-10 w-10 shrink-0 items-center justify-center text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}"><x-icon name="trash" class="h-5 w-5" /></button>
+                        <button type="button" wire:click="removeRule({{ $entry->id }})" class="flex h-10 w-10 shrink-0 items-center justify-center text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}"><x-icon name="trash" class="h-5 w-5" /></button>
                     </li>
                 @empty
                     <li class="py-2 {{ $quiet }}">{{ __('No rules yet. The easiest way: sort a mail into another group and choose “Yes, always”.') }}</li>

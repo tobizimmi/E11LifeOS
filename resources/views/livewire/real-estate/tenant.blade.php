@@ -517,7 +517,7 @@ new #[Layout('layouts.app')] class extends Component
                                     <div wire:key="deduction-{{ $index }}" class="mt-2 flex items-start gap-2">
                                         <input wire:model="deposit.deductions.{{ $index }}.label" placeholder="{{ __('What for, e.g. repair of the door') }}" aria-label="{{ __('What for') }}" class="{{ $input }} mt-0 min-w-0 flex-1">
                                         <input inputmode="decimal" wire:model="deposit.deductions.{{ $index }}.amount" placeholder="0,00" aria-label="{{ __('Amount (€)') }}" class="{{ $input }} mt-0 w-28">
-                                        <button type="button" wire:click="removeDeduction({{ $index }})" class="flex size-11 shrink-0 items-center justify-center text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
+                                        <button type="button" wire:click="removeDeduction({{ $index }})" class="flex size-11 shrink-0 items-center justify-center text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
                                     </div>
                                 @endforeach
                                 <x-input-error :messages="\Illuminate\Support\Arr::flatten($errors->get('deposit.deductions.*'))" class="mt-1" />

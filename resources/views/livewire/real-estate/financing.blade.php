@@ -510,7 +510,7 @@ new class extends Component
                                 <span class="block font-semibold tabular-nums {{ $strong }}">{{ $euro($balance) }}</span>
                                 <span class="block {{ $muted }}">{{ __('of :amount', ['amount' => $euro($row->amount)]) }}</span>
                             </span>
-                            <x-icon name="chevron-down" @class(['size-5 text-gray-400 transition-transform motion-reduce:transition-none', 'rotate-180' => $isOpen]) />
+                            <x-icon name="chevron-down" @class(['size-5 text-gray-500 dark:text-gray-400 transition-transform motion-reduce:transition-none', 'rotate-180' => $isOpen]) />
                         </span>
                     </span>
                     <span class="mt-3 block h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700" aria-hidden="true"><span class="block h-full rounded-full bg-emerald-500" style="width: {{ $paid }}%"></span></span>
@@ -551,7 +551,7 @@ new class extends Component
                                                 <span class="block font-medium {{ $strong }}">{{ $euro($payment['amount']) }} {{ $payment['yearly'] ? __('every year from :date', ['date' => $payment['paid_on']->format('d.m.Y')]) : __('on :date', ['date' => $payment['paid_on']->format('d.m.Y')]) }}</span>
                                                 <span class="block {{ $muted }}">{{ $payment['paid_on']->isPast() && ! $payment['yearly'] ? __('saves :amount', ['amount' => $euro($payment['saved'])]) : __('saves :amount · one month earlier: :month more', ['amount' => $euro($payment['saved']), 'month' => $euro($payment['month'], 2)]) }}</span>
                                             </span>
-                                            <button type="button" wire:click="deleteExtra({{ $payment['id'] }})" class="inline-flex size-11 shrink-0 items-center justify-center text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="size-5" /></button>
+                                            <button type="button" wire:click="deleteExtra({{ $payment['id'] }})" class="inline-flex size-11 shrink-0 items-center justify-center text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="size-5" /></button>
                                         </li>
                                     @endforeach
                                 </ul>
@@ -635,7 +635,7 @@ new class extends Component
                                                     @php $key = $line['month']->format('Y-m'); @endphp
                                                     <tr wire:key="month-{{ $key }}" class="bg-gray-50 dark:bg-gray-900/50">
                                                         <td class="ps-3">
-                                                            <button type="button" wire:click="correctMonth('{{ $key }}')" class="inline-flex min-h-11 items-center gap-1 text-gray-700 dark:text-gray-300" aria-label="{{ __('Correct :month', ['month' => $line['month']->translatedFormat('F Y')]) }}">{{ $line['month']->translatedFormat('M') }} <x-icon name="pencil" class="size-4 text-gray-400" />@if ($line['corrected'])<span title="{{ __('Matched with the bank') }}">✓</span>@endif</button>
+                                                            <button type="button" wire:click="correctMonth('{{ $key }}')" class="inline-flex min-h-11 items-center gap-1 text-gray-700 dark:text-gray-300" aria-label="{{ __('Correct :month', ['month' => $line['month']->translatedFormat('F Y')]) }}">{{ $line['month']->translatedFormat('M') }} <x-icon name="pencil" class="size-4 text-gray-500 dark:text-gray-400" />@if ($line['corrected'])<span title="{{ __('Matched with the bank') }}">✓</span>@endif</button>
                                                         </td>
                                                         <td class="text-end">{{ $euro($line['interest'], 2) }}</td>
                                                         <td class="text-end">{{ $euro($line['principal'] + $line['extra'], 2) }}</td>
@@ -893,7 +893,7 @@ new class extends Component
                                         <span class="block {{ $muted }}">{{ $month['items'] === [] ? __('nothing planned') : collect([$month['in'] > 0 ? '+'.$euro($month['in']) : null, $month['out'] > 0 ? '−'.$euro($month['out']) : null])->filter()->implode(' · ') }}</span>
                                     </span>
                                     <span @class(['tabular-nums font-medium', 'text-red-700 dark:text-red-400' => $month['balance'] < 0, $strong => $month['balance'] >= 0])>{{ $euro($month['balance']) }}</span>
-                                    <x-icon name="chevron-down" class="size-5 text-gray-400 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                                    <x-icon name="chevron-down" class="size-5 text-gray-500 dark:text-gray-400 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
                                 </summary>
                                 <dl class="space-y-1.5 px-5 pb-4 text-sm">
                                     @foreach ($month['items'] as $item)

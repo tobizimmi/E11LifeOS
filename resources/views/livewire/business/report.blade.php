@@ -240,7 +240,7 @@ new #[Layout('layouts.app')] class extends Component
                             </thead>
                             <tbody class="divide-y divide-gray-100 tabular-nums dark:divide-gray-700">
                                 @foreach ($vatPeriods as $period)
-                                    <tr class="{{ $period['from']->isFuture() ? 'text-gray-400 dark:text-gray-500' : 'text-gray-900 dark:text-gray-100' }}">
+                                    <tr class="{{ $period['from']->isFuture() ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-gray-100' }}">
                                         <td class="py-1.5 pe-3">{{ $period['label'] }}</td>
                                         <td class="py-1.5 pe-3 text-end">{{ $euro($period['kz81']) }}</td>
                                         <td class="py-1.5 pe-3 text-end">{{ $euro($period['kz86']) }}</td>

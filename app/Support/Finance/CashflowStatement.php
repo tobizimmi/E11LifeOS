@@ -50,7 +50,7 @@ class CashflowStatement
         $to = today();
         $from = $to->copy()->subMonthsNoOverflow(self::MONTHS - 1)->startOfMonth();
 
-        $properties = $household && ! $manualOnly ? RealEstateLink::properties($user, $household->id)->load(['valuations', 'loans', 'tenants.rentChanges']) : collect();
+        $properties = $household && ! $manualOnly ? RealEstateLink::properties($user, $household->id)->load(['valuations', 'loans.extras', 'loans.corrections', 'tenants.rentChanges']) : collect();
         $tenants = $properties->flatMap(fn (RealEstate $realEstate) => $realEstate->isLet() ? $realEstate->tenants->filter(fn (RealEstateTenant $tenant) => $tenant->isActiveOn($to)) : []);
 
         $transactions = $household && $user->canUseAddon(Addons::FINANCE) ? self::countedTransactions($user, $household->id, $from, $to) : new Collection;

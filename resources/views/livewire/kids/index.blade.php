@@ -285,7 +285,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $child->name }}</h3>
                                 <p class="text-xs text-gray-500 dark:text-gray-400">{{ collect([$child->age() !== null ? trans_choice(':count year|:count years', $child->age()) : null, $child->weekly_allowance ? __(':amount every :day', ['amount' => $euro($child->weekly_allowance), 'day' => $weekdays[$child->allowance_day]]) : null])->filter()->implode(' · ') }}</p>
                             </div>
-                            <button type="button" wire:click="editKid({{ $child->id }})" class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-700" aria-label="{{ __('Edit :name', ['name' => $child->name]) }}"><x-icon name="pencil" class="h-5 w-5" /></button>
+                            <button type="button" wire:click="editKid({{ $child->id }})" class="rounded-lg p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-700" aria-label="{{ __('Edit :name', ['name' => $child->name]) }}"><x-icon name="pencil" class="h-5 w-5" /></button>
                         </div>
 
                         <div class="mt-4 flex items-end justify-between gap-3">
@@ -334,7 +334,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <span class="min-w-0 flex-1 truncate text-gray-900 dark:text-gray-100">{{ $booking->label }} <span class="text-xs text-gray-500 dark:text-gray-400">{{ $kindLabels[$booking->kind] ?? '' }}</span></span>
                                         <span @class(['tabular-nums', 'text-emerald-700 dark:text-emerald-400' => $booking->amount > 0, 'text-gray-900 dark:text-gray-100' => $booking->amount <= 0])>{{ $booking->amount > 0 ? '+' : '' }}{{ $euro($booking->amount) }}</span>
                                         @if (! $booking->kid_chore_completion_id)
-                                            <button type="button" wire:click="deleteTransaction({{ $booking->id }})" class="rounded-sm p-1 text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}">✕</button>
+                                            <button type="button" wire:click="deleteTransaction({{ $booking->id }})" class="rounded-sm p-1 text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}">✕</button>
                                         @endif
                                     </x-swipe-delete>
                                 @empty
@@ -391,7 +391,7 @@ new #[Layout('layouts.app')] class extends Component
                     <x-primary-button form="kid-form">{{ __('Save') }}</x-primary-button>
                     <x-secondary-button type="button" wire:click="closeSheet">{{ __('Cancel') }}</x-secondary-button>
                     @if ($editingId)
-                        <button type="button" wire:click="deleteKid({{ $editingId }})" wire:confirm="{{ __('Delete this child with the pocket money account?') }}" class="ms-auto text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
+                        <button type="button" wire:click="deleteKid({{ $editingId }})" wire:confirm="{{ __('Delete this child with the pocket money account?') }}" class="ms-auto text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
                     @endif
                 </div>
             </x-slot>
@@ -425,7 +425,7 @@ new #[Layout('layouts.app')] class extends Component
                     <x-primary-button form="chore-form">{{ __('Save') }}</x-primary-button>
                     <x-secondary-button type="button" wire:click="closeSheet">{{ __('Cancel') }}</x-secondary-button>
                     @if ($editingId)
-                        <button type="button" wire:click="deleteChore({{ $editingId }})" class="ms-auto text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
+                        <button type="button" wire:click="deleteChore({{ $editingId }})" class="ms-auto text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
                     @endif
                 </div>
             </x-slot>

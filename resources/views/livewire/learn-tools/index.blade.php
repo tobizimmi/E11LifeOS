@@ -239,7 +239,7 @@ new #[Layout('layouts.app')] class extends Component
                 <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                     @foreach (range('A', 'Z') as $letter)
                         <div class="flex items-center gap-2">
-                            <span class="w-5 shrink-0 text-center text-sm font-semibold text-gray-400">{{ $letter }}</span>
+                            <span class="w-5 shrink-0 text-center text-sm font-semibold text-gray-500 dark:text-gray-400">{{ $letter }}</span>
                             <input type="text" wire:model="abc.{{ $letter }}" maxlength="120" class="{{ $input }}">
                         </div>
                     @endforeach
@@ -268,7 +268,7 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
                     <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{{ __('Save to my notes') }}</button>
                 @else
-                    <p class="text-sm text-gray-400">{{ __('Enter a word to start.') }}</p>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('Enter a word to start.') }}</p>
                 @endif
             </form>
         @endif
@@ -292,7 +292,7 @@ new #[Layout('layouts.app')] class extends Component
                         @endforeach
                     </div>
                     <div class="rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ __('The four steps') }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('The four steps') }}</p>
                         <div class="mt-2 space-y-1.5">
                             @foreach ($this->decodeStepLabels() as $key => $label)
                                 <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
@@ -304,7 +304,7 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
                     <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{{ __('Save to my notes') }}</button>
                 @else
-                    <p class="text-sm text-gray-400">{{ __('Enter a sentence to start.') }}</p>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('Enter a sentence to start.') }}</p>
                 @endif
             </form>
         @endif

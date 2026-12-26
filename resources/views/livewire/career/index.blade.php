@@ -411,7 +411,7 @@ new #[Layout('layouts.app')] class extends Component
                                     </li>
                                 @endforeach
                             </ul>
-                            <p class="mt-2 text-xs text-gray-400">{{ __('Source: job exchange of the Federal Employment Agency') }}</p>
+                            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Source: job exchange of the Federal Employment Agency') }}</p>
                         @endif
                     @endif
                 </section>

@@ -21,7 +21,7 @@
                 <ul class="grid gap-3 sm:grid-cols-2">
                     @foreach ($rows as $row)
                         <li class="rounded-lg bg-white p-4 shadow-xs dark:bg-gray-800">
-                            <p @class(['font-semibold', 'line-through text-gray-400' => $row['entry']->done])>{{ $row['entry']->icon }} {{ $row['entry']->title }}</p>
+                            <p @class(['font-semibold', 'line-through text-gray-500 dark:text-gray-400' => $row['entry']->done])>{{ $row['entry']->icon }} {{ $row['entry']->title }}</p>
                             <dl class="mt-2 space-y-1 text-sm">
                                 @foreach ($properties as $property)
                                     @continue(! $row['values'][$property->id])

@@ -167,7 +167,7 @@ new #[Layout('layouts.app')] class extends Component
                                     <td class="px-3 py-2 text-end tabular-nums text-gray-600 dark:text-gray-300">{{ number_format($row['percent'], 1, ',', '.') }} %</td>
                                     <td class="px-3 py-2 text-end"><input type="text" inputmode="decimal" wire:model="targets.{{ str_replace('.', '~', $row['symbol']) }}" aria-label="{{ __('Target %') }} {{ $row['symbol'] }}" class="w-20 rounded-lg border-gray-300 text-end text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200" placeholder="0"></td>
                                     <td class="px-3 py-2 text-end tabular-nums text-gray-600 dark:text-gray-300">{{ $row['target'] > 0 ? $euro($row['target_value']) : '—' }}</td>
-                                    <td class="px-4 py-2 text-end font-medium tabular-nums {{ ! $hasTargets || abs($row['trade']) < 1 ? 'text-gray-400' : ($row['trade'] > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-orange-700 dark:text-orange-400') }}">
+                                    <td class="px-4 py-2 text-end font-medium tabular-nums {{ ! $hasTargets || abs($row['trade']) < 1 ? 'text-gray-500 dark:text-gray-400' : ($row['trade'] > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-orange-700 dark:text-orange-400') }}">
                                         {{ ! $hasTargets || abs($row['trade']) < 1 ? '—' : ($row['trade'] > 0 ? __('buy :amount', ['amount' => $euro($row['trade'])]) : __('sell :amount', ['amount' => $euro(abs($row['trade']))])) }}
                                     </td>
                                 </tr>

@@ -1307,7 +1307,7 @@ new #[Layout('layouts.app')] class extends Component
                     <details class="group rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800" @if ($showTips) open @endif x-data x-on:toggle="$el.open && ! $wire.showTips && $wire.openTips()">
                         <summary class="flex cursor-pointer list-none items-center justify-between gap-2">
                             <span class="text-sm font-semibold text-gray-900 dark:text-gray-100">💡 {{ __('Tips for :destination', ['destination' => $trip->destination]) }}</span>
-                            <span class="text-gray-400 transition group-open:rotate-90" aria-hidden="true">›</span>
+                            <span class="text-gray-500 dark:text-gray-400 transition group-open:rotate-90" aria-hidden="true">›</span>
                         </summary>
                         @if ($tips === null)
                             <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">⏳ {{ __('Loading tips …') }}</p>
@@ -1412,7 +1412,7 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                 @endif
                 <details class="group rounded-2xl bg-white shadow-xs dark:bg-gray-800">
-                    <summary class="flex cursor-pointer list-none items-center justify-between p-5 font-semibold text-gray-900 dark:text-gray-100">✏️ {{ __('Edit trip') }} <span class="text-gray-400 transition group-open:rotate-90" aria-hidden="true">›</span></summary>
+                    <summary class="flex cursor-pointer list-none items-center justify-between p-5 font-semibold text-gray-900 dark:text-gray-100">✏️ {{ __('Edit trip') }} <span class="text-gray-500 dark:text-gray-400 transition group-open:rotate-90" aria-hidden="true">›</span></summary>
                     <div class="px-0 pb-0">
                 <form wire:submit="saveDetails" class="grid gap-3 rounded-2xl bg-white p-5 shadow-xs sm:grid-cols-6 dark:bg-gray-800">
                     <h3 class="font-semibold text-gray-900 sm:col-span-6 dark:text-gray-100">✏️ {{ __('Details') }}</h3>
@@ -1473,7 +1473,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <span class="ms-1 text-xs font-normal text-gray-500 dark:text-gray-400">{{ $comments->count() }}</span>
                             @endif
                         </span>
-                        <span class="text-gray-400 transition group-open:rotate-90" aria-hidden="true">›</span>
+                        <span class="text-gray-500 dark:text-gray-400 transition group-open:rotate-90" aria-hidden="true">›</span>
                     </summary>
 
                     @if ($pendingSuggestions->isNotEmpty())
@@ -1510,7 +1510,7 @@ new #[Layout('layouts.app')] class extends Component
                                     <span class="text-xs text-gray-500 dark:text-gray-400">@if ($comment->stop) · {{ __('about :entry', ['entry' => $comment->stop->title]) }}@endif · {{ $comment->created_at->diffForHumans() }}</span>
                                     <span class="block whitespace-pre-line text-gray-700 dark:text-gray-300">{{ $comment->body }}</span>
                                 </span>
-                                <button type="button" wire:click="deleteFeedback({{ $comment->id }})" class="self-start text-xs text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}">✕</button>
+                                <button type="button" wire:click="deleteFeedback({{ $comment->id }})" class="self-start text-xs text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}">✕</button>
                             </li>
                         @endforeach
                     </ul>
@@ -1551,14 +1551,14 @@ new #[Layout('layouts.app')] class extends Component
                                 <li wire:key="kind-stop-{{ $entry->id }}" class="flex items-center gap-3 py-2">
                                     <label class="flex items-center" title="{{ __('Visited') }}"><input type="checkbox" @checked($entry->done) wire:click="toggleStopDone({{ $entry->id }})" class="h-5 w-5 rounded-full border-gray-300 text-emerald-600 dark:border-gray-600" aria-label="{{ __('Mark :title as visited', ['title' => $entry->title]) }}"></label>
                                     <button type="button" wire:click="editStop({{ $entry->id }})" class="min-w-0 flex-1 text-left">
-                                        <span @class(['block truncate text-sm font-medium', 'text-gray-400 line-through dark:text-gray-500' => $entry->done, 'text-gray-900 dark:text-gray-100' => ! $entry->done])>{{ $entry->title }}</span>
+                                        <span @class(['block truncate text-sm font-medium', 'text-gray-500 line-through dark:text-gray-400' => $entry->done, 'text-gray-900 dark:text-gray-100' => ! $entry->done])>{{ $entry->title }}</span>
                                         @if ($entry->location)
                                             <span class="block truncate text-xs text-gray-500 dark:text-gray-400">📍 {{ $entry->location }}</span>
                                         @endif
                                     </button>
                                     <span @class(['shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium', 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300' => $entry->day, 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200' => ! $entry->day])>{{ $entry->day ? $entry->day->translatedFormat('D, j. M') : '💡 '.__('Idea') }}</span>
                                     @if ($entry->mapsUrl())
-                                        <a href="{{ $entry->mapsUrl() }}" target="_blank" rel="noopener noreferrer" class="text-gray-400 hover:text-indigo-600" aria-label="{{ __('Show :title on map', ['title' => $entry->title]) }}">🗺️</a>
+                                        <a href="{{ $entry->mapsUrl() }}" target="_blank" rel="noopener noreferrer" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" aria-label="{{ __('Show :title on map', ['title' => $entry->title]) }}">🗺️</a>
                                     @endif
                                 </li>
                             @empty
@@ -1747,7 +1747,7 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
                     <div x-show="showPois && poiKinds.length > 0" x-cloak class="relative z-[500] -mt-1 flex gap-1 overflow-x-auto px-3 pb-2" role="group" aria-label="{{ __('Show places nearby by type') }}">
                         <template x-for="kind in poiKinds" :key="kind.key">
-                            <button type="button" x-on:click="togglePoiKind(kind.key)" x-bind:aria-pressed="! hiddenPoiKinds.includes(kind.key)" class="shrink-0 rounded-full px-3 py-1 text-xs font-medium" x-bind:class="hiddenPoiKinds.includes(kind.key) ? 'bg-gray-100 text-gray-400 line-through dark:bg-gray-700 dark:text-gray-500' : 'bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-200 dark:ring-indigo-800'">
+                            <button type="button" x-on:click="togglePoiKind(kind.key)" x-bind:aria-pressed="! hiddenPoiKinds.includes(kind.key)" class="shrink-0 rounded-full px-3 py-1 text-xs font-medium" x-bind:class="hiddenPoiKinds.includes(kind.key) ? 'bg-gray-100 text-gray-500 line-through dark:bg-gray-700 dark:text-gray-500' : 'bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-200 dark:ring-indigo-800'">
                                 <span x-text="kind.icon + ' ' + kind.label + ' ' + kind.count"></span>
                             </button>
                         </template>
@@ -2076,7 +2076,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <li wire:key="pack-{{ $entry->id }}" class="group flex items-center gap-2 text-sm">
                                             @if ($entry->quantity > 1)
                                                 <div class="flex min-w-0 flex-1 items-center gap-2 py-1 pointer-coarse:py-2">
-                                                    <span @class(['min-w-0 flex-1 truncate', 'text-gray-400 line-through dark:text-gray-500' => $entry->packed, 'text-gray-900 dark:text-gray-100' => ! $entry->packed])>{{ $entry->label }}</span>
+                                                    <span @class(['min-w-0 flex-1 truncate', 'text-gray-500 line-through dark:text-gray-400' => $entry->packed, 'text-gray-900 dark:text-gray-100' => ! $entry->packed])>{{ $entry->label }}</span>
                                                     @if ($entry->person)<span class="shrink-0 rounded-full bg-indigo-50 px-2 text-xs text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">{{ $entry->person }}</span>@endif
                                                     <div class="flex shrink-0 items-center gap-1" role="group" aria-label="{{ __('Packed of :item', ['item' => $entry->label]) }}">
                                                         <button type="button" wire:click="adjustPacked({{ $entry->id }}, -1)" @disabled($entry->packed_count <= 0) class="flex h-6 w-6 items-center justify-center rounded-full text-gray-600 ring-1 ring-gray-300 hover:bg-gray-100 disabled:opacity-30 dark:text-gray-300 dark:ring-gray-600 dark:hover:bg-gray-700" aria-label="{{ __('One fewer') }}">−</button>
@@ -2087,11 +2087,11 @@ new #[Layout('layouts.app')] class extends Component
                                             @else
                                                 <label class="flex min-w-0 flex-1 items-center gap-2 py-1 pointer-coarse:py-2">
                                                     <input type="checkbox" @checked($entry->packed) wire:click="togglePacked({{ $entry->id }})" class="rounded-sm border-gray-300 text-indigo-600 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-900">
-                                                    <span @class(['min-w-0 truncate', 'text-gray-400 line-through dark:text-gray-500' => $entry->packed, 'text-gray-900 dark:text-gray-100' => ! $entry->packed])>{{ $entry->label }}</span>
+                                                    <span @class(['min-w-0 truncate', 'text-gray-500 line-through dark:text-gray-400' => $entry->packed, 'text-gray-900 dark:text-gray-100' => ! $entry->packed])>{{ $entry->label }}</span>
                                                     @if ($entry->person)<span class="shrink-0 rounded-full bg-indigo-50 px-2 text-xs text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">{{ $entry->person }}</span>@endif
                                                 </label>
                                             @endif
-                                            <button type="button" wire:click="deleteItem({{ $entry->id }})" class="rounded-sm p-1 text-gray-400 opacity-0 hover:text-red-600 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100" aria-label="{{ __('Remove :item', ['item' => $entry->label]) }}">✕</button>
+                                            <button type="button" wire:click="deleteItem({{ $entry->id }})" class="rounded-sm p-1 text-gray-500 dark:text-gray-400 opacity-0 hover:text-red-600 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100" aria-label="{{ __('Remove :item', ['item' => $entry->label]) }}">✕</button>
                                         </li>
                                     @endforeach
                                 </ul>

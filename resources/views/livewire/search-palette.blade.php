@@ -392,7 +392,7 @@ new class extends Component
                         <h4 class="px-4 py-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Recently opened') }}</h4>
                         <template x-for="item in recent" :key="item.url">
                             <a :href="item.url" wire:navigate data-search-result x-on:click="open = false" class="flex items-center gap-2 px-4 py-2 text-gray-900 hover:bg-indigo-50 focus:bg-indigo-50 focus:outline-hidden dark:text-gray-100 dark:hover:bg-gray-700 dark:focus:bg-gray-700">
-                                <span class="text-gray-400" aria-hidden="true">↺</span> <span class="truncate" x-text="item.title"></span>
+                                <span class="text-gray-500 dark:text-gray-400" aria-hidden="true">↺</span> <span class="truncate" x-text="item.title"></span>
                             </a>
                         </template>
                     </div>
@@ -479,7 +479,7 @@ new class extends Component
             <button type="button" x-show="mode === 'search' && term.length > 1" x-cloak x-on:click="all()" class="flex min-h-12 w-full items-center gap-2 border-t border-gray-100 px-4 text-start font-medium text-indigo-700 hover:bg-indigo-50 dark:border-gray-700 dark:text-indigo-300 dark:hover:bg-gray-700">
                 <x-icon name="magnifying-glass" class="h-5 w-5 shrink-0" /> <span class="truncate">{{ __('Show and filter all results') }}</span>
             </button>
-            <p class="hidden px-4 py-2 text-xs text-gray-400 border-t sm:block border-gray-100 dark:border-gray-700">
+            <p class="hidden px-4 py-2 text-xs text-gray-500 dark:text-gray-400 border-t sm:block border-gray-100 dark:border-gray-700">
                 {{ __('↑↓ to choose, Enter for all results, Esc to close') }} · {{ __('? shows all shortcuts') }}
             </p>
         </div>

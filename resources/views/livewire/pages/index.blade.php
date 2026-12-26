@@ -710,7 +710,7 @@ new #[Layout('layouts.app')] class extends Component
                             </div>
 
                             <div x-show="mode === 'rich' && isActive('table')" x-cloak class="mt-1 flex flex-wrap items-center gap-x-1 gap-y-1 rounded-md bg-gray-50 px-2 py-1 text-xs dark:bg-gray-900/50" role="toolbar" aria-label="{{ __('Table') }}">
-                                <span class="me-1 text-gray-400">▦ {{ __('Table') }}:</span>
+                                <span class="me-1 text-gray-500 dark:text-gray-400">▦ {{ __('Table') }}:</span>
                                 <button type="button" x-on:click="run('addRowAfter')" class="rounded-sm px-1.5 py-0.5 text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700">+ {{ __('Row') }}</button>
                                 <button type="button" x-on:click="run('deleteRow')" class="rounded-sm px-1.5 py-0.5 text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700">− {{ __('Row') }}</button>
                                 <button type="button" x-on:click="run('addColumnAfter')" class="rounded-sm px-1.5 py-0.5 text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700">+ {{ __('Column') }}</button>
@@ -747,7 +747,7 @@ new #[Layout('layouts.app')] class extends Component
                                     <button type="button" x-on:click="setTextSize('')" title="{{ __('Reset size') }}">A↺</button>
                                 </div>
                                 <div x-ref="editor" class="editor-frame">
-                                    <p x-show="mode === 'loading'" class="p-3 text-sm text-gray-400">{{ __('Loading editor …') }}</p>
+                                    <p x-show="mode === 'loading'" class="p-3 text-sm text-gray-500 dark:text-gray-400">{{ __('Loading editor …') }}</p>
                                 </div>
                             </div>
 
@@ -902,7 +902,7 @@ new #[Layout('layouts.app')] class extends Component
                                     @foreach ($pageTasks as $pageTask)
                                         <li wire:key="page-task-{{ $pageTask->id }}" class="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-700/50">
                                             <input type="checkbox" wire:click="togglePageTask({{ $pageTask->id }})" @checked($pageTask->done) class="rounded-sm border-gray-300 text-indigo-600" aria-label="{{ __('Done') }}: {{ $pageTask->title }}">
-                                            <a href="{{ route('tasks.index', ['task' => $pageTask->id]) }}" data-open-task="{{ $pageTask->id }}" @class(['min-w-0 flex-1 truncate text-sm hover:underline', 'text-gray-900 dark:text-gray-100' => ! $pageTask->done, 'text-gray-400 line-through' => $pageTask->done])>{{ $pageTask->title }}</a>
+                                            <a href="{{ route('tasks.index', ['task' => $pageTask->id]) }}" data-open-task="{{ $pageTask->id }}" @class(['min-w-0 flex-1 truncate text-sm hover:underline', 'text-gray-900 dark:text-gray-100' => ! $pageTask->done, 'text-gray-500 dark:text-gray-400 line-through' => $pageTask->done])>{{ $pageTask->title }}</a>
                                         </li>
                                     @endforeach
                                 </ul>

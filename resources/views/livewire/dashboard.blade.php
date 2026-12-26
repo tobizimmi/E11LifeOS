@@ -507,7 +507,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @endforeach
                             </ul>
                             <form wire:submit="createDashboard" class="mt-2 flex items-center gap-2">
-                                <span class="text-lg leading-none text-gray-400" aria-hidden="true">＋</span>
+                                <span class="text-lg leading-none text-gray-500 dark:text-gray-400" aria-hidden="true">＋</span>
                                 <input type="text" wire:model="newDashboardName" maxlength="60" placeholder="{{ __('New dashboard (e.g. “Work”, “Mobile”)') }}" class="min-w-0 flex-1 border-0 border-b border-transparent bg-transparent px-0 py-1 text-sm focus:border-indigo-500 focus:ring-0 dark:text-gray-100" aria-label="{{ __('New dashboard') }}" />
                                 <button type="submit" class="shrink-0 rounded-lg bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-500">{{ __('Add') }}</button>
                             </form>
@@ -519,8 +519,8 @@ new #[Layout('layouts.app')] class extends Component
                                     <li wire:key="widget-setting-{{ $key }}" class="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm shadow-xs dark:bg-gray-800">
                                         <input type="checkbox" checked wire:click="toggleWidget('{{ $key }}')" class="rounded-sm border-gray-300 text-indigo-600" aria-label="{{ $allWidgets[$key]['label'] }}" />
                                         <span class="flex-1 text-gray-800 dark:text-gray-100">{{ $allWidgets[$key]['icon'] }} {{ $allWidgets[$key]['label'] }}</span>
-                                        <button type="button" wire:click="moveWidget('{{ $key }}', -1)" @disabled($index === 0) class="px-1 text-gray-400 hover:text-gray-700 disabled:opacity-30" aria-label="{{ __('Move up') }}">↑</button>
-                                        <button type="button" wire:click="moveWidget('{{ $key }}', 1)" @disabled($loop->last) class="px-1 text-gray-400 hover:text-gray-700 disabled:opacity-30" aria-label="{{ __('Move down') }}">↓</button>
+                                        <button type="button" wire:click="moveWidget('{{ $key }}', -1)" @disabled($index === 0) class="px-1 text-gray-500 dark:text-gray-400 hover:text-gray-700 disabled:opacity-30" aria-label="{{ __('Move up') }}">↑</button>
+                                        <button type="button" wire:click="moveWidget('{{ $key }}', 1)" @disabled($loop->last) class="px-1 text-gray-500 dark:text-gray-400 hover:text-gray-700 disabled:opacity-30" aria-label="{{ __('Move down') }}">↓</button>
                                     </li>
                                 @endforeach
                                 @foreach ($allWidgets as $key => $widget)
@@ -650,7 +650,7 @@ new #[Layout('layouts.app')] class extends Component
                             @foreach ($odysseyNextSteps as $next)
                                 <li wire:key="odyssey-{{ $next['variant'] }}">
                                     <a href="{{ route('odyssey.index', ['tab' => $next['variant']]) }}" wire:navigate class="flex items-start gap-2 text-sm hover:underline">
-                                        <span class="shrink-0 text-gray-400 dark:text-gray-500">{{ $next['label'] }}:</span>
+                                        <span class="shrink-0 text-gray-500 dark:text-gray-400">{{ $next['label'] }}:</span>
                                         <span class="min-w-0 flex-1 text-gray-900 dark:text-gray-100">{{ $next['step'] }}</span>
                                     </a>
                                 </li>
@@ -696,7 +696,7 @@ new #[Layout('layouts.app')] class extends Component
                     @foreach ($widgets as $widget)
                         <div wire:key="widget-{{ $widget }}" x-sort:item="@js($widget)" @class(['group/widget relative', 'md:col-span-2 xl:col-span-3' => $widget === 'smart_home_board'])>
                             @if ($customizing)
-                                <button type="button" class="widget-handle absolute right-2 top-2 z-10 cursor-grab rounded-md bg-white px-3 py-1.5 text-sm text-gray-400 shadow-xs ring-1 ring-gray-200 hover:text-gray-700 dark:bg-gray-900/80 dark:ring-gray-700" title="{{ __('Drag to move the card') }}" aria-label="{{ __('Drag to move the card') }}">⋮⋮</button>
+                                <button type="button" class="widget-handle absolute right-2 top-2 z-10 cursor-grab rounded-md bg-white px-3 py-1.5 text-sm text-gray-500 dark:text-gray-400 shadow-xs ring-1 ring-gray-200 hover:text-gray-700 dark:bg-gray-900/80 dark:ring-gray-700" title="{{ __('Drag to move the card') }}" aria-label="{{ __('Drag to move the card') }}">⋮⋮</button>
                             @endif
                         @if (! $widgetsLoaded && in_array($widget, $this::LAZY_WIDGETS, true))
                             <section class="animate-pulse rounded-lg bg-white p-6 shadow-xs dark:bg-gray-800" aria-busy="true" aria-label="{{ $allWidgets[$widget]['label'] ?? __('Loading …') }}">
@@ -768,7 +768,7 @@ new #[Layout('layouts.app')] class extends Component
                             @endforelse
                         </ul>
                         <form wire:submit="addDashboardTask" class="mt-3 flex items-center gap-2 border-t border-gray-100 pt-3 dark:border-gray-700">
-                            <span class="text-lg leading-none text-gray-400" aria-hidden="true">＋</span>
+                            <span class="text-lg leading-none text-gray-500 dark:text-gray-400" aria-hidden="true">＋</span>
                             <input type="text" wire:model="newTask" maxlength="255" placeholder="{{ __('Add a task … e.g. “Call back tomorrow !high”') }}" aria-label="{{ __('Add a task') }}" class="min-w-0 flex-1 border-0 border-b border-transparent bg-transparent px-0 py-1 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:ring-0 dark:text-gray-100" />
                         </form>
                     </section>
@@ -829,7 +829,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @foreach ($todayHabits as $row)
                                     <li wire:key="dashboard-habit-{{ $row['habit']->id }}" class="flex items-center gap-3">
                                         <button type="button" wire:click="tapHabit({{ $row['habit']->id }})" aria-pressed="{{ $row['done'] ? 'true' : 'false' }}" @class(['flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm', 'bg-emerald-500 text-white' => $row['done'], 'ring-2 ring-gray-300 text-transparent hover:ring-emerald-400 dark:ring-gray-600' => ! $row['done']]) aria-label="{{ $row['habit']->type === 'count' ? __('One more') : ($row['done'] ? __('Not done') : __('Done')) }}: {{ $row['habit']->name }}">{{ $row['habit']->type === 'count' && ! $row['done'] ? '＋' : '✓' }}</button>
-                                        <span @class(['min-w-0 flex-1 truncate', 'text-gray-900 dark:text-gray-100' => ! $row['done'], 'text-gray-400 line-through dark:text-gray-500' => $row['done']])>{{ $row['habit']->icon }} {{ $row['habit']->name }}@if ($row['habit']->type === 'count') <span class="text-xs text-gray-500">{{ $row['value'] }}/{{ $row['habit']->target }}</span>@endif</span>
+                                        <span @class(['min-w-0 flex-1 truncate', 'text-gray-900 dark:text-gray-100' => ! $row['done'], 'text-gray-500 line-through dark:text-gray-400' => $row['done']])>{{ $row['habit']->icon }} {{ $row['habit']->name }}@if ($row['habit']->type === 'count') <span class="text-xs text-gray-500">{{ $row['value'] }}/{{ $row['habit']->target }}</span>@endif</span>
                                         @if ($row['rate'] !== null)<span class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-400" title="{{ __('Last 30 days') }}">{{ $row['rate'] }} %</span>@endif
                                     </li>
                                 @endforeach
@@ -1051,7 +1051,7 @@ new #[Layout('layouts.app')] class extends Component
                             <ul class="mt-3 space-y-1 text-sm">
                                 @foreach ($monthlyCosts['collections'] as $row)
                                     <li wire:key="dashboard-costs-{{ $row['collection']->id }}" class="flex items-center justify-between gap-2">
-                                        <a href="{{ route('collections.show', $row['collection']) }}" wire:navigate class="truncate text-gray-700 hover:underline dark:text-gray-300">{{ $row['collection']->displayIcon() }} {{ $row['collection']->name }} <span class="text-gray-400">({{ $row['count'] }})</span></a>
+                                        <a href="{{ route('collections.show', $row['collection']) }}" wire:navigate class="truncate text-gray-700 hover:underline dark:text-gray-300">{{ $row['collection']->displayIcon() }} {{ $row['collection']->name }} <span class="text-gray-500 dark:text-gray-400">({{ $row['count'] }})</span></a>
                                         <span class="font-medium text-gray-900 dark:text-gray-100">{{ \App\Support\PropertyDisplay::number($row['sum'], true) }}</span>
                                     </li>
                                 @endforeach

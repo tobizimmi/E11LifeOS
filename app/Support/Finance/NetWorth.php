@@ -43,7 +43,7 @@ class NetWorth
         }
 
         if ($household) {
-            $properties = RealEstateLink::properties($user, $household->id)->filter(fn (RealEstate $realEstate): bool => $realEstate->isOwned())->load(['valuations', 'loans']);
+            $properties = RealEstateLink::properties($user, $household->id)->filter(fn (RealEstate $realEstate): bool => $realEstate->isOwned())->load(['valuations', 'loans.extras', 'loans.corrections']);
             $groups[] = self::group('real_estate', __('Real estate'), '🏠', $properties->map(fn (RealEstate $realEstate) => [
                 'label' => $realEstate->name,
                 'value' => ($valuation = $realEstate->valuations->sortByDesc('valued_on')->first())?->value ?? $realEstate->purchase_price,

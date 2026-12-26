@@ -218,7 +218,7 @@ new class extends Component
                 {{ config('app.name') }}
             </a>
             <x-notification-bell :count="$unreadNotifications" class="hidden lg:block" />
-            <button type="button" x-on:click="sidebarOpen = false" class="-me-2 flex h-11 w-11 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 lg:hidden dark:hover:bg-gray-700" aria-label="{{ __('Close menu') }}">
+            <button type="button" x-on:click="sidebarOpen = false" class="-me-2 flex h-11 w-11 items-center justify-center rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 lg:hidden dark:hover:bg-gray-700" aria-label="{{ __('Close menu') }}">
                 <x-icon name="x-mark" class="h-5 w-5" stroke-width="2" />
             </button>
         </div>
@@ -226,7 +226,7 @@ new class extends Component
         <div class="flex gap-2 px-3 pb-3">
             <button type="button" x-on:click="sidebarOpen = false; $dispatch('open-search')" class="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg bg-gray-100 px-2.5 py-2 text-sm text-gray-500 hover:bg-gray-200/70 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700">
                 <span class="flex min-w-0 items-center gap-2"><x-search-icon /> {{ __('Search') }}</span>
-                <kbd class="hidden shrink-0 text-xs lg:inline text-gray-400">Ctrl K</kbd>
+                <kbd class="hidden shrink-0 text-xs lg:inline text-gray-500 dark:text-gray-400">Ctrl K</kbd>
             </button>
             <button type="button" x-on:click="sidebarOpen = false; $dispatch('open-create')" class="flex w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs hover:bg-indigo-500" aria-label="{{ __('Create') }}" title="{{ __('Create') }} (N)">
                 <x-icon name="plus" class="h-5 w-5" stroke-width="2" />
@@ -283,7 +283,7 @@ new class extends Component
                         @if ($sharedRoots !== [])
                             <x-page-tree :tree="$tree" :pages="$sharedRoots" :current-id="$currentPageId" :open-ids="$openIds" sort-group="pages-shared" />
                         @else
-                            <p class="px-2 text-xs text-gray-400">{{ __('No shared pages yet.') }}</p>
+                            <p class="px-2 text-xs text-gray-500 dark:text-gray-400">{{ __('No shared pages yet.') }}</p>
                         @endif
                     </x-sidebar-section>
 
@@ -299,7 +299,7 @@ new class extends Component
                                 {{ $sidebarCollection->displayIcon() }} {{ $sidebarCollection->name }}
                             </x-sidebar-link>
                         @empty
-                            <p class="px-2 text-xs text-gray-400">{{ __('Tables and boards with your own properties.') }}</p>
+                            <p class="px-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Tables and boards with your own properties.') }}</p>
                         @endforelse
                     </x-sidebar-section>
                 </div>
@@ -316,9 +316,9 @@ new class extends Component
             <div x-show="menuOpen" x-cloak x-transition.origin.bottom class="absolute inset-x-2 bottom-full z-10 mb-1 space-y-0.5 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg dark:border-gray-700 dark:bg-gray-800">
                 <x-account-links :support-unread="$supportUnread" :current-route="$currentRoute" />
                 <button type="button" wire:click="logout" class="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/60">
-                    <x-icon name="arrow-right-start-on-rectangle" class="h-5 w-5 text-gray-400" /> {{ __('Log Out') }}
+                    <x-icon name="arrow-right-start-on-rectangle" class="h-5 w-5 text-gray-500 dark:text-gray-400" /> {{ __('Log Out') }}
                 </button>
-                <p class="px-2 pt-1 text-[0.6875rem] text-gray-400">{{ AppVersion::label() }}</p>
+                <p class="px-2 pt-1 text-[0.6875rem] text-gray-500 dark:text-gray-400">{{ AppVersion::label() }}</p>
             </div>
             <button type="button" x-on:click="menuOpen = ! menuOpen" class="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/60" :aria-expanded="menuOpen" aria-label="{{ __('Profile and settings') }}">
                 <span class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200" aria-hidden="true">
@@ -326,7 +326,7 @@ new class extends Component
                     <span x-show="fresh || {{ $supportUnread > 0 ? 'true' : 'false' }}" x-cloak class="absolute -end-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-indigo-500 dark:border-gray-900"></span>
                 </span>
                 <span class="min-w-0 flex-1 truncate text-start font-medium" x-data="{{ json_encode(['name' => auth()->user()->name]) }}" x-text="name" x-on:profile-updated.window="name = $event.detail.name"></span>
-                <x-icon name="chevron-down" class="h-4 w-4 text-gray-400 transition-transform" ::class="menuOpen || 'rotate-180'" stroke-width="2" />
+                <x-icon name="chevron-down" class="h-4 w-4 text-gray-500 dark:text-gray-400 transition-transform" ::class="menuOpen || 'rotate-180'" stroke-width="2" />
             </button>
         </div>
     </aside>

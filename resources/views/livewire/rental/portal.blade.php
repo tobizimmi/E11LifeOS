@@ -60,12 +60,12 @@ new #[Layout('layouts.guest')] class extends Component
 
     <section class="space-y-2">
         <h2 class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ __('Documents') }}</h2>
-        <a href="{{ route('rental.portal.lease', $token) }}" target="_blank" class="{{ $link }}"><span>📄 {{ __('Lease') }}</span><span class="text-gray-400">PDF</span></a>
+        <a href="{{ route('rental.portal.lease', $token) }}" target="_blank" class="{{ $link }}"><span>📄 {{ __('Lease') }}</span><span class="text-gray-500 dark:text-gray-400">PDF</span></a>
         @foreach ($statements as $statement)
-            <a wire:key="statement-{{ $statement->id }}" href="{{ route('rental.portal.statement', [$token, $statement->id]) }}" target="_blank" class="{{ $link }}"><span>🧮 {{ __('Utility statement :year', ['year' => $statement->year]) }}</span><span class="text-gray-400">PDF</span></a>
+            <a wire:key="statement-{{ $statement->id }}" href="{{ route('rental.portal.statement', [$token, $statement->id]) }}" target="_blank" class="{{ $link }}"><span>🧮 {{ __('Utility statement :year', ['year' => $statement->year]) }}</span><span class="text-gray-500 dark:text-gray-400">PDF</span></a>
         @endforeach
         @foreach ($handovers as $handover)
-            <a wire:key="handover-{{ $handover->id }}" href="{{ route('rental.portal.handover', [$token, $handover->id]) }}" target="_blank" class="{{ $link }}"><span>📋 {{ __('Handover protocol (:kind, :date)', ['kind' => \App\Models\RealEstateHandover::kindLabels()[$handover->kind] ?? $handover->kind, 'date' => $handover->handed_over_on->format('d.m.Y')]) }}</span><span class="text-gray-400">PDF</span></a>
+            <a wire:key="handover-{{ $handover->id }}" href="{{ route('rental.portal.handover', [$token, $handover->id]) }}" target="_blank" class="{{ $link }}"><span>📋 {{ __('Handover protocol (:kind, :date)', ['kind' => \App\Models\RealEstateHandover::kindLabels()[$handover->kind] ?? $handover->kind, 'date' => $handover->handed_over_on->format('d.m.Y')]) }}</span><span class="text-gray-500 dark:text-gray-400">PDF</span></a>
         @endforeach
     </section>
 

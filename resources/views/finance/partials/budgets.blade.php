@@ -51,8 +51,8 @@
             @foreach ($customCategories as $category)
                 <li wire:key="cat-{{ $category->id }}" class="inline-flex items-center gap-2 rounded-full bg-gray-100 py-1 pl-3 pr-1.5 text-sm dark:bg-gray-700">
                     <span>{{ $category->icon }} {{ $category->label }}</span>
-                    <span class="text-xs text-gray-400">{{ ['needs' => __('Needs'), 'wants' => __('Wishes & lifestyle'), 'savings' => __('Saving')][$category->group] ?? $category->group }}</span>
-                    <button type="button" wire:click="deleteCategory(@js($category->key))" wire:confirm="{{ __('Remove this category? Its bookings become “Other expenses”.') }}" class="rounded-full px-1.5 text-gray-400 hover:bg-gray-200 hover:text-red-600 dark:hover:bg-gray-600" aria-label="{{ __('Remove') }}">✕</button>
+                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ ['needs' => __('Needs'), 'wants' => __('Wishes & lifestyle'), 'savings' => __('Saving')][$category->group] ?? $category->group }}</span>
+                    <button type="button" wire:click="deleteCategory(@js($category->key))" wire:confirm="{{ __('Remove this category? Its bookings become “Other expenses”.') }}" class="rounded-full px-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-200 hover:text-red-600 dark:hover:bg-gray-600" aria-label="{{ __('Remove') }}">✕</button>
                 </li>
             @endforeach
         </ul>

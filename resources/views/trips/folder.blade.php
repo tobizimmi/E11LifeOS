@@ -112,7 +112,7 @@
                 <details class="group rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
                     <summary class="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold">
                         <span>{{ $page->icon ?: \App\Models\Item::DEFAULT_PAGE_ICON }} {{ $page->title }}</span>
-                        <span class="text-gray-400 transition group-open:rotate-90" aria-hidden="true">›</span>
+                        <span class="text-gray-500 dark:text-gray-400 transition group-open:rotate-90" aria-hidden="true">›</span>
                     </summary>
                     <div class="prose prose-sm mt-3 max-w-none dark:prose-invert">{!! \App\Support\Life\GroupTrip::pageHtml($page) !!}</div>
                 </details>
@@ -245,7 +245,7 @@
                 </section>
             @endif
 
-            <p class="text-center text-xs text-gray-400">{{ config('app.name') }}</p>
+            <p class="text-center text-xs text-gray-500 dark:text-gray-400">{{ config('app.name') }}</p>
         </main>
     </body>
 </html>

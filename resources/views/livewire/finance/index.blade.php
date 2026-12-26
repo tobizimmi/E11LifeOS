@@ -948,7 +948,7 @@ new #[Layout('layouts.app')] class extends Component
                     </select>
                     @if ($period === \App\Support\Finance\FinancePeriod::CUSTOM)
                         <input type="date" wire:model.live="customFrom" class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200" aria-label="{{ __('From') }}" />
-                        <span class="text-gray-400" aria-hidden="true">–</span>
+                        <span class="text-gray-500 dark:text-gray-400" aria-hidden="true">–</span>
                         <input type="date" wire:model.live="customTo" class="rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200" aria-label="{{ __('To') }}" />
                     @endif
                     @if ($accounts->count() > 1)

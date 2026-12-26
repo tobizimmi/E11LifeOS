@@ -496,7 +496,7 @@ new #[Layout('layouts.app')] class extends Component
                         @foreach ($mappings as $mapping)
                             <li wire:key="mapping-{{ $mapping->input_key }}" class="flex items-center gap-3 py-1.5">
                                 <span class="w-32 shrink-0 font-mono text-xs text-gray-700 dark:text-gray-300">{{ $mapping->input_key }}</span>
-                                <span class="text-gray-400">→</span>
+                                <span class="text-gray-500 dark:text-gray-400">→</span>
                                 <span class="min-w-0 flex-1 truncate font-medium text-gray-900 dark:text-gray-100">{{ $mapping->symbol }} <span class="font-normal text-gray-500">{{ json_decode((string) $mapping->data, true)['name'] ?? '' }}</span></span>
                                 <button type="button" wire:click="removeMapping(@js($mapping->input_key))" class="shrink-0 text-xs text-red-600 hover:underline dark:text-red-400">{{ __('remove') }}</button>
                             </li>

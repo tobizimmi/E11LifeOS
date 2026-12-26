@@ -259,7 +259,7 @@ new #[Layout('layouts.app')] class extends Component
                             @forelse ($habits as $row)
                                 <div wire:key="r-habit-{{ $row['habit']->id }}" class="flex items-center gap-3">
                                     <button type="button" wire:click="tapHabit({{ $row['habit']->id }})" aria-pressed="{{ $row['done'] ? 'true' : 'false' }}" @class(['flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm', 'bg-emerald-500 text-white' => $row['done'], 'text-transparent ring-2 ring-gray-300 hover:ring-emerald-400 dark:ring-gray-600' => ! $row['done']]) aria-label="{{ $row['done'] ? __('Not done') : __('Done') }}: {{ $row['habit']->name }}">✓</button>
-                                    <span @class(['min-w-0 flex-1 truncate', 'text-gray-900 dark:text-gray-100' => ! $row['done'], 'text-gray-400 line-through dark:text-gray-500' => $row['done']])>{{ $row['habit']->icon }} {{ $row['habit']->name }}</span>
+                                    <span @class(['min-w-0 flex-1 truncate', 'text-gray-900 dark:text-gray-100' => ! $row['done'], 'text-gray-500 line-through dark:text-gray-400' => $row['done']])>{{ $row['habit']->icon }} {{ $row['habit']->name }}</span>
                                     @if ($row['rate'] !== null)<span class="shrink-0 text-xs tabular-nums text-gray-500 dark:text-gray-400" title="{{ __('Last 30 days') }}">{{ $row['rate'] }} %</span>@endif
                                 </div>
                             @empty
@@ -271,7 +271,7 @@ new #[Layout('layouts.app')] class extends Component
 
                 <div class="flex items-center justify-between gap-2">
                     <button type="button" wire:click="back" @disabled($step === 0) class="rounded-lg px-4 py-2 text-sm ring-1 ring-gray-300 hover:bg-gray-50 disabled:opacity-40 dark:text-gray-200 dark:ring-gray-600 dark:hover:bg-gray-700">← {{ __('Back') }}</button>
-                    <span class="text-xs text-gray-400">{{ __('Step :n of :total', ['n' => $step + 1, 'total' => $total]) }}</span>
+                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ __('Step :n of :total', ['n' => $step + 1, 'total' => $total]) }}</span>
                     <button type="button" wire:click="next" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-xs hover:bg-indigo-500">{{ $step + 1 >= $total ? __('Finish') : __('Next') }} →</button>
                 </div>
             @endif

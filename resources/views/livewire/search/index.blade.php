@@ -109,7 +109,7 @@ new #[Layout('layouts.app')] class extends Component
         <div class="mx-auto max-w-5xl space-y-5 px-4 sm:px-6 lg:px-8" x-data="{ counts: {} }" x-on:source-count="counts = { ...counts, [$event.detail.source]: $event.detail.count }">
             <section class="space-y-3 rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
                 <div class="relative">
-                    <x-icon name="magnifying-glass" class="pointer-events-none absolute start-3 top-3.5 h-5 w-5 text-gray-400" />
+                    <x-icon name="magnifying-glass" class="pointer-events-none absolute start-3 top-3.5 h-5 w-5 text-gray-500 dark:text-gray-400" />
                     <input type="search" enterkeyhint="search" wire:model.live.debounce.350ms="q" @if ($q === '') autofocus @endif class="min-h-12 w-full rounded-xl border-gray-300 ps-10 text-base dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100" placeholder="{{ __('What are you looking for?') }}" aria-label="{{ __('Search') }}">
                 </div>
                 <div class="grid grid-cols-2 items-center gap-2 sm:grid-cols-[repeat(2,minmax(0,12rem))_1fr_auto]">

@@ -189,7 +189,7 @@ new #[Layout('layouts.app')] class extends Component
 
         @unless ($editing)
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-400">{{ __('Your checklist templates') }}</h3>
+                <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Your checklist templates') }}</h3>
                 <div class="flex gap-2">
                     <x-secondary-button wire:click="startCreating('simple')" type="button">+ {{ __('Simple checklist') }}</x-secondary-button>
                     <x-primary-button wire:click="startCreating('quantity')" type="button">+ {{ __('Packing list with quantities') }}</x-primary-button>
@@ -199,7 +199,7 @@ new #[Layout('layouts.app')] class extends Component
             @forelse ($templates as $template)
                 <div class="{{ $card }} flex items-center justify-between gap-3" wire:key="tpl-{{ $template->id }}">
                     <div class="min-w-0">
-                        <p class="truncate font-medium text-gray-900 dark:text-gray-100">{{ $template->icon ?: '📋' }} {{ $template->name }} @if ($template->isPrivate())<span class="text-xs text-gray-400">🔒</span>@endif</p>
+                        <p class="truncate font-medium text-gray-900 dark:text-gray-100">{{ $template->icon ?: '📋' }} {{ $template->name }} @if ($template->isPrivate())<span class="text-xs text-gray-500 dark:text-gray-400">🔒</span>@endif</p>
                         <p class="truncate text-xs text-gray-500 dark:text-gray-400">
                             <span class="rounded-full bg-gray-100 px-2 py-0.5 dark:bg-gray-700">{{ $template->packing ? __('With quantities') : __('Simple') }}</span>
                             · {{ trans_choice(':count item|:count items', count($template->taskPlan()[0]['subtasks'] ?? [])) }}
@@ -227,9 +227,9 @@ new #[Layout('layouts.app')] class extends Component
 
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ __('Items') }}</span>
+                        <span class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Items') }}</span>
                         @if ($mode === 'quantity')
-                            <span class="text-xs text-gray-400">{{ __('Qty = per 7 days · tick "scales" so it grows with the trip') }}</span>
+                            <span class="text-xs text-gray-500 dark:text-gray-400">{{ __('Qty = per 7 days · tick "scales" so it grows with the trip') }}</span>
                         @endif
                     </div>
                     @foreach ($form['items'] as $index => $row)
@@ -246,7 +246,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <label class="w-16 text-xs text-gray-500">{{ __('Qty') }}<input type="number" min="1" max="99" wire:model="form.items.{{ $index }}.quantity" class="{{ $input }}"><x-input-error :messages="$errors->get('form.items.'.$index.'.quantity')" /></label>
                                 <label class="flex items-center gap-1.5 py-2 text-xs text-gray-600 dark:text-gray-300"><input type="checkbox" wire:model="form.items.{{ $index }}.scale" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('scales') }}</label>
                             @endif
-                            <button type="button" wire:click="removeRow({{ $index }})" class="rounded-sm p-2 text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">✕</button>
+                            <button type="button" wire:click="removeRow({{ $index }})" class="rounded-sm p-2 text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">✕</button>
                         </div>
                     @endforeach
                     <x-input-error :messages="$errors->get('form.items')" />

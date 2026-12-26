@@ -140,7 +140,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <span @class(['ms-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-[0.6875rem]', 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200' => $secured, 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200' => ! $secured])>{{ $secured ? '🔐 '.__('2nd factor') : __('No 2nd factor') }}</span>
                                 <span class="mt-0.5 block text-xs text-gray-600 dark:text-gray-300">
                                     @forelse ($user->householdMemberships as $membership)
-                                        <span class="me-2">🏠 {{ $membership->household?->name }} <span class="text-gray-400">({{ $membership->role === 'owner' ? __('Owner') : __('Member') }})</span></span>
+                                        <span class="me-2">🏠 {{ $membership->household?->name }} <span class="text-gray-500 dark:text-gray-400">({{ $membership->role === 'owner' ? __('Owner') : __('Member') }})</span></span>
                                     @empty
                                         <span class="text-amber-700 dark:text-amber-300">{{ __('No household') }}</span>
                                     @endforelse

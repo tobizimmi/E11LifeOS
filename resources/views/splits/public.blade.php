@@ -47,7 +47,7 @@
                     @endforelse
                 </ul>
             </section>
-            <p class="text-center text-xs text-gray-400">{{ __('Read-only view, shared from :app.', ['app' => config('app.name')]) }}</p>
+            <p class="text-center text-xs text-gray-500 dark:text-gray-400">{{ __('Read-only view, shared from :app.', ['app' => config('app.name')]) }}</p>
         </main>
     </body>
 </html>

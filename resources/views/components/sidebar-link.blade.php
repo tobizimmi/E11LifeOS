@@ -7,7 +7,7 @@
 >
     <span class="flex min-w-0 items-center gap-2.5">
         @if ($icon)
-            <x-icon :name="$icon" @class(['h-5 w-5', 'text-indigo-600 dark:text-indigo-300' => $active, 'text-gray-400 group-hover:text-gray-600 dark:text-gray-500 dark:group-hover:text-gray-300' => ! $active]) />
+            <x-icon :name="$icon" @class(['h-5 w-5', 'text-indigo-600 dark:text-indigo-300' => $active, 'text-gray-500 group-hover:text-gray-600 dark:text-gray-400 dark:group-hover:text-gray-300' => ! $active]) />
         @endif
         <span class="truncate">{{ $slot }}</span>
     </span>

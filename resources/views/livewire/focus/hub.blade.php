@@ -135,7 +135,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <span @class(['block font-medium', 'text-gray-900 dark:text-gray-100' => ! $station['done'], 'text-gray-500 dark:text-gray-400' => $station['done']])>{{ $station['title'] }}</span>
                                 <span class="block truncate text-sm text-gray-500 dark:text-gray-400">{{ $station['hint'] }}</span>
                             </span>
-                            <x-icon name="chevron-right" class="size-4 shrink-0 text-gray-400" />
+                            <x-icon name="chevron-right" class="size-4 shrink-0 text-gray-500 dark:text-gray-400" />
                         </a>
                     </li>
                 @endforeach
@@ -164,7 +164,7 @@ new #[Layout('layouts.app')] class extends Component
                     <h3 id="hub-focus" class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Today\'s focus') }}</h3>
                     <ul class="mt-2 space-y-1.5 text-sm">
                         @foreach ($focusToday as $entry)
-                            <li wire:key="hub-entry-{{ $entry->id }}" @class(['flex gap-3', 'text-gray-800 dark:text-gray-200' => ! $entry->done, 'text-gray-400 line-through' => $entry->done])><span class="min-w-0 flex-1">{{ $entry->is_mit ? '⭐ ' : '' }}{{ $entry->title }}</span><span class="shrink-0 tabular-nums text-gray-500 dark:text-gray-400">{{ $entry->timeRange() }}</span></li>
+                            <li wire:key="hub-entry-{{ $entry->id }}" @class(['flex gap-3', 'text-gray-800 dark:text-gray-200' => ! $entry->done, 'text-gray-500 dark:text-gray-400 line-through' => $entry->done])><span class="min-w-0 flex-1">{{ $entry->is_mit ? '⭐ ' : '' }}{{ $entry->title }}</span><span class="shrink-0 tabular-nums text-gray-500 dark:text-gray-400">{{ $entry->timeRange() }}</span></li>
                         @endforeach
                     </ul>
                 </section>
@@ -214,7 +214,7 @@ new #[Layout('layouts.app')] class extends Component
                             <button type="button" wire:click="removeValue({{ $index }})" class="text-indigo-400 hover:text-red-600" aria-label="{{ __('Remove') }}">✕</button>
                         </span>
                     @empty
-                        <p class="text-sm text-gray-400">{{ __('No values yet – add what you want to stand for.') }}</p>
+                        <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('No values yet – add what you want to stand for.') }}</p>
                     @endforelse
                 </div>
                 <form wire:submit="addValue" class="mt-3 flex gap-2">

@@ -136,7 +136,7 @@
                     <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-800">
                         <div class="flex items-center justify-between">
                             <h2 class="font-semibold text-gray-900 dark:text-gray-100">⌨️ {{ __('Keyboard shortcuts') }}</h2>
-                            <button type="button" x-on:click="help = false" class="text-xl text-gray-400" aria-label="{{ __('Close') }}">×</button>
+                            <button type="button" x-on:click="help = false" class="text-xl text-gray-500 dark:text-gray-400" aria-label="{{ __('Close') }}">×</button>
                         </div>
                         <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
                             @foreach ([['Ctrl K · /', __('Search, jump to or create')], ['N', __('Create something new')], ['G H', __('Dashboard')], ['G T', __('To-Do')], ['G K', __('Calendar')], ['G E', __('Shopping List')], ['G I', __('Inbox')], ['G P', __('Pages')], ['G C', __('Collections')], ['G R', __('Recipes')], ['G F', __('Finances')], ['?', __('This overview')], ['Esc', __('Close')]] as [$shortcut, $meaning])

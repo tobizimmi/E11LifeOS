@@ -49,7 +49,7 @@ class RealEstateLink
     {
         $events = [];
 
-        foreach (self::properties($user, $householdId)->load(['invoices', 'subsidies', 'budgetItems', 'maintenances', 'loans', 'tenants.rentChanges', 'tenants.depositSettlement']) as $realEstate) {
+        foreach (self::properties($user, $householdId)->load(['invoices', 'subsidies', 'budgetItems', 'maintenances', 'loans.extras', 'loans.corrections', 'tenants.rentChanges', 'tenants.depositSettlement']) as $realEstate) {
             $url = route('real-estate.show', $realEstate);
 
             foreach ($realEstate->invoices->reject(fn (RealEstateInvoice $invoice) => $invoice->isPaid())->filter(fn (RealEstateInvoice $invoice) => $invoice->due_on?->between($from, $until)) as $invoice) {

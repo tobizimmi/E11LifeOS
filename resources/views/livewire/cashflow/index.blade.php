@@ -241,7 +241,7 @@ new #[Layout('layouts.app')] class extends Component
                             <span class="font-semibold text-gray-900 dark:text-gray-100">🏦 {{ __('Values from Finances') }}</span>
                             <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $statement['manual_only'] ? __('Choose which finance categories are added to your own entries.') : __('Choose how each finance category counts – e.g. a category as salary or as passive income.') }}</span>
                         </span>
-                        <span class="text-gray-400 transition group-open:rotate-90" aria-hidden="true">›</span>
+                        <span class="text-gray-500 dark:text-gray-400 transition group-open:rotate-90" aria-hidden="true">›</span>
                     </summary>
                     <ul class="mt-3 divide-y divide-gray-100 dark:divide-gray-700">
                         @foreach ($financeCategories as $row)
@@ -407,7 +407,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <span class="flex items-center gap-2">
                                             <span class="tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($row['value']) }}</span>
                                             @if ($row['id'])
-                                                <button type="button" wire:click="edit({{ $row['id'] }})" class="text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-4 w-4" /></button>
+                                                <button type="button" wire:click="edit({{ $row['id'] }})" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-4 w-4" /></button>
                                             @endif
                                         </span>
                                     </li>
@@ -430,7 +430,7 @@ new #[Layout('layouts.app')] class extends Component
                                     <span class="flex items-center gap-2">
                                         <span class="tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($row['value']) }}</span>
                                         @if ($row['id'] ?? null)
-                                            <button type="button" wire:click="edit({{ $row['id'] }})" class="text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-4 w-4" /></button>
+                                            <button type="button" wire:click="edit({{ $row['id'] }})" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-4 w-4" /></button>
                                         @endif
                                     </span>
                                 </li>
@@ -469,7 +469,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <span class="flex items-center gap-2">
                                             <span class="tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($row['value']) }}</span>
                                             @if ($row['id'] ?? null)
-                                                <button type="button" wire:click="edit({{ $row['id'] }})" class="text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-4 w-4" /></button>
+                                                <button type="button" wire:click="edit({{ $row['id'] }})" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-4 w-4" /></button>
                                             @endif
                                         </span>
                                     </li>
@@ -500,7 +500,7 @@ new #[Layout('layouts.app')] class extends Component
                                     <span class="flex items-center gap-2">
                                         <span class="tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($row['value']) }}</span>
                                         @if ($row['id'] ?? null)
-                                            <button type="button" wire:click="edit({{ $row['id'] }})" class="text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-4 w-4" /></button>
+                                            <button type="button" wire:click="edit({{ $row['id'] }})" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-4 w-4" /></button>
                                         @endif
                                     </span>
                                 </li>
@@ -627,7 +627,7 @@ new #[Layout('layouts.app')] class extends Component
                     <x-primary-button form="cashflow-form">{{ __('Save') }}</x-primary-button>
                     <x-secondary-button type="button" wire:click="closeForm">{{ __('Cancel') }}</x-secondary-button>
                     @if ($editingId)
-                        <button type="button" wire:click="delete({{ $editingId }})" class="ms-auto text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
+                        <button type="button" wire:click="delete({{ $editingId }})" class="ms-auto text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
                     @endif
                 </div>
             </x-slot>

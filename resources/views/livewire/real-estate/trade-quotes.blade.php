@@ -143,7 +143,7 @@ new class extends Component
                                             @elseif (! $row['chosen'])
                                                 <button type="button" wire:click="choose({{ $offer->id }})" class="inline-flex min-h-11 items-center px-2 font-medium text-indigo-600 dark:text-indigo-400">{{ __('Commission') }}</button>
                                             @endif
-                                            <button type="button" wire:click="delete({{ $offer->id }})" class="inline-flex size-11 items-center justify-center text-gray-400 hover:text-red-600" aria-label="{{ __('Delete the quote of :vendor', ['vendor' => $offer->vendor]) }}"><x-icon name="x-mark" class="size-5" /></button>
+                                            <button type="button" wire:click="delete({{ $offer->id }})" class="inline-flex size-11 items-center justify-center text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete the quote of :vendor', ['vendor' => $offer->vendor]) }}"><x-icon name="x-mark" class="size-5" /></button>
                                         </span>
                                     </li>
                                 @endforeach

@@ -442,7 +442,7 @@ new #[Layout('layouts.app')] class extends Component
                                     @php
                                         $menuItem = 'flex w-full items-center gap-2.5 px-3.5 py-2 text-start transition active:bg-gray-100 hover:bg-gray-100 dark:active:bg-gray-700 dark:hover:bg-gray-700';
                                     @endphp
-                                    <p class="px-3.5 pb-1 pt-0.5 text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">{{ __('Export') }}</p>
+                                    <p class="px-3.5 pb-1 pt-0.5 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Export') }}</p>
                                     <a href="{{ route('recipes.pdf', ['recipe' => $recipe, 'servings' => $servings]) }}" download target="_blank" rel="noopener" class="{{ $menuItem }}"><span class="w-5 text-center">📄</span> {{ __('Download as PDF') }}</a>
                                     <a href="{{ route('recipes.export', ['recipe' => $recipe]) }}" download target="_blank" rel="noopener" class="{{ $menuItem }}"><span class="w-5 text-center">🗂️</span> {{ __('Recipe file (JSON)') }}</a>
                                     <a href="{{ route('recipes.export', ['recipe' => $recipe, 'format' => 'md']) }}" download target="_blank" rel="noopener" class="{{ $menuItem }}"><span class="w-5 text-center">📝</span> {{ __('Text (Markdown)') }}</a>

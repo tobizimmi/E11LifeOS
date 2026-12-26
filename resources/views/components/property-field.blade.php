@@ -24,7 +24,7 @@
                 <div class="relative">
                     <input id="{{ $id }}" type="number" step="any" inputmode="decimal" wire:model="{{ $model }}" class="{{ $input }} {{ \App\Support\PropertyDisplay::isCurrency($property) ? 'pe-8' : '' }}" />
                     @if (\App\Support\PropertyDisplay::isCurrency($property))
-                        <span class="pointer-events-none absolute inset-y-0 end-3 flex items-center text-sm text-gray-400">€</span>
+                        <span class="pointer-events-none absolute inset-y-0 end-3 flex items-center text-sm text-gray-500 dark:text-gray-400">€</span>
                     @endif
                 </div>
                 @break
@@ -32,7 +32,7 @@
             @case(CollectionProperty::TYPE_DATE)
                 <input id="{{ $id }}" type="date" wire:model="{{ $model }}" class="{{ $input }}" />
                 @if ($property->remindDays() !== null)
-                    <p class="mt-1 text-xs text-gray-400">🔔 {{ $property->remindDays() === 0 ? __('Reminder on the day') : trans_choice('Reminder :count day before|Reminder :count days before', $property->remindDays()) }}</p>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">🔔 {{ $property->remindDays() === 0 ? __('Reminder on the day') : trans_choice('Reminder :count day before|Reminder :count days before', $property->remindDays()) }}</p>
                 @endif
                 @break
 
@@ -99,7 +99,7 @@
                         <input x-ref="search" type="search" x-model="query" x-on:input.debounce.250ms="search()" placeholder="{{ __('Search …') }}" class="{{ $input }} text-sm" />
                         <ul class="mt-1 max-h-56 overflow-y-auto">
                             <template x-for="node in results" :key="node.type + node.id">
-                                <li><button type="button" x-on:click="add(node)" class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm hover:bg-indigo-50 dark:hover:bg-gray-700"><span x-text="node.icon"></span><span class="flex-1 truncate" x-text="node.title"></span><span class="text-xs text-gray-400" x-text="node.kind"></span></button></li>
+                                <li><button type="button" x-on:click="add(node)" class="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm hover:bg-indigo-50 dark:hover:bg-gray-700"><span x-text="node.icon"></span><span class="flex-1 truncate" x-text="node.title"></span><span class="text-xs text-gray-500 dark:text-gray-400" x-text="node.kind"></span></button></li>
                             </template>
                         </ul>
                     </div>
@@ -122,25 +122,25 @@
             @case(CollectionProperty::TYPE_PROGRESS)
                 <div class="flex items-center gap-2">
                     <input id="{{ $id }}" type="number" min="0" max="100" step="5" inputmode="numeric" wire:model="{{ $model }}" class="{{ $input }}" />
-                    <span class="text-sm text-gray-400">%</span>
+                    <span class="text-sm text-gray-500 dark:text-gray-400">%</span>
                 </div>
                 @break
 
             @case(CollectionProperty::TYPE_FORMULA)
-                <p class="rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-400 dark:border-gray-600">
+                <p class="rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-500 dark:text-gray-400 dark:border-gray-600">
                     ƒ <span class="font-mono">{{ $property->formulaExpression() ?: __('not set') }}</span> · {{ __('calculated automatically') }}
                 </p>
                 @break
 
             @case(CollectionProperty::TYPE_ROLLUP)
-                <p class="rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-400 dark:border-gray-600">
+                <p class="rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-500 dark:text-gray-400 dark:border-gray-600">
                     Σ {{ __('Rollup from a relation · calculated automatically') }}
                 </p>
                 @break
 
             @case(CollectionProperty::TYPE_FILE)
             @case(CollectionProperty::TYPE_IMAGE)
-                <p class="rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-400 dark:border-gray-600">
+                <p class="rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-500 dark:text-gray-400 dark:border-gray-600">
                     {{ $property->type === CollectionProperty::TYPE_IMAGE ? '🖼️' : '📎' }} {{ __('Add after saving (open the entry).') }}
                 </p>
                 @break

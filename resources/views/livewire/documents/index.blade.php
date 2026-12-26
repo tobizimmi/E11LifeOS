@@ -403,7 +403,7 @@ new #[Layout('layouts.app')] class extends Component
                             <div class="mx-auto max-w-lg space-y-3 rounded-2xl bg-white p-4 shadow-xl dark:bg-gray-800 lg:sticky lg:top-4 lg:max-w-none lg:shadow-xs">
                                 <div class="flex items-start justify-between gap-2">
                                     <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Document') }}</h3>
-                                    <button type="button" wire:click="close" class="text-gray-400 hover:text-gray-600" aria-label="{{ __('Close') }}">✕</button>
+                                    <button type="button" wire:click="close" class="text-gray-500 dark:text-gray-400 hover:text-gray-600" aria-label="{{ __('Close') }}">✕</button>
                                 </div>
 
                                 <a href="{{ route('paperless.archive', [$instanceId, $selectedId, 'preview']) }}" target="_blank" rel="noopener" class="block">
@@ -470,10 +470,10 @@ new #[Layout('layouts.app')] class extends Component
                                     @forelse ($selected['notes'] as $note)
                                         <div wire:key="note-{{ $note['id'] ?? $loop->index }}" class="mt-2 rounded-md bg-gray-50 px-2 py-1 text-sm text-gray-700 dark:bg-gray-900/50 dark:text-gray-300">
                                             {{ $note['note'] }}
-                                            @if ($note['created']) <span class="block text-xs text-gray-400">{{ \Illuminate\Support\Carbon::parse($note['created'])->format('d.m.Y') }}</span> @endif
+                                            @if ($note['created']) <span class="block text-xs text-gray-500 dark:text-gray-400">{{ \Illuminate\Support\Carbon::parse($note['created'])->format('d.m.Y') }}</span> @endif
                                         </div>
                                     @empty
-                                        <p class="mt-1 text-xs text-gray-400">{{ __('No notes yet.') }}</p>
+                                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('No notes yet.') }}</p>
                                     @endforelse
                                     <form wire:submit="addNote" class="mt-2 flex gap-2">
                                         <x-text-input wire:model="newNote" class="block w-full text-sm" placeholder="{{ __('Add a note …') }}" />

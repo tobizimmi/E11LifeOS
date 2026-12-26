@@ -226,7 +226,7 @@ class InsuranceCheck
      */
     private static function situation(User $user, ?int $householdId): array
     {
-        $properties = $householdId ? RealEstateLink::properties($user, $householdId)->load('loans') : collect();
+        $properties = $householdId ? RealEstateLink::properties($user, $householdId)->load(['loans.extras', 'loans.corrections']) : collect();
         $vehicles = $householdId ? Vehicle::query()->visibleTo($user, $householdId)->get() : collect();
 
         return [

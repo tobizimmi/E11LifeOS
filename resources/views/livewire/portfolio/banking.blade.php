@@ -510,7 +510,7 @@ new #[Layout('layouts.app')] class extends Component
                                     @else
                                         <a href="{{ route('portfolio.banking.link.connect', ['provider' => $link->provider, 'institution' => $link->institution_id]) }}" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700">↻ {{ __('Reconnect') }}</a>
                                     @endif
-                                    <button type="button" wire:click="deleteBankLink({{ $link->id }})" wire:confirm="{{ __('Remove this bank connection?') }}" class="rounded-sm p-1 text-gray-400 hover:bg-gray-100 hover:text-red-600 dark:hover:bg-gray-700" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                    <button type="button" wire:click="deleteBankLink({{ $link->id }})" wire:confirm="{{ __('Remove this bank connection?') }}" class="rounded-sm p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-red-600 dark:hover:bg-gray-700" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                                 </li>
                             @endforeach
                         </ul>
@@ -675,7 +675,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @endif
                                 <button type="button" wire:click="applyToPortfolio({{ $connection->id }}, 'replace')" wire:confirm="{{ __('Replace the whole depot: adopt the bank\'s holdings and book out positions the bank no longer reports. Continue?') }}" class="rounded-lg px-3 py-1.5 text-sm text-red-800 ring-1 ring-red-200 hover:bg-red-50 dark:text-red-200 dark:ring-red-800 dark:hover:bg-gray-700">♻️ {{ __('Replace entire holdings with the bank\'s') }}</button>
                             </div>
-                            <p class="mt-1.5 text-xs text-gray-400 dark:text-gray-500">{{ __('“Adjust” only changes quantities the bank reports. “Replace” also removes positions you hold that the bank no longer lists.') }}</p>
+                            <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{{ __('“Adjust” only changes quantities the bank reports. “Replace” also removes positions you hold that the bank no longer lists.') }}</p>
                         @endif
                     @endif
                 </section>

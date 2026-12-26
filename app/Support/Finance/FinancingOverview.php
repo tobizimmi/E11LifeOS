@@ -35,7 +35,7 @@ class FinancingOverview
         $loans = $active->reject(fn (Financing $financing) => $financing->isLeasing())->values();
         $leasing = $active->filter(fn (Financing $financing) => $financing->isLeasing())->values();
         $household = $user->currentHousehold();
-        $properties = $household ? RealEstateLink::properties($user, $household->id)->load('loans') : new EloquentCollection;
+        $properties = $household ? RealEstateLink::properties($user, $household->id)->load(['loans.extras', 'loans.corrections']) : new EloquentCollection;
         $property = $properties->flatMap(fn (RealEstate $realEstate) => $realEstate->loans->map(fn (RealEstateLoan $loan) => self::propertyRow($loan, $realEstate)))->values();
 
         $debts = $loans->map(fn (Financing $financing) => ['debt' => $financing->remainingDebt(), 'rate' => $financing->effectiveRate()])->concat($property->map(fn (array $row) => ['debt' => $row['debt'], 'rate' => $row['rate']]));

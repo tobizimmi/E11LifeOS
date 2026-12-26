@@ -7,8 +7,10 @@ use App\Models\RealEstate;
 use App\Models\RealEstateRentPayment;
 use App\Models\RealEstateTenant;
 use App\Models\User;
+use App\Support\Finance\NetWorth;
 use App\Support\RealEstate\AnnexVDetails;
 use App\Support\RealEstate\EstateFigures;
+use App\Support\RealEstate\EstateTasks;
 use App\Support\RealEstate\EstateTaxYear;
 use App\Support\RealEstate\FifteenPercentLimit;
 use App\Support\RealEstate\RealEstateTax;
@@ -88,6 +90,24 @@ class RealEstateTaxCasesTest extends TestCase
         // 150 € are below the limit.
         $small = SaleGain::of($house->fresh());
         $this->assertSame([150.0, 0.0], [$small['gain'], $small['tax']]);
+    }
+
+    public function test_only_owned_properties_count_as_wealth_and_a_sold_one_asks_for_nothing_new(): void
+    {
+        $house = $this->house();
+        $this->house(['name' => 'Geplant', 'status' => 'planning', 'purchase_date' => null, 'purchase_price' => 500000]);
+        // Bought long ago, only the status was never changed.
+        $this->house(['name' => 'Alt', 'status' => 'planning', 'purchase_price' => 100000]);
+        $house->maintenances()->create(['title' => 'Heizung', 'interval_months' => 12, 'due_on' => '2026-06-01']);
+        $invoice = $house->invoices()->create(['vendor' => 'Notar', 'invoice_date' => '2026-06-01', 'due_on' => '2026-06-10', 'amount' => 500, 'labor_amount' => 0]);
+        $this->assertSame(300000.0, NetWorth::for($this->user)['assets']);
+        $this->assertCount(2, array_filter(array_column(EstateTasks::of($house->fresh()), 'key'), fn (string $key): bool => str_starts_with($key, 'maintenance-') || $key === 'invoice-'.$invoice->id));
+
+        $house->update(['tax_case' => ['kind' => 'bought', 'sold_on' => '2026-06-01', 'sale_price' => 250000]]);
+        $this->assertSame(100000.0, NetWorth::for($this->user)['assets']);
+        $keys = array_column(EstateTasks::of($house->fresh()), 'key');
+        $this->assertContains('invoice-'.$invoice->id, $keys);
+        $this->assertSame([], array_filter($keys, fn (string $key): bool => str_starts_with($key, 'maintenance-')));
     }
 
     public function test_a_holiday_flat_used_by_the_owner_counts_by_days(): void

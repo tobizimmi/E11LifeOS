@@ -23,7 +23,7 @@ class EstateBankFolder
         $estates = RealEstateLink::properties($user, $householdId)->load(['loans', 'costs', 'units', 'valuations', 'invoices', 'budgetItems.invoices', 'subsidies']);
 
         // Only what is owned counts, not what is being looked at.
-        foreach ($estates->reject(fn (RealEstate $realEstate): bool => in_array($realEstate->status, ['search', 'planning'], true) || TaxCase::of($realEstate)->isSold()) as $realEstate) {
+        foreach ($estates->filter(fn (RealEstate $realEstate): bool => $realEstate->isOwned()) as $realEstate) {
             $start = EstateOutlook::starting($realEstate);
             $debt = (float) $realEstate->loans->sum(fn (RealEstateLoan $loan): float => $loan->balance());
             $instalments = RealEstatePlan::summary($realEstate)['monthly']['loan'];

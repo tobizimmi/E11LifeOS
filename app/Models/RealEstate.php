@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasShareTokens;
+use App\Support\RealEstate\TaxCase;
 use Database\Factories\RealEstateFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -360,6 +361,17 @@ class RealEstate extends Model
     public function draws(): HasMany
     {
         return $this->hasMany(RealEstateDraw::class)->orderBy('source')->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * Bought and not sold again. "Planning" is what a new property starts with, so a purchase date in the
+     * past counts more than it.
+     */
+    public function isOwned(): bool
+    {
+        $planned = $this->status === 'search' || ($this->status === 'planning' && ! $this->purchase_date?->lte(today()));
+
+        return ! $planned && ! TaxCase::of($this)->isSold();
     }
 
     public function isPrivate(): bool

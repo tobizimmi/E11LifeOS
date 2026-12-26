@@ -8,6 +8,28 @@
 @theme {
     --font-sans: Figtree, ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
+    /*
+     * Basic look: neutral greys (anthracite in dark mode, no blue tint), so the indigo accent is
+     * the only colour of the surface, and softer corners.
+     */
+    --color-gray-50: #f8f8f9;
+    --color-gray-100: #f1f1f3;
+    --color-gray-200: #e4e4e7;
+    --color-gray-300: #d1d1d6;
+    --color-gray-400: #a0a0a8;
+    --color-gray-500: #6c6c75;
+    --color-gray-600: #4b4b52;
+    --color-gray-700: #323236;
+    --color-gray-800: #1f1f22;
+    --color-gray-900: #161618;
+    --color-gray-950: #0f0f10;
+
+    --radius-md: 0.625rem;
+    --radius-lg: 0.75rem;
+    --radius-xl: 1rem;
+    --radius-2xl: 1.25rem;
+    --radius-3xl: 1.75rem;
+
     /* Fixed line heights as in Tailwind 3 (fields on phones get 16px text but keep their height). */
     --text-xs--line-height: 1rem;
     --text-sm--line-height: 1.25rem;
@@ -142,13 +164,46 @@
 @layer utilities {
     main .bg-white.shadow-xs,
     main .bg-white.shadow-sm {
-        box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 0 0 1px rgb(15 23 42 / 0.06);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 0 0 1px rgb(0 0 0 / 0.07);
     }
 
     @media (prefers-color-scheme: dark) {
         main .dark\:bg-gray-800.shadow-xs,
         main .dark\:bg-gray-800.shadow-sm {
-            box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
+            box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
+        }
+    }
+}
+
+/*
+ * Buttons are pills up to 2.75rem of height (a taller, wrapped one keeps soft corners). Only
+ * centred buttons with a text; rows of a list or menu keep the corners of their class.
+ */
+:is(a, button, label):is(.rounded-md, .rounded-lg):is(.px-2\.5, .px-3, .px-3\.5, .px-4, .px-5, .px-6):not(.w-full, .text-start, .flex-col, .justify-between, .flex:not(.justify-center, .shrink-0)) {
+    border-radius: 1.375rem;
+}
+
+:is(a, button).w-full.justify-center:is(.rounded-md, .rounded-lg),
+:is(a, button).justify-center:is(.rounded-md, .rounded-lg, .rounded-xl):is(.w-9, .w-10, .w-11, .w-12, .size-9, .size-10, .size-11) {
+    border-radius: 1.375rem;
+}
+
+/* Segmented controls (choices side by side in one tray) follow the same shape. */
+:is(.p-0\.5, .p-1):is(.bg-gray-100, .bg-white, .ring-1):is(.rounded-lg, .rounded-xl):not(a, button, ul):has(> :is(a, button, label):is(.rounded-md, .rounded-lg)) {
+    border-radius: 1.5rem;
+
+    > :is(a, button, label) {
+        border-radius: 1.375rem;
+    }
+}
+
+/* Dark fields: slightly lighter than the card they sit on, with a clear outline. */
+@media (prefers-color-scheme: dark) {
+    :is(select, textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='submit'], [type='button'])):not(.border-0, .border-none, .border-transparent, .bg-transparent) {
+        background-color: #29292d;
+
+        &:not(:focus) {
+            border-color: #46464c;
         }
     }
 }
@@ -830,7 +885,7 @@ h1, h2, h3,
 
 @media (prefers-reduced-transparency: reduce) and (prefers-color-scheme: dark) {
     .e11-material {
-        background-color: rgb(17 24 39) !important;
+        background-color: var(--color-gray-900) !important;
     }
 }
 
@@ -839,14 +894,14 @@ h1, h2, h3,
         -webkit-backdrop-filter: none !important;
         backdrop-filter: none !important;
         background-color: rgb(255 255 255) !important;
-        border-color: rgb(17 24 39) !important;
+        border-color: var(--color-gray-900) !important;
     }
 }
 
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
     .e11-material {
-        background-color: rgb(3 7 18) !important;
-        border-color: rgb(229 231 235) !important;
+        background-color: var(--color-gray-950) !important;
+        border-color: var(--color-gray-200) !important;
     }
 }
 
@@ -903,7 +958,7 @@ h1, h2, h3,
     gap: 0.3rem;
     padding: 0.125rem 0.6rem 0.125rem 0.125rem;
     border-radius: 9999px;
-    background: rgb(17 24 39 / 0.88);
+    background: rgb(22 22 24 / 0.88);
     color: #fff;
     font: 600 12px/1.1 ui-sans-serif, system-ui, sans-serif;
     white-space: nowrap;

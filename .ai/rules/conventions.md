@@ -3,6 +3,10 @@
 Stack: Laravel (PHP 8.5 lokal/CI, **Cloud-Container nur 8.3**), Livewire **Volt** (Single-File-Components),
 Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in `app.css`), Alpine.js.
 
+**Look:** neutrale Grautöne (dunkel = Anthrazit) und Rundungen stehen als `--color-gray-*` / `--radius-*` im `@theme` von
+`app.css`; Indigo ist die einzige Akzentfarbe. Kein `slate-*`, keine farbigen Hintergründe für normale Karten/Hinweise
+(`bg-white dark:bg-gray-800 shadow-xs`). Knöpfe werden zentral in `app.css` zu Pillen (`rounded-lg` + `px-*` genügt).
+
 ## Deploy-Flow (wichtig!)
 - Branches: Feature-Branch → `develop` (**Staging**) → `main` (**Live**). Entwicklungs-Branch dieser Session:
   `claude/e11lifeos-second-brain-re5ulu`.

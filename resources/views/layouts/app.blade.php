@@ -12,7 +12,8 @@
         <meta name="e11-authenticated" content="1">
         <meta name="e11-offline-sent" content="{{ __(':count entries captured offline were sent') }}">
         <link rel="manifest" href="{{ asset('manifest.json') }}">
-        <meta name="theme-color" content="#4f46e5">
+        <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="#161618" media="(prefers-color-scheme: dark)">
         <link rel="icon" href="{{ asset('icons/icon.svg') }}" type="image/svg+xml">
         <link rel="alternate icon" href="{{ asset('favicon.ico') }}">
         <link rel="apple-touch-icon" href="{{ asset('icons/apple-touch-icon.png') }}">
@@ -30,9 +31,9 @@
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="font-sans antialiased bg-slate-50 dark:bg-gray-950">
+    <body class="font-sans antialiased bg-gray-50 dark:bg-gray-950">
         <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-indigo-600 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white">{{ __('Skip to content') }}</a>
-        <div class="min-h-screen bg-gradient-to-b from-indigo-50/60 via-slate-50 to-slate-50 dark:from-gray-950 dark:via-gray-950 dark:to-gray-950">
+        <div class="min-h-screen bg-gray-50 dark:bg-gray-950">
             <livewire:layout.navigation />
             {{-- Tasks and inbox entries open in place from any page: links with data-open-task / data-open-inbox="id" (app.js) --}}
             <livewire:tasks.quick-sheet />

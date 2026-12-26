@@ -5,9 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * A value of the property at a date (own estimate, appraisal, offer) for the value development.
+ *
+ * @property Carbon $valued_on
  */
 #[Fillable(['real_estate_id', 'valued_on', 'value', 'source', 'notes'])]
 class RealEstateValuation extends Model
@@ -35,6 +38,9 @@ class RealEstateValuation extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<RealEstate, $this>
+     */
     public function realEstate(): BelongsTo
     {
         return $this->belongsTo(RealEstate::class);

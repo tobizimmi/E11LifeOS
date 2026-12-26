@@ -65,6 +65,11 @@ class RentalExtensionsTest extends TestCase
             ->assertHasErrors('indexCurrent.'.$tenant->id);
 
         $tenant->refresh();
+        // The old rent applies until the day of the change.
+        $this->assertSame([800.0, 880.0], [$tenant->cold_rent, $tenant->rentOn(Carbon::parse('2026-11-01'))['cold']]);
+        $this->travelTo(Carbon::parse('2026-11-01 08:00'));
+        $this->artisan('real-estate:apply-rents')->assertSuccessful();
+        $tenant->refresh();
         $this->assertSame([880.0, 121.0, '2026-08', '2026-11-01'], [$tenant->cold_rent, $tenant->index_base, $tenant->index_base_month, $tenant->last_rent_change_on->toDateString()]);
     }
 

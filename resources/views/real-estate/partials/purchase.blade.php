@@ -1,4 +1,4 @@
-{{-- Purchase details, closing costs and financing (variables from real-estate/show). --}}
+{{-- Purchase details and closing costs (variables from real-estate/show). --}}
 @php
     $purchase = $summary['purchase'];
 @endphp
@@ -60,7 +60,7 @@
             @if ($details['usage'] !== 'owner')
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Cold rent per month (€)') }}<input type="number" step="10" min="0" wire:model="details.monthly_rent" class="{{ $input }}"></label>
             @endif
-            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Non-recoverable costs per month (€)') }}<input type="number" step="10" min="0" wire:model="details.monthly_costs" class="{{ $input }}"></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Non-recoverable costs per month (€)') }}<input type="number" step="10" min="0" wire:model="details.monthly_costs" class="{{ $input }}">@if ($model->costs()->exists())<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{ __('Not used: your single costs under “Costs” count.') }}</span>@endif</label>
             <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Personal tax rate (%)') }}<input type="number" step="1" min="0" max="60" wire:model="details.tax_rate" class="{{ $input }}"></label>
             <label class="text-sm text-gray-700 sm:col-span-2 lg:col-span-3 dark:text-gray-300">{{ __('Notes') }}<textarea wire:model="details.notes" rows="3" class="{{ $input }}"></textarea></label>
         </div>
@@ -90,60 +90,6 @@
                 <div class="flex justify-between gap-2 border-t border-gray-100 pt-1 font-semibold dark:border-gray-700"><dt>{{ __('Total') }}</dt><dd>{{ $euro($purchase['total']) }}</dd></div>
             </dl>
             <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Closing costs: :amount (:percent % of the price)', ['amount' => $euro($purchase['closing']), 'percent' => $purchase['price'] > 0 ? number_format($purchase['closing'] / $purchase['price'] * 100, 1, ',', '') : '0']) }}</p>
-        </section>
-
-        <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="loans-heading">
-            <h3 id="loans-heading" class="font-semibold text-gray-900 dark:text-gray-100">🏦 {{ __('Financing') }}</h3>
-            <ul class="mt-2 space-y-2 text-sm">
-                @forelse ($model->loans as $loan)
-                    @php
-                        $atEnd = $loan->after($loan->fixed_years * 12);
-                    @endphp
-                    <li wire:key="loan-{{ $loan->id }}" class="rounded-lg bg-gray-50 p-3 dark:bg-gray-900">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <p class="font-medium text-gray-900 dark:text-gray-100">{{ $loan->lender }} · {{ $euro($loan->amount) }}</p>
-                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ \App\Models\RealEstateLoan::kindLabels()[$loan->kind] }} · {{ number_format($loan->interest_rate, 2, ',', '') }} % {{ __('interest') }} · {{ number_format($loan->repayment_rate, 2, ',', '') }} % {{ __('repayment') }}</p>
-                            </div>
-                            <button type="button" wire:click="deleteLoan({{ $loan->id }})" wire:confirm="{{ __('Delete this loan?') }}" class="text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
-                        </div>
-                        <p class="mt-1 text-gray-700 dark:text-gray-300">{{ __(':rate per month', ['rate' => $euro($loan->monthlyRate(), 2)]) }}</p>
-                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('After :years years: :balance remaining, :interest interest paid', ['years' => $loan->fixed_years, 'balance' => $euro($atEnd['balance']), 'interest' => $euro($atEnd['interest'])]) }}</p>
-                        <button type="button" wire:click="$set('scheduleLoanId', {{ $scheduleLoanId === $loan->id ? 'null' : $loan->id }})" class="mt-1 text-xs text-indigo-600 underline dark:text-indigo-400">{{ $scheduleLoanId === $loan->id ? __('Hide repayment plan') : __('Repayment plan') }}</button>
-                        @if ($scheduleLoanId === $loan->id && $schedule !== [])
-                            <div class="mt-2 max-h-64 overflow-y-auto">
-                                <table class="w-full text-xs">
-                                    <thead class="text-gray-500 dark:text-gray-400"><tr><th class="text-start">{{ __('Year') }}</th><th class="text-end">{{ __('Interest') }}</th><th class="text-end">{{ __('Repayment') }}</th><th class="text-end">{{ __('Remaining') }}</th></tr></thead>
-                                    <tbody>
-                                        @foreach ($schedule as $row)
-                                            <tr @class(['font-medium' => $row['year'] === $loan->fixed_years])><td>{{ $row['year'] }}</td><td class="text-end">{{ $euro($row['interest']) }}</td><td class="text-end">{{ $euro($row['repayment']) }}</td><td class="text-end">{{ $euro($row['balance']) }}</td></tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        @endif
-                    </li>
-                @empty
-                    <li class="text-gray-500 dark:text-gray-400">{{ __('No loans yet.') }}</li>
-                @endforelse
-            </ul>
-
-            <form wire:submit="addLoan" class="mt-3 grid grid-cols-2 gap-2 border-t border-gray-100 pt-3 text-sm dark:border-gray-700">
-                <label class="col-span-2 text-gray-700 dark:text-gray-300">{{ __('Lender') }}<input type="text" wire:model="loan.lender" class="{{ $input }}"><x-input-error :messages="$errors->get('loan.lender')" /></label>
-                <label class="text-gray-700 dark:text-gray-300">{{ __('Type') }}
-                    <select wire:model="loan.kind" class="{{ $input }}">
-                        @foreach (\App\Models\RealEstateLoan::kindLabels() as $key => $label)
-                            <option value="{{ $key }}">{{ $label }}</option>
-                        @endforeach
-                    </select>
-                </label>
-                <label class="text-gray-700 dark:text-gray-300">{{ __('Loan amount (€)') }}<input type="number" step="1000" min="0" wire:model="loan.amount" class="{{ $input }}"><x-input-error :messages="$errors->get('loan.amount')" /></label>
-                <label class="text-gray-700 dark:text-gray-300">{{ __('Interest (%)') }}<input type="number" step="0.01" min="0" wire:model="loan.interest_rate" class="{{ $input }}"></label>
-                <label class="text-gray-700 dark:text-gray-300">{{ __('Repayment (%)') }}<input type="number" step="0.1" min="0" wire:model="loan.repayment_rate" class="{{ $input }}"></label>
-                <label class="text-gray-700 dark:text-gray-300">{{ __('Fixed rate (years)') }}<input type="number" min="1" max="40" wire:model="loan.fixed_years" class="{{ $input }}"></label>
-                <label class="text-gray-700 dark:text-gray-300">{{ __('Start') }}<input type="date" wire:model="loan.start_on" class="{{ $input }}"></label>
-                <div class="col-span-2"><x-primary-button>+ {{ __('Add loan') }}</x-primary-button></div>
-            </form>
         </section>
     </div>
 </div>

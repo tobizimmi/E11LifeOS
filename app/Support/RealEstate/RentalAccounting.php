@@ -3,6 +3,7 @@
 namespace App\Support\RealEstate;
 
 use App\Models\RealEstate;
+use App\Models\RealEstateRentChange;
 use App\Models\RealEstateRentPayment;
 use App\Models\RealEstateTenant;
 use App\Models\RealEstateUtilityStatement;
@@ -10,6 +11,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Letting: rent received per tenant and month, matching of bank bookings and the utility
@@ -25,7 +27,7 @@ class RentalAccounting
     public static function rentOverview(RealEstate $realEstate, int $year): array
     {
         $start = Carbon::create($year, 1, 1);
-        $tenants = $realEstate->tenants()->with('payments')->get()
+        $tenants = $realEstate->tenants()->with(['payments', 'rentChanges'])->get()
             ->filter(fn (RealEstateTenant $tenant) => $tenant->daysIn($start, $start->copy()->endOfYear()) > 0)
             ->sortBy(fn (RealEstateTenant $tenant) => [$tenant->unit ?? '', $tenant->move_in_on->toDateString()]);
         $rows = [];
@@ -36,7 +38,7 @@ class RentalAccounting
             for ($month = 1; $month <= 12; $month++) {
                 $date = Carbon::create($year, $month, 1);
                 $paid = round((float) $tenant->payments->filter(fn (RealEstateRentPayment $payment) => $payment->month->isSameMonth($date))->sum('amount'), 2);
-                $expected = $tenant->livesInMonth($date) ? $tenant->monthlyTotal() : null;
+                $expected = $tenant->livesInMonth($date) ? $tenant->owedIn($date) : null;
                 $due = $date->copy()->day(min(28, max(1, $tenant->due_day)));
 
                 $months[$month] = [
@@ -86,17 +88,35 @@ class RentalAccounting
         }
 
         $letterOn ??= today();
-        $new = round($tenant->cold_rent * $currentIndex / $tenant->index_base, 2);
+        $old = $tenant->agreedRent()['cold'];
+        $new = round($old * $currentIndex / $tenant->index_base, 2);
 
         return [
-            'old' => round($tenant->cold_rent, 2),
+            'old' => round($old, 2),
             'new' => $new,
-            'increase' => round($new - $tenant->cold_rent, 2),
+            'increase' => round($new - $old, 2),
             'percent' => round(($currentIndex / $tenant->index_base - 1) * 100, 2),
             'allowed' => $letterOn->gte($tenant->nextIndexChangeOn()),
             'allowed_from' => $tenant->nextIndexChangeOn(),
             'effective_on' => $letterOn->copy()->startOfMonth()->addMonths(2),
         ];
+    }
+
+    /**
+     * Takes over an index adjustment: a rent change from the day it applies, the current index becomes the new base.
+     *
+     * @param  array{new: float, effective_on: Carbon}  $calculation
+     */
+    public static function applyIndexRent(RealEstateTenant $tenant, array $calculation, float $index, ?string $month): void
+    {
+        DB::transaction(function () use ($tenant, $calculation, $index, $month): void {
+            $details = ['old_index' => $tenant->index_base, 'old_index_month' => $tenant->index_base_month, 'index' => $index, 'index_month' => $month, 'previous_change_on' => $tenant->last_rent_change_on?->toDateString()];
+            $tenant->update(['index_base' => $index, 'index_base_month' => $month ?: now()->format('Y-m')]);
+            RentHistory::add($tenant, [
+                'created_by' => auth()->id(), 'kind' => RealEstateRentChange::INDEX, 'declared_on' => today()->toDateString(),
+                'effective_on' => $calculation['effective_on']->toDateString(), 'new_cold_rent' => $calculation['new'], 'details' => $details,
+            ]);
+        });
     }
 
     /**
@@ -153,7 +173,7 @@ class RentalAccounting
                 }
 
                 $match = Transaction::where('user_id', $user->id)->where('household_id', $householdId)
-                    ->whereIn('amount', array_unique([$tenant->monthlyTotal(), $tenant->cold_rent]))
+                    ->whereIn('amount', array_values(array_unique([$tenant->monthlyTotal($date), $tenant->owedIn($date), $tenant->rentOn($date)['cold']])))
                     ->whereBetween('booked_on', [$date->copy()->subDays(7)->toDateString(), $date->copy()->endOfMonth()->endOfDay()])
                     ->whereNotIn('id', $used)
                     ->orderBy('booked_on')->get()
@@ -177,70 +197,12 @@ class RentalAccounting
     }
 
     /**
-     * The utility statement per tenant: share of every cost line by its key (weighted by the
-     * days lived there), the advance payments of the period and the balance (positive = the
-     * tenant pays extra, negative = refund).
+     * The utility statement per tenant ({@see UtilityStatements::calculate()}).
      *
-     * @return array{period_days: int, total: float, tenants: list<array{tenant: RealEstateTenant, days: int, lines: list<array{label: string, key: string, total: float, share: float, amount: float}>, costs: float, advances: float, balance: float}>, landlord: float}
+     * @return array{period_days: int, total: float, landlord: float, co2: ?array<string, mixed>, warnings: list<string>, tenants: list<array{tenant: RealEstateTenant, days: int, lines: list<array<string, mixed>>, costs: float, advances: float, balance: float, labor: array{service: float, craftsman: float}, labor_lines: list<array{label: string, kind: string, total: float, amount: float}>, co2: ?float, suggested_advance: ?float}>}
      */
     public static function utilityStatement(RealEstateUtilityStatement $statement, ?Collection $tenants = null): array
     {
-        $start = $statement->period_start;
-        $end = $statement->period_end;
-        $periodDays = (int) $start->diffInDays($end) + 1;
-        $tenants = ($tenants ?? $statement->realEstate->tenants()->get())
-            ->filter(fn (RealEstateTenant $tenant) => $tenant->daysIn($start, $end) > 0)->values();
-        $totalArea = (float) ($statement->total_area ?: $statement->realEstate->living_area ?: $tenants->sum('area'));
-        $totalUnits = max(1, (int) ($statement->total_units ?: $tenants->pluck('unit')->filter()->unique()->count() ?: 1));
-        $personDays = (float) $tenants->sum(fn (RealEstateTenant $tenant) => $tenant->persons * $tenant->daysIn($start, $end));
-        $rows = [];
-
-        foreach ($tenants as $tenant) {
-            $days = $tenant->daysIn($start, $end);
-            $time = $days / $periodDays;
-            $area = (float) ($tenant->area ?: ($totalArea / $totalUnits));
-            $shares = [
-                'area' => $totalArea > 0 ? $area / $totalArea * $time : 0,
-                'persons' => $personDays > 0 ? $tenant->persons * $days / $personDays : 0,
-                'units' => $time / $totalUnits,
-            ];
-            $lines = collect($statement->costs ?? [])->map(function (array $cost) use ($shares) {
-                $key = in_array($cost['key'] ?? '', RealEstateUtilityStatement::KEYS, true) ? $cost['key'] : 'area';
-                $total = round((float) ($cost['amount'] ?? 0), 2);
-
-                return ['label' => (string) ($cost['label'] ?? ''), 'key' => $key, 'total' => $total, 'share' => round($shares[$key] * 100, 2), 'amount' => round($total * $shares[$key], 2)];
-            })->values()->all();
-            $costs = round((float) collect($lines)->sum('amount'), 2);
-            $advances = self::advancesIn($tenant, $start, $end);
-
-            $rows[] = ['tenant' => $tenant, 'days' => $days, 'lines' => $lines, 'costs' => $costs, 'advances' => $advances, 'balance' => round($costs - $advances, 2)];
-        }
-
-        $total = $statement->totalCosts();
-
-        return [
-            'period_days' => $periodDays,
-            'total' => $total,
-            'tenants' => $rows,
-            // Vacancy and not allocated parts stay with the landlord.
-            'landlord' => round($total - collect($rows)->sum('costs'), 2),
-        ];
-    }
-
-    /**
-     * Advance payments for utilities owed in the period (pro rata for partial months).
-     */
-    private static function advancesIn(RealEstateTenant $tenant, Carbon $start, Carbon $end): float
-    {
-        $sum = 0.0;
-
-        for ($month = $start->copy()->startOfMonth(); $month->lte($end); $month->addMonth()) {
-            $from = $month->copy()->max($start);
-            $to = $month->copy()->endOfMonth()->min($end);
-            $days = $tenant->daysIn($from, $to);
-            $sum += $tenant->utilities_advance * $days / $month->daysInMonth;
-        }
-
-        return round($sum, 2);
+        return UtilityStatements::calculate($statement, $tenants);
     }
 }

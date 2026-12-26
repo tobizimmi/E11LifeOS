@@ -37,7 +37,10 @@ use App\Http\Controllers\PublicRecipeController;
 use App\Http\Controllers\PublicWikiController;
 use App\Http\Controllers\PushActionController;
 use App\Http\Controllers\PushController;
+use App\Http\Controllers\RealEstateExposeController;
+use App\Http\Controllers\RealEstatePhotoController;
 use App\Http\Controllers\RealEstateReceiptController;
+use App\Http\Controllers\RealEstateYearController;
 use App\Http\Controllers\RecipeArchiveController;
 use App\Http\Controllers\RecipeCookbookController;
 use App\Http\Controllers\RecipeExportController;
@@ -220,11 +223,34 @@ Route::middleware(['auth'])->group(function () {
     Route::get('external-links/{link}/file', [ExternalDocumentController::class, 'file'])->whereNumber('link')->name('external-links.file');
     Volt::route('real-estate', 'real-estate.index')->name('real-estate.index')->middleware('addon:real_estate');
     Volt::route('real-estate/analysis', 'real-estate.analysis')->name('real-estate.analysis')->middleware('addon:real_estate');
+    Volt::route('real-estate/receipts', 'real-estate.receipts')->name('real-estate.receipts')->middleware('addon:real_estate');
+    Route::controller(RealEstateYearController::class)->prefix('real-estate/{realEstate}')->whereNumber(['realEstate', 'year'])->middleware(['addon:real_estate', 'throttle:30,1'])->group(function () {
+        Route::get('report/{year}', 'report')->name('real-estate.year-report');
+        Route::get('ledger/{year}.csv', 'csv')->name('real-estate.ledger-csv');
+        Route::get('receipts/{year}.zip', 'zip')->name('real-estate.receipts-zip');
+    });
+    Volt::route('real-estate/deposits', 'real-estate.deposits')->name('real-estate.deposits')->middleware('addon:real_estate');
+    Volt::route('real-estate/tax-year', 'real-estate.tax-year')->name('real-estate.tax-year')->middleware('addon:real_estate');
+    Volt::route('real-estate/bank', 'real-estate.bank')->name('real-estate.bank')->middleware('addon:real_estate');
+    Route::controller(RealEstateExposeController::class)->middleware(['addon:real_estate', 'throttle:30,1'])->group(function () {
+        Route::get('real-estate/bank/pdf', 'bank')->name('real-estate.bank-pdf');
+        Route::get('real-estate/{realEstate}/expose/{purpose}', 'expose')->whereNumber('realEstate')->name('real-estate.expose-pdf');
+    });
+    Route::controller(RealEstatePhotoController::class)->prefix('real-estate/{realEstate}/photos')->whereNumber(['realEstate', 'photo'])->middleware('addon:real_estate')->group(function () {
+        Route::get('zip', 'zip')->middleware('throttle:30,1')->name('real-estate.photos-zip');
+        Route::get('{photo}', 'show')->name('real-estate.photo');
+    });
     Volt::route('real-estate/{realEstate}', 'real-estate.show')->whereNumber('realEstate')->name('real-estate.show')->middleware('addon:real_estate');
+    Volt::route('real-estate/tenants/{tenant}', 'real-estate.tenant')->whereNumber('tenant')->name('real-estate.tenant')->middleware('addon:real_estate');
     Route::get('real-estate/invoices/{invoice}/receipt', RealEstateReceiptController::class)->whereNumber('invoice')->name('real-estate.receipt')->middleware('addon:real_estate');
     Route::middleware('addon:real_estate')->controller(RentalDocumentController::class)->group(function () {
+        Route::get('real-estate/rent-changes/{change}/pdf', 'rentChange')->whereNumber('change')->name('real-estate.rent-change-pdf');
+        Route::get('real-estate/tenants/{tenant}/deposit', 'deposit')->whereNumber('tenant')->name('real-estate.deposit-pdf');
+        Route::get('real-estate/tenants/{tenant}/notice', 'noticeConfirmation')->whereNumber('tenant')->name('real-estate.notice-pdf');
+        Route::get('real-estate/tenants/{tenant}/housing-confirmation', 'housingConfirmation')->whereNumber('tenant')->name('real-estate.housing-confirmation');
         Route::get('real-estate/tenants/{tenant}/lease', 'lease')->whereNumber('tenant')->name('real-estate.lease');
         Route::get('real-estate/utility-statements/{statement}/tenants/{tenant}', 'utilityStatement')->whereNumber(['statement', 'tenant'])->name('real-estate.utility-statement');
+        Route::get('real-estate/utility-statements/{statement}/tenants/{tenant}/labor', 'laborCertificate')->whereNumber(['statement', 'tenant'])->name('real-estate.labor-certificate');
         Route::get('real-estate/applicants/{applicant}/pdf', 'applicant')->whereNumber('applicant')->name('real-estate.applicant-pdf');
         Route::get('real-estate/tenants/{tenant}/index-rent', 'indexRent')->whereNumber('tenant')->name('real-estate.index-rent');
         Route::get('real-estate/tenants/{tenant}/dunning', 'dunning')->whereNumber('tenant')->name('real-estate.dunning');

@@ -18,11 +18,12 @@ use Illuminate\Support\Carbon;
  * @property int $year
  * @property ?array<string, mixed> $person
  * @property ?array<string, float|string> $entries
+ * @property ?array<string, mixed> $assessment
  * @property ?Carbon $filed_on
  * @property-read User $user
  */
-#[Fillable(['user_id', 'household_id', 'year', 'person', 'entries', 'filed_on'])]
-#[Hidden(['person', 'entries'])]
+#[Fillable(['user_id', 'household_id', 'year', 'person', 'entries', 'filed_on', 'assessment'])]
+#[Hidden(['person', 'entries', 'assessment'])]
 class TaxReturn extends Model
 {
     protected function casts(): array
@@ -31,6 +32,7 @@ class TaxReturn extends Model
             'year' => 'integer',
             'person' => 'encrypted:array',
             'entries' => 'encrypted:array',
+            'assessment' => 'encrypted:array',
             'filed_on' => 'date',
         ];
     }

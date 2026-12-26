@@ -43,7 +43,7 @@ class NetWorth
         }
 
         if ($household) {
-            $properties = RealEstateLink::properties($user, $household->id)->load(['valuations', 'loans']);
+            $properties = RealEstateLink::properties($user, $household->id)->filter(fn (RealEstate $realEstate): bool => $realEstate->isOwned())->load(['valuations', 'loans']);
             $groups[] = self::group('real_estate', __('Real estate'), '🏠', $properties->map(fn (RealEstate $realEstate) => [
                 'label' => $realEstate->name,
                 'value' => ($valuation = $realEstate->valuations->sortByDesc('valued_on')->first())?->value ?? $realEstate->purchase_price,
@@ -52,9 +52,9 @@ class NetWorth
             ])->all());
             $groups[] = self::group('loans', __('Property loans'), '🏦', $properties->flatMap(fn (RealEstate $realEstate) => $realEstate->loans->map(fn (RealEstateLoan $loan) => [
                 'label' => trim(($loan->lender ?: __('Loan')).' · '.$realEstate->name),
-                'value' => self::remainingDebt($loan, $realEstate),
+                'value' => $loan->balance(),
                 'hint' => null,
-                'url' => route('real-estate.show', ['realEstate' => $realEstate->id, 'tab' => 'purchase']),
+                'url' => route('real-estate.show', ['realEstate' => $realEstate->id, 'tab' => 'financing']),
             ]))->all(), liability: true);
         }
 
@@ -86,20 +86,6 @@ class NetWorth
         $snapshot->fill(['assets' => $netWorth['assets'], 'liabilities' => $netWorth['liabilities'], 'breakdown' => collect($netWorth['groups'])->mapWithKeys(fn (array $group) => [$group['key'] => $group['total']])->all()])->save();
 
         return $snapshot;
-    }
-
-    /**
-     * Debt left today: repayment starts with the loan (or the purchase); without a date the full amount.
-     */
-    private static function remainingDebt(RealEstateLoan $loan, RealEstate $realEstate): float
-    {
-        $start = $loan->start_on ?? $realEstate->purchase_date;
-
-        if (! $start || $start->isFuture()) {
-            return (float) $loan->amount;
-        }
-
-        return $loan->after((int) $start->diffInMonths(today()))['balance'];
     }
 
     /**

@@ -3,6 +3,139 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.257.1] – 2026-12-26
+
+### Geändert (Immobilien)
+- **Vermögen**: Immobilien, deren Kauf du erst planst, zählen nicht mehr zu deinem Vermögen. Fehlt dort eine Immobilie, die dir schon gehört, stelle sie auf „Gekauft“ oder trage das Kaufdatum ein.
+- **Was ist zu tun?** Zu verkauften Immobilien erscheint nur noch, was wirklich übrig ist, zum Beispiel offene Rechnungen, die letzte Nebenkostenabrechnung und die Steuer.
+
+## [1.257.0] – 2026-12-26
+
+### Neu (Vermietung)
+- **Nebenkostenabrechnung in fünf Schritten**: Du siehst immer, was als Nächstes dran ist. Hinweise sagen dir, was du nicht umlegen darfst, zum Beispiel Kabelfernsehen, Verwaltung oder Reparaturen.
+- **Kautionen**: Alle Kautionen in einer Liste: vereinbart, erhalten, wo sie liegen und was zurückgezahlt ist.
+- **Vermieterdaten nur einmal eintragen**: Name, Adresse und IBAN gelten auf Wunsch für alle deine Objekte. Neue Objekte übernehmen sie von selbst.
+- **Garage extra**: Trage ein, welcher Teil der Miete auf die Garage entfällt. In der Anlage V landet er in der richtigen Zeile.
+- **Bauteile**: Unter „Kosten“, „Wartung“ siehst du, wie lange Dach, Heizung und Fenster noch halten und was du dafür im Monat zurücklegen solltest.
+- **Was, wenn es anders kommt?** Die Wirtschaftlichkeitsprüfung zeigt, was höhere Zinsen, mehr Leerstand oder weniger Miete ausmachen.
+
+## [1.256.0] – 2026-12-26
+
+### Neu (Steuer bei Immobilien)
+- **Rechenweg für jede Zeile**: Unter „Steuer“ siehst du zu jeder Zeile der Anlage V, wie sie entsteht und welche Rechnungen, Mieten oder Zinsen darin stecken. Trag daneben ein, was WISO zeigt, und du siehst Unterschiede sofort.
+- **Bis zum Jahresende**: Schon im laufenden Jahr siehst du, was am Ende herauskommt und wie viel Ausgaben noch passen, bis keine Steuer bleibt.
+- **Steuerjahr**: Alle Objekte auf einer Seite. Dort prüfst du auch, ob deine Vorauszahlungen ans Finanzamt passen.
+- **Geerbt oder geschenkt**: Die Abschreibung läuft mit den Werten des Vorbesitzers weiter.
+- **Verkauf**: Die App rechnet Gewinn, Steuer und die Zehn-Jahres-Frist aus. Abschreibung und Kosten enden mit der Übergabe.
+- **Ferienwohnung**: Nutzt du sie auch selbst, zählen die Kosten nur anteilig nach Tagen.
+- **Disagio und Gutachten**: Ein Disagio zählt sofort oder wird verteilt. Die Restnutzungsdauer aus einem Gutachten gilt jetzt genau, nicht als gerundeter Satz.
+
+## [1.255.0] – 2026-12-26
+
+### Neu (Immobilien)
+- **Exposé als PDF**: Mit deinen Texten, Bildern und den Zahlen des Objekts, zum Vermieten, zum Verkaufen oder für die Bank. Die App sagt dir, was noch fehlt, zum Beispiel die Energiewerte.
+- **Unterlagen für die Bank**: Alle Objekte, Darlehen und Mieten auf wenigen Seiten, auf Wunsch mit deinem übrigen Vermögen. Dazu eine Liste, was die Bank sonst noch sehen will.
+- **Wert aus der Miete**: Unter „Wertentwicklung“ schätzt du mit Miete, Bodenrichtwert und Baujahr, was dein Haus wert ist. Jeder Schritt der Rechnung ist sichtbar.
+
+## [1.254.0] – 2026-12-26
+
+### Neu (Immobilien)
+- **Projektordner für Bilder**: Jedes Objekt hat jetzt den Bereich „Bilder“. Lade viele auf einmal hoch und ordne sie nach Vorher, Baustelle, Leitungen und Fertig, dazu Wohnung und Raum. Der Tag kommt aus dem Bild, der Aufnahmeort wird entfernt.
+- **Leitungen**: Rohre und Kabel stehen nach Räumen sortiert. So siehst du vor dem Bohren, was in der Wand liegt.
+- **Vorher und nachher**: Bilder desselben Raums stehen nebeneinander.
+- **Für die Anzeige**: Markiere die besten Bilder mit einem Stern und lade sie als ZIP herunter. Ein Titelbild schmückt die Übersicht.
+
+## [1.253.0] – 2026-12-26
+
+### Neu (Immobilien)
+- **Belege suchen**: Finde Rechnungen und Dokumente über alle Objekte und Jahre, nach Firma, Nummer, Gewerk, Datum oder Betrag. Bei Tippfehlern zeigt die Suche ähnlich Geschriebenes. Du findest sie oben auf der Seite „Immobilien“.
+- **Belege und Dokumente**: Jedes Objekt hat einen eigenen Bereich mit allem, was dazu gehört: Rechnungen, Verträge, Reparaturen und Mieterunterlagen. Rechnungen ohne Beleg lassen sich herausfiltern.
+- **Objektkonto**: Alle Einnahmen und Ausgaben eines Jahres in einer Liste, dazu Plan und Wirklichkeit im Vergleich.
+- **Für die Steuerberatung**: Jahresbericht als PDF, Bewegungen als Tabelle und alle Belege eines Jahres als ZIP mit Übersicht.
+- **Dokumente an laufenden Kosten**: Bescheide und Verträge kannst du jetzt direkt an die Kosten hängen.
+
+## [1.252.0] – 2026-12-26
+
+### Neu (Immobilien)
+- **Was ist zu tun?** Ganz oben siehst du für alle Objekte, was jetzt und demnächst ansteht: offene Mieten, Rechnungen, Reparaturen, Wartung, Fristen, Kautionen und die Nebenkostenabrechnung. Ein Tipp führt zum nächsten Schritt. Mit „Später“ schiebst du etwas eine Woche oder einen Monat auf. Wird es dringend, kommt es früher zurück.
+- **Kennzahlen**: Für jedes vermietete Objekt und für alle zusammen siehst du, was im Monat nach Steuern bleibt, dazu Rendite, Wert und Schulden.
+- **Teilzahlungen**: Tippe bei „Mieteingang“ auf einen Monat und trage Betrag und Datum ein. Mehrere Zahlungen je Monat sind möglich.
+
+### Geändert
+- **Miete bei Ein- und Auszug**: Zieht jemand mitten im Monat ein oder aus, wird die Miete tageweise gerechnet. Rückstände waren bisher in solchen Monaten zu hoch.
+
+## [1.251.0] – 2026-12-25
+
+### Neu (Steuer bei Immobilien)
+- **Was zählt wie?** Eine Liste zeigt für Küche, Bad, Heizung, Anbau und mehr, was sofort zählt, was abgeschrieben wird und was zur 15-%-Grenze gehört.
+- **Tag der Arbeiten**: Trage ihn bei der Rechnung ein, wenn sie später kam. Für die 15-%-Grenze zählt dieser Tag.
+- **Neue Einordnungen für Rechnungen**: „Jährliche Arbeiten“ zählen nie zur 15-%-Grenze. „Deutliche Verbesserung“ wird immer mit dem Gebäude abgeschrieben.
+- **Rechnung aufteilen**: Steckt eine Küche in einer größeren Rechnung, wird nur ihr Teil einzeln abgeschrieben. Der Rest bleibt Instandhaltung.
+- **Küche im Kaufpreis**: Sie wird aus dem Gebäudewert herausgerechnet und schneller abgeschrieben.
+- **Abgegebene Zahlen festhalten**: Danach siehst du sofort, wenn sich in dem Jahr noch etwas geändert hat.
+
+## [1.250.0] – 2026-12-25
+
+### Neu (Steuer bei Immobilien)
+- **Anlage V vollständig**: Zu jeder Immobilie siehst du alle Zeilen mit Kennzahl und Betrag. Neu dabei sind Nachzahlungen bei Nebenkosten, Garagen, Zuschüsse, Kosten der Finanzierung und Fahrten. Auch das amtliche Formular füllt sich damit.
+- **Zum Abtippen**: Tippe auf einen Betrag, und er ist kopiert, für WISO, ELSTER oder ein anderes Programm. Das gibt es unter „Steuererklärung“, „Export“ für alle Anlagen.
+- **Küche, Möbel und Denkmal** werden einzeln abgeschrieben, auch direkt aus einer Rechnung. Kleine Anschaffungen zählen sofort.
+- **15-%-Grenze**: Du siehst, wie viel Renovierung noch sofort absetzbar ist, bis wann die drei Jahre laufen und ob dein Budget die Grenze sprengt.
+- **Sonderfälle**: Instandhaltung auf zwei bis fünf Jahre verteilen, Neubau degressiv oder mit Sonderabschreibung, eigener Satz nach Gutachten, günstige Vermietung an Angehörige.
+- **Zehn Jahre voraus**: Ergebnis und Steuerwirkung Jahr für Jahr.
+- **Steuerbescheid prüfen**: Trage die Werte vom Finanzamt ein. Die App zeigt Abweichungen, rechnet die Einspruchsfrist aus und erinnert dich auf Wunsch.
+
+### Geändert
+- **Abschreibung bei späteren Kosten**: Kosten, die zum Gebäude zählen, erhöhen die Abschreibung jetzt erst ab dem Jahr der Rechnung. Schätzungen für frühere Jahre können dadurch etwas anders ausfallen.
+
+## [1.249.0] – 2026-12-25
+
+### Neu (Immobilien: Finanzierung)
+- **Eigener Bereich „Finanzierung“**: Zu jedem Darlehen siehst du, was heute offen ist, wann es abbezahlt ist und wie viel Zinsen noch anfallen. Kennst du die Rate deiner Bank, rechnet die App die Tilgung selbst aus.
+- **Sondertilgungen**: Trage sie einmalig oder jährlich ein. Du siehst sofort, wie viel Zinsen sie sparen, wie viel früher du fertig bist und ob Sparen mehr bringen würde – nach Steuern gerechnet.
+- **Nach der Zinsbindung**: Mit einem erwarteten Anschlusszins zeigt der Plan die neue Rate. Der Kalender erinnert ein Jahr vorher daran, Angebote zu vergleichen.
+- **Mit der Bank abgleichen**: Korrigiere einzelne Monate nach dem Kontoauszug, der Plan rechnet ab dort weiter. Abbuchungen auf deinem Konto werden mit der Rate verglichen.
+- **Zehn Jahre**: Was die Immobilie seit dem Kauf gebracht hat, was sie in zehn Jahren wert sein kann und ab wann ein Verkauf steuerfrei ist. Eigene Szenarien lassen sich speichern.
+- **Geldbedarf**: Zwölf Monate mit Raten, Mieten, Kosten, Gewerken und offenen Rechnungen. Du siehst, in welchem Monat Geld fehlt.
+- **Angebote je Gewerk**: Angebote stehen direkt beim Budget nebeneinander. Mit „Beauftragen“ wandern Firma und Preis ins Budget, die Rechnung lässt sich gleich eintragen.
+
+### Geändert
+- Die Restschuld im Vermögen, bei Finanzierungen und in der Wertentwicklung berücksichtigt jetzt Sondertilgungen und Korrekturen.
+
+## [1.248.0] – 2026-12-25
+
+### Neu (Kosten, Reparaturen, Wartung und Zähler bei Immobilien)
+- **Laufende Kosten**: Unter „Kosten“ trägst du Grundsteuer, Versicherung oder Verwaltung einmal ein, mit Rhythmus, Beginn und Ende. Du siehst, was du selbst zahlst und was die Mieter tragen. Steuerschätzung und Rentabilität rechnen damit.
+- **Wer zahlt ab der Vermietung?** Sobald der erste Mietvertrag feststeht, fragt die App einmal für jeden Posten nach.
+- **Reparaturen**: Schaden melden, Handwerker notieren, als behoben abhaken. Der Betrag wird zur Rechnung und zählt in der Steuer, aber nicht im Budget der Renovierung.
+- **Wartung**: Heizung, Rauchmelder oder Dachrinne mit festem Abstand. Die App erinnert dich, und alle Termine bleiben als Nachweis stehen.
+- **Zähler**: Stände für Wasser, Wärme, Gas und Strom je Wohnung, auch nach einem Zählertausch.
+- **Nebenkosten nach Verbrauch**: Wasser und Heizung werden nach den Zählern verteilt, auch wenn Mieter im Jahr wechseln. Fehlt ein Stand, sagt dir die App welcher.
+- **CO₂-Kosten der Heizung**: Die App berechnet deinen Anteil nach dem gesetzlichen Stufenmodell und zieht ihn bei den Mietern ab.
+- **Bescheinigung § 35a**: Mieter bekommen ihren Anteil an den Arbeitskosten als PDF für die Steuererklärung.
+- **Neue Vorauszahlung**: Nach der Abrechnung schlägt die App einen passenden Betrag vor.
+- **In der App** unter Immobilien, „Kosten, Reparaturen & Zähler“.
+
+### Geändert
+- **Monatliche Kosten der Immobilie**: Sobald du einzelne Kosten einträgst, gelten diese statt des bisherigen Pauschalbetrags. Du kannst ihn mit einem Klick übernehmen.
+- **Verschickte Nebenkostenabrechnungen bleiben, wie sie sind**, auch wenn sich später Zählerstände oder Mieter ändern.
+
+## [1.247.0] – 2026-12-25
+
+### Neu (Wohnungen, Mieter und Verträge bei Immobilien)
+- **Wohnungen je Haus**: Unter „Vermietung“ siehst du jede Wohnung mit Mieter, Miete pro m² und Leerstand. Vorhandene Wohnungen sind aus deinen Mietern schon angelegt.
+- **Miteigentümer**: Gehört das Haus mehreren, stehen alle im Vertrag und in den Schreiben, und du siehst, wem wie viel Miete zusteht.
+- **Mieterakte**: Miete, Kaution, offene Beträge, Dokumente und der ganze Verlauf auf einer Seite.
+- **Miete erhöhen**: Für die ortsübliche Miete und nach einer Modernisierung rechnet die App Grenze, Fristen und Startdatum aus und schreibt den Brief. Staffelmieten, Vereinbarungen und neue Vorauszahlungen gehen auch.
+- **Mieterwechsel**: Kündigung eintragen, das Mietende wird berechnet. Danach führt eine Liste durch Übergabe, Kaution, Nebenkosten und Nachmieter.
+- **Kaution abrechnen** mit Zinsen, Abzügen und Einbehalt, dazu Kündigungs- und Wohnungsgeberbestätigung als PDF.
+- **Eigene Vertragstexte**: Paragrafen ändern, ergänzen und ordnen, Hausordnung und Datenschutzhinweise anhängen. Bestehende Verträge behalten ihren Text.
+- **In der App** unter Immobilien, „Vermietung“.
+
+### Geändert
+- **Mieten gelten ab ihrem Datum**: Eine neue Miete zählt erst ab dem Tag, an dem sie gilt. Frühere Monate behalten ihren alten Betrag, auch in Mieteingang und Steuer.
+- **Leere Wohnungen zählen in der Nebenkostenabrechnung mit**, ihr Anteil bleibt bei dir. Schon verschickte Abrechnungen ändern sich nicht.
+
 ## [1.246.0] – 2026-12-25
 
 ### Neu (Helferzeiten bei Immobilien)

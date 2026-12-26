@@ -5,7 +5,11 @@ namespace App\Support\RealEstate;
 use App\Models\RealEstate;
 use App\Models\RealEstateBudgetItem;
 use App\Models\RealEstateInvoice;
+use App\Models\RealEstateLoan;
+use App\Models\RealEstateMaintenance;
+use App\Models\RealEstateRentChange;
 use App\Models\RealEstateSubsidy;
+use App\Models\RealEstateTenant;
 use App\Models\User;
 use App\Support\Addons;
 use App\Support\Finance\TaxCategories;
@@ -45,7 +49,7 @@ class RealEstateLink
     {
         $events = [];
 
-        foreach (self::properties($user, $householdId)->load(['invoices', 'subsidies', 'budgetItems']) as $realEstate) {
+        foreach (self::properties($user, $householdId)->load(['invoices', 'subsidies', 'budgetItems', 'maintenances', 'loans', 'tenants.rentChanges', 'tenants.depositSettlement']) as $realEstate) {
             $url = route('real-estate.show', $realEstate);
 
             foreach ($realEstate->invoices->reject(fn (RealEstateInvoice $invoice) => $invoice->isPaid())->filter(fn (RealEstateInvoice $invoice) => $invoice->due_on?->between($from, $until)) as $invoice) {
@@ -59,9 +63,76 @@ class RealEstateLink
             foreach ($realEstate->budgetItems->where('status', '!=', 'done')->filter(fn (RealEstateBudgetItem $item) => $item->start_on?->between($from, $until)) as $item) {
                 $events[] = ['date' => $item->start_on->toDateString(), 'kind' => 'trade', 'title' => '🧱 '.__('Start: :trade', ['trade' => $item->title]).' · '.$realEstate->name, 'url' => $url.'?tab=budget', 'uid' => 're-trade-'.$item->id, 'overdue' => false, 'end' => $item->end_on?->toDateString()];
             }
+
+            foreach ($realEstate->maintenances->filter(fn (RealEstateMaintenance $maintenance) => $maintenance->due_on->between($from, $until)) as $maintenance) {
+                $events[] = ['date' => $maintenance->due_on->toDateString(), 'kind' => 'maintenance', 'title' => '🔧 '.__('Due: :title', ['title' => $maintenance->title]).' · '.$realEstate->name, 'url' => $url.'?tab=costs&section=maintenance', 'uid' => 're-maintenance-'.$maintenance->id, 'overdue' => $maintenance->due_on->lt(today())];
+            }
+
+            foreach ($realEstate->loans as $loan) {
+                foreach (self::loanDates($loan, $from, $until) as [$key, $date, $title]) {
+                    $events[] = ['date' => $date->toDateString(), 'kind' => 'loan', 'title' => $title.' · '.$realEstate->name, 'url' => $url.'?tab=financing&loan='.$loan->id, 'uid' => 're-loan-'.$loan->id.'-'.$key, 'overdue' => false];
+                }
+            }
+
+            foreach ($realEstate->tenants as $tenant) {
+                foreach (self::tenantDates($tenant) as [$key, $date, $title]) {
+                    if ($date?->between($from, $until)) {
+                        $events[] = ['date' => $date->toDateString(), 'kind' => 'tenant', 'title' => $title.' · '.$realEstate->name, 'url' => route('real-estate.tenant', $tenant), 'uid' => 're-tenant-'.$tenant->id.'-'.$key, 'overdue' => false];
+                    }
+                }
+            }
         }
 
         return collect($events)->sortBy('date')->values()->all();
+    }
+
+    /**
+     * The end of the fixed interest and a year before, while there is still time to compare offers.
+     *
+     * @return list<array{0: string, 1: Carbon, 2: string}>
+     */
+    private static function loanDates(RealEstateLoan $loan, Carbon $from, Carbon $until): array
+    {
+        $end = $loan->fixedUntil();
+
+        if ($end === null || $end->copy()->subYear()->gt($until) || $end->lt($from) || $loan->plan()->balanceOn($end) <= 0) {
+            return [];
+        }
+
+        $lender = ['lender' => $loan->lender];
+
+        return array_values(array_filter([
+            ['compare', $end->copy()->subYear(), '🏦 '.__('Compare offers for the follow-up loan: :lender', $lender)],
+            ['fixed', $end, '🔓 '.__('Fixed interest ends: :lenders', ['lenders' => $loan->lender])],
+        ], fn (array $row) => $row[1]->between($from, $until)));
+    }
+
+    /**
+     * Dates of a tenancy: changes of the rent, the deadlines of a request and the end.
+     *
+     * @return list<array{0: string, 1: ?Carbon, 2: string}>
+     */
+    private static function tenantDates(RealEstateTenant $tenant): array
+    {
+        $name = ['tenant' => $tenant->name];
+        $dates = [['out', $tenant->move_out_on, '🚚 '.__(':tenant moves out', $name)]];
+
+        if ($tenant->move_out_on === null) {
+            $dates[] = ['end', $tenant->lease_end_on, '📄 '.__('Fixed term ends: :tenant', $name)];
+        } elseif ($tenant->deposit > 0 && ! $tenant->depositSettlement) {
+            $dates[] = ['deposit', $tenant->move_out_on->copy()->addMonthsNoOverflow(6), '🏦 '.__('Settle the deposit: :tenant', $name)];
+        }
+
+        foreach ($tenant->rentChanges as $change) {
+            if ($change->status === RealEstateRentChange::REQUESTED) {
+                $dates[] = ['consent-'.$change->id, $change->consent_until, '📈 '.__('Consent to the rent increase due: :tenant', $name)];
+                $dates[] = ['lawsuit-'.$change->id, $change->lawsuit_until, '⚖️ '.__('Last day to sue for consent: :tenant', $name)];
+            } elseif ($change->status === RealEstateRentChange::ACCEPTED) {
+                $dates[] = ['rent-'.$change->id, $change->effective_on, '📈 '.__('New rent :amount: :tenant', $name + ['amount' => number_format($tenant->monthlyTotal($change->effective_on), 2, ',', '.').' €'])];
+            }
+        }
+
+        return $dates;
     }
 
     /**
@@ -72,7 +143,13 @@ class RealEstateLink
         $term = mb_strtolower($term);
         $results = [];
 
-        foreach (self::properties($user, $householdId)->load('invoices') as $realEstate) {
+        foreach (self::properties($user, $householdId)->load(['invoices', 'tenants']) as $realEstate) {
+            foreach ($realEstate->tenants as $tenant) {
+                if (str_contains(mb_strtolower($tenant->name.' '.$tenant->unit), $term)) {
+                    $results[] = ['label' => '🔑 '.$tenant->name.' · '.$realEstate->name, 'url' => route('real-estate.tenant', $tenant), 'private' => $realEstate->isPrivate()];
+                }
+            }
+
             if (str_contains(mb_strtolower($realEstate->name.' '.$realEstate->address()), $term)) {
                 $results[] = ['label' => '🏠 '.$realEstate->name, 'url' => route('real-estate.show', $realEstate), 'private' => $realEstate->isPrivate()];
             }

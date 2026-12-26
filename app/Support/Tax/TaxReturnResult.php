@@ -3,6 +3,7 @@
 namespace App\Support\Tax;
 
 use App\Models\TaxReturn;
+use App\Support\RealEstate\AnnexV;
 
 /**
  * Calculates the prepared tax return like the tax office would, in the usual cases: income, special
@@ -168,11 +169,7 @@ class TaxReturnResult
      */
     public static function rental(\Closure $v, int $id): array
     {
-        $prefix = 'v.'.$id.'.';
-        $income = $v($prefix.'rent') + $v($prefix.'utilities');
-        $costs = $v($prefix.'afa') + $v($prefix.'interest') + $v($prefix.'maintenance') + $v($prefix.'shared') + $v($prefix.'unshared') + $v($prefix.'other');
-
-        return ['income' => round($income, 2), 'costs' => round($costs, 2), 'result' => round($income - $costs, 2)];
+        return AnnexV::total(fn (string $key): float => $v('v.'.$id.'.'.$key));
     }
 
     /**

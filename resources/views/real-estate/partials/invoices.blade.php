@@ -46,7 +46,18 @@
                     <option value="{{ $key }}">{{ $label }}</option>
                 @endforeach
             </select>
+            @if ($model->rentalShare() > 0)<a href="{{ route('real-estate.show', ['realEstate' => $model->id, 'tab' => 'tax']) }}" class="mt-1 inline-block text-xs text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Which one fits? See “What counts how?”') }}</a>@endif
         </label>
+        @if ($model->rentalShare() > 0)
+            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Work done on') }}<input type="date" wire:model="invoice.work_done_on" title="{{ __('Counts for the 15 % limit; empty means the invoice date.') }}" class="{{ $input }}"><x-input-error :messages="$errors->get('invoice.work_done_on')" /></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Net amount (€)') }}<input type="number" step="0.01" min="0" wire:model="invoice.net_amount" placeholder="{{ __('if not 19 % VAT') }}" class="{{ $input }}"><x-input-error :messages="$errors->get('invoice.net_amount')" /></label>
+            <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Deduct maintenance') }}
+                <select wire:model="invoice.spread_years" class="{{ $input }}">
+                    <option value="">{{ __('in the year of payment') }}</option>
+                    @foreach (range(2, 5) as $years)<option value="{{ $years }}">{{ __('spread over :count years', ['count' => $years]) }}</option>@endforeach
+                </select>
+            </label>
+        @endif
         <label class="text-sm text-gray-700 lg:col-span-2 dark:text-gray-300">{{ __('Notes') }}<input type="text" wire:model="invoice.notes" class="{{ $input }}"></label>
         <p class="text-xs text-gray-500 sm:col-span-2 lg:col-span-4 dark:text-gray-400">{{ __('Pay craftsman invoices by bank transfer – cash payments are not recognised for § 35a and § 35c.') }}</p>
         @unless ($editingInvoiceId)
@@ -70,7 +81,7 @@
 
     <section class="overflow-hidden rounded-2xl bg-white shadow-xs dark:bg-gray-800" aria-label="{{ __('Invoices') }}">
         <p class="border-b border-gray-100 px-5 py-3 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300">
-            {{ trans_choice(':count invoice|:count invoices', $model->invoices->count()) }} · {{ __(':paid paid, :open open', ['paid' => $euro($summary['paid_total'], 2), 'open' => $euro($summary['invoiced_total'] - $summary['paid_total'], 2)]) }}
+            {{ trans_choice(':count invoice|:count invoices', $model->invoices->count()) }} · {{ __(':paid paid, :open open', ['paid' => $euro($model->invoices->filter->isPaid()->sum('amount'), 2), 'open' => $euro($model->invoices->reject->isPaid()->sum('amount'), 2)]) }}
         </p>
         @if ($model->invoices->isEmpty())
             <p class="p-5 text-sm text-gray-500 dark:text-gray-400">{{ __('No invoices yet.') }}</p>
@@ -83,6 +94,7 @@
                             <p class="text-xs text-gray-500 dark:text-gray-400">
                                 {{ $row->invoice_date->format('d.m.Y') }}
                                 @if ($row->budgetItem) · {{ $row->budgetItem->title }}@endif
+                                @if ($row->upkeep) · {{ $row->upkeep === 'repair' ? __('Repair') : __('Maintenance') }}@if ($row->notes && $row->notes !== $row->vendor): {{ $row->notes }}@endif @endif
                                 · {{ \App\Models\RealEstateInvoice::taxTreatmentLabels()[\App\Support\RealEstate\RealEstateTax::treatment($row)] }}
                                 @if ($row->labor_amount > 0) · {{ __('labour :amount', ['amount' => $euro($row->labor_amount, 2)]) }}@endif
                             </p>

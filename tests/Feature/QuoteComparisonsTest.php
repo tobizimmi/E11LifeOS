@@ -58,7 +58,7 @@ class QuoteComparisonsTest extends TestCase
         $realEstate = RealEstate::factory()->for($household)->create(['created_by' => $user->id, 'name' => 'Lindenhaus']);
         $roof = $realEstate->budgetItems()->create(['trade' => 'roof', 'title' => 'Dach', 'planned_amount' => 20000]);
 
-        Volt::test('real-estate.show', ['realEstate' => $realEstate->id])->set('tab', 'budget')->assertSee('Angebote vergleichen');
+        Volt::test('real-estate.show', ['realEstate' => $realEstate->id])->set('tab', 'budget')->assertSee('Angebote je Gewerk')->assertSee('noch kein Angebot');
 
         Livewire::withQueryParams(['budget_item' => $roof->id])->test('quotes.index')
             ->assertSet('form.title', 'Dach · Lindenhaus')
@@ -75,7 +75,7 @@ class QuoteComparisonsTest extends TestCase
 
         // Coming back from the trade opens the existing comparison.
         Livewire::withQueryParams(['budget_item' => $roof->id])->test('quotes.index')->assertRedirect(route('quotes.show', $comparison));
-        Volt::test('real-estate.show', ['realEstate' => $realEstate->id])->set('tab', 'budget')->assertSee('1 Angebot vergleichen ✓');
+        Volt::test('real-estate.show', ['realEstate' => $realEstate->id])->set('tab', 'budget')->assertSee('beauftragt');
     }
 
     public function test_comparisons_can_be_linked_later_and_stay_private(): void

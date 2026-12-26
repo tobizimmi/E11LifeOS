@@ -8,6 +8,7 @@ use App\Models\RealEstateValuation;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Volt\Component;
 
 /**
@@ -41,6 +42,12 @@ new class extends Component
     private function resetValuation(): void
     {
         $this->valuation = ['valued_on' => today()->toDateString(), 'value' => '', 'source' => 'estimate', 'notes' => ''];
+    }
+
+    #[On('valuation-added')]
+    public function refresh(): void
+    {
+        // Renders again.
     }
 
     public function addValuation(): void
@@ -77,11 +84,7 @@ new class extends Component
 
         $points = $points->sortBy(fn (array $point) => $point['date']->toDateString())->values();
         $current = $points->last()['value'] ?? null;
-        $debt = (float) $realEstate->loans->sum(function (RealEstateLoan $loan) {
-            $start = $loan->start_on ?? $loan->realEstate?->purchase_date;
-
-            return $start && $start->isPast() ? $loan->after((int) $start->diffInMonths(now()))['balance'] : (float) $loan->amount;
-        });
+        $debt = (float) $realEstate->loans->sum(fn (RealEstateLoan $loan) => $loan->balance());
         $years = $realEstate->purchase_date && $current ? max(0.0, $realEstate->purchase_date->diffInDays(now()) / 365.25) : 0;
 
         return [

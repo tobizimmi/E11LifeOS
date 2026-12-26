@@ -7,6 +7,8 @@ use App\Models\Kid;
 use App\Models\TaxReturn;
 use App\Support\AiException;
 use App\Support\Tax\BusinessTax;
+use App\Support\Tax\TaxAssessment;
+use App\Support\Tax\TaxFillIn;
 use App\Support\Tax\TaxParameters;
 use App\Support\Tax\TaxReturnData;
 use App\Support\Tax\TaxReturnFields;
@@ -115,6 +117,29 @@ class TaxReturnController extends ApiController
         }
     }
 
+    /**
+     * A figure or the date of the tax office's notice.
+     */
+    public function setNotice(Request $request, int $year): JsonResponse
+    {
+        $data = $request->validate(['key' => ['required', 'string', 'max:60'], 'value' => ['present', 'nullable', 'string', 'max:30']]);
+        $return = $this->existing($year);
+
+        if (! TaxAssessment::set($return, $data['key'], (string) $data['value'])) {
+            throw ValidationException::withMessages(['value' => $data['key'] === 'notice_on' ? __('Please check the date.') : __('Please enter an amount.')]);
+        }
+
+        return $this->answer($return);
+    }
+
+    public function remind(int $year): JsonResponse
+    {
+        $return = $this->existing($year);
+        TaxAssessment::remind($return, $this->user());
+
+        return $this->answer($return);
+    }
+
     public function setFiled(Request $request, int $year): JsonResponse
     {
         $filed = (bool) $request->validate(['filed' => ['required', 'boolean']])['filed'];
@@ -151,6 +176,8 @@ class TaxReturnController extends ApiController
             'result' => $result,
             'tips' => array_map(fn (array $tip): array => array_diff_key($tip, ['url' => true]), TaxTips::for($return, $data, $fields, $result)),
             'news' => TaxTips::news(),
+            'fill_in' => TaxFillIn::forms($fields),
+            'notice' => TaxAssessment::compare($return, $result, $data->properties),
             'has_forms' => TaxReturnPdf::hasForms($return->year),
             'business' => $business === null ? null : [
                 'name' => $business['profile']->company_name,

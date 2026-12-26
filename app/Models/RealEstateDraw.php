@@ -5,10 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * A draw of funds for a property: equity put in or a loan tranche called off, with the planned
  * ("requested") amount against the amount actually disbursed – for the financing controlling.
+ *
+ * @property ?Carbon $planned_on
+ * @property ?Carbon $actual_on
  */
 #[Fillable(['real_estate_id', 'loan_id', 'source', 'label', 'planned_amount', 'planned_on', 'actual_amount', 'actual_on', 'notes', 'position'])]
 class RealEstateDraw extends Model
@@ -34,11 +38,17 @@ class RealEstateDraw extends Model
         return ['equity' => __('Equity'), 'loan' => __('Loan draw')];
     }
 
+    /**
+     * @return BelongsTo<RealEstate, $this>
+     */
     public function realEstate(): BelongsTo
     {
         return $this->belongsTo(RealEstate::class);
     }
 
+    /**
+     * @return BelongsTo<RealEstateLoan, $this>
+     */
     public function loan(): BelongsTo
     {
         return $this->belongsTo(RealEstateLoan::class, 'loan_id');

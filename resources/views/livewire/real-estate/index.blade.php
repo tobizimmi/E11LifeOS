@@ -3,6 +3,8 @@
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Item;
 use App\Models\RealEstate;
+use App\Models\RealEstatePhoto;
+use App\Support\RealEstate\EstateFigures;
 use App\Support\RealEstate\RealEstatePlan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -51,10 +53,10 @@ new #[Layout('layouts.app')] class extends Component
 
     public function with(): array
     {
-        return [
-            'realEstates' => RealEstate::query()->visibleTo(Auth::user(), (int) $this->householdId)->orderBy('name')->get()
-                ->map(fn (RealEstate $realEstate) => ['model' => $realEstate, 'summary' => RealEstatePlan::summary($realEstate)]),
-        ];
+        $rows = RealEstate::query()->visibleTo(Auth::user(), (int) $this->householdId)->orderBy('name')->get()
+            ->map(fn (RealEstate $realEstate) => ['model' => $realEstate, 'summary' => RealEstatePlan::summary($realEstate), 'figures' => EstateFigures::of($realEstate)]);
+
+        return ['realEstates' => $rows, 'covers' => RealEstatePhoto::where('is_cover', true)->whereIn('real_estate_id', $rows->pluck('model.id'))->pluck('id', 'real_estate_id'), 'total' => EstateFigures::total($rows->pluck('figures')->filter())];
     }
 }; ?>
 
@@ -73,9 +75,25 @@ new #[Layout('layouts.app')] class extends Component
     <div class="py-6">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
             {{-- Kept inside the component: the header slot is rendered outside of it, where wire:click does not reach --}}
-            <div class="flex justify-end">
+            <div class="flex flex-wrap items-center justify-end gap-2">
+                @if ($realEstates->isNotEmpty())<a href="{{ route('real-estate.receipts') }}" wire:navigate class="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-gray-700 ring-1 ring-gray-300 hover:bg-white dark:text-gray-200 dark:ring-gray-600 dark:hover:bg-gray-800">🔍 {{ __('Search receipts') }}</a><a href="{{ route('real-estate.bank') }}" wire:navigate class="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-gray-700 ring-1 ring-gray-300 hover:bg-white dark:text-gray-200 dark:ring-gray-600 dark:hover:bg-gray-800">🏦 {{ __('Papers for the bank') }}</a>@endif @if ($realEstates->contains(fn ($row) => $row['figures'] !== null))<a href="{{ route('real-estate.tax-year') }}" wire:navigate class="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-gray-700 ring-1 ring-gray-300 hover:bg-white dark:text-gray-200 dark:ring-gray-600 dark:hover:bg-gray-800">🏛 {{ __('Tax year') }}</a><a href="{{ route('real-estate.deposits') }}" wire:navigate class="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-gray-700 ring-1 ring-gray-300 hover:bg-white dark:text-gray-200 dark:ring-gray-600 dark:hover:bg-gray-800">🔐 {{ __('Deposits') }}</a>@endif
                 <x-primary-button type="button" wire:click="$toggle('creating')">+ {{ __('New real estate') }}</x-primary-button>
             </div>
+
+            @if ($realEstates->contains(fn ($row) => $row['figures'] !== null))
+                <x-detail-head :label="__('Left per month after tax')" :value="($total['after_tax'] > 0 ? '+' : '').$euro($total['after_tax'])"
+                    :sentence="$total['arrears'] >= 1 ? __(':amount of rent is overdue.', ['amount' => $euro($total['arrears'])]) : null" sentence-tone="bad"
+                    :facts="array_filter([
+                        __('Rent this month') => __(':paid of :expected', ['paid' => $euro($total['rent_received']), 'expected' => $euro($total['rent_expected'])]),
+                        __('Value') => $euro($total['value']),
+                        __('Debt') => $euro($total['debt']),
+                        __('Yours of it') => $euro($total['own']),
+                    ])" />
+            @endif
+
+            @if ($realEstates->isNotEmpty())
+                <livewire:real-estate.tasks />
+            @endif
 
             @if ($creating || $realEstates->isEmpty())
                 <form wire:submit="create" class="grid gap-3 rounded-2xl bg-white p-5 shadow-xs sm:grid-cols-2 lg:grid-cols-5 dark:bg-gray-800">
@@ -124,6 +142,7 @@ new #[Layout('layouts.app')] class extends Component
                             $summary = $row['summary'];
                         @endphp
                         <a href="{{ route('real-estate.show', $model) }}" wire:navigate wire:key="real-estate-{{ $model->id }}" class="block rounded-2xl bg-white p-5 shadow-xs ring-1 ring-transparent hover:ring-indigo-200 dark:bg-gray-800 dark:hover:ring-indigo-800">
+                            @if ($covers->has($model->id))<img src="{{ route('real-estate.photo', [$model, $covers[$model->id]]) }}" alt="" loading="lazy" class="-mx-5 -mt-5 mb-4 h-40 w-[calc(100%+2.5rem)] max-w-none rounded-t-2xl object-cover">@endif
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
                                     <h3 class="truncate text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $model->name }} @if ($model->isPrivate())<span title="{{ __('Only for me') }}">🔒</span>@endif</h3>
@@ -131,21 +150,29 @@ new #[Layout('layouts.app')] class extends Component
                                 </div>
                                 <span class="shrink-0 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">{{ \App\Models\RealEstate::statusLabels()[$model->status] ?? $model->status }}</span>
                             </div>
+                            @if ($figures = $row['figures'])
+                                <dl class="mt-4 grid grid-cols-3 gap-3 text-sm">
+                                    <div><dt class="text-xs text-gray-600 dark:text-gray-400">{{ __('Rent this month') }}</dt><dd class="font-semibold text-gray-900 dark:text-gray-100">{{ $euro($figures['rent_received']) }}<span class="block text-xs font-normal text-gray-600 dark:text-gray-400">{{ __('of :amount', ['amount' => $euro($figures['rent_expected'])]) }}</span></dd></div>
+                                    <div><dt class="text-xs text-gray-600 dark:text-gray-400">{{ __('Left after tax') }}</dt><dd @class(['font-semibold', 'text-red-700 dark:text-red-400' => $figures['after_tax'] < 0, 'text-green-700 dark:text-green-400' => $figures['after_tax'] >= 0])>{{ $euro($figures['after_tax']) }}</dd></div>
+                                    <div><dt class="text-xs text-gray-600 dark:text-gray-400">{{ __('Debt') }}</dt><dd class="font-semibold text-gray-900 dark:text-gray-100">{{ $euro($figures['debt']) }}</dd></div>
+                                </dl>
+                            @else
                             <dl class="mt-4 grid grid-cols-3 gap-3 text-sm">
                                 <div>
-                                    <dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Total costs') }}</dt>
+                                    <dt class="text-xs break-words hyphens-auto text-gray-500 dark:text-gray-400">{{ __('Total costs') }}</dt>
                                     <dd class="font-semibold text-gray-900 dark:text-gray-100">{{ $euro($summary['expected_total']) }}</dd>
                                 </div>
                                 <div>
-                                    <dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Paid') }}</dt>
+                                    <dt class="text-xs break-words hyphens-auto text-gray-500 dark:text-gray-400">{{ __('Paid') }}</dt>
                                     <dd class="font-semibold text-gray-900 dark:text-gray-100">{{ $euro($summary['paid_total']) }}</dd>
                                 </div>
                                 <div>
-                                    <dt class="text-xs text-gray-500 dark:text-gray-400">{{ $summary['funding']['gap'] > 0 ? __('Funding gap') : __('Funding buffer') }}</dt>
+                                    <dt class="text-xs break-words hyphens-auto text-gray-500 dark:text-gray-400">{{ $summary['funding']['gap'] > 0 ? __('Funding gap') : __('Funding buffer') }}</dt>
                                     <dd @class(['font-semibold', 'text-red-600 dark:text-red-400' => $summary['funding']['gap'] > 0, 'text-green-700 dark:text-green-400' => $summary['funding']['gap'] <= 0])>{{ $euro(abs($summary['funding']['gap'])) }}</dd>
                                 </div>
                             </dl>
-                            @if ($summary['progress'] !== null)
+                            @endif
+                            @if ($summary['progress'] !== null && ! ($figures && $summary['progress'] === 100))
                                 <div class="mt-4">
                                     <div class="flex justify-between text-xs text-gray-500 dark:text-gray-400"><span>{{ __('Renovation progress') }}</span><span>{{ $summary['progress'] }} %</span></div>
                                     <div class="mt-1 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700" role="progressbar" aria-valuenow="{{ $summary['progress'] }}" aria-valuemin="0" aria-valuemax="100">

@@ -1,14 +1,18 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\RealEstate;
 use App\Models\RealEstateApplicant;
 use App\Models\RealEstateHandover;
-use App\Models\RealEstateRentPayment;
 use App\Models\RealEstateTenant;
 use App\Models\RealEstateUtilityStatement;
 use App\Support\Addons;
+use App\Support\Finance\AmountInput;
+use App\Support\RealEstate\Landlord;
 use App\Support\RealEstate\RentalAccounting;
+use App\Support\RealEstate\RentPayments;
+use App\Support\RealEstate\UtilityStatements;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -25,9 +29,9 @@ use Livewire\WithFileUploads;
  */
 new class extends Component
 {
-    use InteractsWithHousehold, WithFileUploads;
+    use DeletesWithUndo, InteractsWithHousehold, WithFileUploads;
 
-    public const SECTIONS = ['tenants', 'rent', 'utilities', 'handovers', 'applicants'];
+    public const SECTIONS = ['tenants', 'units', 'rent', 'utilities', 'handovers', 'applicants', 'contract'];
 
     private const MAX_PHOTOS = 12;
 
@@ -54,10 +58,26 @@ new class extends Component
      */
     public array $landlord = [];
 
+    /** The landlord's details go to the member's other properties as well. */
+    public bool $landlordEverywhere = false;
+
     public ?string $message = null;
 
     /**
-     * @var array{period_start: string, period_end: string, total_area: string, total_units: string, notes: string, costs: list<array{type: string, label: string, amount: string, key: string}>}
+     * The month a payment is entered for.
+     *
+     * @var array{tenant: int, month: int}|null
+     */
+    #[Locked]
+    public ?array $rentMonth = null;
+
+    /**
+     * @var array{amount: string, paid_on: string}
+     */
+    public array $payment = ['amount' => '', 'paid_on' => ''];
+
+    /**
+     * @var array{period_start: string, period_end: string, total_area: string, total_units: string, notes: string, costs: list<array{type: string, label: string, amount: string, key: string, meter: string, consumption_share: string, labor: string, labor_kind: string}>, co2: array{none: bool, costs: string, emissions: string, residential: bool, restriction: string}}
      */
     public array $statement = [];
 
@@ -116,6 +136,13 @@ new class extends Component
         $this->applicantRent = $realEstate->applicant_rent ? number_format($realEstate->applicant_rent, 2, ',', '') : '';
         $this->resetTenant();
         $this->loadStatement();
+
+        // Coming from the file of a tenant.
+        if ($this->section === 'tenants' && is_numeric(request()->query('tenant'))) {
+            $this->editTenant((int) request()->query('tenant'));
+        } elseif ($this->section === 'handovers' && is_numeric(request()->query('handover'))) {
+            $this->newHandover((int) request()->query('handover'), 'move_out');
+        }
     }
 
     private function realEstate(?int $id = null): RealEstate
@@ -149,12 +176,14 @@ new class extends Component
 
     public function updatedSection(): void
     {
+        $this->rentMonth = null;
         $this->section = in_array($this->section, self::SECTIONS, true) ? $this->section : 'tenants';
         $this->message = null;
     }
 
     public function updatedYear(): void
     {
+        $this->rentMonth = null;
         $this->year = max(2000, min(2100, $this->year));
         $this->loadStatement();
     }
@@ -163,15 +192,11 @@ new class extends Component
 
     public function saveLandlord(): void
     {
-        $this->landlord['landlord_iban'] = strtoupper(str_replace(' ', '', (string) $this->landlord['landlord_iban']));
-        $data = $this->validate([
-            'landlord.landlord_name' => ['required', 'string', 'max:255'],
-            'landlord.landlord_address' => ['nullable', 'string', 'max:255'],
-            'landlord.landlord_iban' => ['nullable', 'regex:/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/'],
-        ], attributes: ['landlord.landlord_iban' => 'IBAN'])['landlord'];
-
-        $this->realEstate()->update(array_map(fn ($value) => $value === '' ? null : $value, $data));
-        $this->message = __('Saved.');
+        $this->landlord['landlord_iban'] = Landlord::iban((string) $this->landlord['landlord_iban']);
+        $data = $this->validate(Landlord::rules('landlord.'), attributes: ['landlord.landlord_iban' => 'IBAN'])['landlord'];
+        $count = Landlord::save($this->realEstate(), $data, Auth::user(), $this->landlordEverywhere);
+        $this->reset('landlordEverywhere');
+        $this->message = $count > 0 ? trans_choice('Saved, also for :count other property.|Saved, also for :count other properties.', $count, ['count' => $count]) : __('Saved.');
     }
 
     // ── Tenants ──────────────────────────────────────────────────────────
@@ -183,16 +208,29 @@ new class extends Component
         $this->tenant = [
             'unit' => '', 'name' => '', 'email' => '', 'phone' => '', 'previous_address' => '', 'persons' => '1', 'area' => $realEstate->living_area ? (string) $realEstate->living_area : '',
             'move_in_on' => today()->addMonthNoOverflow()->startOfMonth()->toDateString(), 'move_out_on' => '',
-            'cold_rent' => $realEstate->monthly_rent ? (string) $realEstate->monthly_rent : '', 'utilities_advance' => '', 'deposit' => '', 'deposit_paid_on' => '',
+            'cold_rent' => $realEstate->monthly_rent ? (string) $realEstate->monthly_rent : '', 'garage_rent' => '', 'utilities_advance' => '', 'deposit' => '', 'deposit_paid_on' => '', 'deposit_account' => '',
             'payment_reference' => '', 'lease_end_on' => '', 'notice_months' => '3', 'rent_adjustment' => 'none', 'index_base' => '', 'index_base_month' => '', 'due_day' => '3', 'special_terms' => '', 'notes' => '',
         ];
     }
 
-    public function newTenant(): void
+    public function newTenant(?int $unitId = null): void
     {
         $this->resetValidation();
         $this->resetTenant();
+        $this->section = 'tenants';
         $this->tenantFormOpen = true;
+
+        // An empty flat brings its data with it; the lease starts after the last tenant.
+        if ($unitId && $unit = $this->realEstate()->units()->find($unitId)) {
+            $last = $unit->tenants()->whereNotNull('move_out_on')->first();
+            $this->tenant['unit'] = $unit->name;
+            $this->tenant['area'] = $unit->area ? (string) $unit->area : '';
+            $this->tenant['cold_rent'] = $unit->target_rent ? (string) $unit->target_rent : ($last ? (string) $last->cold_rent : '');
+
+            if ($last?->move_out_on?->gte(today())) {
+                $this->tenant['move_in_on'] = $last->move_out_on->copy()->addDay()->toDateString();
+            }
+        }
     }
 
     public function editTenant(int $id): void
@@ -213,7 +251,7 @@ new class extends Component
 
     public function saveTenant(): void
     {
-        foreach (['cold_rent', 'utilities_advance', 'deposit', 'area', 'index_base'] as $field) {
+        foreach (['cold_rent', 'garage_rent', 'utilities_advance', 'deposit', 'area', 'index_base'] as $field) {
             $this->tenant[$field] = self::number($this->tenant[$field] ?? '');
         }
 
@@ -228,10 +266,12 @@ new class extends Component
             'tenant.move_in_on' => ['required', 'date'],
             'tenant.move_out_on' => ['nullable', 'date', 'after_or_equal:tenant.move_in_on'],
             'tenant.cold_rent' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'tenant.garage_rent' => ['nullable', 'numeric', 'min:0', 'lte:tenant.cold_rent'],
             'tenant.utilities_advance' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             // § 551 BGB: at most three monthly cold rents.
             'tenant.deposit' => ['nullable', 'numeric', 'min:0', fn ($attribute, $value, $fail) => (float) $value > 3 * (float) $this->tenant['cold_rent'] + 0.001 ? $fail(__('The deposit may be at most three monthly cold rents (§ 551 BGB).')) : null],
             'tenant.deposit_paid_on' => ['nullable', 'date'],
+            'tenant.deposit_account' => ['nullable', 'string', 'max:120'],
             'tenant.payment_reference' => ['nullable', 'string', 'max:255'],
             'tenant.lease_end_on' => ['nullable', 'date', 'after:tenant.move_in_on'],
             'tenant.notice_months' => ['required', 'integer', 'min:1', 'max:12'],
@@ -244,6 +284,7 @@ new class extends Component
         ], attributes: [
             'tenant.name' => __('Name'),
             'tenant.cold_rent' => __('Cold rent (€)'),
+            'tenant.garage_rent' => __('of it garage or parking space (€)'),
             'tenant.deposit' => __('Deposit (€)'),
             'tenant.move_in_on' => __('Move-in'),
             'tenant.move_out_on' => __('Move-out'),
@@ -289,12 +330,7 @@ new class extends Component
             return;
         }
 
-        $tenant->update([
-            'cold_rent' => $calculation['new'],
-            'index_base' => (float) $this->indexCurrent[$tenantId],
-            'index_base_month' => ($this->indexMonth[$tenantId] ?? '') ?: now()->format('Y-m'),
-            'last_rent_change_on' => $calculation['effective_on'],
-        ]);
+        RentalAccounting::applyIndexRent($tenant, $calculation, (float) $this->indexCurrent[$tenantId], ($this->indexMonth[$tenantId] ?? '') ?: null);
         unset($this->indexCurrent[$tenantId], $this->indexMonth[$tenantId]);
         $this->message = __('New cold rent :amount from :date saved.', ['amount' => number_format($calculation['new'], 2, ',', '.').' €', 'date' => $calculation['effective_on']->format('d.m.Y')]);
     }
@@ -446,24 +482,50 @@ new class extends Component
     // ── Rent ─────────────────────────────────────────────────────────────
 
     /**
-     * Records the expected rent of a month as received today – or removes the payments of
-     * that month again.
+     * Opens a month to enter a payment; the open amount is already filled in.
      */
-    public function togglePayment(int $tenantId, int $month): void
+    public function openMonth(int $tenantId, int $month): void
     {
         abort_unless($month >= 1 && $month <= 12, 404);
         $tenant = $this->findTenant($tenantId);
         $date = Carbon::create($this->year, $month, 1);
-        $payments = $tenant->payments()->whereYear('month', $this->year)->whereMonth('month', $month)->get();
+        abort_unless($tenant->livesInMonth($date) || RentPayments::month($tenant, $date)['paid'] > 0, 422);
+        $this->resetErrorBag();
+        $this->rentMonth = ['tenant' => $tenant->id, 'month' => $month];
+        $this->fillPayment($tenant, $date);
+    }
 
-        if ($payments->isNotEmpty()) {
-            $payments->each->delete();
+    private function fillPayment(RealEstateTenant $tenant, Carbon $date): void
+    {
+        $open = RentPayments::month($tenant, $date)['open'];
+        $this->payment = ['amount' => $open > 0 ? number_format($open, 2, ',', '') : '', 'paid_on' => RentPayments::usualDay($date)->toDateString()];
+    }
 
-            return;
+    public function addPayment(): void
+    {
+        abort_if($this->rentMonth === null, 404);
+        $tenant = $this->findTenant($this->rentMonth['tenant']);
+        $date = Carbon::create($this->year, $this->rentMonth['month'], 1);
+        $this->payment['amount'] = AmountInput::normalise((string) $this->payment['amount']);
+        $data = $this->validate(RentPayments::rules('payment.'), attributes: ['payment.amount' => __('Amount (€)'), 'payment.paid_on' => __('Received on')])['payment'];
+        RentPayments::add($tenant, $date, (float) $data['amount'], $data['paid_on']);
+
+        if (RentPayments::month($tenant, $date)['open'] > 0) {
+            $this->fillPayment($tenant, $date);
+        } else {
+            $this->rentMonth = null;
         }
 
-        abort_unless($tenant->livesInMonth($date), 422);
-        RealEstateRentPayment::create(['tenant_id' => $tenant->id, 'month' => $date->toDateString(), 'amount' => $tenant->monthlyTotal(), 'paid_on' => today()->min($date->copy()->endOfMonth())->max($date->copy()->subDays(7))->toDateString()]);
+        $this->dispatch('estate-changed');
+    }
+
+    public function deletePayment(int $id): void
+    {
+        abort_if($this->rentMonth === null, 404);
+        $tenant = $this->findTenant($this->rentMonth['tenant']);
+        $this->deleteWithUndo($tenant->payments()->findOrFail($id));
+        $this->fillPayment($tenant, Carbon::create($this->year, $this->rentMonth['month'], 1));
+        $this->dispatch('estate-changed');
     }
 
     public function matchPayments(): void
@@ -479,7 +541,7 @@ new class extends Component
     {
         $realEstate = $this->realEstate();
         $existing = $realEstate->utilityStatements()->where('year', $this->year)->first();
-        $types = RealEstateUtilityStatement::costTypes();
+        $decimal = fn (mixed $value, int $places = 2): string => (float) $value === 0.0 ? '' : number_format((float) $value, $places, ',', '');
 
         $this->statement = [
             'period_start' => $existing?->period_start->toDateString() ?? $this->year.'-01-01',
@@ -487,17 +549,51 @@ new class extends Component
             'total_area' => (string) ($existing?->total_area ?? $realEstate->living_area ?? ''),
             'total_units' => (string) ($existing?->total_units ?? ''),
             'notes' => (string) ($existing?->notes ?? ''),
-            'costs' => collect($existing?->costs ?? collect(['property_tax', 'water', 'street_cleaning', 'insurance'])->map(fn (string $type) => ['type' => $type, 'label' => $types[$type]['label'], 'amount' => '', 'key' => $types[$type]['key']])->all())
-                ->map(fn (array $cost) => ['type' => (string) ($cost['type'] ?? 'other'), 'label' => (string) ($cost['label'] ?? ''), 'amount' => $cost['amount'] === '' || $cost['amount'] === null ? '' : number_format((float) $cost['amount'], 2, ',', ''), 'key' => (string) ($cost['key'] ?? 'area')])
-                ->values()->all(),
+            'costs' => array_map(self::statementRow(...), $existing ? ($existing->costs ?? []) : UtilityStatements::startRows($realEstate, $this->year)),
+            'co2' => [
+                'none' => (bool) ($existing?->co2['none'] ?? false),
+                'costs' => $decimal($existing?->co2['costs'] ?? 0),
+                'emissions' => $decimal($existing?->co2['emissions'] ?? 0, 1),
+                'residential' => (bool) ($existing?->co2['residential'] ?? true),
+                'restriction' => (string) ($existing?->co2['restriction'] ?? 'none'),
+            ],
+        ];
+    }
+
+    /**
+     * A cost for the form: numbers as text, everything that belongs to its type filled in.
+     *
+     * @param  array<string, mixed>  $cost
+     * @return array{type: string, label: string, amount: string, key: string, meter: string, consumption_share: string, labor: string, labor_kind: string}
+     */
+    private static function statementRow(array $cost): array
+    {
+        $type = (string) ($cost['type'] ?? 'other');
+        $defaults = RealEstateUtilityStatement::rowDefaults($type);
+        $decimal = fn (mixed $value): string => (float) $value === 0.0 ? '' : number_format((float) $value, 2, ',', '');
+
+        return [
+            'type' => $type, 'label' => (string) ($cost['label'] ?? ''), 'amount' => $decimal($cost['amount'] ?? 0), 'key' => (string) ($cost['key'] ?? 'area'),
+            'meter' => (string) ($cost['meter'] ?? $defaults['meter']), 'consumption_share' => (string) ($cost['consumption_share'] ?? $defaults['consumption_share']),
+            'labor' => $decimal($cost['labor'] ?? 0), 'labor_kind' => (string) (($cost['labor_kind'] ?? '') ?: ($defaults['labor_kind'] ?: 'craftsman')),
         ];
     }
 
     public function addCost(string $type = 'other'): void
     {
-        $types = RealEstateUtilityStatement::costTypes();
-        $type = array_key_exists($type, $types) ? $type : 'other';
-        $this->statement['costs'][] = ['type' => $type, 'label' => $types[$type]['label'], 'amount' => '', 'key' => $types[$type]['key']];
+        $type = array_key_exists($type, RealEstateUtilityStatement::costTypes()) ? $type : 'other';
+        $this->statement['costs'][] = self::statementRow(UtilityStatements::row($type));
+    }
+
+    /**
+     * Fills in what the running costs of the property say was paid in the period.
+     */
+    public function takeRunningCosts(): void
+    {
+        $this->validate(['statement.period_start' => ['required', 'date'], 'statement.period_end' => ['required', 'date', 'after:statement.period_start']]);
+        $taken = UtilityStatements::fromRunningCosts($this->realEstate(), Carbon::parse($this->statement['period_start']), Carbon::parse($this->statement['period_end']));
+        $this->statement['costs'] = UtilityStatements::merge($this->statement['costs'], array_map(self::statementRow(...), $taken));
+        $this->message = $taken === [] ? __('No running costs that the tenants pay in this period.') : __('Taken over. Check the amounts and save.');
     }
 
     public function removeCost(int $index): void
@@ -510,34 +606,26 @@ new class extends Component
     {
         foreach ($this->statement['costs'] as $index => $cost) {
             $this->statement['costs'][$index]['amount'] = self::number($cost['amount'] ?? '');
+            $this->statement['costs'][$index]['labor'] = self::number($cost['labor'] ?? '');
+        }
+
+        foreach (['costs', 'emissions'] as $field) {
+            $this->statement['co2'][$field] = self::number($this->statement['co2'][$field] ?? '');
         }
 
         $this->statement['total_area'] = self::number($this->statement['total_area']);
-        $data = $this->validate([
-            'statement.period_start' => ['required', 'date'],
-            'statement.period_end' => ['required', 'date', 'after:statement.period_start', fn ($attribute, $value, $fail) => Carbon::parse($this->statement['period_start'])->diffInDays(Carbon::parse($value)) > 366 ? $fail(__('The period may be at most twelve months (§ 556 BGB).')) : null],
-            'statement.total_area' => ['nullable', 'numeric', 'gt:0', 'max:1000000'],
-            'statement.total_units' => ['nullable', 'integer', 'min:1', 'max:1000'],
-            'statement.notes' => ['nullable', 'string', 'max:5000'],
-            'statement.costs' => ['array', 'max:40'],
-            'statement.costs.*.type' => ['required', Rule::in(array_keys(RealEstateUtilityStatement::costTypes()))],
-            'statement.costs.*.label' => ['required', 'string', 'max:255'],
-            'statement.costs.*.amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
-            'statement.costs.*.key' => ['required', Rule::in(RealEstateUtilityStatement::KEYS)],
-        ], attributes: ['statement.costs.*.amount' => __('Amount'), 'statement.costs.*.label' => __('Description')])['statement'];
+        $rules = UtilityStatements::rules('statement.');
+        $rules['statement.period_end'][] = fn ($attribute, $value, $fail) => Carbon::parse($this->statement['period_start'])->diffInDays(Carbon::parse($value)) > 366 ? $fail(__('The period may be at most twelve months (§ 556 BGB).')) : null;
+        $data = $this->validate($rules, attributes: ['statement.costs.*.amount' => __('Amount'), 'statement.costs.*.label' => __('Description'), 'statement.costs.*.labor' => __('Labour costs'), 'statement.co2.costs' => __('CO₂ costs'), 'statement.co2.emissions' => __('Emissions')])['statement'];
 
-        $data['costs'] = array_map(fn (array $cost) => ['type' => $cost['type'], 'label' => trim($cost['label']), 'amount' => round((float) $cost['amount'], 2), 'key' => $cost['key']], $data['costs']);
-        $data = array_map(fn ($value) => $value === '' ? null : $value, $data);
-
-        $this->realEstate()->utilityStatements()->updateOrCreate(['year' => $this->year], $data);
+        UtilityStatements::save($this->realEstate(), $this->year, $data);
         $this->loadStatement();
         $this->message = __('Utility statement saved.');
     }
 
     public function markStatementSent(): void
     {
-        $statement = $this->realEstate()->utilityStatements()->where('year', $this->year)->first() ?? abort(404);
-        $statement->update(['sent_on' => $statement->sent_on ? null : today()]);
+        UtilityStatements::toggleSent($this->realEstate()->utilityStatements()->where('year', $this->year)->first() ?? abort(404));
     }
 
     // ── Applicants ───────────────────────────────────────────────────────
@@ -635,10 +723,16 @@ new class extends Component
 
         return [
             'realEstate' => $realEstate,
+            'unitNames' => $realEstate->units()->pluck('name')->all(),
             'activeTenants' => $tenants->filter(fn (RealEstateTenant $tenant) => $tenant->move_out_on === null || $tenant->move_out_on->gte(today()))->values(),
             'formerTenants' => $tenants->filter(fn (RealEstateTenant $tenant) => $tenant->move_out_on !== null && $tenant->move_out_on->lt(today()))->values(),
             'rent' => $this->section === 'rent' ? RentalAccounting::rentOverview($realEstate, $this->year) : null,
+            'rentCell' => $this->section === 'rent' && $this->rentMonth ? ['name' => ($rentTenant = $tenants->firstWhere('id', $this->rentMonth['tenant']))?->name] + ($rentTenant ? RentPayments::month($rentTenant, Carbon::create($this->year, $this->rentMonth['month'], 1)) : []) : null,
             'statementModel' => $statementModel,
+            'statementSteps' => $this->section === 'utilities' ? UtilityStatements::steps($statementModel?->setRelation('realEstate', $realEstate)) : [],
+            'statementHints' => $this->section === 'utilities' && isset($this->statement['costs']) ? UtilityStatements::hints(array_map(fn (array $cost): array => ['amount' => self::number($cost['amount'] ?? '')] + $cost, $this->statement['costs']), rescue(fn () => Carbon::parse($this->statement['period_start']), Carbon::create($this->year, 1, 1), false)) : [],
+            'hasOtherProperties' => $this->section === 'tenants' && Landlord::others($realEstate, Auth::user())->exists(),
+            'hasRunningCosts' => $this->section === 'utilities' && $realEstate->costs()->where('recoverable', true)->exists(),
             'statementResult' => $statementModel ? RentalAccounting::utilityStatement($statementModel->setRelation('realEstate', $realEstate), $tenants) : null,
             'applicants' => $applicants,
             'handovers' => $this->section === 'handovers' ? $realEstate->handovers()->with('tenant')->get() : collect(),
@@ -668,7 +762,7 @@ new class extends Component
     @endunless
 
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <x-section-nav area="real_estate" class="w-full md:w-auto" tab-property="section" :label="__('Letting')" :active="$section" :groups="['' => ['tenants' => ['👥', __('Tenants')], 'rent' => ['💶', __('Rent received')], 'utilities' => ['🧮', __('Utility statement')], 'handovers' => ['📋', __('Handovers')], 'applicants' => ['📝', __('Applicants')]]]" />
+        <x-section-nav area="real_estate" class="w-full md:w-auto" tab-property="section" :label="__('Letting')" :active="$section" :groups="['' => ['tenants' => ['👥', __('Tenants')], 'units' => ['🏘️', __('Flats')], 'rent' => ['💶', __('Rent received')], 'utilities' => ['🧮', __('Utility statement')], 'handovers' => ['📋', __('Handovers')], 'applicants' => ['📝', __('Applicants')], 'contract' => ['📄', __('Lease texts')]]]" />
         @if (in_array($section, ['rent', 'utilities'], true))
             <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                 {{ __('Year') }}
@@ -683,6 +777,12 @@ new class extends Component
 
     @if ($message)
         <p class="rounded-md bg-indigo-50 px-3 py-2 text-sm text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-200" role="status">{{ $message }}</p>
+    @endif
+
+    @if ($section === 'units')
+        <livewire:real-estate.units :real-estate-id="$realEstateId" :key="'units-'.$realEstateId" />
+    @elseif ($section === 'contract')
+        <livewire:real-estate.lease-texts :real-estate-id="$realEstateId" :key="'lease-texts-'.$realEstateId" />
     @endif
 
     {{-- ── Tenants ─────────────────────────────────────────────── --}}
@@ -709,7 +809,8 @@ new class extends Component
                         </div>
                         <div>
                             <x-input-label for="tenant-unit" :value="__('Unit (e.g. ground floor left)')" />
-                            <input id="tenant-unit" wire:model="tenant.unit" class="{{ $input }}">
+                            <input id="tenant-unit" wire:model="tenant.unit" list="tenant-units" class="{{ $input }}">
+                            <datalist id="tenant-units">@foreach ($unitNames as $name)<option value="{{ $name }}"></option>@endforeach</datalist>
                         </div>
                         <div>
                             <x-input-label for="tenant-email" :value="__('Email')" />
@@ -745,6 +846,11 @@ new class extends Component
                             <x-input-error :messages="$errors->get('tenant.cold_rent')" class="mt-1" />
                         </div>
                         <div>
+                            <x-input-label for="tenant-garage" :value="__('of it garage or parking space (€)')" />
+                            <input id="tenant-garage" inputmode="decimal" wire:model="tenant.garage_rent" class="{{ $input }}">
+                            <x-input-error :messages="$errors->get('tenant.garage_rent')" class="mt-1" />
+                        </div>
+                        <div>
                             <x-input-label for="tenant-advance" :value="__('Advance for utilities (€)')" />
                             <input id="tenant-advance" inputmode="decimal" wire:model="tenant.utilities_advance" class="{{ $input }}">
                             <x-input-error :messages="$errors->get('tenant.utilities_advance')" class="mt-1" />
@@ -761,6 +867,11 @@ new class extends Component
                         <div>
                             <x-input-label for="tenant-deposit-paid" :value="__('Deposit received on')" />
                             <input id="tenant-deposit-paid" type="date" wire:model="tenant.deposit_paid_on" class="{{ $input }}">
+                        </div>
+                        <div>
+                            <x-input-label for="tenant-deposit-account" :value="__('Where the deposit lies')" />
+                            <input id="tenant-deposit-account" wire:model="tenant.deposit_account" placeholder="{{ __('e.g. savings account at the Sparkasse') }}" class="{{ $input }}">
+                            <x-input-error :messages="$errors->get('tenant.deposit_account')" class="mt-1" />
                         </div>
                         <div>
                             <x-input-label for="tenant-reference" :value="__('Reference in bank transfers')" />
@@ -820,7 +931,7 @@ new class extends Component
                     <li wire:key="tenant-{{ $row->id }}" class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div class="min-w-0">
-                                <p class="font-medium text-gray-900 dark:text-gray-100">{{ $row->name }}@if ($row->unit) <span class="text-sm font-normal text-gray-500">· {{ $row->unit }}</span>@endif</p>
+                                <p class="font-medium text-gray-900 dark:text-gray-100"><a href="{{ route('real-estate.tenant', $row) }}" wire:navigate class="hover:underline">{{ $row->name }}</a>@if ($row->unit) <span class="text-sm font-normal text-gray-500">· {{ $row->unit }}</span>@endif</p>
                                 <p class="text-sm text-gray-600 dark:text-gray-300">
                                     {{ __('since :date', ['date' => $row->move_in_on->format('d.m.Y')]) }}
                                     @if ($row->move_out_on) · {{ __('moves out :date', ['date' => $row->move_out_on->format('d.m.Y')]) }}@endif
@@ -835,6 +946,7 @@ new class extends Component
                             </div>
                             <div class="flex flex-wrap items-center gap-2 text-sm">
                                 <a href="{{ route('real-estate.lease', $row) }}" target="_blank" class="rounded-md border border-gray-300 px-3 py-1.5 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">📄 {{ __('Lease (PDF)') }}</a>
+                                <a href="{{ route('real-estate.tenant', $row) }}" wire:navigate class="rounded-md border border-gray-300 px-3 py-1.5 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">{{ __('Tenant file') }}</a>
                                 <button type="button" wire:click="editTenant({{ $row->id }})" class="text-indigo-600 underline dark:text-indigo-400">{{ __('Edit') }}</button>
                                 <button type="button" wire:click="deleteTenant({{ $row->id }})" wire:confirm="{{ __('Delete this tenant with all rent payments?') }}" class="text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
                             </div>
@@ -873,6 +985,7 @@ new class extends Component
                                         @endif
                                     </div>
                                     <x-input-error :messages="$errors->get('indexCurrent.'.$row->id)" class="mt-1" />
+                                    @if ($realEstate->tight_market)<p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('In December 2026 the Bundestag passed a brake for tight housing markets: only half of what exceeds 3 % a year will count. It applies once the law is in force. Check this before you send the letter.') }}</p>@endif
                                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Consumer price index (2020 = 100) from Destatis, table 61111-0002.') }}</p>
                                 @endif
                             </div>
@@ -890,7 +1003,7 @@ new class extends Component
                     <ul class="mt-2 divide-y divide-gray-100 dark:divide-gray-700">
                         @foreach ($formerTenants as $row)
                             <li wire:key="former-tenant-{{ $row->id }}" class="flex items-center justify-between gap-2 py-2">
-                                <span class="text-gray-700 dark:text-gray-300">{{ $row->name }} · {{ $row->move_in_on->format('m/Y') }}–{{ $row->move_out_on->format('m/Y') }}</span>
+                                <span class="text-gray-700 dark:text-gray-300"><a href="{{ route('real-estate.tenant', $row) }}" wire:navigate class="hover:underline">{{ $row->name }}</a> · {{ $row->move_in_on->format('m/Y') }}–{{ $row->move_out_on->format('m/Y') }}</span>
                                 <button type="button" wire:click="editTenant({{ $row->id }})" class="text-indigo-600 underline dark:text-indigo-400">{{ __('Edit') }}</button>
                             </li>
                         @endforeach
@@ -917,7 +1030,9 @@ new class extends Component
                     <x-input-error :messages="$errors->get('landlord.landlord_iban')" class="mt-1" />
                 </div>
                 <x-secondary-button type="submit" class="justify-center">{{ __('Save') }}</x-secondary-button>
+                @if ($hasOtherProperties)<label class="flex min-h-10 items-center gap-2 text-sm text-gray-700 sm:col-span-4 dark:text-gray-300"><input type="checkbox" wire:model="landlordEverywhere" class="size-5 rounded-sm border-gray-300 text-indigo-600"> {{ __('Also for my other properties') }}</label>@endif
             </form>
+            <a href="{{ route('real-estate.deposits') }}" wire:navigate class="mt-2 inline-flex min-h-10 items-center text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Deposits of all properties') }}</a>
         </section>
     @endif
 
@@ -959,10 +1074,10 @@ new class extends Component
                                             @if ($cell['status'] === 'none')
                                                 <span class="text-gray-300 dark:text-gray-600" aria-hidden="true">·</span>
                                             @else
-                                                <button type="button" wire:click="togglePayment({{ $row['tenant']->id }}, {{ $month }})"
-                                                    title="{{ $cell['paid'] > 0 ? __(':amount received', ['amount' => $euro($cell['paid'])]) : __('Mark as received') }}"
+                                                <button type="button" wire:click="openMonth({{ $row['tenant']->id }}, {{ $month }})"
+                                                    title="{{ $cell['paid'] > 0 ? __(':amount received', ['amount' => $euro($cell['paid'])]) : __('Enter payment') }}"
                                                     aria-label="{{ \Illuminate\Support\Carbon::create($year, $month, 1)->translatedFormat('F') }}: {{ ['paid' => __('received'), 'partial' => __('partly received'), 'open' => __('open'), 'future' => __('not due yet')][$cell['status']] }}"
-                                                    @class(['inline-flex h-7 w-7 items-center justify-center rounded-md text-xs font-semibold',
+                                                    @class(['inline-flex size-9 items-center justify-center rounded-md text-xs font-semibold',
                                                         'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200' => $cell['status'] === 'paid',
                                                         'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' => $cell['status'] === 'partial',
                                                         'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200' => $cell['status'] === 'open',
@@ -986,7 +1101,30 @@ new class extends Component
                         </tbody>
                     </table>
                 </div>
-                <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ __('Click a month to mark the rent as received (or undo it). The received rent is used for Anlage V in the tax tab.') }}</p>
+                @if ($rentMonth && $rentCell)
+                    <form wire:submit="addPayment" wire:key="payment-{{ $rentMonth['tenant'] }}-{{ $rentMonth['month'] }}" x-init="$el.scrollIntoView({ block: 'nearest' })" class="mt-4 rounded-xl bg-gray-50 p-4 dark:bg-gray-900/50" aria-labelledby="payment-heading">
+                        <h4 id="payment-heading" class="font-semibold text-gray-900 dark:text-gray-100">{{ $rentCell['name'] }}, {{ \Illuminate\Support\Carbon::create($year, $rentMonth['month'], 1)->translatedFormat('F Y') }}</h4>
+                        <p class="text-sm text-gray-600 dark:text-gray-300">{{ __(':paid of :expected received', ['paid' => $euro($rentCell['paid']), 'expected' => $euro($rentCell['expected'])]) }}@if ($rentCell['partial_month']) · {{ __('by the day, because of the move') }}@endif</p>
+                        @if ($rentCell['payments'] !== [])
+                            <ul class="mt-2 divide-y divide-gray-200 text-sm dark:divide-gray-700">
+                                @foreach ($rentCell['payments'] as $entry)
+                                    <li wire:key="payment-{{ $entry['id'] }}" class="flex min-h-10 items-center justify-between gap-3">
+                                        <span class="text-gray-900 dark:text-gray-100">{{ $euro($entry['amount']) }} <span class="text-gray-600 dark:text-gray-400">· {{ \Illuminate\Support\Carbon::parse($entry['paid_on'])->format('d.m.Y') }}{{ $entry['bank'] ? ' · '.__('from the account') : '' }}</span></span>
+                                        <button type="button" wire:click="deletePayment({{ $entry['id'] }})" class="min-h-10 text-red-600 hover:underline dark:text-red-400">{{ __('Delete') }}</button>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                        <div class="mt-3 flex flex-wrap items-end gap-3">
+                            <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Amount (€)') }}<input type="text" inputmode="decimal" wire:model="payment.amount" class="{{ $input }} max-w-36"></label>
+                            <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Received on') }}<input type="date" wire:model="payment.paid_on" max="{{ today()->toDateString() }}" class="{{ $input }}"></label>
+                            <x-primary-button class="min-h-10">{{ __('Enter payment') }}</x-primary-button>
+                            <x-secondary-button type="button" wire:click="$set('rentMonth', null)" class="min-h-10">{{ __('Close') }}</x-secondary-button>
+                        </div>
+                        <x-input-error :messages="$errors->get('payment.amount')" class="mt-1" /><x-input-error :messages="$errors->get('payment.paid_on')" class="mt-1" />
+                    </form>
+                @endif
+                <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ __('Click a month to enter a payment, also a part of the rent. The received rent is used for Anlage V in the tax tab.') }}</p>
             @endif
         </section>
     @endif
@@ -1122,6 +1260,15 @@ new class extends Component
             <h3 id="utilities-heading" class="font-semibold text-gray-900 dark:text-gray-100">🧮 {{ __('Utility statement :year', ['year' => $year]) }}</h3>
             <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('Enter the allocatable operating costs of the year (§ 2 BetrKV). They are split per tenant by the key and the days lived there.') }}</p>
 
+            <ol class="mt-4 grid gap-2 sm:grid-cols-5">
+                @foreach ($statementSteps as $step)
+                    <li @class(['flex items-start gap-2 rounded-xl p-3 text-sm sm:flex-col', 'bg-green-50 dark:bg-green-950/30' => $step['done'], 'bg-indigo-50 ring-1 ring-indigo-200 dark:bg-indigo-950/40 dark:ring-indigo-800' => $step['current'], 'bg-gray-50 dark:bg-gray-900/40' => ! $step['done'] && ! $step['current']])>
+                        <span @class(['flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold', 'bg-green-600 text-white' => $step['done'], 'bg-indigo-600 text-white' => $step['current'], 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200' => ! $step['done'] && ! $step['current']]) aria-hidden="true">{{ $step['done'] ? '✓' : $loop->iteration }}</span>
+                        <span class="min-w-0"><span class="block font-medium text-gray-900 dark:text-gray-100">{{ $step['title'] }}<span class="sr-only"> {{ $step['done'] ? __('done') : __('open') }}</span></span>@if ($step['current'])<span class="block text-gray-600 dark:text-gray-300">{{ $step['text'] }}</span>@endif</span>
+                    </li>
+                @endforeach
+            </ol>
+
             <form wire:submit="saveStatement" class="mt-4 space-y-4">
                 <div class="grid gap-3 sm:grid-cols-4">
                     <div>
@@ -1144,31 +1291,86 @@ new class extends Component
                     </div>
                 </div>
 
-                <div class="space-y-2">
+                <div class="space-y-3">
                     @foreach ($statement['costs'] as $index => $cost)
-                        <div wire:key="cost-{{ $index }}" class="grid gap-2 sm:grid-cols-[1fr_9rem_10rem_auto] sm:items-start">
-                            <div>
-                                <label class="sr-only" for="cost-label-{{ $index }}">{{ __('Description') }}</label>
-                                <input id="cost-label-{{ $index }}" wire:model="statement.costs.{{ $index }}.label" class="{{ $input }}">
-                                <x-input-error :messages="$errors->get('statement.costs.'.$index.'.label')" class="mt-1" />
+                        <div wire:key="cost-{{ $index }}" x-data="{ open: @js(($cost['labor'] ?? '') !== '' || $errors->has('statement.costs.'.$index.'.labor')), key: @js($cost['key']) }" class="border-b border-gray-100 pb-3 dark:border-gray-700">
+                            <div class="grid grid-cols-[minmax(0,1fr)_2.75rem] gap-2 sm:grid-cols-[1fr_9rem_10rem_2.75rem] sm:items-start">
+                                <div class="col-start-1">
+                                    <label class="sr-only" for="cost-label-{{ $index }}">{{ __('Description') }}</label>
+                                    <input id="cost-label-{{ $index }}" wire:model="statement.costs.{{ $index }}.label" class="{{ $input }}">
+                                    <x-input-error :messages="$errors->get('statement.costs.'.$index.'.label')" class="mt-1" />
+                                </div>
+                                <div class="col-start-1 sm:col-start-auto">
+                                    <label class="sr-only" for="cost-amount-{{ $index }}">{{ __('Amount') }}</label>
+                                    <input id="cost-amount-{{ $index }}" inputmode="decimal" placeholder="0,00 €" wire:model="statement.costs.{{ $index }}.amount" class="{{ $input }}">
+                                    <x-input-error :messages="$errors->get('statement.costs.'.$index.'.amount')" class="mt-1" />
+                                </div>
+                                <div class="col-start-1 sm:col-start-auto">
+                                    <label class="sr-only" for="cost-key-{{ $index }}">{{ __('Allocation key') }}</label>
+                                    <select id="cost-key-{{ $index }}" wire:model="statement.costs.{{ $index }}.key" x-on:change="key = $event.target.value" class="{{ $input }}">
+                                        @foreach ($keyLabels as $key => $label)
+                                            <option value="{{ $key }}">{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <button type="button" wire:click="removeCost({{ $index }})" class="col-start-2 row-start-1 flex size-11 items-center justify-center text-gray-400 hover:text-red-600 sm:col-start-4" aria-label="{{ __('Remove') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                             </div>
-                            <div>
-                                <label class="sr-only" for="cost-amount-{{ $index }}">{{ __('Amount') }}</label>
-                                <input id="cost-amount-{{ $index }}" inputmode="decimal" placeholder="0,00 €" wire:model="statement.costs.{{ $index }}.amount" class="{{ $input }}">
-                                <x-input-error :messages="$errors->get('statement.costs.'.$index.'.amount')" class="mt-1" />
+                            <div x-show="key === 'consumption'" x-cloak class="mt-2 flex flex-wrap gap-3">
+                                <label class="text-sm text-gray-600 dark:text-gray-300">{{ __('Meters') }}
+                                    <select wire:model="statement.costs.{{ $index }}.meter" class="{{ $input }}">
+                                        @foreach (\App\Models\RealEstateMeter::kindLabels() as $meterKind => $meterLabel)<option value="{{ $meterKind }}">{{ $meterLabel['label'] }}</option>@endforeach
+                                    </select>
+                                </label>
+                                <label class="text-sm text-gray-600 dark:text-gray-300">{{ __('By consumption (%)') }}
+                                    <input type="number" min="1" max="100" wire:model="statement.costs.{{ $index }}.consumption_share" class="{{ $input }}">
+                                </label>
+                                @if ($cost['type'] === 'heating')<p class="basis-full text-xs text-gray-500 dark:text-gray-400">{{ __('Heating: 50 to 70 % by consumption, the rest by living area (§ 7 HeizkostenV).') }}</p>@endif
                             </div>
-                            <div>
-                                <label class="sr-only" for="cost-key-{{ $index }}">{{ __('Allocation key') }}</label>
-                                <select id="cost-key-{{ $index }}" wire:model="statement.costs.{{ $index }}.key" class="{{ $input }}">
-                                    @foreach ($keyLabels as $key => $label)
-                                        <option value="{{ $key }}">{{ $label }}</option>
-                                    @endforeach
-                                </select>
+                            {{-- Taxes, insurance and the like never contain labour costs. --}}
+                            @if ($cost['type'] === 'other' || \App\Models\RealEstateUtilityStatement::rowDefaults($cost['type'])['labor_kind'] !== '')
+                                <button type="button" x-show="! open" x-on:click="open = true" class="inline-flex min-h-11 items-center text-sm text-indigo-600 dark:text-indigo-400">{{ __('Add labour costs for the tenants’ tax return') }}</button>
+                            @endif
+                            <div x-show="open" x-cloak class="mt-2 flex flex-wrap gap-3">
+                                <label class="text-sm text-gray-600 dark:text-gray-300">{{ __('Labour costs on the invoice (€)') }}
+                                    <input inputmode="decimal" wire:model="statement.costs.{{ $index }}.labor" class="{{ $input }}">
+                                </label>
+                                <label class="text-sm text-gray-600 dark:text-gray-300">{{ __('Kind') }}
+                                    <select wire:model="statement.costs.{{ $index }}.labor_kind" class="{{ $input }}">
+                                        @foreach (\App\Models\RealEstateUtilityStatement::laborLabels() as $laborKind => $laborLabel)<option value="{{ $laborKind }}">{{ $laborLabel }}</option>@endforeach
+                                    </select>
+                                </label>
+                                <x-input-error :messages="$errors->get('statement.costs.'.$index.'.labor')" class="basis-full" />
                             </div>
-                            <button type="button" wire:click="removeCost({{ $index }})" class="mt-2 text-red-600 dark:text-red-400" aria-label="{{ __('Remove') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                         </div>
                     @endforeach
                 </div>
+
+                @if ($statementHints !== [])
+                    <div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                        <p class="font-medium">{{ __('Can this be passed on?') }}</p>
+                        <ul class="mt-1 list-disc space-y-1 ps-5">@foreach ($statementHints as $hint)<li>{{ $hint }}</li>@endforeach</ul>
+                    </div>
+                @endif
+
+                @if (collect($statement['costs'])->contains('type', 'heating'))
+                    <fieldset x-data="{ none: @js($statement['co2']['none']) }" class="rounded-xl bg-gray-50 p-4 dark:bg-gray-900/40">
+                        <legend class="float-left w-full font-medium text-gray-900 dark:text-gray-100">{{ __('CO₂ costs of the heating') }}</legend>
+                        <p class="clear-both text-sm text-gray-600 dark:text-gray-300">{{ __('Both numbers are on the bill for gas, oil or district heating. The worse the house is insulated, the more of it you bear.') }}</p>
+                        <div x-show="! none" class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            <label class="text-sm text-gray-600 dark:text-gray-300">{{ __('CO₂ costs incl. VAT (€)') }}<input inputmode="decimal" wire:model="statement.co2.costs" class="{{ $input }}"><x-input-error :messages="$errors->get('statement.co2.costs')" class="mt-1" /></label>
+                            <label class="text-sm text-gray-600 dark:text-gray-300">{{ __('Emissions (kg CO₂)') }}<input inputmode="decimal" wire:model="statement.co2.emissions" class="{{ $input }}"><x-input-error :messages="$errors->get('statement.co2.emissions')" class="mt-1" /></label>
+                            <label class="text-sm text-gray-600 sm:col-span-2 dark:text-gray-300">{{ __('Rules that prevent better insulation or heating') }}
+                                <select wire:model="statement.co2.restriction" class="{{ $input }}">
+                                    <option value="none">{{ __('None') }}</option>
+                                    <option value="one">{{ __('For the building or the heating (e.g. listed building)') }}</option>
+                                    <option value="both">{{ __('For the building and the heating') }}</option>
+                                </select>
+                            </label>
+                            <label class="flex min-h-11 items-center gap-2 text-sm text-gray-700 sm:col-span-2 lg:col-span-4 dark:text-gray-300"><input type="checkbox" wire:model="statement.co2.residential" class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900">{{ __('Mainly a residential building (otherwise half each)') }}</label>
+                        </div>
+                        <label class="mt-1 flex min-h-11 items-center gap-2 text-sm text-gray-700 dark:text-gray-300"><input type="checkbox" wire:model="statement.co2.none" x-on:change="none = $event.target.checked" class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900">{{ __('No CO₂ costs, e.g. heat pump or wood') }}</label>
+                    </fieldset>
+                @endif
 
                 <div class="flex flex-wrap items-center gap-2">
                     <select aria-label="{{ __('Add cost type') }}" x-data x-on:change="$wire.addCost($event.target.value); $event.target.value = ''" class="rounded-md border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
@@ -1177,6 +1379,7 @@ new class extends Component
                             <option value="{{ $key }}">{{ $type['label'] }}</option>
                         @endforeach
                     </select>
+                    @if ($hasRunningCosts)<x-secondary-button type="button" wire:click="takeRunningCosts">{{ __('Take over running costs') }}</x-secondary-button>@endif
                     <x-primary-button>{{ __('Save and calculate') }}</x-primary-button>
                 </div>
             </form>
@@ -1196,18 +1399,30 @@ new class extends Component
                 @if (! $statementModel->sent_on && $statementModel->period_end->copy()->addYear()->isPast())
                     <p class="mt-2 text-sm text-red-700 dark:text-red-400">⚠ {{ __('The deadline for extra payments (12 months after the period, § 556 BGB) has passed.') }}</p>
                 @endif
+                @foreach ($statementResult['warnings'] as $warning)
+                    <p class="mt-2 rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{{ $warning }}</p>
+                @endforeach
+                @if ($co2 = $statementResult['co2'])
+                    <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ $co2['residential'] ? __('CO₂: :specific kg per m² and year, step :step of 10. You bear :percent % (:amount).', ['specific' => \App\Support\RealEstate\Metering::number($co2['specific']), 'step' => $co2['step'], 'percent' => \App\Support\RealEstate\Metering::number($co2['landlord_percent']), 'amount' => $euro($co2['landlord'])]) : __('CO₂: you bear :percent % (:amount).', ['percent' => \App\Support\RealEstate\Metering::number($co2['landlord_percent']), 'amount' => $euro($co2['landlord'])]) }}</p>
+                @endif
                 <ul class="mt-3 divide-y divide-gray-100 dark:divide-gray-700">
                     @forelse ($statementResult['tenants'] as $row)
                         <li wire:key="statement-tenant-{{ $row['tenant']->id }}" class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                             <div>
                                 <p class="font-medium text-gray-900 dark:text-gray-100">{{ $row['tenant']->name }}</p>
                                 <p class="text-gray-600 dark:text-gray-300">{{ __(':days days · costs :costs · advance payments :advances', ['days' => $row['days'], 'costs' => $euro($row['costs']), 'advances' => $euro($row['advances'])]) }}</p>
+                                @if ($row['suggested_advance'] && abs($row['suggested_advance'] - $row['tenant']->utilities_advance) >= 5)
+                                    <a href="{{ route('real-estate.tenant', ['tenant' => $row['tenant']->id, 'advance' => $row['suggested_advance']]) }}" wire:navigate class="inline-flex min-h-11 items-center font-medium text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Change the advance payment from :old to :new', ['old' => $euro($row['tenant']->utilities_advance), 'new' => $euro($row['suggested_advance'])]) }}</a>
+                                @endif
                             </div>
-                            <div class="flex items-center gap-3">
+                            <div class="flex flex-wrap items-center gap-3">
                                 <span @class(['font-semibold', 'text-red-700 dark:text-red-400' => $row['balance'] > 0, 'text-green-700 dark:text-green-400' => $row['balance'] <= 0])>
                                     {{ $row['balance'] > 0 ? __('Extra payment :amount', ['amount' => $euro($row['balance'])]) : __('Refund :amount', ['amount' => $euro(-$row['balance'])]) }}
                                 </span>
                                 <a href="{{ route('real-estate.utility-statement', [$statementModel, $row['tenant']]) }}" target="_blank" class="rounded-md border border-gray-300 px-3 py-1.5 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">📄 PDF</a>
+                                @if (($row['labor_lines'] ?? []) !== [])
+                                    <a href="{{ route('real-estate.labor-certificate', [$statementModel, $row['tenant']]) }}" target="_blank" class="rounded-md border border-gray-300 px-3 py-1.5 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">{{ __('Certificate § 35a') }}</a>
+                                @endif
                             </div>
                         </li>
                     @empty

@@ -11,7 +11,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('real-estate:reminders')]
-#[Description('Remind of invoices due, subsidy deadlines and trades starting (a week before, the day before and on the day; overdue invoices on Mondays)')]
+#[Description('Remind of invoices due, subsidy deadlines and trades starting and maintenance due (a week before, the day before and on the day; overdue ones on Mondays)')]
 class SendRealEstateReminders extends Command
 {
     public function handle(WebPush $webPush): int
@@ -29,7 +29,7 @@ class SendRealEstateReminders extends Command
                 }
 
                 $events = collect(RealEstateLink::events($user, $household->id, today()->subDays(60), today()->addDays(7)))
-                    ->filter(fn (array $event) => in_array($event['date'], $remindOn, true) || ($event['overdue'] && $event['kind'] === 'invoice' && today()->isMonday()))
+                    ->filter(fn (array $event) => in_array($event['date'], $remindOn, true) || ($event['overdue'] && in_array($event['kind'], ['invoice', 'maintenance'], true) && today()->isMonday()))
                     ->values();
 
                 if ($events->isEmpty()) {

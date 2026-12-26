@@ -6,6 +6,7 @@ use App\Models\Household;
 use App\Models\RealEstate;
 use App\Models\RealEstateRentPayment;
 use App\Models\RealEstateTenant;
+use App\Support\RealEstate\RentPayments;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -53,6 +54,10 @@ class RealEstateRentalController extends ApiController
     /**
      * Rent received for a month: marks it as paid (the full monthly amount, today) or clears it again.
      */
+    /**
+     * With an amount: enters a payment for the month. Without one (older app versions): the whole rent,
+     * or takes the payments of the month back.
+     */
     public function togglePayment(Request $request, int $estate, int $tenant): JsonResponse
     {
         $property = $this->find($estate);
@@ -61,14 +66,23 @@ class RealEstateRentalController extends ApiController
         $date = Carbon::create((int) $data['year'], (int) $data['month'], 1)->startOfDay();
         $payments = RealEstateRentPayment::where('tenant_id', $model->id)->whereYear('month', $data['year'])->whereMonth('month', $data['month'])->get();
 
-        if ($payments->isNotEmpty()) {
+        if ($request->has('amount')) {
+            $payment = $request->validate(RentPayments::rules());
+            abort_unless($model->livesInMonth($date), 422, __('The tenant does not live there in this month.'));
+            RentPayments::add($model, $date, (float) $payment['amount'], $payment['paid_on']);
+        } elseif ($payments->isNotEmpty()) {
             $payments->each->delete();
         } else {
             abort_unless($model->livesInMonth($date), 422, __('The tenant does not live there in this month.'));
-            RealEstateRentPayment::create(['tenant_id' => $model->id, 'month' => $date->toDateString(), 'amount' => $model->monthlyTotal(), 'paid_on' => today()->min($date->copy()->endOfMonth())->max($date->copy()->subDays(7))->toDateString()]);
+            RentPayments::add($model, $date, $model->owedIn($date));
         }
 
         return $this->ok($this->payload($property, (int) $data['year']));
+    }
+
+    public function destroyPayment(int $estate, int $tenant, int $payment): JsonResponse
+    {
+        return $this->deleted($this->tenant($this->find($estate), $tenant)->payments()->findOrFail($payment));
     }
 
     /**
@@ -88,7 +102,10 @@ class RealEstateRentalController extends ApiController
             'cold_rent' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'utilities_advance' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'deposit' => ['nullable', 'numeric', 'min:0'],
-            'deposit_paid_on' => ['nullable', 'date'],
+            'deposit_paid_on' => ['sometimes', 'nullable', 'date'],
+            // Unknown to older apps: what they leave out stays as it is.
+            'garage_rent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'lte:cold_rent'],
+            'deposit_account' => ['sometimes', 'nullable', 'string', 'max:120'],
             'lease_end_on' => ['nullable', 'date', 'after:move_in_on'],
             'notice_months' => ['sometimes', 'integer', 'min:1', 'max:12'],
             'rent_adjustment' => ['sometimes', Rule::in(RealEstateTenant::RENT_ADJUSTMENTS)],
@@ -112,7 +129,6 @@ class RealEstateRentalController extends ApiController
             'cold_rent' => (float) $data['cold_rent'],
             'utilities_advance' => (float) ($data['utilities_advance'] ?? 0),
             'deposit' => (float) ($data['deposit'] ?? 0),
-            'deposit_paid_on' => $data['deposit_paid_on'] ?? null,
             'lease_end_on' => $data['lease_end_on'] ?? null,
             'notice_months' => (int) ($data['notice_months'] ?? 3),
             'rent_adjustment' => $data['rent_adjustment'] ?? 'none',
@@ -120,7 +136,7 @@ class RealEstateRentalController extends ApiController
             'index_base_month' => $data['index_base_month'] ?? null,
             'due_day' => (int) ($data['due_day'] ?? 3),
             'notes' => $data['notes'] ?? null,
-        ];
+        ] + array_intersect_key($data, ['garage_rent' => true, 'deposit_paid_on' => true, 'deposit_account' => true]);
     }
 
     /**
@@ -132,23 +148,18 @@ class RealEstateRentalController extends ApiController
         $expected = 0.0;
         $received = 0.0;
 
-        foreach (RealEstateTenant::where('real_estate_id', $property->id)->orderBy('move_in_on')->get() as $tenant) {
-            $paid = [];
-
-            foreach (RealEstateRentPayment::where('tenant_id', $tenant->id)->whereYear('month', $year)->get() as $payment) {
-                $paid[(int) Carbon::parse((string) $payment->month)->month] = $payment->amount;
-            }
-
+        foreach (RealEstateTenant::where('real_estate_id', $property->id)->with('rentChanges')->orderBy('move_in_on')->get() as $tenant) {
             $months = [];
 
             for ($month = 1; $month <= 12; $month++) {
                 $date = Carbon::create($year, $month, 1)->startOfDay();
+                $cell = RentPayments::month($tenant, $date);
                 $lives = $tenant->livesInMonth($date);
-                $isPaid = isset($paid[$month]);
-                $due = $lives && $date->copy()->day($tenant->due_day)->lt(today());
-                $expected += $lives && $date->lte(today()) ? $tenant->monthlyTotal() : 0.0;
-                $received += $paid[$month] ?? 0.0;
-                $months[] = ['month' => $month, 'lives' => $lives, 'paid' => $isPaid, 'overdue' => $due && ! $isPaid];
+                $isPaid = $cell['paid'] > 0 && $cell['open'] < 0.01;
+                $due = $lives && $date->copy()->day(min(28, max(1, $tenant->due_day)))->lt(today());
+                $expected += $lives && $date->lte(today()) ? $cell['expected'] : 0.0;
+                $received += $cell['paid'];
+                $months[] = ['month' => $month, 'lives' => $lives, 'paid' => $isPaid, 'overdue' => $due && ! $isPaid, 'expected' => $cell['expected'], 'received' => $cell['paid'], 'partial_month' => $cell['partial_month'], 'payments' => $cell['payments']];
             }
 
             $tenants[] = [
@@ -164,6 +175,8 @@ class RealEstateRentalController extends ApiController
                 'cold_rent' => $tenant->cold_rent,
                 'utilities_advance' => $tenant->utilities_advance,
                 'monthly_total' => $tenant->monthlyTotal(),
+                'garage_rent' => $tenant->garage_rent,
+                'deposit_account' => $tenant->deposit_account,
                 'deposit' => $tenant->deposit,
                 'deposit_paid_on' => $this->date($tenant->deposit_paid_on),
                 'lease_end_on' => $this->date($tenant->lease_end_on),

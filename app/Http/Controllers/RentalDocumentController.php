@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\RealEstate;
 use App\Models\RealEstateApplicant;
 use App\Models\RealEstateHandover;
+use App\Models\RealEstateRentChange;
 use App\Models\RealEstateTenant;
 use App\Models\RealEstateUtilityStatement;
 use App\Support\RealEstate\HelperTime;
@@ -25,6 +26,42 @@ class RentalDocumentController extends Controller
         $this->authorizeFor($request, $tenant->real_estate_id);
 
         return $this->pdf(RentalPdf::lease($tenant), 'mietvertrag-'.Str::slug($tenant->name).'.pdf');
+    }
+
+    public function rentChange(Request $request, RealEstateRentChange $change): Response
+    {
+        $this->authorizeFor($request, $change->real_estate_id);
+
+        return $this->pdf(RentalPdf::rentChange($change), 'miete-'.$change->effective_on->format('Y-m-d').'-'.Str::slug($change->tenant->name).'.pdf');
+    }
+
+    public function deposit(Request $request, RealEstateTenant $tenant): Response
+    {
+        $this->authorizeFor($request, $tenant->real_estate_id);
+
+        return $this->pdf(RentalPdf::deposit($tenant), 'kaution-'.Str::slug($tenant->name).'.pdf');
+    }
+
+    public function noticeConfirmation(Request $request, RealEstateTenant $tenant): Response
+    {
+        $this->authorizeFor($request, $tenant->real_estate_id);
+
+        return $this->pdf(RentalPdf::noticeConfirmation($tenant), 'kuendigung-'.Str::slug($tenant->name).'.pdf');
+    }
+
+    public function housingConfirmation(Request $request, RealEstateTenant $tenant): Response
+    {
+        $this->authorizeFor($request, $tenant->real_estate_id);
+
+        return $this->pdf(RentalPdf::housingConfirmation($tenant), 'wohnungsgeberbestaetigung-'.Str::slug($tenant->name).'.pdf');
+    }
+
+    public function laborCertificate(Request $request, RealEstateUtilityStatement $statement, RealEstateTenant $tenant): Response
+    {
+        $this->authorizeFor($request, $statement->real_estate_id);
+        abort_unless($tenant->real_estate_id === $statement->real_estate_id, 404);
+
+        return $this->pdf(RentalPdf::laborCertificate($statement, $tenant), 'bescheinigung-35a-'.$statement->year.'-'.Str::slug($tenant->name).'.pdf');
     }
 
     public function utilityStatement(Request $request, RealEstateUtilityStatement $statement, RealEstateTenant $tenant): Response

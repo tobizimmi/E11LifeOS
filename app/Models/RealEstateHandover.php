@@ -5,10 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 /**
  * Handover protocol at move-in or move-out: meter readings, keys, the state of the rooms and photos.
+ *
+ * @property Carbon $handed_over_on
  */
 #[Fillable(['real_estate_id', 'tenant_id', 'created_by', 'kind', 'handed_over_on', 'meters', 'keys', 'rooms', 'photos', 'notes'])]
 class RealEstateHandover extends Model

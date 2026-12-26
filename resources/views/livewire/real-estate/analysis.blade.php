@@ -210,6 +210,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         return [
             'result' => ProfitabilityAnalysis::calculate($this->normalized()),
+            'sensitivity' => ProfitabilityAnalysis::sensitivity($this->normalized()),
             'saved' => RealEstateAnalysis::where('household_id', $this->householdId)->latest('updated_at')->get(['id', 'title', 'updated_at']),
             'properties' => $this->properties(),
             'states' => \App\Support\Life\PublicHolidays::states(),
@@ -357,6 +358,21 @@ new #[Layout('layouts.app')] class extends Component
                                 <p @class(['mt-1 font-semibold tabular-nums', 'text-emerald-700 dark:text-emerald-300' => $good === true, 'text-red-700 dark:text-red-300' => $good === false, 'text-gray-900 dark:text-gray-100' => $good === null])>{{ $value }}</p>
                             </div>
                         @endforeach
+                    </section>
+
+                    <section class="rounded-2xl bg-white p-4 text-sm shadow-xs dark:bg-gray-800">
+                        <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ __('What if things turn out differently?') }}</h3>
+                        <table class="mt-2 w-full tabular-nums">
+                            <thead><tr class="text-end text-xs text-gray-600 dark:text-gray-400"><th class="py-1.5 text-start font-medium">{{ __('What changes') }}</th><th class="font-medium">{{ __('Left per month') }}</th><th class="font-medium">{{ __('Return per year') }}</th></tr></thead>
+                            <tbody class="divide-y divide-gray-100 text-gray-900 dark:divide-gray-700 dark:text-gray-100">
+                                @foreach ($sensitivity as $row)
+                                    <tr class="text-end"><th scope="row" class="py-2 text-start font-normal">{{ $row['label'] }}</th>
+                                        <td class="whitespace-nowrap">{{ $euro($row['monthly']) }}@if (abs($row['monthly_change']) >= 0.5)<span @class(['block text-xs', 'text-red-700 dark:text-red-400' => $row['monthly_change'] < 0, 'text-green-700 dark:text-green-400' => $row['monthly_change'] > 0])>{{ $row['monthly_change'] > 0 ? '+' : '' }}{{ $euro($row['monthly_change']) }}</span>@endif</td>
+                                        <td class="whitespace-nowrap">{{ $pct($row['irr']) }}</td></tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                        <p class="mt-2 text-xs text-gray-600 dark:text-gray-400">{{ __('After tax, in the first year. Only one thing changes at a time.') }}</p>
                     </section>
 
                     <section class="grid gap-4 sm:grid-cols-2">

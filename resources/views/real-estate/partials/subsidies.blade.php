@@ -67,7 +67,7 @@
                     <x-secondary-button type="button" wire:click="cancelSubsidy">{{ __('Cancel') }}</x-secondary-button>
                 @endif
                 @if ($editingSubsidyId)
-                    <button type="button" wire:click="deleteSubsidy({{ $editingSubsidyId }})" wire:confirm="{{ __('Delete this subsidy?') }}" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
+                    <button type="button" wire:click="deleteSubsidy({{ $editingSubsidyId }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\RealEstateSubsidy::find($editingSubsidyId), __('Delete this subsidy?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
                 @endif
             </div>
         </form>

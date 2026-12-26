@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\HouseholdMember;
 use App\Models\SmartHomeConnection;
@@ -23,6 +24,7 @@ use Livewire\Volt\Component;
  */
 new class extends Component
 {
+    use DeletesWithUndo;
     use InteractsWithHousehold;
 
     #[Locked]
@@ -132,7 +134,7 @@ new class extends Component
 
     public function deleteDashboard(): void
     {
-        $this->editable()->delete();
+        $this->deleteWithUndo($this->editable());
         $this->dispatch('smart-home-dashboard-deleted');
         // The parent page removes this component; rendering it again would find no dashboard.
         $this->skipRender();
@@ -395,7 +397,7 @@ new class extends Component
                     <x-secondary-button type="button" wire:click="addWidget('weather')">🌤️ {{ __('Weather') }}</x-secondary-button>
                     <x-secondary-button type="button" wire:click="addWidget('agenda')">📅 {{ __('Today') }}</x-secondary-button>
                     <x-secondary-button type="button" wire:click="addWidget('scenes')">🎬 {{ __('Scenes') }}</x-secondary-button>
-                    <button type="button" wire:click="deleteDashboard" wire:confirm="{{ __('Delete this dashboard?') }}" class="ms-auto text-sm text-red-600 hover:underline dark:text-red-400">{{ __('Delete dashboard') }}</button>
+                    <button type="button" wire:click="deleteDashboard" class="ms-auto text-sm text-red-600 hover:underline dark:text-red-400">{{ __('Delete dashboard') }}</button>
                 </div>
             </div>
             @if ($entities->isEmpty())

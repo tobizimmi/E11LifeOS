@@ -2078,6 +2078,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <th class="w-10 px-3 py-2"><span class="sr-only">{{ __('Actions') }}</span></th>
                             </tr>
                         </thead>
+                        @php $undoFiles = \App\Support\UndoDelete::withFiles($entries); @endphp
                         @php $tableColspan = $visibleProperties->count() + ($collection->isTasks() ? 3 : 2) + ($collection->system_key === null ? 1 : 0); @endphp
                         <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                             @if ($entries->isEmpty())

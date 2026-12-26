@@ -4,8 +4,15 @@ namespace Tests\Feature;
 
 use App\Models\Attachment;
 use App\Models\Comment;
+use App\Models\Customer;
+use App\Models\ExternalLink;
+use App\Models\Invoice;
 use App\Models\Item;
 use App\Models\Link;
+use App\Models\LoyaltyCard;
+use App\Models\RealEstate;
+use App\Models\RealEstateInvoice;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Support\Links;
 use App\Support\UndoDelete;
@@ -92,6 +99,60 @@ class DeleteWithUndoTest extends TestCase
         $this->assertSame(['Gelöscht: Garten', 'undo-delete'], [session('toast.message'), session('toast.action.event')]);
         $this->assertTrue(UndoDelete::restore($user, session('toast.action.params.token')));
         $this->assertModelExists($page);
+    }
+
+    public function test_a_deleted_booking_comes_back_with_its_links_and_the_invoice_that_named_it(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        $booking = Transaction::factory()->create(['user_id' => $user->id, 'household_id' => $household->id]);
+        $invoice = RealEstateInvoice::factory()->create(['real_estate_id' => RealEstate::factory()->create(['household_id' => $household->id])->id, 'transaction_id' => $booking->id]);
+        $link = ExternalLink::create(['household_id' => $household->id, 'linkable_type' => 'transaction', 'linkable_id' => $booking->id, 'kind' => 'link', 'url' => 'https://example.com', 'title' => 'Beleg']);
+
+        $token = $this->undoToken(Volt::test('finance.index')->call('deleteTransaction', $booking->id));
+        $this->assertModelMissing($booking);
+        $this->assertModelMissing($link);
+        $this->assertNull($invoice->fresh()?->transaction_id);
+
+        $this->assertTrue(UndoDelete::restore($user, $token));
+        $this->assertModelExists($link);
+        $this->assertSame($booking->id, $invoice->fresh()?->transaction_id);
+    }
+
+    public function test_a_deleted_customer_is_back_on_the_drafts(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $customer = Customer::factory()->create(['user_id' => $user->id, 'household_id' => $household->id]);
+        $invoice = Invoice::factory()->create(['user_id' => $user->id, 'household_id' => $household->id, 'customer_id' => $customer->id]);
+
+        $token = (string) UndoDelete::delete($user, $customer);
+        $this->assertNull($invoice->fresh()?->customer_id);
+        $this->assertTrue(UndoDelete::restore($user, $token));
+        $this->assertSame($customer->id, $invoice->fresh()?->customer_id);
+    }
+
+    public function test_a_receipt_or_a_card_picture_counts_as_a_file(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $card = LoyaltyCard::factory()->create(['household_id' => $household->id, 'front_image_path' => null, 'back_image_path' => null]);
+        $this->assertNull(UndoDelete::question($card, 'Sicher?'));
+
+        $card->forceFill(['front_image_path' => 'cards/x.jpg'])->save();
+        $this->assertNotNull(UndoDelete::question($card, 'Sicher?'));
+        $this->assertSame([$card->id], UndoDelete::withFiles([$card]));
+        $this->assertNull(UndoDelete::delete($user, $card));
+    }
+
+    private function undoToken(mixed $component): string
+    {
+        $token = '';
+        $component->assertDispatched('toast', function (string $name, array $params) use (&$token): bool {
+            $token = (string) ($params['action']['params']['token'] ?? '');
+
+            return $token !== '';
+        });
+
+        return $token;
     }
 
     public function test_everyday_areas_have_levels(): void

@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithBusiness;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Invoice;
@@ -19,6 +20,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] class extends Component
 {
+    use DeletesWithUndo;
     use InteractsWithBusiness;
     use InteractsWithHousehold;
 
@@ -278,7 +280,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $invoice = $this->findInvoice($invoiceId);
         abort_unless($invoice->isDraft(), 422);
-        $invoice->delete();
+        $this->deleteWithUndo($invoice);
         $this->openDocumentId = 0;
     }
 
@@ -663,7 +665,7 @@ new #[Layout('layouts.app')] class extends Component
                 @endif
                 <button type="button" wire:click="duplicate({{ $openDocument->id }})" class="ms-auto rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700">⧉ {{ __('Duplicate') }}</button>
                 @if ($openDocument->isDraft())
-                    <button type="button" wire:click="deleteDraft({{ $openDocument->id }})" wire:confirm="{{ __('Delete this draft?') }}" class="rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700"><x-icon name="trash" class="h-5 w-5" /></button>
+                    <button type="button" wire:click="deleteDraft({{ $openDocument->id }})" class="rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700"><x-icon name="trash" class="h-5 w-5" /></button>
                 @endif
             </x-slot:footer>
         </x-sheet>

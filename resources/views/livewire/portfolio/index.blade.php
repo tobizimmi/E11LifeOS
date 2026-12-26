@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Livewire\Concerns\InteractsWithPortfolio;
 use App\Models\InstagramPost;
@@ -16,6 +17,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] class extends Component
 {
+    use DeletesWithUndo;
     use InteractsWithHousehold;
     use InteractsWithPortfolio;
 
@@ -253,7 +255,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $position = $this->findPosition($positionId);
         abort_unless($position->manual, 422);
-        $position->delete();
+        $this->deleteWithUndo($position);
         $this->showPositionForm = false;
     }
 
@@ -643,7 +645,7 @@ new #[Layout('layouts.app')] class extends Component
             <x-slot:footer>
                 <x-primary-button form="position-form">{{ __('Save') }}</x-primary-button>
                 @if ($editingPosition && $editingPosition->manual)
-                    <button type="button" wire:click="deletePosition({{ $editingPositionId }})" wire:confirm="{{ __('Delete this position?') }}" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete') }}</button>
+                    <button type="button" wire:click="deletePosition({{ $editingPositionId }})" class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700">{{ __('Delete') }}</button>
                 @endif
             </x-slot:footer>
         </x-sheet>

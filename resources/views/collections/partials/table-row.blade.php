@@ -27,6 +27,6 @@
         </td>
     @endforeach
     <td class="px-3 py-1.5 text-end">
-        <button type="button" wire:click="deleteEntry({{ $entry->id }})" wire:confirm="{{ __('Delete this entry?') }}" class="text-gray-500 dark:text-gray-400 hover:text-red-600" title="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+        <button type="button" wire:click="deleteEntry({{ $entry->id }})" @if (in_array($entry->id, $undoFiles, true)) wire:confirm="{{ __('Delete this entry?') }} {{ __('Its files are gone for good.') }}" @endif class="text-gray-500 dark:text-gray-400 hover:text-red-600" title="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
     </td>
 </tr>

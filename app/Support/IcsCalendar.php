@@ -3,9 +3,11 @@
 namespace App\Support;
 
 use App\Models\CalendarSubscription;
+use App\Support\Security\UrlGuard;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -30,16 +32,7 @@ class IcsCalendar
             return false;
         }
 
-        $host = strtolower(trim($parts['host'], '[]'));
-        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
-
-        foreach ($ips as $ip) {
-            if (str_starts_with($ip, '127.') || str_starts_with($ip, '169.254.') || $ip === '0.0.0.0' || $ip === '::1') {
-                return false;
-            }
-        }
-
-        return ! in_array($host, ['localhost', 'metadata.google.internal'], true);
+        return ! UrlGuard::isLocalHost(strtolower(trim($parts['host'], '[]')));
     }
 
     /**
@@ -77,7 +70,11 @@ class IcsCalendar
         $url = preg_replace('#^webcal://#i', 'https://', trim($subscription->url));
 
         try {
-            $response = Http::timeout(15)->withOptions(Vpn::httpOptions($url))->get($url)->throw();
+            if (! self::validUrl($url)) {
+                throw new RuntimeException(__('Enter the calendar address (ICS link, starts with https:// or webcal://).'));
+            }
+
+            $response = Http::timeout(15)->withOptions(Vpn::httpOptions($url) + UrlGuard::redirects(self::validUrl(...)))->get($url)->throw();
             $body = substr($response->body(), 0, self::MAX_BYTES);
             $events = self::parse($body);
             $subscription->forceFill(['fetched_at' => now(), 'error' => null])->saveQuietly();

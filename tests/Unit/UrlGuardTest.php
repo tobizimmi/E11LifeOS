@@ -58,4 +58,14 @@ class UrlGuardTest extends TestCase
         $this->assertFalse(UrlGuard::isNotLocalHost('0.0.0.0'));
         $this->assertFalse(UrlGuard::isNotLocalHost('::1'));
     }
+
+    public function test_a_redirect_to_the_server_itself_is_refused(): void
+    {
+        $check = UrlGuard::redirects()['allow_redirects']['on_redirect'];
+        $check(null, null, 'https://93.184.216.34/ok');
+
+        $this->assertSame([true, true, false], [UrlGuard::isLocalHost('127.0.0.1'), UrlGuard::isLocalHost('localhost'), UrlGuard::isLocalHost('93.184.216.34')]);
+        $this->expectException(\RuntimeException::class);
+        $check(null, null, 'http://127.0.0.1:3012/admin');
+    }
 }

@@ -6,6 +6,8 @@ use App\Models\CalendarSubscription;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\User;
+use App\Support\IcsCalendar;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -46,7 +48,7 @@ class CalendarController extends ApiController
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'url' => ['required', 'string', 'max:2000', 'regex:#^(https?|webcal)://#i'],
+            'url' => ['required', 'string', 'max:2000', fn (string $attribute, mixed $value, Closure $fail) => IcsCalendar::validUrl((string) $value) ? null : $fail(__('Enter the calendar address (ICS link, starts with https:// or webcal://).'))],
             'visibility' => ['sometimes', Rule::in([Item::VISIBILITY_SHARED, Item::VISIBILITY_PRIVATE])],
         ]);
 

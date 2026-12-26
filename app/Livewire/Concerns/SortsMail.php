@@ -65,6 +65,9 @@ trait SortsMail
 
     public bool $sorting = false;
 
+    /** Mails archived per request; the page asks for the next part by itself. */
+    private const TIDY_STEP = 100;
+
     /** tidy, rules, lists or moves */
     public string $sortingTab = 'tidy';
 
@@ -496,17 +499,35 @@ trait SortsMail
         return MailTidy::due($account)->oldest('date')->limit(8)->get(MailThreads::COLUMNS)->toBase();
     }
 
-    public function tidyNow(?int $accountId = null): void
+    /**
+     * Archives what is due in steps: each request handles a part and the page asks for the next one,
+     * so hundreds of mails neither run into a time limit nor block the app for everybody.
+     */
+    public function tidyNow(?int $accountId = null, int $done = 0): void
     {
+        $accounts = ($accountId ? $this->accounts->where('id', $accountId) : $this->accounts->whereIn('id', $this->shownAccountIds()))->where('tidy_mode', '!=', MailTidy::OFF);
+        $left = fn (): int => $accounts->sum(fn (MailAccount $account): int => MailTidy::due($account)->count());
+        $before = $left();
         $moved = 0;
+        $this->flash = '';
 
-        foreach ($accountId ? $this->accounts->where('id', $accountId) : $this->accounts->whereIn('id', $this->shownAccountIds()) as $account) {
-            if ($account->tidy_mode !== MailTidy::OFF) {
-                $moved += $this->onAccount($account, fn (): int => app(MailTidy::class)->tidy($account));
+        foreach ($accounts as $account) {
+            if ($moved < self::TIDY_STEP) {
+                $moved += $this->onAccount($account, fn (): int => app(MailTidy::class)->tidy($account, self::TIDY_STEP - $moved));
             }
         }
 
-        $this->reportMoved($moved);
+        $done = max(0, $done) + $moved;
+        $after = $left();
+        $failed = $this->flash;
+        $this->reportMoved($done);
+
+        if ($failed !== '') {
+            $this->flash = $failed;
+        } elseif ($after > 0 && $after < $before) {
+            $this->flash = __(':done archived, :left to go …', ['done' => $done, 'left' => $after]);
+            $this->js('$wire.tidyNow('.($accountId ?? 'null').', '.$done.')');
+        }
     }
 
     public function setTidyMode(int $accountId, string $mode): void

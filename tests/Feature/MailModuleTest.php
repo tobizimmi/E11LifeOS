@@ -607,12 +607,12 @@ class MailModuleTest extends TestCase
                 return ['uidvalidity' => 1, 'exists' => 1];
             }
 
-            public function uidStore(int $uid, string $flag, bool $add): void
+            public function uidStore(int|array $uid, string $flag, bool $add): void
             {
                 $this->calls[] = ['store', $uid, $flag, $add];
             }
 
-            public function uidMove(int $uid, string $folder): void
+            public function uidMove(int|array $uid, string $folder): void
             {
                 $this->calls[] = ['move', $uid, $folder];
             }

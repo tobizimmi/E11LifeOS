@@ -31,7 +31,7 @@ class BookmarkImages
         }
 
         try {
-            $response = Http::timeout(15)->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; E11LifeOS link preview)'])->get($url);
+            $response = Http::timeout(15)->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; E11LifeOS link preview)'])->withOptions(UrlGuard::redirects())->get($url);
 
             if (! $response->successful() || ! str_starts_with((string) $response->header('Content-Type'), 'image/')) {
                 return null;

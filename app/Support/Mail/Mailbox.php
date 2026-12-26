@@ -279,19 +279,22 @@ class Mailbox
     }
 
     /**
-     * The flags of a mail in lower case (e.g. "\\flagged"), or null when it is no longer in the folder.
+     * The flags of many mails with one command; mails that are no longer in the folder are missing.
      *
-     * @return list<string>|null
+     * @param  list<int>  $uids
+     * @return array<int, list<string>> UID => flags in lower case
      */
-    public function uidFlags(int $uid): ?array
+    public function flagsOf(array $uids): array
     {
-        foreach ($this->command('UID FETCH '.$uid.' (FLAGS)') as $response) {
-            if (preg_match('/^\* \d+ FETCH .*FLAGS \(([^)]*)\)/i', $response['line'], $match)) {
-                return array_values(array_filter(explode(' ', strtolower($match[1]))));
+        $flags = [];
+
+        foreach ($uids === [] ? [] : $this->command('UID FETCH '.implode(',', $uids).' (UID FLAGS)') as $response) {
+            if (preg_match('/^\* \d+ FETCH /i', $response['line']) && preg_match('/\bUID (\d+)/i', $response['line'], $uid) && preg_match('/FLAGS \(([^)]*)\)/i', $response['line'], $match)) {
+                $flags[(int) $uid[1]] = array_values(array_filter(explode(' ', strtolower($match[1]))));
             }
         }
 
-        return null;
+        return array_intersect_key($flags, array_flip($uids));
     }
 
     /**
@@ -346,19 +349,25 @@ class Mailbox
     }
 
     /**
-     * Adds or removes an IMAP flag (e.g. \Seen, \Flagged) on a mail by its UID.
+     * Adds or removes an IMAP flag (e.g. \Seen, \Flagged) on one mail or many by UID.
+     *
+     * @param  int|list<int>  $uid
      */
-    public function uidStore(int $uid, string $flag, bool $add): void
+    public function uidStore(int|array $uid, string $flag, bool $add): void
     {
-        $this->command('UID STORE '.$uid.' '.($add ? '+' : '-').'FLAGS.SILENT ('.$flag.')');
+        $this->command('UID STORE '.implode(',', (array) $uid).' '.($add ? '+' : '-').'FLAGS.SILENT ('.$flag.')');
     }
 
     /**
-     * Moves a mail to another folder on the server. Uses UID MOVE (RFC 6851) and, on servers that
-     * do not support it, falls back to copy + mark deleted + expunge that single UID.
+     * Moves one mail or many to another folder on the server. Uses UID MOVE (RFC 6851) and, on servers that
+     * do not support it, falls back to copy + mark deleted + expunge of just these UIDs.
+     *
+     * @param  int|list<int>  $uid
      */
-    public function uidMove(int $uid, string $folder): void
+    public function uidMove(int|array $uid, string $folder): void
     {
+        $uid = implode(',', (array) $uid);
+
         try {
             $this->command('UID MOVE '.$uid.' '.$this->quote($folder));
         } catch (RuntimeException) {

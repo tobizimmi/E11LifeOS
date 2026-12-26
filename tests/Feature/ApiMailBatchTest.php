@@ -90,11 +90,10 @@ class ApiMailBatchTest extends TestCase
         $stays = $this->mail('Bleibt', ['uid' => 3]);
         $this->mock(Mailbox::class, function (MockInterface $mailbox) {
             $mailbox->shouldReceive('open', 'selectFolder', 'logout');
-            $mailbox->shouldReceive('uidFlags')->twice()->andReturn([]);
-            $mailbox->shouldReceive('uidMove')->once()->with(1, 'Trash');
-            $mailbox->shouldReceive('uidMove')->once()->with(2, 'Trash');
+            $mailbox->shouldReceive('flagsOf')->once()->andReturnUsing(fn (array $uids): array => array_fill_keys($uids, []));
+            $mailbox->shouldReceive('uidMove')->once()->withArgs(fn (array $uids, string $folder): bool => collect($uids)->sort()->values()->all() === [1, 2] && $folder === 'Trash');
             $mailbox->shouldReceive('uidSearchMessageId')->twice()->andReturn([8]);
-            $mailbox->shouldReceive('uidMove')->twice()->with(8, 'INBOX');
+            $mailbox->shouldReceive('uidMove')->once()->with([8], 'INBOX');
         });
 
         $moves = $this->postJson('/api/v1/mail/messages/bulk', ['ids' => [$first->id], 'action' => 'trash'])->assertOk()->assertJsonPath('data.done', 2)->assertJsonPath('data.errors', [])->json('data.moves');
@@ -126,8 +125,8 @@ class ApiMailBatchTest extends TestCase
         $task = $this->postJson("/api/v1/mail/messages/{$mail->id}/mark", ['mark' => 'todo'])->json('data.task_id');
         $this->mock(Mailbox::class, function (MockInterface $mailbox) {
             $mailbox->shouldReceive('open', 'selectFolder', 'logout');
-            $mailbox->shouldReceive('uidFlags')->andReturn([]);
-            $mailbox->shouldReceive('uidMove')->once()->with(5, 'Archiv');
+            $mailbox->shouldReceive('flagsOf')->andReturnUsing(fn (array $uids): array => array_fill_keys($uids, []));
+            $mailbox->shouldReceive('uidMove')->once()->with([5], 'Archiv');
         });
 
         $this->postJson("/api/v1/mail/messages/{$mail->id}/finish")->assertOk()->assertJsonPath('data.done', 1);
@@ -145,9 +144,9 @@ class ApiMailBatchTest extends TestCase
         $sender = $this->getJson('/api/v1/mail/newsletters')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.count', 2)->assertJsonPath('data.0.url', 'https://shop.example/off')->json('data.0');
         $this->mock(Mailbox::class, function (MockInterface $mailbox) {
             $mailbox->shouldReceive('open', 'selectFolder', 'logout');
-            $mailbox->shouldReceive('uidFlags')->andReturn([]);
-            $mailbox->shouldReceive('uidMove')->once()->with(1, 'Archiv');
-            $mailbox->shouldReceive('uidMove')->once()->with(3, 'Archiv');
+            $mailbox->shouldReceive('flagsOf')->andReturnUsing(fn (array $uids): array => array_fill_keys($uids, []));
+            $mailbox->shouldReceive('uidMove')->once()->with([1], 'Archiv');
+            $mailbox->shouldReceive('uidMove')->once()->with([3], 'Archiv');
         });
 
         $this->postJson('/api/v1/mail/newsletters/archive', ['hash' => $sender['hash']])->assertOk()->assertJsonPath('data.done', 1);

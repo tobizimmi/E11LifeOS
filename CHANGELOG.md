@@ -3,6 +3,19 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.262.0] – 2026-12-26
+
+### Verbessert (Tempo)
+- **Alle Seiten laden schneller**: Die App fragte für jeden Menüeintrag neu nach deinem Haushalt, rund 600 Abfragen pro Seite. Jetzt sind es meist unter 100.
+- **Kein Warten mehr aufeinander**: Dauert etwas länger, zum Beispiel das Abrufen von Mails, bleibt der Rest der App bedienbar.
+
+### Behoben (Mail)
+- **Viele Mails auf einmal archivieren**: Hunderte Mails gehen jetzt zügig und in Schritten ins Archiv, mit Anzeige, wie viele noch fehlen. Vorher konnte die App dabei hängen bleiben.
+- Auch „Rückgängig“, „Gelesen“ und „Löschen“ für viele Mails sind deutlich schneller.
+
+### Sicherheit
+- **Kalender-Abos und Vorschaubilder**: Adressen und Weiterleitungen, die auf den Server selbst zeigen, werden jetzt überall abgewiesen.
+
 ## [1.261.0] – 2026-12-26
 
 ### Verbessert (Formulare)

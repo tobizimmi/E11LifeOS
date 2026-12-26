@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.270.1] – 2026-12-26
+
+### Behoben (PDFs)
+- **Fotos stehen richtig herum**: Handyfotos lagen im Sammlungs-Bericht und im Übergabeprotokoll teils auf der Seite oder auf dem Kopf. Die PDFs werden dadurch auch kleiner.
+- **Keine leeren Kästchen mehr**: Bunte Symbole kann keine PDF-Schrift darstellen, sie fallen deshalb weg.
+- **Sammlungs-Bericht**: Die Werte stehen jetzt bei allen Einträgen auf gleicher Höhe.
+
 ## [1.270.0] – 2026-12-26
 
 ### Neu (App: Sammlungen, Gruppen und Reisen)

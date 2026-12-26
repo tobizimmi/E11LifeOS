@@ -3,26 +3,19 @@
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\BankAccount;
 use App\Models\BookkeepingEntry;
-use App\Models\BusinessProfile;
 use App\Models\ExternalLink;
 use App\Models\PaperlessInstance;
 use App\Models\RealEstate;
-use App\Models\RealEstateInvoice;
-use App\Models\Transaction;
 use App\Support\AiException;
 use App\Support\Business\BookkeepingCategories;
-use App\Support\Business\ReceiptAi;
 use App\Support\Finance\FinanceCategories;
 use App\Support\Finance\FinanceReceiptAi;
 use App\Support\Paperless\PaperlessClassifierAi;
 use App\Support\Paperless\PaperlessClient;
 use App\Support\Paperless\PaperlessException;
+use App\Support\Paperless\PaperlessFiling;
 use App\Support\Paperless\PaperlessInbox;
-use App\Support\QuickCapture;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Livewire\Volt\Component;
 
 /**
@@ -65,11 +58,11 @@ new class extends Component
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, RealEstate>
+     * @return \Illuminate\Support\Collection<int, RealEstate>
      */
     private function realEstates()
     {
-        return RealEstate::query()->visibleTo($this->currentUser(), $this->householdId)->orderBy('name')->get();
+        return PaperlessFiling::realEstates($this->currentUser(), (int) $this->householdId);
     }
 
     public function updatedInstanceId(): void
@@ -98,7 +91,7 @@ new class extends Component
         }
 
         $targets = PaperlessInbox::targetsFor($user);
-        $suggestion = $this->rememberedSuggestion($documentId, $targets) ?? PaperlessInbox::suggest($document['title'], $tagNames, $this->realEstates(), $targets);
+        $suggestion = PaperlessFiling::suggestion((int) $this->instanceId, $documentId, $document['title'], $tagNames, $this->realEstates(), $targets);
 
         $this->assigningId = $documentId;
         $this->assigningTitle = $document['title'];
@@ -115,27 +108,6 @@ new class extends Component
             'account' => 'cash',
             'remove_from_inbox' => true,
         ];
-    }
-
-    /**
-     * The AI's earlier suggestion for a document, if it still fits what the member may use.
-     *
-     * @param  list<string>  $targets
-     * @return array{target: string, real_estate_id: ?int}|null
-     */
-    private function rememberedSuggestion(int $documentId, array $targets): ?array
-    {
-        $suggestion = $this->instanceId ? PaperlessClassifierAi::remembered($this->instanceId, $documentId) : null;
-
-        if (! $suggestion || ! in_array($suggestion['target'], $targets, true)) {
-            return null;
-        }
-
-        if ($suggestion['target'] === 'real_estate' && ! $this->realEstates()->contains('id', $suggestion['real_estate_id'])) {
-            return null;
-        }
-
-        return $suggestion;
     }
 
     /**
@@ -190,7 +162,7 @@ new class extends Component
     /**
      * Lets the AI read date, payee, amount and category from the paperless document.
      */
-    public function prefill(FinanceReceiptAi $financeAi, ReceiptAi $businessAi): void
+    public function prefill(): void
     {
         abort_if($this->assigningId === null, 404);
         $this->message = null;
@@ -203,30 +175,23 @@ new class extends Component
             return;
         }
 
-        $mediaType = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));
-
-        if (! in_array($mediaType, FinanceReceiptAi::MEDIA_TYPES, true)) {
-            $this->message = __('The AI can only read PDFs and images.');
-
-            return;
-        }
-
         try {
-            if ($this->form['target'] === 'business') {
-                $result = $businessAi->read($response->body(), $mediaType, BookkeepingEntry::EXPENSE);
-                $result['purpose'] = $result['description'];
-            } else {
-                $result = $financeAi->read($response->body(), $mediaType);
-            }
+            $result = PaperlessFiling::read((string) $this->form['target'], $response->body(), (string) $response->header('Content-Type'));
         } catch (AiException $exception) {
             $this->message = $exception->getMessage();
 
             return;
         }
 
-        $this->form['date'] = $result['booked_on'] ?: $this->form['date'];
+        if ($result === null) {
+            $this->message = __('The AI can only read PDFs and images.');
+
+            return;
+        }
+
+        $this->form['date'] = $result['date'] ?: $this->form['date'];
         $this->form['counterparty'] = $result['counterparty'] ?: $this->form['counterparty'];
-        $this->form['description'] = $result['purpose'] ?: $this->form['description'];
+        $this->form['description'] = $result['description'] ?: $this->form['description'];
 
         if ($result['amount'] !== null) {
             $this->form['amount'] = number_format($result['amount'], 2, ',', '');
@@ -258,65 +223,14 @@ new class extends Component
         }
 
         $target = (string) ($this->form['target'] ?? '');
-        $needsAmount = $target !== 'task';
-        $data = $this->validate([
-            'form.target' => ['required', Rule::in($targets)],
-            'form.description' => ['required', 'string', 'max:255'],
-            'form.date' => [Rule::requiredIf($needsAmount), 'nullable', 'date'],
-            'form.counterparty' => [Rule::requiredIf(in_array($target, ['finance', 'real_estate'], true)), 'nullable', 'string', 'max:255'],
-            'form.amount' => [Rule::requiredIf($needsAmount), 'nullable', 'numeric', 'gt:0', 'max:9999999'],
-            'form.vat_amount' => ['nullable', 'numeric', 'min:0', 'lt:form.amount'],
-            'form.category' => [Rule::requiredIf($target === 'finance'), 'nullable', Rule::in(array_keys(FinanceCategories::all()))],
-            'form.business_category' => [Rule::requiredIf($target === 'business'), 'nullable', fn ($attribute, $value, $fail) => $target !== 'business' || BookkeepingCategories::exists((string) $value, BookkeepingEntry::EXPENSE) ? null : $fail(__('Please choose a category.'))],
-            'form.real_estate_id' => [Rule::requiredIf($target === 'real_estate'), 'nullable', 'integer'],
-            'form.account' => ['nullable', 'string'],
-            'form.remove_from_inbox' => ['boolean'],
-        ], attributes: [
+        $data = $this->validate(PaperlessFiling::rules($target, $targets, 'form.'), attributes: [
             'form.description' => __('Description'),
             'form.amount' => __('Amount'),
             'form.counterparty' => __('Shop / payee'),
             'form.date' => __('Date'),
         ])['form'];
 
-        $amount = $needsAmount ? round((float) $data['amount'], 2) : 0.0;
-
-        [$linkableType, $linkableId] = DB::transaction(function () use ($data, $target, $amount, $user, $instance) {
-            return match ($target) {
-                'finance' => ['transaction', $this->createTransaction($data, $amount)->id],
-                'real_estate' => ['real_estate_invoice', RealEstateInvoice::create([
-                    'real_estate_id' => ($this->realEstates()->firstWhere('id', (int) $data['real_estate_id']) ?? abort(404))->id,
-                    'created_by' => $user->id,
-                    'vendor' => trim((string) $data['counterparty']),
-                    'invoice_date' => $data['date'],
-                    'amount' => $amount,
-                    'tax_treatment' => 'auto',
-                    'notes' => trim($data['description']),
-                ])->id],
-                'business' => ['bookkeeping_entry', BookkeepingEntry::create([
-                    'user_id' => $user->id,
-                    'household_id' => $this->householdId,
-                    'kind' => BookkeepingEntry::EXPENSE,
-                    'booked_on' => $data['date'],
-                    'description' => trim($data['description']),
-                    'counterparty' => filled($data['counterparty']) ? trim($data['counterparty']) : null,
-                    'category' => $data['business_category'],
-                    'amount' => $amount,
-                    'vat_amount' => (BusinessProfile::where('user_id', $user->id)->first()?->small_business ?? true) ? 0 : round((float) ($data['vat_amount'] ?: 0), 2),
-                ])->id],
-                default => ['item', (QuickCapture::task($user, $this->householdId, $data['description'], private: ! $instance->shared) ?? abort(422))->id],
-            };
-        });
-
-        ExternalLink::create([
-            'household_id' => $this->householdId,
-            'created_by' => $user->id,
-            'linkable_type' => $linkableType,
-            'linkable_id' => $linkableId,
-            'kind' => ExternalLink::PAPERLESS,
-            'paperless_instance_id' => $instance->id,
-            'paperless_document_id' => $this->assigningId,
-            'title' => mb_substr($this->assigningTitle ?: $data['description'], 0, 255),
-        ]);
+        PaperlessFiling::file($user, (int) $this->householdId, $instance, $this->assigningId, $this->assigningTitle, $data);
 
         $this->message = __('Filed and linked.');
 
@@ -329,31 +243,6 @@ new class extends Component
         }
 
         $this->reset('assigningId', 'assigningTitle', 'form');
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function createTransaction(array $data, float $amount): Transaction
-    {
-        $user = $this->currentUser();
-        $accounts = BankAccount::where('user_id', $user->id)->where('household_id', $this->householdId);
-        $account = ctype_digit((string) $data['account'])
-            ? ($accounts->find((int) $data['account']) ?? abort(404))
-            : BankAccount::firstOrCreate(['user_id' => $user->id, 'household_id' => $this->householdId, 'name' => __('Cash wallet')]);
-
-        return Transaction::create([
-            'household_id' => $this->householdId,
-            'user_id' => $user->id,
-            'bank_account_id' => $account->id,
-            'booked_on' => $data['date'],
-            'amount' => -$amount,
-            'counterparty' => trim((string) $data['counterparty']),
-            'purpose' => trim($data['description']),
-            'category' => $data['category'],
-            'category_locked' => true,
-            'import_hash' => sha1('paperless|'.Str::uuid()),
-        ]);
     }
 
     /**
@@ -397,12 +286,12 @@ new class extends Component
 
         return [
             'instances' => $instances,
-            'documents' => collect($documents)->map(fn (array $document) => $document + [
-                'tag_names' => array_values(array_intersect_key($tagNames, array_flip($document['tags']))),
-                'suggestion' => ($this->rememberedSuggestion($document['id'], $targets) ?? PaperlessInbox::suggest($document['title'], array_values(array_intersect_key($tagNames, array_flip($document['tags']))), $realEstates, $targets))['target'],
-                'ai' => $this->rememberedSuggestion($document['id'], $targets) !== null,
-                'linked' => in_array($document['id'], $linked, true),
-            ])->all(),
+            'documents' => array_map(function (array $document) use ($tagNames, $realEstates, $targets, $linked): array {
+                $names = array_values(array_intersect_key($tagNames, array_flip($document['tags'])));
+                $suggestion = PaperlessFiling::suggestion((int) $this->instanceId, $document['id'], $document['title'], $names, $realEstates, $targets);
+
+                return $document + ['tag_names' => $names, 'suggestion' => $suggestion['target'], 'ai' => $suggestion['ai'], 'linked' => in_array($document['id'], $linked, true)];
+            }, $documents),
             'error' => $error,
             'aiAvailable' => PaperlessClassifierAi::isConfigured(),
             'targets' => $targets,
@@ -410,7 +299,7 @@ new class extends Component
             'accounts' => in_array('finance', $targets, true) ? BankAccount::where('user_id', $user->id)->where('household_id', $this->householdId)->orderBy('name')->get() : collect(),
             'financeCategories' => collect(FinanceCategories::all())->reject(fn (array $category) => in_array($category['group'], ['income', 'transfer'], true)),
             'businessCategories' => BookkeepingCategories::forKind(BookkeepingEntry::EXPENSE),
-            'targetLabels' => ['finance' => __('Private expense'), 'real_estate' => __('Property invoice'), 'business' => __('Business receipt'), 'task' => __('Task')],
+            'targetLabels' => PaperlessFiling::targetLabels(),
         ];
     }
 }; ?>

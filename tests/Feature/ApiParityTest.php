@@ -211,7 +211,7 @@ class ApiParityTest extends TestCase
         $properties = $this->postJson($path.'/properties', ['name' => 'Ort', 'type' => 'select', 'options' => ['Keller', 'Garage']], $headers)->assertCreated()->json('data.properties');
         $field = $properties[0]['id'];
         $option = $properties[0]['options'][0]['id'];
-        $this->postJson($path.'/properties', ['name' => 'Summe', 'type' => 'formula'], $headers)->assertStatus(422);
+        $this->postJson($path.'/properties', ['name' => 'Summe', 'type' => 'kaputt'], $headers)->assertStatus(422);
         $second = $this->postJson($path.'/properties', ['name' => 'Preis', 'type' => 'number'], $headers)->assertCreated()->json('data.properties.1.id');
         $this->putJson($path.'/properties/'.$second, ['move' => 'up', 'name' => 'Kosten'], $headers)->assertOk()->assertJsonPath('data.properties.0.name', 'Kosten');
 

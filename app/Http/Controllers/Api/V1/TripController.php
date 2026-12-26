@@ -235,7 +235,7 @@ class TripController extends ApiController
     // --- Serializers ---------------------------------------------------------
 
     /**
-     * @return array{id: int, title: string, destination: ?string, starts_on: string, ends_on: string, color: ?string, travelers: ?int}
+     * @return array{id: int, title: string, destination: ?string, starts_on: string, ends_on: string, color: ?string, travelers: ?int, color_from: string, color_to: string, cover: ?string}
      */
     private function tripData(Trip $trip): array
     {
@@ -247,7 +247,7 @@ class TripController extends ApiController
             'ends_on' => $trip->ends_on->toDateString(),
             'color' => $trip->color,
             'travelers' => $trip->travelers !== null ? (int) $trip->travelers : null,
-        ];
+        ] + $trip->look();
     }
 
     /**

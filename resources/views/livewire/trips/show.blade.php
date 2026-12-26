@@ -872,7 +872,7 @@ new #[Layout('layouts.app')] class extends Component
             'booking.notes' => ['nullable', 'string', 'max:2000'],
         ], attributes: ['booking.title' => __('Title'), 'booking.cost' => __('Cost')])['booking'];
 
-        $price = $this->price($data['cost'] !== '' ? (float) $data['cost'] : null, $data['currency']);
+        $price = ExchangeRates::price($data['cost'] !== '' ? (float) $data['cost'] : null, $data['currency']);
 
         if ($price === null) {
             $this->addError('booking.cost', __('No exchange rate for :currency right now – please enter the amount in euros.', ['currency' => $data['currency']]));
@@ -898,22 +898,6 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
-     * Cost in euros plus the original amount and rate for other currencies; null if the rate is unknown.
-     *
-     * @return ?array{cost: ?float, currency: ?string, foreign_amount: ?float, exchange_rate: ?float}
-     */
-    private function price(?float $amount, string $currency): ?array
-    {
-        if ($amount === null || $currency === 'EUR') {
-            return ['cost' => $amount, 'currency' => null, 'foreign_amount' => null, 'exchange_rate' => null];
-        }
-
-        $rate = ExchangeRates::rate($currency);
-
-        return $rate ? ['cost' => round($amount / $rate, 2), 'currency' => $currency, 'foreign_amount' => $amount, 'exchange_rate' => $rate] : null;
-    }
-
-    /**
      * Reads a saved booking confirmation (.eml) or pasted mail text into draft bookings.
      */
     public function readBookingMail(): void
@@ -926,7 +910,7 @@ new #[Layout('layouts.app')] class extends Component
         $raw = $this->bookingMail ? (string) file_get_contents($this->bookingMail->getRealPath()) : $this->bookingMailText;
         $this->bookingMail = null;
         $this->bookingMailText = '';
-        $this->mailDrafts = array_map(fn (array $draft) => [...$draft, 'currency' => in_array($draft['currency'], ExchangeRates::COMMON, true) ? $draft['currency'] : 'EUR'], BookingMail::read($raw));
+        $this->mailDrafts = BookingMail::drafts($raw);
 
         if ($this->mailDrafts === []) {
             $this->dispatch('toast', message: __('No booking found in this mail.'));
@@ -951,10 +935,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function dropInboundDraft(int $mailId, int $index): void
     {
-        $mail = InboundMail::where('trip_id', $this->findTrip()->id)->findOrFail($mailId);
-        $drafts = $mail->drafts ?? [];
-        unset($drafts[$index]);
-        $mail->update(['drafts' => array_values($drafts) ?: null]);
+        InboundMail::where('trip_id', $this->findTrip()->id)->findOrFail($mailId)->dropDraft($index);
     }
 
     public function takeMailDraft(int $index): void

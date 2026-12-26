@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PdfImage;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -61,7 +62,7 @@ class RealEstateHandover extends Model
     {
         return collect($this->photos ?? [])
             ->filter(fn (string $path) => Storage::disk(self::DISK)->exists($path))
-            ->map(fn (string $path) => 'data:'.(Storage::disk(self::DISK)->mimeType($path) ?: 'image/jpeg').';base64,'.base64_encode(Storage::disk(self::DISK)->get($path)))
+            ->map(fn (string $path) => PdfImage::dataUri((string) Storage::disk(self::DISK)->get($path), Storage::disk(self::DISK)->mimeType($path) ?: 'image/jpeg', 1400))
             ->values()->all();
     }
 

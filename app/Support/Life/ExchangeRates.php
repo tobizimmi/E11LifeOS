@@ -63,6 +63,22 @@ class ExchangeRates
     }
 
     /**
+     * Cost of a booking in euros plus the original amount and rate for other currencies; null if the rate is unknown.
+     *
+     * @return ?array{cost: ?float, currency: ?string, foreign_amount: ?float, exchange_rate: ?float}
+     */
+    public static function price(?float $amount, string $currency): ?array
+    {
+        if ($amount === null || $currency === 'EUR') {
+            return ['cost' => $amount, 'currency' => null, 'foreign_amount' => null, 'exchange_rate' => null];
+        }
+
+        $rate = self::rate($currency);
+
+        return $rate ? ['cost' => round($amount / $rate, 2), 'currency' => $currency, 'foreign_amount' => $amount, 'exchange_rate' => $rate] : null;
+    }
+
+    /**
      * An amount in euros, or null if the rate is unknown.
      */
     public static function toEuro(float $amount, string $currency): ?float

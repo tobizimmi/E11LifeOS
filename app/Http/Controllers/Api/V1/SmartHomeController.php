@@ -122,6 +122,7 @@ class SmartHomeController extends ApiController
             'favorite' => (bool) $entity->favorite,
             'switchable' => $entity->isSwitchable() || $entity->isRunnable(),
             'critical' => EntityControl::isCritical($entity),
+            'camera' => $entity->domain() === 'camera',
         ];
     }
 

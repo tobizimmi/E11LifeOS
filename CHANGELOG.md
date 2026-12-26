@@ -3,6 +3,46 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.270.1] – 2026-12-26
+
+### Behoben (PDFs)
+- **Fotos stehen richtig herum**: Handyfotos lagen im Sammlungs-Bericht und im Übergabeprotokoll teils auf der Seite oder auf dem Kopf. Die PDFs werden dadurch auch kleiner.
+- **Keine leeren Kästchen mehr**: Bunte Symbole kann keine PDF-Schrift darstellen, sie fallen deshalb weg.
+- **Sammlungs-Bericht**: Die Werte stehen jetzt bei allen Einträgen auf gleicher Höhe.
+
+## [1.270.0] – 2026-12-26
+
+### Neu (App: Sammlungen, Gruppen und Reisen)
+- **Sammlungen in der iPhone-App**: Felder lassen sich vollständig einrichten, mit Vorgabewert, Erklärung, Erinnerung, Formel und Zusammenfassung verknüpfter Einträge. Einträge haben dort jetzt auch Schlagworte, Notizen, Verknüpfungsfelder, Dateien und Bilder.
+- **Eintrag aus einem Dokument**: Foto oder PDF wählen, die KI füllt die leeren Felder aus. Die angezeigten Einträge gibt es außerdem als PDF-Bericht.
+- **Geteiltes aus Gruppen**: Einkaufslisten, Seiten und Sammlungen anderer Haushalte öffnen sich jetzt direkt in der App.
+- **Orte entdecken**: Sehenswertes, Restaurants und mehr am Reiseziel mit Bildern, Öffnungszeiten und Links. Ein Tipp nimmt einen Ort in den Reiseplan auf.
+- **Depot**: Empfehlungen neu berechnen, filtern und beobachten, die Strategie mit den letzten zwei Jahren prüfen und Gewinnalarme für eine Position einrichten.
+
+## [1.269.0] – 2026-12-26
+
+### Neu (App: Smart Home, Depot und Dokumente)
+- **Smart Home in der iPhone-App**: Dashboards zeigen jetzt Kamerabilder, Wetter, Termine, Szenen, Regler, Rundanzeigen und Verläufe. Karten lassen sich an Bedingungen knüpfen.
+- **Wertpapier-Seite in der App** mit Kursverlauf, Kennzahlen, Punktesystem, Analysten und Nachrichten. Deine Anlage-These, Notizen und eigenen Punkte pflegst du dort auch unterwegs.
+- **Paperless-Eingang in der App**: Neue Scans als Ausgabe, Immobilien-Rechnung, Beleg oder Aufgabe ablegen, auf Wunsch von der KI vorsortiert und ausgelesen.
+- **Google Kalender**: In der App wählst du, welche Einträge in deinen Google Kalender geschrieben werden.
+
+## [1.268.0] – 2026-12-26
+
+### Neu (App: Reisen und PDFs)
+- **Gruppenreisen in der iPhone-App**: Teilnehmende anlegen, Zusagen sehen und persönliche Links per WhatsApp verschicken. Auch die Reisemappe mit Passwort, Ablaufdatum, Seiten und Links lässt sich dort einrichten.
+- **Buchungen** zeigt die App jetzt mit Zeiten, Preis und Währung. Bestätigungsmails liest sie aus eingefügtem Text oder einer Datei, und Buchungen aus deinem Mail-Eingang übernimmst du mit einem Tipp.
+- **Farbe und Titelbild** einer Reise kannst du in der App wählen.
+- **PDFs in der App**: Reiseplan, Rezept, Essensplan der Woche, Impfübersicht und Notfallordner. Dazu alle Rezepte als ZIP und die Helferzeiten einer Immobilie als Tabelle.
+
+## [1.267.0] – 2026-12-26
+
+### Neu (App: Sammlungen und gemeinsames Arbeiten)
+- **Sammlungen in der iPhone-App** kennen jetzt auch Tabelle, Board, Karten, Kalender und Zeitachse, dazu Filter, Sortierung und die gespeicherten Ansichten aus der Web-Version. CSV- und Excel-Dateien lassen sich direkt am iPhone importieren.
+- **Kommentare und Verlauf** gibt es in der App bei Aufgaben und Einträgen.
+- **Verknüpfen**: Seiten, Aufgaben, Einträge und Rezepte lassen sich in der App miteinander verbinden.
+- **Mit Gruppen teilen** geht in der App direkt an Reise, Seite, Einkaufsliste, Sammlung, Kostenteilung, Rezept und Ort.
+
 ## [1.266.0] – 2026-12-26
 
 ### Verbessert (Bedienung)

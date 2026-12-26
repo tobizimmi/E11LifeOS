@@ -19,12 +19,7 @@
     $on = $entity->isOn() && ! $entity->isRunnable();
     $press = $tappable ? 'wire:click="pressEntity('.$entity->id.', '.($critical ? 'true' : 'false').')"'.($critical ? ' wire:confirm="'.e(__('Really switch :name?', ['name' => $name])).'"' : '') : 'disabled';
     $state = $entity->isRunnable() ? __('Start') : $entity->displayState();
-    $slider = $mayControl ? match ($entity->domain()) {
-        'light' => ['min' => 1, 'max' => 100, 'step' => 1, 'value' => round(((int) ($entity->ha_attributes['brightness'] ?? 0)) / 2.55), 'unit' => ' %'],
-        'climate' => ['min' => 5, 'max' => 30, 'step' => 0.5, 'value' => (float) ($entity->ha_attributes['temperature'] ?? 20), 'unit' => ' °C'],
-        'cover' => isset($entity->ha_attributes['current_position']) ? ['min' => 0, 'max' => 100, 'step' => 5, 'value' => (int) $entity->ha_attributes['current_position'], 'unit' => ' %'] : null,
-        default => null,
-    } : null;
+    $slider = $mayControl ? $entity->slider() : null;
     $current = $entity->domain() === 'climate' && isset($entity->ha_attributes['current_temperature']) ? number_format((float) $entity->ha_attributes['current_temperature'], 1, ',', '.').' °C' : null;
     $surface = $on ? 'bg-amber-100 dark:bg-amber-900/40' : 'bg-white dark:bg-gray-800';
 @endphp

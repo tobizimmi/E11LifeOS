@@ -26,6 +26,17 @@ class CollectionView extends Model
         ];
     }
 
+    /**
+     * The views of a collection as the app reads them.
+     *
+     * @return list<array{id: int, name: string, settings: object}>
+     */
+    public static function listOf(int $collectionId): array
+    {
+        return array_values(self::query()->where('collection_id', $collectionId)->orderBy('position')->orderBy('id')->get()
+            ->map(fn (CollectionView $view): array => ['id' => $view->id, 'name' => $view->name, 'settings' => (object) $view->settings])->all());
+    }
+
     public function collection(): BelongsTo
     {
         return $this->belongsTo(Collection::class);

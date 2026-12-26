@@ -9,8 +9,11 @@ use App\Models\Trip;
 use App\Models\TripBooking;
 use App\Models\TripParticipant;
 use App\Models\TripStop;
+use App\Models\User;
 use App\Support\NoteMarkdown;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * Group trips and club outings: the texts for WhatsApp (general and per participant), the files,
@@ -158,6 +161,67 @@ class GroupTrip
             'pages' => array_values(array_map('intval', (array) ($options['pages'] ?? []))),
             'links' => array_values(array_filter((array) ($options['links'] ?? []), fn ($link) => is_array($link) && isset($link['title'], $link['url']))),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    public static function updateFolderOptions(Trip $trip, array $changes): void
+    {
+        $trip->update(['folder_options' => array_merge(self::folderOptions($trip), $changes)]);
+    }
+
+    /**
+     * Shared pages of the household that may go into the folder.
+     *
+     * @return Builder<Item>
+     */
+    public static function selectablePages(User $user, int $householdId): Builder
+    {
+        return Item::query()->forHousehold($householdId)->visibleTo($user)->ofType(Item::TYPE_NOTE)->where('items.visibility', Item::VISIBILITY_SHARED);
+    }
+
+    public static function addPage(Trip $trip, Item $page): void
+    {
+        $pages = self::folderOptions($trip)['pages'];
+
+        if (! in_array($page->id, $pages, true)) {
+            self::updateFolderOptions($trip, ['pages' => array_slice([...$pages, $page->id], 0, 30)]);
+        }
+    }
+
+    public static function removePage(Trip $trip, int $pageId): void
+    {
+        self::updateFolderOptions($trip, ['pages' => array_values(array_diff(self::folderOptions($trip)['pages'], [$pageId]))]);
+    }
+
+    public static function addLink(Trip $trip, ?string $title, string $url): void
+    {
+        $links = self::folderOptions($trip)['links'];
+        $links[] = ['title' => trim((string) $title) ?: (parse_url($url, PHP_URL_HOST) ?: $url), 'url' => $url];
+        self::updateFolderOptions($trip, ['links' => array_slice($links, 0, 30)]);
+    }
+
+    public static function removeLink(Trip $trip, int $index): void
+    {
+        $links = self::folderOptions($trip)['links'];
+        unset($links[$index]);
+        self::updateFolderOptions($trip, ['links' => array_values($links)]);
+    }
+
+    /**
+     * Adds participants from a list of names (comma, semicolon or one per line); known names are skipped.
+     */
+    public static function addParticipants(Trip $trip, string $names): void
+    {
+        $existing = $trip->participants()->get()->map(fn (TripParticipant $participant) => mb_strtolower($participant->name))->all();
+        $position = (int) $trip->participants()->max('position');
+
+        collect(preg_split('/[,;\n]+/', $names))->map(fn ($name) => mb_substr(trim($name), 0, 100))->filter()
+            ->reject(fn ($name) => in_array(mb_strtolower($name), $existing, true))->unique()->take(200)
+            ->each(function (string $name) use ($trip, &$position) {
+                $trip->participants()->create(['name' => $name, 'position' => ++$position, 'share_token' => Str::random(40)]);
+            });
     }
 
     /**

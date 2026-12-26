@@ -22,7 +22,7 @@ class FifteenPercentLimit
     {
         $building = RealEstateTax::buildingCost($realEstate);
 
-        if ($realEstate->rentalShare() === 0 || ! $realEstate->purchase_date || $building <= 0) {
+        if ($realEstate->rentalShare() === 0 || ! ($start = TaxCase::of($realEstate)->limitStart()) || $building <= 0) {
             return null;
         }
 
@@ -30,7 +30,7 @@ class FifteenPercentLimit
         $counted = RealEstateTax::classify($realEstate, $building)['limit_invoices'];
         $limit = round($building * 0.15, 2);
         $used = round((float) $counted->sum(fn (RealEstateInvoice $invoice): float => self::net($invoice)), 2);
-        $endsOn = $realEstate->purchase_date->copy()->addYears(3);
+        $endsOn = $start->copy()->addYears(3);
         $planned = $endsOn->isPast() ? 0.0 : round((float) $realEstate->budgetItems
             ->filter(fn (RealEstateBudgetItem $item): bool => $item->phase !== 'purchase' && $item->status !== 'done' && ($item->start_on === null || $item->start_on->lte($endsOn)))
             ->sum(fn (RealEstateBudgetItem $item): float => max(0, $item->planned_amount - (float) $item->invoices->sum('amount')) / 1.19), 2);

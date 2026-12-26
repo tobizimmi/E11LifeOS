@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
  *
  * @property ?Carbon $start_on
  */
-#[Fillable(['real_estate_id', 'lender', 'kind', 'amount', 'interest_rate', 'repayment_rate', 'fixed_years', 'start_on', 'monthly_payment', 'follow_up_rate', 'follow_up_repayment', 'payment_key'])]
+#[Fillable(['real_estate_id', 'lender', 'kind', 'amount', 'interest_rate', 'repayment_rate', 'fixed_years', 'start_on', 'monthly_payment', 'follow_up_rate', 'follow_up_repayment', 'payment_key', 'disagio'])]
 class RealEstateLoan extends Model
 {
     public const KINDS = ['annuity', 'kfw', 'building_society', 'private'];
@@ -38,6 +38,7 @@ class RealEstateLoan extends Model
             'start_on' => 'date',
             'monthly_payment' => 'float',
             'follow_up_rate' => 'float',
+            'disagio' => 'float',
             'follow_up_repayment' => 'float',
         ];
     }
@@ -144,8 +145,30 @@ class RealEstateLoan extends Model
     /**
      * Interest paid in a calendar year (0 before the loan starts).
      */
-    public function interestIn(int $year): float
+    public function interestIn(int $year, ?Carbon $until = null): float
     {
-        return $this->startsOn() !== null ? $this->plan()->totals(Carbon::create($year, 1, 1), Carbon::create($year, 12, 1))['interest'] : 0.0;
+        return $this->startsOn() !== null ? $this->plan()->totals(Carbon::create($year, 1, 1), $until?->year === $year ? $until : Carbon::create($year, 12, 1))['interest'] : 0.0;
+    }
+
+    /**
+     * The part of the disagio that counts as interest in a year: at once when it is usual (at most 5 % with
+     * at least five years fixed), otherwise spread over the fixed period (§ 11 Abs. 2 EStG).
+     */
+    public function disagioIn(int $year): float
+    {
+        $start = $this->startsOn();
+
+        if (! $this->disagio || $start === null || $year < $start->year) {
+            return 0.0;
+        }
+
+        if ($this->fixed_years >= 5 && $this->disagio <= $this->amount * 0.05 + 0.005) {
+            return $year === $start->year ? $this->disagio : 0.0;
+        }
+
+        $months = $this->fixed_years * 12;
+        $until = fn (int $end): int => max(0, min($months, ($end - $start->year) * 12 + 13 - $start->month));
+
+        return round($this->disagio * ($until($year) - $until($year - 1)) / $months, 2);
     }
 }

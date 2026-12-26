@@ -5,11 +5,15 @@ use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\RealEstate;
 use App\Models\RealEstateAsset;
 use App\Support\RealEstate\AnnexV;
+use App\Support\RealEstate\AnnexVDetails;
 use App\Support\RealEstate\BuildingDepreciation;
+use App\Support\RealEstate\EstateTaxYear;
 use App\Support\RealEstate\FifteenPercentLimit;
 use App\Support\RealEstate\FiledYear;
 use App\Support\RealEstate\PropertyTaxInput;
 use App\Support\RealEstate\RealEstateTax;
+use App\Support\RealEstate\SaleGain;
+use App\Support\RealEstate\TaxCase;
 use App\Support\RealEstate\TaxCatalogue;
 use App\Support\RealEstate\TaxEntries;
 use App\Support\Tax\TaxFillIn;
@@ -41,6 +45,9 @@ new class extends Component
     /** @var array<string, string> */
     public array $depreciation = [];
 
+    /** @var array<string, mixed> */
+    public array $special = [];
+
     public function mount(int $realEstateId): void
     {
         $this->resolveHousehold();
@@ -62,6 +69,29 @@ new class extends Component
             'depreciation_rate' => PropertyTaxInput::text($realEstate->depreciation_rate),
             'special_depreciation_base' => PropertyTaxInput::text($realEstate->special_depreciation_base),
         ];
+        $this->special = array_map(fn (mixed $value): mixed => is_float($value) || is_int($value) ? PropertyTaxInput::text((float) $value) : $value, TaxCase::of($realEstate)->toArray());
+    }
+
+    public function saveSpecial(): void
+    {
+        $this->special = PropertyTaxInput::numbers($this->special, ['predecessor_cost', 'predecessor_building', 'predecessor_written', 'report_years', 'sale_price', 'sale_costs']);
+        $values = $this->validate(TaxCase::rules('special.'), attributes: TaxCase::attributes('special.'))['special'];
+        $realEstate = $this->realEstate();
+        TaxCase::save($realEstate, $values);
+        $this->loadDepreciation($realEstate);
+        $this->dispatch('toast', message: __('Saved.'));
+    }
+
+    /**
+     * The figure another tax program shows for a line.
+     */
+    public function compareLine(string $key, string $value): void
+    {
+        $this->resetErrorBag('compare.'.$key);
+
+        if (! AnnexVDetails::compare($this->realEstate(), $this->year, $key, $value)) {
+            $this->addError('compare.'.$key, __('Please enter an amount.'));
+        }
     }
 
     public function setEntry(string $key, string $value): void
@@ -155,6 +185,9 @@ new class extends Component
             'tax' => $tax,
             'years' => range(min($firstYear, (int) now()->year), (int) now()->year + 3),
             'lines' => $tax['rental'] ? array_map(fn (array $row): array => ['text' => TaxFillIn::text($row['value'], $row['type'])] + $row, AnnexV::filled($realEstate, $this->year, $tax['rental'])) : [],
+            'details' => $tax['rental'] ? AnnexVDetails::of($realEstate, $this->year, $tax['rental']) : [],
+            'outlook' => $this->year === (int) now()->year ? EstateTaxYear::forecast($realEstate) : null,
+            'sale' => SaleGain::of($realEstate),
             'limit' => FifteenPercentLimit::of($realEstate),
             'filed' => $tax['rental'] ? FiledYear::compare($realEstate, $this->year, $tax['rental']) : null,
             'assets' => $realEstate->assets,
@@ -226,10 +259,50 @@ new class extends Component
             @endif
         </section>
 
+        @if ($outlook)
+            <section class="{{ $card }} p-5" aria-labelledby="outlook-heading">
+                <h3 id="outlook-heading" class="font-semibold text-gray-900 dark:text-gray-100">{{ __('By the end of the year') }}</h3>
+                <p class="mt-1 text-gray-700 dark:text-gray-300">
+                    @if ($outlook['result'] > 0) {{ __('About :amount of income from letting, that is :tax more tax.', ['amount' => $euro($outlook['result']), 'tax' => $euro(-$outlook['effect'])]) }}
+                    @else {{ __('About :amount of loss from letting, that saves :tax of tax.', ['amount' => $euro(-$outlook['result']), 'tax' => $euro($outlook['effect'])]) }} @endif
+                </p>
+                <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+                    <div><dt class="text-gray-600 dark:text-gray-400">{{ __('Rent received so far') }}</dt><dd class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($outlook['received']) }}</dd></div>
+                    <div><dt class="text-gray-600 dark:text-gray-400">{{ __('Still expected') }}</dt><dd class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($outlook['expected']) }}</dd></div>
+                    <div><dt class="text-gray-600 dark:text-gray-400">{{ __('Expenses until no tax is left') }}</dt><dd class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($outlook['spend']) }}</dd></div>
+                </dl>
+                <p class="mt-3 {{ $muted }}">{{ __('1,000 € for repairs this year lower the tax by about :amount. The day you pay counts.', ['amount' => $euro($outlook['per_thousand'])]) }}</p>
+                <a href="{{ route('real-estate.tax-year') }}" wire:navigate class="mt-1 inline-flex min-h-10 items-center text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ __('All properties and prepayments') }}</a>
+            </section>
+        @endif
+
         <x-detail-section :title="__('Anlage V line by line')" :hint="__('To type into WISO, ELSTER or another program')">
             <p class="{{ $muted }}">{{ __('Tap an amount to copy it. Line numbers are those of the 2025 form.') }}</p>
             @include('tax.fill-in', ['rows' => $lines])
             <a href="{{ route('tax-return.index', ['year' => min($year, (int) now()->year), 'tab' => 'export']) }}" wire:navigate class="mt-2 inline-flex min-h-10 items-center text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Whole tax return with official forms') }}</a>
+        </x-detail-section>
+
+        <x-detail-section :title="__('How each line comes about')" :hint="__('Calculation, single amounts and comparison')" wire:key="details-{{ $year }}">
+            <p class="{{ $muted }}">{{ __('Type in what WISO or another program shows, then you see at once where it differs.') }}</p>
+            <ul class="mt-2 divide-y divide-gray-100 dark:divide-gray-700">
+                @foreach ($details as $row)
+                    <li wire:key="detail-{{ $year }}-{{ $row['key'] }}" class="py-3 text-sm">
+                        <div class="flex items-start justify-between gap-3"><span class="min-w-0 font-medium text-gray-900 dark:text-gray-100">{{ $row['label'] }} <span class="font-normal text-gray-600 dark:text-gray-400">{{ __('Line :line', ['line' => $row['line']]) }}</span></span><span class="shrink-0 font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $row['type'] === 'percent' ? number_format($row['value'], 0, ',', '.').' %' : $euro($row['value'], 2) }}</span></div>
+                        @foreach ($row['steps'] as $step)<p class="mt-0.5 text-gray-600 dark:text-gray-400">{{ $step }}</p>@endforeach
+                        <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+                            @if ($row['items'] !== [])
+                                <details wire:ignore.self class="min-w-0 flex-1 basis-60">
+                                    <summary class="flex min-h-10 cursor-pointer items-center text-indigo-600 dark:text-indigo-400">{{ trans_choice(':count single amount|:count single amounts', count($row['items']), ['count' => count($row['items'])]) }}</summary>
+                                    <ul class="space-y-1 pb-1">@foreach ($row['items'] as $item)<li class="flex justify-between gap-3 text-gray-700 dark:text-gray-300"><span class="min-w-0 break-words">{{ $item['label'] }}@if ($item['date']) <span class="text-gray-600 dark:text-gray-400">{{ \Illuminate\Support\Carbon::parse($item['date'])->format('d.m.Y') }}</span>@endif</span><span class="shrink-0 tabular-nums">{{ $euro($item['amount'], 2) }}</span></li>@endforeach</ul>
+                                </details>
+                            @endif
+                            <label class="flex items-center gap-2 text-gray-600 dark:text-gray-400">{{ __('In the other program') }}<input type="text" inputmode="decimal" value="{{ PropertyTaxInput::text($row['other']) }}" wire:change="compareLine('{{ $row['key'] }}', $event.target.value)" class="min-h-10 w-28 rounded-lg border-gray-300 text-end text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200"></label>
+                            @if ($row['other'] !== null)<span @class(['font-medium', 'text-amber-800 dark:text-amber-300' => AnnexVDetails::differs($row['difference']), 'text-green-700 dark:text-green-400' => ! AnnexVDetails::differs($row['difference'])])>{{ AnnexVDetails::differs($row['difference']) ? __('Difference :amount', ['amount' => ($row['difference'] > 0 ? '+' : '').$euro($row['difference'], 2)]) : '✓ '.__('Same') }}</span>@endif
+                        </div>
+                        <x-input-error :messages="$errors->get('compare.'.$row['key'])" />
+                    </li>
+                @endforeach
+            </ul>
         </x-detail-section>
 
         @if ($limit)
@@ -308,7 +381,7 @@ new class extends Component
             </div>
         </x-detail-section>
 
-        <x-detail-section :title="__('Further figures for :year', ['year' => $year])" :hint="$entries === [] ? __('Garages, trips, costs of the loan, low rent …') : trans_choice(':count entry|:count entries', count($entries))" wire:key="entries-{{ $year }}">
+        <x-detail-section :title="__('Further figures for :year', ['year' => $year])" :hint="$entries === [] ? __('Garages, trips, holiday flat, low rent …') : trans_choice(':count entry|:count entries', count($entries))" wire:key="entries-{{ $year }}">
             <p class="{{ $muted }}">{{ __('Only what belongs to the letting.') }}</p>
             <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach (TaxEntries::all() as $key => $field)
@@ -324,7 +397,7 @@ new class extends Component
         <x-detail-section :title="__('Depreciation of the building')" :hint="BuildingDepreciation::labels()[$realEstate->depreciation_method] ?? ''">
             <form wire:submit="saveDepreciation" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <label class="{{ $label }}">{{ __('Method') }}<select wire:model.live="depreciation.depreciation_method" class="{{ $input }}">@foreach (BuildingDepreciation::labels() as $key => $text)<option value="{{ $key }}">{{ $text }}</option>@endforeach</select></label>
-                @if ($depreciation['depreciation_method'] === 'own')<label class="{{ $label }}">{{ __('Rate per year (%)') }}<input type="text" inputmode="decimal" wire:model="depreciation.depreciation_rate" class="{{ $input }}"><x-input-error :messages="$errors->get('depreciation.depreciation_rate')" /></label>@endif
+                @if ($depreciation['depreciation_method'] === 'own' && ! $special['report_years'])<label class="{{ $label }}">{{ __('Rate per year (%)') }}<input type="text" inputmode="decimal" wire:model="depreciation.depreciation_rate" class="{{ $input }}"><x-input-error :messages="$errors->get('depreciation.depreciation_rate')" /></label>@endif
                 <label class="{{ $label }}">{{ __('Eligible costs for § 7b (€)') }}<input type="text" inputmode="decimal" wire:model="depreciation.special_depreciation_base" class="{{ $input }}"><x-input-error :messages="$errors->get('depreciation.special_depreciation_base')" /></label>
                 <div class="space-y-1 text-xs text-gray-600 sm:col-span-2 lg:col-span-3 dark:text-gray-400">
                     <p>{{ __('In equal parts: 2 % per year, 2.5 % for houses from before 1925, 3 % from 2023.') }}</p>
@@ -333,6 +406,48 @@ new class extends Component
                 </div>
                 <div class="sm:col-span-2 lg:col-span-3"><x-primary-button>{{ __('Save') }}</x-primary-button></div>
             </form>
+        </x-detail-section>
+
+        <x-detail-section :title="__('Inherited, gifted, sold')" :hint="$special['sold_on'] ? __('Sold') : (TaxCase::kindLabels()[$special['kind']] ?? '')" :open="$errors->has('special.*')">
+            <form wire:submit="saveSpecial" class="space-y-4">
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <label class="{{ $label }}">{{ __('How did you get it?') }}<select wire:model.live="special.kind" class="{{ $input }}">@foreach (TaxCase::kindLabels() as $key => $text)<option value="{{ $key }}">{{ $text }}</option>@endforeach</select></label>
+                    @if ($special['kind'] === 'bought')
+                        <label class="{{ $label }}">{{ __('Notary contract of the purchase on') }}<input type="date" wire:model="special.contract_on" class="{{ $input }}"><span class="mt-0.5 block text-xs font-normal text-gray-600 dark:text-gray-400">{{ __('The ten years until a sale without tax start here.') }}</span><x-input-error :messages="$errors->get('special.contract_on')" /></label>
+                    @else
+                        <label class="{{ $label }}">{{ __('Value of the building back then (€)') }}<input type="text" inputmode="decimal" wire:model="special.predecessor_building" class="{{ $input }}"><span class="mt-0.5 block text-xs font-normal text-gray-600 dark:text-gray-400">{{ __('From the tax return of the one before, without the land') }}</span><x-input-error :messages="$errors->get('special.predecessor_building')" /></label>
+                        <label class="{{ $label }}">{{ __('Already depreciated (€)') }}<input type="text" inputmode="decimal" wire:model="special.predecessor_written" class="{{ $input }}"><x-input-error :messages="$errors->get('special.predecessor_written')" /></label>
+                        <label class="{{ $label }}">{{ __('Bought by the one before on') }}<input type="date" wire:model="special.predecessor_bought_on" class="{{ $input }}"><x-input-error :messages="$errors->get('special.predecessor_bought_on')" /></label>
+                        <label class="{{ $label }}">{{ __('Paid back then with land and costs (€)') }}<input type="text" inputmode="decimal" wire:model="special.predecessor_cost" class="{{ $input }}"><span class="mt-0.5 block text-xs font-normal text-gray-600 dark:text-gray-400">{{ __('Only needed for a sale') }}</span><x-input-error :messages="$errors->get('special.predecessor_cost')" /></label>
+                        <p class="text-xs text-gray-600 sm:col-span-2 lg:col-span-3 dark:text-gray-400">{{ __('You continue the depreciation where the one before stopped. The purchase date of the property is the day it became yours.') }}</p>
+                    @endif
+                    @if ($depreciation['depreciation_method'] === 'own')<label class="{{ $label }}">{{ __('Remaining life in the expert’s report (years)') }}<input type="text" inputmode="numeric" wire:model="special.report_years" class="{{ $input }}"><span class="mt-0.5 block text-xs font-normal text-gray-600 dark:text-gray-400">{{ __('Counts exactly, instead of a rounded rate') }}</span><x-input-error :messages="$errors->get('special.report_years')" /></label>@endif
+                </div>
+                <fieldset>
+                    <legend class="font-medium text-gray-900 dark:text-gray-100">{{ __('Sale') }}</legend>
+                    <div class="mt-1 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <label class="{{ $label }}">{{ __('Notary contract on') }}<input type="date" wire:model="special.sale_contract_on" class="{{ $input }}"><x-input-error :messages="$errors->get('special.sale_contract_on')" /></label>
+                        <label class="{{ $label }}">{{ __('Handed over on') }}<input type="date" wire:model="special.sold_on" class="{{ $input }}"><x-input-error :messages="$errors->get('special.sold_on')" /></label>
+                        <label class="{{ $label }}">{{ __('Sale price (€)') }}<input type="text" inputmode="decimal" wire:model="special.sale_price" class="{{ $input }}"><x-input-error :messages="$errors->get('special.sale_price')" /></label>
+                        <label class="{{ $label }}">{{ __('Costs of the sale (€)') }}<input type="text" inputmode="decimal" wire:model="special.sale_costs" class="{{ $input }}"><x-input-error :messages="$errors->get('special.sale_costs')" /></label>
+                        @if ($realEstate->rentalShare() < 100)<label class="flex min-h-10 items-center gap-2 text-sm text-gray-700 sm:col-span-2 lg:col-span-4 dark:text-gray-300"><input type="checkbox" wire:model="special.own_use" class="size-5 rounded-sm border-gray-300 text-indigo-600"> {{ __('I lived in it myself in the year of the sale and the two years before') }}</label>@endif
+                    </div>
+                </fieldset>
+                <x-primary-button>{{ __('Save') }}</x-primary-button>
+            </form>
+            @if ($sale)
+                <div class="mt-4 rounded-xl bg-gray-50 p-4 text-sm dark:bg-gray-900/50">
+                    <p class="{{ $muted }}">{{ __('Tax on the sale, about') }}</p>
+                    <p class="text-2xl font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($sale['tax']) }}</p>
+                    @if ($sale['reason'])<p class="mt-1 text-gray-700 dark:text-gray-300">{{ $sale['reason'] }}</p>@endif
+                    <dl class="mt-3 space-y-1.5">
+                        @foreach (array_filter([[__('Sale price'), $sale['price']], [__('Costs of the sale'), -$sale['costs']], [__('Paid for it, with closing costs'), -$sale['purchase']], [__('Later work on the building'), -$sale['added']], [__('Depreciation so far, added again'), $sale['written']]], fn ($row) => abs($row[1]) >= 0.005) as [$text, $amount])<div class="flex justify-between gap-4"><dt class="text-gray-600 dark:text-gray-300">{{ $text }}</dt><dd class="shrink-0 tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($amount) }}</dd></div>@endforeach
+                        <div class="flex justify-between gap-4 border-t border-gray-200 pt-1.5 font-semibold text-gray-900 dark:border-gray-700 dark:text-gray-100"><dt>{{ $sale['gain'] >= 0 ? __('Gain') : __('Loss') }}</dt><dd class="shrink-0 tabular-nums">{{ $euro($sale['gain']) }}</dd></div>
+                        <div class="flex justify-between gap-4"><dt class="text-gray-600 dark:text-gray-300">{{ __('Left after debt :debt and tax', ['debt' => $euro($sale['debt'])]) }}</dt><dd class="shrink-0 font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($sale['left']) }}</dd></div>
+                    </dl>
+                    @if ($sale['taxable'] != 0)<p class="mt-2 text-xs text-gray-600 dark:text-gray-400">{{ __('Belongs in Anlage SO of :year.', ['year' => $sale['year']]) }}</p>@endif
+                </div>
+            @endif
         </x-detail-section>
 
         @if ($forecast !== [])

@@ -47,7 +47,8 @@ class BuildingDepreciation
     {
         return match ($realEstate->depreciation_method) {
             'degressive' => self::DEGRESSIVE_RATE,
-            'own' => $realEstate->depreciation_rate ?: self::linearRate($realEstate->construction_year),
+            // As many years as the expert gives, not a rounded rate.
+            'own' => ($years = TaxCase::of($realEstate)->reportYears()) ? 100 / $years : ($realEstate->depreciation_rate ?: self::linearRate($realEstate->construction_year)),
             default => self::linearRate($realEstate->construction_year),
         };
     }
@@ -59,18 +60,21 @@ class BuildingDepreciation
     public static function in(RealEstate $realEstate, int $year, callable $base): array
     {
         $start = $realEstate->purchase_date;
+        $case = TaxCase::of($realEstate);
 
-        if (! $start || $start->year > $year) {
+        if (! $start || $case->monthsIn($year) === 0) {
             return ['regular' => 0.0, 'special' => 0.0];
         }
 
         $rate = self::rate($realEstate) / 100;
-        $written = $regular = $special = 0.0;
+        // What the one before has depreciated is gone.
+        $written = $case->written();
+        $regular = $special = 0.0;
 
         for ($current = $start->year; $current <= $year; $current++) {
             $total = $base($current);
             $left = max(0, $total - $written);
-            $months = $current === $start->year ? 13 - $start->month : 12;
+            $months = $case->monthsIn($current);
             $regular = min($left, ($realEstate->depreciation_method === 'degressive' ? $left : $total) * $rate * $months / 12);
             $special = $current < $start->year + self::SPECIAL_YEARS ? min($left - $regular, (float) $realEstate->special_depreciation_base * self::SPECIAL_RATE / 100) : 0.0;
             $written += $regular + $special;

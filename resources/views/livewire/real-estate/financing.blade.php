@@ -132,7 +132,7 @@ new class extends Component
     {
         $this->resetValidation();
         $this->loanId = null;
-        $this->loan = ['lender' => '', 'kind' => 'annuity', 'amount' => '', 'interest_rate' => '3,5', 'repayment_rate' => '2', 'monthly_payment' => '', 'fixed_years' => '10', 'start_on' => (string) $this->realEstate()->purchase_date?->toDateString(), 'follow_up_rate' => '', 'follow_up_repayment' => ''];
+        $this->loan = ['lender' => '', 'kind' => 'annuity', 'amount' => '', 'interest_rate' => '3,5', 'repayment_rate' => '2', 'monthly_payment' => '', 'fixed_years' => '10', 'start_on' => (string) $this->realEstate()->purchase_date?->toDateString(), 'follow_up_rate' => '', 'follow_up_repayment' => '', 'disagio' => ''];
     }
 
     public function editLoan(int $id): void
@@ -143,7 +143,7 @@ new class extends Component
         $this->loan = [
             'lender' => $loan->lender, 'kind' => $loan->kind, 'amount' => self::text($loan->amount), 'interest_rate' => self::text($loan->interest_rate, 3),
             'repayment_rate' => self::text($loan->repayment_rate, 3), 'monthly_payment' => self::text($loan->monthly_payment), 'fixed_years' => (string) $loan->fixed_years,
-            'start_on' => (string) $loan->start_on?->toDateString(), 'follow_up_rate' => self::text($loan->follow_up_rate, 3), 'follow_up_repayment' => self::text($loan->follow_up_repayment, 3),
+            'start_on' => (string) $loan->start_on?->toDateString(), 'follow_up_rate' => self::text($loan->follow_up_rate, 3), 'follow_up_repayment' => self::text($loan->follow_up_repayment, 3), 'disagio' => self::text($loan->disagio),
         ];
     }
 
@@ -151,7 +151,7 @@ new class extends Component
     {
         abort_if($this->loan === null, 422);
         $data = Validator::make(
-            ['loan' => self::numbers($this->loan, ['amount', 'monthly_payment'], ['interest_rate', 'repayment_rate', 'follow_up_rate', 'follow_up_repayment'])],
+            ['loan' => self::numbers($this->loan, ['amount', 'monthly_payment', 'disagio'], ['interest_rate', 'repayment_rate', 'follow_up_rate', 'follow_up_repayment'])],
             Loans::rules('loan.'),
             attributes: ['loan.lender' => __('Lender'), 'loan.amount' => __('Loan amount (€)'), 'loan.interest_rate' => __('Interest (%)'), 'loan.repayment_rate' => __('Repayment (%)'), 'loan.monthly_payment' => __('Instalment of the bank (€)'), 'loan.fixed_years' => __('Fixed rate (years)'), 'loan.start_on' => __('Start'), 'loan.follow_up_rate' => __('Interest afterwards (%)'), 'loan.follow_up_repayment' => __('Repayment afterwards (%)')],
         )->validate()['loan'];
@@ -476,6 +476,11 @@ new class extends Component
                     </div>
                     <p class="mt-1 {{ $muted }}">{{ __('Without a repayment the instalment stays the same.') }}</p>
                 </fieldset>
+                <div class="sm:max-w-xs">
+                    <x-input-label for="loan-disagio" :value="__('Disagio (€), if the bank kept part of the loan')" />
+                    <input id="loan-disagio" inputmode="decimal" wire:model="loan.disagio" class="{{ $input }}">
+                    <x-input-error :messages="$errors->get('loan.disagio')" class="mt-1" />
+                </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <x-primary-button>{{ __('Save') }}</x-primary-button>
                     <x-secondary-button type="button" wire:click="$set('loan', null)">{{ __('Cancel') }}</x-secondary-button>

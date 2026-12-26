@@ -3,7 +3,6 @@
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Livewire\Concerns\InteractsWithPortfolio;
 use App\Models\PortfolioRecommendation;
-use App\Models\SecurityPrice;
 use App\Models\WatchlistItem;
 use App\Support\Portfolio\RecommendationEngine;
 use Livewire\Attributes\Layout;
@@ -46,10 +45,7 @@ new #[Layout('layouts.app')] class extends Component
             'backtest.hold_days' => ['required', 'integer', 'min:5', 'max:250'],
         ])['backtest'];
 
-        $symbols = RecommendationEngine::universe($this->currentUser())->pluck('symbol');
-        $prices = SecurityPrice::whereIn('symbol', $symbols)->where('date', '>=', now()->subYears(2)->toDateString())->orderBy('date')->get(['symbol', 'date', 'close'])->groupBy('symbol');
-
-        $this->backtestResult = RecommendationEngine::backtest($prices, (float) $data['threshold'], (int) $data['drop_days'], (int) $data['hold_days']);
+        $this->backtestResult = RecommendationEngine::backtestFor($this->currentUser(), (float) $data['threshold'], (int) $data['drop_days'], (int) $data['hold_days']);
     }
 
     public function with(): array

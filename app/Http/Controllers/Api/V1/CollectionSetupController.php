@@ -24,10 +24,10 @@ use Illuminate\Validation\Rule;
  */
 class CollectionSetupController extends ApiController
 {
-    /** Kinds of fields the app can create; computed ones and files need the web version. */
     private const TYPES = [
         CollectionProperty::TYPE_TEXT, CollectionProperty::TYPE_LONG_TEXT, CollectionProperty::TYPE_NUMBER, CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_SELECT,
         CollectionProperty::TYPE_MULTI_SELECT, CollectionProperty::TYPE_CHECKBOX, CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_URL, CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_PROGRESS,
+        CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP, CollectionProperty::TYPE_FILE, CollectionProperty::TYPE_IMAGE,
     ];
 
     public function templates(): JsonResponse
@@ -147,14 +147,33 @@ class CollectionSetupController extends ApiController
     {
         $model = $this->find($collection);
         $field = $this->property($model, $property);
-        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'required' => ['sometimes', 'boolean'], 'move' => ['sometimes', 'in:up,down']]);
+        $data = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:100'],
+            'required' => ['sometimes', 'boolean'],
+            'help' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'move' => ['sometimes', 'in:up,down'],
+            'default' => ['sometimes', 'nullable'],
+            'remind_days' => ['sometimes', 'nullable', 'integer', 'between:0,365'],
+            'create_task' => ['sometimes', 'boolean'],
+            'summary' => ['sometimes', Rule::in(CollectionProperty::SUMMARY_FUNCTIONS)],
+            'formula' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'relation' => ['sometimes', 'nullable', 'integer'],
+            'target' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'aggregate' => ['sometimes', Rule::in(CollectionProperty::ROLLUP_AGGREGATES)],
+        ]);
 
         if (isset($data['move'])) {
             $this->move($model, $field, $data['move'] === 'up' ? -1 : 1);
-            unset($data['move']);
         }
 
-        $field->update($data);
+        $changes = array_intersect_key($data, array_flip(['name', 'required', 'help']));
+
+        if (array_key_exists('default', $data)) {
+            $changes['default_value'] = $this->defaultFor($field, $data['default']);
+        }
+
+        $options = $this->optionsFor($model, $field, $data);
+        $field->update($changes + ($options !== null ? ['options' => $options ?: null] : []));
 
         return $this->ok($this->setup($model));
     }
@@ -190,6 +209,17 @@ class CollectionSetupController extends ApiController
         $field->addOption(trim($request->validate(['name' => ['required', 'string', 'max:100']])['name']));
 
         return $this->ok($this->setup($model), 201);
+    }
+
+    public function renameOption(Request $request, int $collection, int $property, string $option): JsonResponse
+    {
+        $model = $this->find($collection);
+        $field = $this->property($model, $property);
+        abort_unless($field->hasOptions() && $field->option($option) !== null, 404);
+        $name = trim($request->validate(['name' => ['required', 'string', 'max:100']])['name']);
+        $field->update(['options' => array_map(fn (array $row): array => $row['id'] === $option ? ['name' => $name] + $row : $row, $field->selectOptions())]);
+
+        return $this->ok($this->setup($model));
     }
 
     public function destroyOption(int $collection, int $property, string $option): JsonResponse
@@ -238,6 +268,58 @@ class CollectionSetupController extends ApiController
         foreach (Item::where('collection_id', $collection->id)->whereNotNull('properties')->lazyById(200) as $item) {
             $change($item) && $item->saveQuietly();
         }
+    }
+
+    /**
+     * What new entries start with. Dates may be relative ("today", "today+7"), a person may be "me".
+     */
+    private function defaultFor(CollectionProperty $field, mixed $value): mixed
+    {
+        abort_if($field->type === CollectionProperty::TYPE_RELATION || $field->isFiles() || $field->isComputed(), 422);
+
+        return match (true) {
+            $value === null, $value === '', $value === [] => null,
+            $field->type === CollectionProperty::TYPE_DATE && is_string($value) && preg_match('/^today(\+\d{1,3})?$/', $value) === 1,
+            $field->type === CollectionProperty::TYPE_PERSON && $value === 'me' => $value,
+            default => $field->normalizeValue($value, $this->household()->members()->pluck('user_id')->map(fn (mixed $id): int => (int) $id)->all()),
+        };
+    }
+
+    /**
+     * The settings that belong to one kind of field, on top of what it has; null when nothing changes.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<int|string, mixed>|null
+     */
+    private function optionsFor(Collection $collection, CollectionProperty $field, array $data): ?array
+    {
+        $kinds = [
+            'remind_days' => CollectionProperty::TYPE_DATE, 'create_task' => CollectionProperty::TYPE_DATE, 'summary' => CollectionProperty::TYPE_NUMBER, 'formula' => CollectionProperty::TYPE_FORMULA,
+            'relation' => CollectionProperty::TYPE_ROLLUP, 'target' => CollectionProperty::TYPE_ROLLUP, 'aggregate' => CollectionProperty::TYPE_ROLLUP,
+        ];
+        $given = array_intersect_key($data, $kinds);
+
+        if ($given === []) {
+            return null;
+        }
+
+        $options = $field->options ?? [];
+
+        foreach ($given as $key => $value) {
+            abort_unless($field->type === $kinds[$key], 422);
+            $options[$key] = is_string($value) ? trim($value) : $value;
+        }
+
+        if (isset($given['relation'])) {
+            abort_unless($this->property($collection, (int) $given['relation'])->type === CollectionProperty::TYPE_RELATION, 422);
+        }
+
+        // Without a reminder there is no day on which a task could be made.
+        if ($field->type === CollectionProperty::TYPE_DATE && ! isset($options['remind_days'])) {
+            unset($options['remind_days'], $options['create_task']);
+        }
+
+        return $options;
     }
 
     private function move(Collection $collection, CollectionProperty $property, int $by): void
@@ -304,7 +386,7 @@ class CollectionSetupController extends ApiController
             'start_view' => $collection->startView(),
             'views' => CollectionView::listOf($collection->id),
             'properties' => CollectionProperty::where('collection_id', $collection->id)->orderBy('position')->orderBy('id')->get()->map(fn (CollectionProperty $property): array => [
-                'id' => $property->id, 'name' => $property->name, 'type' => $property->type, 'options' => $property->options, 'system_key' => $property->system_key, 'required' => (bool) $property->required,
+                'id' => $property->id, 'name' => $property->name, 'type' => $property->type, 'options' => $property->options, 'system_key' => $property->system_key, 'required' => (bool) $property->required, 'help' => $property->help, 'default' => $property->default_value,
             ])->all(),
         ];
     }

@@ -78,7 +78,7 @@ class CollectionReport
             }
 
             $rows .= '<tr>'
-                .'<td style="padding:3px 10px 3px 0;vertical-align:top;color:#8e8e93;font-size:8.5pt;white-space:nowrap;">'.e($property->name).'</td>'
+                .'<td style="padding:3px 10px 3px 0;width:28%;vertical-align:top;color:#8e8e93;font-size:8.5pt;">'.e($property->name).'</td>'
                 .'<td style="padding:3px 0;vertical-align:top;font-size:10pt;">'.$cell.'</td>'
                 .'</tr>';
         }
@@ -155,7 +155,7 @@ class CollectionReport
                     : '<span style="display:inline-block;width:160px;height:90px;line-height:90px;text-align:center;margin:0 8px 8px 0;border:1px solid #e5e5ea;border-radius:4px;background:#f2f2f7;color:#8e8e93;font-size:9pt;">&#9654; '.e($attachment->original_name).'</span>';
                 $media[] = $poster;
             } else {
-                $files[] = '&#128206; '.e($attachment->original_name);
+                $files[] = e($attachment->original_name);
             }
         }
 
@@ -196,7 +196,7 @@ class CollectionReport
                 return null;
             }
 
-            return 'data:'.$attachment->mime_type.';base64,'.base64_encode((string) $disk->get($attachment->path));
+            return PdfImage::dataUri((string) $disk->get($attachment->path), (string) $attachment->mime_type, 640);
         } catch (\Throwable) {
             return null;
         }

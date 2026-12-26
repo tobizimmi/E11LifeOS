@@ -120,6 +120,7 @@ class PdfTheme
     {
         $householdId ??= Auth::user()?->currentHousehold()?->id;
         $theme ??= self::for($householdId, 'general');
+        $html = self::withoutEmojis($html);
         $font = $theme['font'];
 
         // Helvetica only knows Western European characters; texts with others (ő, ł, Greek …) use DejaVu.
@@ -146,6 +147,20 @@ class PdfTheme
         }
 
         return $html;
+    }
+
+    /**
+     * No PDF font has colourful emojis, they would be printed as empty boxes. Simple signs (✓ ★ ☎) stay.
+     */
+    public static function withoutEmojis(string $html): string
+    {
+        $html = preg_replace_callback('/&#(?:x([0-9a-f]+)|(\d+));/i', function (array $match): string {
+            $code = $match[1] !== '' ? hexdec($match[1]) : (int) $match[2];
+
+            return $code >= 0x1F000 && $code <= 0x1FAFF ? mb_chr((int) $code) : $match[0];
+        }, $html) ?? $html;
+
+        return preg_replace('/(?:[\x{1F000}-\x{1FAFF}](?:\x{FE0F}|\x{200D}[\x{2600}-\x{27BF}]\x{FE0F}?|\x{200D})*)+[ \x{00A0}]?|\x{FE0F}/u', '', $html) ?? $html;
     }
 
     /**

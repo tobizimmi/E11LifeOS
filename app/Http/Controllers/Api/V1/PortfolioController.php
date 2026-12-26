@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Models\Portfolio;
 use App\Models\PortfolioPosition;
 use App\Models\PortfolioTransaction;
+use App\Support\Portfolio\GainAlerts;
 use App\Support\Portfolio\StrategyCoach;
 use App\Support\Portfolio\Valuation;
 use Illuminate\Http\JsonResponse;
@@ -301,6 +302,16 @@ class PortfolioController extends ApiController
             'needs_cost' => $position->needsManualCost(),
             'cost_stale' => (bool) $position->cost_basis_override_stale,
         ];
+    }
+
+    /**
+     * Price alerts at fixed steps above the buying price.
+     */
+    public function gainAlerts(PortfolioPosition $position): JsonResponse
+    {
+        $this->authorizePosition($position);
+
+        return $this->ok(['created' => GainAlerts::create($this->user(), $position)]);
     }
 
     private function authorizePortfolio(Portfolio $portfolio): void

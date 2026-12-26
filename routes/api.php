@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\V1\DrivesController;
 use App\Http\Controllers\Api\V1\EmergencyController;
 use App\Http\Controllers\Api\V1\EmergencyPeopleController;
 use App\Http\Controllers\Api\V1\EntryCommentsController;
+use App\Http\Controllers\Api\V1\EntryExtrasController;
 use App\Http\Controllers\Api\V1\FinanceBooksController;
 use App\Http\Controllers\Api\V1\FinanceClosingController;
 use App\Http\Controllers\Api\V1\FinanceController;
@@ -113,6 +114,7 @@ use App\Http\Controllers\Api\V1\RetirementController;
 use App\Http\Controllers\Api\V1\ReviewController;
 use App\Http\Controllers\Api\V1\SearchController;
 use App\Http\Controllers\Api\V1\SettingsController;
+use App\Http\Controllers\Api\V1\SharedContentController;
 use App\Http\Controllers\Api\V1\SharingController;
 use App\Http\Controllers\Api\V1\ShoppingListsController;
 use App\Http\Controllers\Api\V1\ShoppingNotesController;
@@ -131,6 +133,7 @@ use App\Http\Controllers\Api\V1\TodayController;
 use App\Http\Controllers\Api\V1\TripBookingsController;
 use App\Http\Controllers\Api\V1\TripCollabController;
 use App\Http\Controllers\Api\V1\TripController;
+use App\Http\Controllers\Api\V1\TripDiscoverController;
 use App\Http\Controllers\Api\V1\TripExtrasController;
 use App\Http\Controllers\Api\V1\TripGroupController;
 use App\Http\Controllers\Api\V1\UndoController;
@@ -460,6 +463,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('collections/{collection}/properties/{property}', [CollectionSetupController::class, 'destroyProperty'])->whereNumber(['collection', 'property'])->name('collections.properties.destroy');
         Route::post('collections/{collection}/properties/{property}/options', [CollectionSetupController::class, 'addOption'])->whereNumber(['collection', 'property'])->name('collections.options.store');
         Route::delete('collections/{collection}/properties/{property}/options/{option}', [CollectionSetupController::class, 'destroyOption'])->whereNumber(['collection', 'property'])->where('option', '[A-Za-z0-9_-]+')->name('collections.options.destroy');
+        Route::put('collections/{collection}/properties/{property}/options/{option}', [CollectionSetupController::class, 'renameOption'])->whereNumber(['collection', 'property'])->where('option', '[A-Za-z0-9_-]+')->name('collections.options.update');
 
         Route::get('collections/{collection}/facts', [CollectionViewsController::class, 'facts'])->whereNumber('collection')->name('collections.facts');
         Route::post('collections/{collection}/views', [CollectionViewsController::class, 'store'])->whereNumber('collection')->name('collections.views.store');
@@ -467,6 +471,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('collections/{collection}/views/{view}', [CollectionViewsController::class, 'destroy'])->whereNumber(['collection', 'view'])->name('collections.views.destroy');
         Route::post('collections/{collection}/import/read', [CollectionViewsController::class, 'readImport'])->whereNumber('collection')->middleware('throttle:api-20')->name('collections.import.read');
         Route::post('collections/{collection}/import', [CollectionViewsController::class, 'import'])->whereNumber('collection')->middleware('throttle:api-20')->name('collections.import');
+        Route::post('collections/{collection}/read-document', [EntryExtrasController::class, 'readDocument'])->whereNumber('collection')->middleware('throttle:api-20')->name('collections.read-document');
+        Route::post('collections/{collection}/report', [EntryExtrasController::class, 'report'])->whereNumber('collection')->middleware('throttle:api-20')->name('collections.report');
+        Route::get('items/{item}/extras', [EntryExtrasController::class, 'show'])->whereNumber('item')->name('items.extras');
+        Route::put('items/{item}/extras', [EntryExtrasController::class, 'update'])->whereNumber('item')->name('items.extras.update');
+        Route::post('items/{item}/suggest-tags', [EntryExtrasController::class, 'suggestTags'])->whereNumber('item')->middleware('throttle:api-20')->name('items.suggest-tags');
+        Route::post('items/{item}/files/{property}', [EntryExtrasController::class, 'storeFile'])->whereNumber(['item', 'property'])->middleware('throttle:api-30')->name('items.files.store');
+        Route::delete('items/{item}/files/{property}/{attachment}', [EntryExtrasController::class, 'destroyFile'])->whereNumber(['item', 'property', 'attachment'])->name('items.files.destroy');
 
         // Together on one entry: comments, links to other entries, sharing with groups.
         Route::get('items/{item}/comments', [EntryCommentsController::class, 'index'])->whereNumber('item')->name('items.comments');
@@ -519,6 +530,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('trips/{trip}/unpack', [TripExtrasController::class, 'unpackAll'])->whereNumber('trip')->name('trips.unpack');
         Route::post('trip-stops/{stop}/done', [TripExtrasController::class, 'stopDone'])->whereNumber('stop')->name('trips.stops.done');
         Route::get('trips/{trip}/map', [TripCollabController::class, 'map'])->whereNumber('trip')->name('trips.map.api');
+        Route::get('trips/{trip}/discover', [TripDiscoverController::class, 'index'])->whereNumber('trip')->name('trips.discover');
+        Route::get('trips/{trip}/discover/about', [TripDiscoverController::class, 'about'])->whereNumber('trip')->middleware('throttle:api-30')->name('trips.discover.about');
+        Route::get('trips/{trip}/discover/search', [TripDiscoverController::class, 'search'])->whereNumber('trip')->middleware('throttle:api-60')->name('trips.discover.search');
+        Route::post('trips/{trip}/discover/plan', [TripDiscoverController::class, 'plan'])->whereNumber('trip')->name('trips.discover.plan');
+        Route::post('trips/{trip}/discover/load', [TripDiscoverController::class, 'load'])->whereNumber('trip')->middleware('throttle:api-20')->name('trips.discover.load');
+        Route::get('trips/{trip}/discover/{place}/picture', [TripDiscoverController::class, 'picture'])->whereNumber(['trip', 'place'])->middleware('throttle:api-60')->name('trips.discover.picture');
+        Route::post('trips/{trip}/discover/{place}/visited', [TripDiscoverController::class, 'visited'])->whereNumber(['trip', 'place'])->name('trips.discover.visited');
         Route::get('trips/{trip}/weather', [TripCollabController::class, 'weather'])->whereNumber('trip')->name('trips.weather.api');
         Route::get('trips/{trip}/feedback', [TripCollabController::class, 'feedback'])->whereNumber('trip')->name('trips.feedback.api');
         Route::post('trips/{trip}/feedback', [TripCollabController::class, 'comment'])->whereNumber('trip')->name('trips.feedback.comment.api');
@@ -750,6 +768,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('groups/{group}/members/{member}', [GroupsController::class, 'removeMember'])->whereNumber(['group', 'member'])->name('groups.members.destroy');
         Route::post('groups/{group}/leave', [GroupsController::class, 'leave'])->whereNumber('group')->name('groups.leave');
         Route::delete('groups/{group}', [GroupsController::class, 'destroy'])->whereNumber('group')->name('groups.destroy');
+        Route::get('shared/lists/{list}', [SharedContentController::class, 'shoppingList'])->whereNumber('list')->name('shared.lists.show');
+        Route::post('shared/lists/{list}/entries', [SharedContentController::class, 'addToList'])->whereNumber('list')->name('shared.lists.add');
+        Route::post('shared/lists/{list}/entries/{entry}/toggle', [SharedContentController::class, 'toggleOnList'])->whereNumber(['list', 'entry'])->name('shared.lists.toggle');
+        Route::get('shared/pages/{page}', [SharedContentController::class, 'page'])->whereNumber('page')->name('shared.pages.show');
+        Route::put('shared/pages/{page}', [SharedContentController::class, 'updatePage'])->whereNumber('page')->name('shared.pages.update');
+        Route::get('shared/collections/{collection}', [SharedContentController::class, 'collection'])->whereNumber('collection')->name('shared.collections.show');
+        Route::post('shared/collections/{collection}/entries', [SharedContentController::class, 'addToCollection'])->whereNumber('collection')->name('shared.collections.add');
+        Route::post('shared/collections/{collection}/entries/{entry}/toggle', [SharedContentController::class, 'toggleInCollection'])->whereNumber(['collection', 'entry'])->name('shared.collections.toggle');
         Route::delete('shares/{share}', [GroupsController::class, 'unshare'])->whereNumber('share')->name('shares.destroy');
 
         Route::get('quote-comparisons', [QuotesController::class, 'index'])->name('quote-comparisons.index');
@@ -1297,6 +1323,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::post('portfolios/{portfolio}/positions', [PortfolioController::class, 'storePosition'])->name('portfolios.positions.store');
             Route::put('positions/{position}', [PortfolioController::class, 'updatePosition'])->whereNumber('position')->name('positions.update');
             Route::delete('positions/{position}', [PortfolioController::class, 'destroyPosition'])->whereNumber('position')->name('positions.destroy');
+            Route::post('positions/{position}/gain-alerts', [PortfolioController::class, 'gainAlerts'])->whereNumber('position')->name('positions.gain-alerts');
             Route::get('portfolios/{portfolio}/summary', [PortfolioController::class, 'summary'])->name('portfolios.summary');
             Route::get('portfolios/{portfolio}/transactions', [PortfolioController::class, 'transactions'])->name('portfolios.transactions');
             Route::get('portfolios/{portfolio}/chart', [PortfolioController::class, 'chart'])->name('portfolios.chart');
@@ -1351,6 +1378,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::delete('savings-plans/{plan}', [InvestingController::class, 'destroySavingsPlan'])->whereNumber('plan')->name('portfolios.savings.destroy');
 
             Route::get('recommendations', [RecommendationController::class, 'index'])->name('recommendations');
+            Route::post('recommendations/refresh', [RecommendationController::class, 'refresh'])->middleware('throttle:api-20')->name('recommendations.refresh');
+            Route::post('recommendations/backtest', [RecommendationController::class, 'backtest'])->middleware('throttle:api-20')->name('recommendations.backtest');
             Route::get('strategy', [PortfolioController::class, 'strategy'])->name('strategy');
 
             Route::get('settings', [SettingsController::class, 'show'])->name('settings.show');

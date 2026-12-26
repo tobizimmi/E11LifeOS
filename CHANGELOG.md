@@ -3,6 +3,22 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.270.1] – 2026-12-26
+
+### Behoben (PDFs)
+- **Fotos stehen richtig herum**: Handyfotos lagen im Sammlungs-Bericht und im Übergabeprotokoll teils auf der Seite oder auf dem Kopf. Die PDFs werden dadurch auch kleiner.
+- **Keine leeren Kästchen mehr**: Bunte Symbole kann keine PDF-Schrift darstellen, sie fallen deshalb weg.
+- **Sammlungs-Bericht**: Die Werte stehen jetzt bei allen Einträgen auf gleicher Höhe.
+
+## [1.270.0] – 2026-12-26
+
+### Neu (App: Sammlungen, Gruppen und Reisen)
+- **Sammlungen in der iPhone-App**: Felder lassen sich vollständig einrichten, mit Vorgabewert, Erklärung, Erinnerung, Formel und Zusammenfassung verknüpfter Einträge. Einträge haben dort jetzt auch Schlagworte, Notizen, Verknüpfungsfelder, Dateien und Bilder.
+- **Eintrag aus einem Dokument**: Foto oder PDF wählen, die KI füllt die leeren Felder aus. Die angezeigten Einträge gibt es außerdem als PDF-Bericht.
+- **Geteiltes aus Gruppen**: Einkaufslisten, Seiten und Sammlungen anderer Haushalte öffnen sich jetzt direkt in der App.
+- **Orte entdecken**: Sehenswertes, Restaurants und mehr am Reiseziel mit Bildern, Öffnungszeiten und Links. Ein Tipp nimmt einen Ort in den Reiseplan auf.
+- **Depot**: Empfehlungen neu berechnen, filtern und beobachten, die Strategie mit den letzten zwei Jahren prüfen und Gewinnalarme für eine Position einrichten.
+
 ## [1.269.0] – 2026-12-26
 
 ### Neu (App: Smart Home, Depot und Dokumente)

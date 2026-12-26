@@ -273,6 +273,7 @@ class RealEstateTenancyController extends ApiController
             'deposit' => $tenant->deposit,
             'deposit_paid_on' => $tenant->deposit_paid_on?->toDateString(),
             'rent_adjustment' => $tenant->rent_adjustment,
+            'local_rent' => $tenant->realEstate->local_rent,
             'arrears' => Tenancy::arrears($tenant),
             'notice' => $tenant->notice_received_on ? ['received_on' => $tenant->notice_received_on->toDateString(), 'by' => $tenant->notice_by, 'pdf' => $tenant->notice_by !== 'landlord' && $tenant->move_out_on !== null] : null,
             'new_address' => $tenant->new_address,

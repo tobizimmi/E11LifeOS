@@ -3,11 +3,21 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
-## [1.257.3] – 2026-12-26
+## [1.258.1] – 2026-12-26
 
 ### Behoben (PDFs)
 - **Euro-Beträge**: Nach dem €-Zeichen ist jetzt in allen PDFs genug Abstand, auch auf iPhone und Mac.
 - **Brief zur Indexmiete**: Der interne Hinweis „Vorlage bitte prüfen“ steht nicht mehr im Brief an den Mieter. Die IBAN ist in Viererblöcken geschrieben, auch in der Zahlungserinnerung.
+
+## [1.258.0] – 2026-12-26
+
+### Neu (Immobilien)
+- **Mentor**: Er sagt dir aus deinen eigenen Zahlen, was als Nächstes dran ist: vom Polster über die Rücklage bis zum Anschlussdarlehen. Ein Tipp führt dorthin.
+- **Stresstest**: Was passiert, wenn teurere Zinsen, eine leere Wohnung und eine große Reparatur zusammenkommen? Du siehst, wie viele Monate dein Geld reicht und wie viel du bräuchtest.
+- **Vergleichsmiete**: Trage sie einmal beim Objekt ein. Mieterhöhung, Wert, Rechner und Mentor nutzen sie.
+- **Wirkung sofort sehen**: Änderst du Kaufpreis, Bodenanteil oder Miete, zeigt die App vorher und nachher bei Steuer und Rendite.
+- **Gewerke als Tabelle**: Unter „Budget & Gewerke“ lädst du alles für Bank oder Architekt herunter.
+- **Neue Vorauszahlung**: Steigen Kosten sicher, rechnet die App den Anteil je Mieter ein. Pauschale Zuschläge sind nicht erlaubt.
 
 ## [1.257.2] – 2026-12-26
 

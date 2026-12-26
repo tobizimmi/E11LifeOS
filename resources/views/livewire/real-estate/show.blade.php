@@ -11,6 +11,7 @@ use App\Models\RealEstateSubsidy;
 use App\Models\Transaction;
 use App\Support\AiException;
 use App\Support\Finance\FinanceReceiptAi;
+use App\Support\RealEstate\EstateEffect;
 use App\Support\RealEstate\EstateFigures;
 use App\Support\RealEstate\RealEstatePlan;
 use App\Support\RealEstate\RealEstateTax;
@@ -43,6 +44,13 @@ new #[Layout('layouts.app')] class extends Component
      * @var array<string, mixed>
      */
     public array $details = [];
+
+    /**
+     * What the last change of the details did to tax and yield.
+     *
+     * @var list<array<string, mixed>>
+     */
+    public array $changed = [];
 
     public ?int $editingItemId = null;
 
@@ -108,7 +116,7 @@ new #[Layout('layouts.app')] class extends Component
         $model = $this->findRealEstate();
         $this->details = collect($model->only([
             'name', 'street', 'postal_code', 'city', 'state', 'usage', 'rental_share', 'status', 'purchase_price', 'land_share', 'transfer_tax_rate',
-            'notary_rate', 'land_registry_rate', 'broker_rate', 'living_area', 'plot_area', 'construction_year', 'equity', 'monthly_rent', 'monthly_costs', 'tax_rate', 'notes',
+            'notary_rate', 'land_registry_rate', 'broker_rate', 'living_area', 'plot_area', 'construction_year', 'equity', 'monthly_rent', 'monthly_costs', 'tax_rate', 'local_rent', 'notes',
         ]))->map(fn ($value) => $value === null ? '' : (string) $value)->all();
         $this->details['purchase_date'] = (string) $model->purchase_date?->toDateString();
         $this->details['private'] = $model->isPrivate();
@@ -141,6 +149,7 @@ new #[Layout('layouts.app')] class extends Component
             'details.equity' => $number(100000000),
             'details.monthly_rent' => $number(1000000),
             'details.monthly_costs' => $number(1000000),
+            'details.local_rent' => $number(1000),
             'details.tax_rate' => ['required', 'numeric', 'min:0', 'max:60'],
             'details.notes' => ['nullable', 'string', 'max:10000'],
             'details.private' => ['boolean'],
@@ -154,7 +163,9 @@ new #[Layout('layouts.app')] class extends Component
             $attributes['visibility'] = $data['private'] ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED;
         }
 
+        $before = EstateEffect::figures($model);
         $model->update($attributes);
+        $this->changed = EstateEffect::compare($before, EstateEffect::figures($model));
         $this->fillDetails();
         $this->dispatch('toast', message: __('Saved.'));
     }

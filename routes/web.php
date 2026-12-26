@@ -227,8 +227,10 @@ Route::middleware(['auth'])->group(function () {
     Route::controller(RealEstateYearController::class)->prefix('real-estate/{realEstate}')->whereNumber(['realEstate', 'year'])->middleware(['addon:real_estate', 'throttle:30,1'])->group(function () {
         Route::get('report/{year}', 'report')->name('real-estate.year-report');
         Route::get('ledger/{year}.csv', 'csv')->name('real-estate.ledger-csv');
+        Route::get('trades.csv', 'trades')->name('real-estate.trades-csv');
         Route::get('receipts/{year}.zip', 'zip')->name('real-estate.receipts-zip');
     });
+    Volt::route('real-estate/mentor', 'real-estate.mentor')->name('real-estate.mentor')->middleware('addon:real_estate');
     Volt::route('real-estate/deposits', 'real-estate.deposits')->name('real-estate.deposits')->middleware('addon:real_estate');
     Volt::route('real-estate/tax-year', 'real-estate.tax-year')->name('real-estate.tax-year')->middleware('addon:real_estate');
     Volt::route('real-estate/bank', 'real-estate.bank')->name('real-estate.bank')->middleware('addon:real_estate');

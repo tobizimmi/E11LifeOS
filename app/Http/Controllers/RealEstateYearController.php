@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\RealEstate;
 use App\Support\RealEstate\EstateLedger;
 use App\Support\RealEstate\EstateReport;
+use App\Support\RealEstate\TradesFile;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
@@ -28,6 +29,16 @@ class RealEstateYearController extends Controller
         $property = $this->find($request, $realEstate, $year);
 
         return response(EstateLedger::csv($property, $year), 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="objektkonto-'.$year.'-'.Str::slug($property->name).'.csv"', 'Cache-Control' => 'private, no-store']);
+    }
+
+    /**
+     * The trades with budget and invoices, not bound to a year.
+     */
+    public function trades(Request $request, int $realEstate): Response
+    {
+        $property = $this->find($request, $realEstate, (int) now()->year);
+
+        return response(TradesFile::csv($property), 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="gewerke-'.Str::slug($property->name).'.csv"', 'Cache-Control' => 'private, no-store']);
     }
 
     public function zip(Request $request, int $realEstate, int $year): BinaryFileResponse

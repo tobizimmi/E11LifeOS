@@ -7,6 +7,7 @@
 @endphp
 
 <div class="space-y-5">
+    @if ($summary['items']->isNotEmpty())<div class="flex justify-end"><a href="{{ route('real-estate.trades-csv', $model) }}" class="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-gray-700 ring-1 ring-gray-300 hover:bg-white dark:text-gray-200 dark:ring-gray-600 dark:hover:bg-gray-800">{{ __('Trades as a table') }}</a></div>@endif
     <form wire:submit="saveItem" class="grid gap-3 rounded-2xl bg-white p-5 shadow-xs sm:grid-cols-2 lg:grid-cols-4 dark:bg-gray-800">
         <h3 class="font-semibold text-gray-900 sm:col-span-2 lg:col-span-4 dark:text-gray-100">{{ $editingItemId ? __('Edit budget line') : __('New budget line') }}</h3>
         <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Phase') }}

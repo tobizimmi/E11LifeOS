@@ -6,6 +6,10 @@ Tailwind **v4** (kein `tailwind.config.js`, Auto-Content-Detection, `@source` in
 **Look:** neutrale Grautöne (dunkel = Anthrazit) und Rundungen stehen als `--color-gray-*` / `--radius-*` im `@theme` von
 `app.css`; Indigo ist die einzige Akzentfarbe. Kein `slate-*`, keine farbigen Hintergründe für normale Karten/Hinweise
 (`bg-white dark:bg-gray-800 shadow-xs`). Knöpfe werden zentral in `app.css` zu Pillen (`rounded-lg` + `px-*` genügt).
+**Symbole:** Emojis in Templates werden beim Blade-Kompilieren zu Linien-Icons (`App\Support\Symbols`, Tabelle
+`resources/icons/symbols.php`, Lucide). Einfach weiter Emojis im Text schreiben; `$x['icon']` geht automatisch, sonst
+`{!! Symbols::html($text) !!}` (escaped selbst). Selbst gewählte Emojis (`->icon`) bleiben bunt. Neues Emoji → Tabelle ergänzen,
+danach `php artisan view:clear`.
 
 ## Deploy-Flow (wichtig!)
 - Branches: Feature-Branch → `develop` (**Staging**) → `main` (**Live**). Entwicklungs-Branch dieser Session:

@@ -175,6 +175,26 @@
     }
 }
 
+/* Line icons that stand in for emojis (App\Support\Symbols): a little larger than the text around them. */
+.e11-symbol {
+    display: inline-block;
+    flex-shrink: 0;
+    height: 1.2em;
+    vertical-align: -0.225em;
+    width: 1.2em;
+}
+
+/* A flex button swallows the space between icon and text. */
+:is(.flex, .inline-flex):not([class*='gap-'], [class*=' w-'], [class*='size-']) > .e11-symbol {
+    margin-inline-end: 0.4em;
+}
+
+/* Icon above its label (tabs on phones). */
+.flex-col > [aria-hidden] > .e11-symbol {
+    height: 1.25rem;
+    width: 1.25rem;
+}
+
 /*
  * Buttons are pills up to 2.75rem of height (a taller, wrapped one keeps soft corners). Only
  * centred buttons with a text; rows of a list or menu keep the corners of their class.

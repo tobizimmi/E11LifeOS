@@ -842,7 +842,7 @@ new #[Layout('layouts.app')] class extends Component
                     <div class="mt-1 flex flex-wrap gap-1.5" role="radiogroup">
                         @foreach ($icons as $icon)
                             <label @class(['flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-xl ring-1', 'bg-indigo-50 ring-indigo-500 dark:bg-indigo-900/40' => $listForm['icon'] === $icon, 'ring-gray-200 dark:ring-gray-700' => $listForm['icon'] !== $icon])>
-                                <input type="radio" wire:model.live="listForm.icon" value="{{ $icon }}" class="sr-only"> {{ $icon }}
+                                <input type="radio" wire:model.live="listForm.icon" value="{{ $icon }}" class="sr-only"> {{ (string) $icon }}
                             </label>
                         @endforeach
                     </div>

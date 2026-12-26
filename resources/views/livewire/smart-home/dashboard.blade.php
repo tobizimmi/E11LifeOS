@@ -348,7 +348,7 @@ new class extends Component
     @if ($editing)
         <section class="space-y-4 rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
             <form wire:submit="saveSettings" class="grid gap-3 sm:grid-cols-[5rem_1fr_auto_auto] sm:items-end">
-                <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Icon') }}<input type="text" wire:model="settings.icon" maxlength="16" class="mt-1 {{ $input }}" placeholder="🛋️"></label>
+                <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Icon') }}<input type="text" wire:model="settings.icon" maxlength="16" class="mt-1 {{ $input }}" placeholder=""></label>
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Name') }}<input type="text" wire:model="settings.name" maxlength="60" class="mt-1 {{ $input }}" required></label>
                 @if ($dashboard->created_by === auth()->id())
                     <label class="flex items-center gap-2 pb-2 text-sm text-gray-700 dark:text-gray-300"><input type="checkbox" wire:model="settings.personal" class="rounded border-gray-300 text-indigo-600 dark:border-gray-700 dark:bg-gray-900"> {{ __('Only for me') }}</label>

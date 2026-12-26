@@ -10,6 +10,7 @@
         <!-- PWA (app.url()/asset() so this also works when deployed under a URL path, e.g. /E11LifeOS) -->
         <meta name="app-base-url" content="{{ url('/') }}">
         <meta name="e11-authenticated" content="1">
+        <meta name="e11-version" content="{{ \App\Support\AppVersion::label() }}">
         <meta name="e11-offline-sent" content="{{ __(':count entries captured offline were sent') }}">
         <link rel="manifest" href="{{ asset('manifest.json') }}">
         <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -102,6 +103,13 @@
                     {{-- Optional action, e.g. "Undo": dispatches a Livewire event ($this->dispatch('toast', message: ..., action: ['label' => ..., 'event' => ..., 'params' => [...]])) --}}
                     <button type="button" x-show="action" x-text="action?.label" x-on:click="Livewire.dispatch(action.event, action.params ?? {}); visible = false" class="font-semibold text-indigo-300 dark:text-indigo-700 hover:underline"></button>
                 </div>
+            </div>
+
+            {{-- An open app keeps its old page after an update: offer the new one when coming back to it (app.js, e11Update). --}}
+            <div x-data="e11Update" x-show="ready" x-cloak x-transition.opacity role="status" class="fixed bottom-20 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-2xl bg-gray-900 py-2 ps-4 pe-2 text-sm text-white shadow-lg lg:bottom-4 dark:bg-gray-100 dark:text-gray-900">
+                <span>{{ __('A new version is ready.') }}</span>
+                <button type="button" x-on:click="window.location.reload()" class="min-h-10 rounded-lg px-3 font-semibold text-indigo-300 dark:text-indigo-700">{{ __('Reload') }}</button>
+                <button type="button" x-on:click="later()" class="flex h-10 w-10 items-center justify-center rounded-full" aria-label="{{ __('Later') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
             </div>
 
             {{-- Keyboard shortcuts: "/" search, "g" + letter to jump, "?" for this overview --}}

@@ -192,11 +192,11 @@ new #[Layout('layouts.app')] class extends Component
                 <nav class="flex gap-1 overflow-x-auto" role="tablist" aria-label="{{ __('Kind') }}">
                     @foreach ($tabs as $tabKey => $tabLabel)
                         <button type="button" role="tab" wire:click="$set('kind', '{{ $tabKey }}')" aria-selected="{{ $kind === $tabKey ? 'true' : 'false' }}" @class(['shrink-0 rounded-full px-3 py-1.5 text-sm', 'bg-indigo-600 text-white' => $kind === $tabKey, 'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-700 dark:hover:bg-gray-700' => $kind !== $tabKey])>
-                            {{ $tabLabel }} <span class="opacity-70">{{ $counts[$tabKey] }}</span>
+                            {!! \App\Support\Symbols::html($tabLabel) !!} <span class="opacity-70">{{ $counts[$tabKey] }}</span>
                         </button>
                     @endforeach
                 </nav>
-                <input type="search" wire:model.live.debounce.300ms="search" placeholder="🔎 {{ __('Search') }}" aria-label="{{ __('Search') }}" class="ms-auto w-full rounded-full border-gray-300 px-4 py-1.5 text-sm sm:w-56 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+                <input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('Search') }}" aria-label="{{ __('Search') }}" class="ms-auto w-full rounded-full border-gray-300 px-4 py-1.5 text-sm sm:w-56 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
             </div>
 
             @if ($rows->isEmpty())

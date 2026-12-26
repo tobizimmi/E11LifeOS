@@ -10,11 +10,13 @@ use App\Support\AppSettings;
 use App\Support\Life\MapHttp;
 use App\Support\PrefixAwareSignedUploadUrl;
 use App\Support\Security\EncryptedFilesystemAdapter;
+use App\Support\Symbols;
 use Facades\Livewire\Features\SupportFileUploads\GenerateSignedUploadUrl;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
@@ -44,6 +46,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Keys and mail settings entered on the admin page override .env.
         AppSettings::apply();
+
+        // Emojis in the templates appear as one-colour line icons.
+        Blade::prepareStringsForCompilationUsing(Symbols::compile(...));
 
         // Every outgoing request uses the remembered address of its host (slow DNS on the server);
         // requests through the VPN proxy resolve their names in the private network instead.

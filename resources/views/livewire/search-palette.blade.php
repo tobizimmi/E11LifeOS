@@ -427,7 +427,7 @@ new class extends Component
                         <h4 class="px-4 py-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Go to') }}</h4>
                         @foreach ($destinations as $destination)
                             <a href="{{ $destination['url'] }}" wire:navigate data-search-result x-on:click="open = false" class="flex items-center gap-2 px-4 py-2 text-gray-900 hover:bg-indigo-50 focus:bg-indigo-50 focus:outline-hidden dark:text-gray-100 dark:hover:bg-gray-700 dark:focus:bg-gray-700">
-                                <span class="truncate">{{ $destination['label'] }}</span>
+                                <span class="truncate">{!! \App\Support\Symbols::html($destination['label']) !!}</span>
                             </a>
                         @endforeach
                     </div>
@@ -443,7 +443,7 @@ new class extends Component
                                 x-on:click="open = false"
                                 class="flex items-center gap-2 px-4 py-2 text-gray-900 dark:text-gray-100 hover:bg-indigo-50 dark:hover:bg-gray-700 focus:bg-indigo-50 dark:focus:bg-gray-700 focus:outline-hidden"
                             >
-                                <span class="truncate">{{ $entry['label'] }}</span>
+                                <span class="truncate">{!! \App\Support\Symbols::html($entry['label']) !!}</span>
                                 @if ($entry['private'])
                                     <x-private-badge />
                                 @endif

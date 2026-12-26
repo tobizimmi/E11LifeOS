@@ -10,6 +10,11 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 - **Speichern immer in Reichweite**: Bei langen Formularen bleiben „Speichern“ und „Abbrechen“ unten am Bildschirm sichtbar, auch beim Schreiben einer Mail.
 - **Immobilie löschen** steht getrennt unter dem Formular, damit du es nicht aus Versehen triffst.
 
+## [1.260.1] – 2026-12-26
+
+### Sicherheit
+- Das Paket für Datum und Uhrzeit (Carbon) ist auf 3.17.0 aktualisiert. Damit sind zwei Sicherheitslücken geschlossen.
+
 ## [1.260.0] – 2026-12-26
 
 ### Verbessert (Design)

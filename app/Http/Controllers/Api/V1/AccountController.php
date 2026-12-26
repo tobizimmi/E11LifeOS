@@ -72,6 +72,7 @@ class AccountController extends ApiController
                 'connected' => $google !== null,
                 'email' => $google?->google_email,
                 'synced_at' => $google?->last_synced_at?->toIso8601String(),
+                'writes' => $google?->exportSources() ?? [],
             ],
             'paperless' => PaperlessInstance::query()->availableTo($user)->with('user')->orderBy('name')->get()->map(fn (PaperlessInstance $instance) => [
                 'id' => $instance->id,
@@ -244,9 +245,9 @@ class AccountController extends ApiController
         $connection = CalendarConnection::where('user_id', $this->user()->id)->where('provider', 'google')->first() ?? abort(404);
 
         if ($action === 'sync') {
-            GoogleCalendar::pull($connection);
+            GoogleCalendar::sync($connection);
         } else {
-            $connection->delete();
+            GoogleCalendar::disconnect($connection);
         }
 
         return $this->ok();

@@ -54,10 +54,11 @@ return [
             ['Tippe auf einen Tag, um alles zu sehen und etwas einzutragen.'],
             ['Binde einen vorhandenen Kalender über „Kalender hinzufügen“ mit seiner ICS-Adresse ein.'],
             ['Entscheide je Kalender, ob nur du ihn siehst oder der ganze Haushalt.'],
+            ['Mit verbundenem Google-Konto wählst du in den Einstellungen unter „Verbindungen“, was auch in Google stehen soll.'],
         ],
         'tips' => ['Am Computer ziehst du Aufgaben einfach auf einen anderen Tag.', 'Reisen, Geburtstage, Wartungen und Fristen aus anderen Bereichen erscheinen von selbst.'],
         'with' => ['tasks', 'people', 'trips'],
-        'faq' => ['Was ist eine ICS-Adresse?' => 'Ein Link, den fast jeder Kalender anbietet, meist unter „Teilen“ oder „Abonnieren“. Er beginnt mit https:// oder webcal://.'],
+        'faq' => ['Was passiert, wenn ich in Google etwas ändere?' => 'Verschiebst du eine Aufgabe, verschiebt sie sich auch hier. Löschst du sie dort, bleibt sie hier erhalten und kommt in Google nicht wieder.', 'Was ist eine ICS-Adresse?' => 'Ein Link, den fast jeder Kalender anbietet, meist unter „Teilen“ oder „Abonnieren“. Er beginnt mit https:// oder webcal://.'],
         'words' => 'termin google outlook ics abonnieren müllkalender',
     ],
     'mail' => [

@@ -10725,5 +10725,15 @@
     "Rollup": "Zusammenfassung",
     ":count failed job|:count failed jobs": ":count fehlgeschlagener Auftrag|:count fehlgeschlagene Aufträge",
     "never": "nie",
-    "What is this?": "Was ist das?"
+    "Papers": "Unterlagen",
+    "Building works": "Umbau",
+    "In view": "Im Blick",
+    "What is this?": "Was ist das?",
+    "From :app": "Aus :app",
+    "Your dates are now in Google too.": "Deine Termine stehen jetzt auch in Google.",
+    "Removed from Google again.": "Wieder aus Google entfernt.",
+    "Google could not be reached. The app tries again every hour.": "Google ist gerade nicht erreichbar. Die App versucht es stündlich erneut.",
+    "The last sync did not work. If this stays, disconnect Google and connect it again.": "Der letzte Abgleich hat nicht geklappt. Bleibt das so, trenne Google und verbinde es neu.",
+    "Also enter in Google": "Auch in Google eintragen",
+    "The next :days days. If you move a task in Google, it moves here too; what you delete there stays away. People you share the Google calendar with only see that you are busy.": "Die nächsten :days Tage. Verschiebst du eine Aufgabe in Google, verschiebt sie sich auch hier. Was du dort löschst, bleibt weg. Wer deinen Google-Kalender mitliest, sieht nur, dass du beschäftigt bist."
 }

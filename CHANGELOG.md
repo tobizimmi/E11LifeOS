@@ -3,6 +3,21 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.265.0] – 2026-12-26
+
+### Neu (Kalender)
+- **Google-Kalender in beide Richtungen**: Wähle unter Einstellungen, „Verbindungen“, was auch in Google stehen soll: Aufgaben, Fristen, Immobilien, Business oder Vorsorge.
+- Verschiebst du eine Aufgabe in Google, verschiebt sie sich auch hier. Was du dort löschst, bleibt weg.
+- Wer deinen Google-Kalender mitliest, sieht bei diesen Einträgen nur, dass du beschäftigt bist.
+- Trennst du die Verbindung, verschwinden die Einträge wieder aus Google.
+
+## [1.264.0] – 2026-12-26
+
+### Verbessert (Übersicht)
+- **Immobilien**: Statt 16 Punkten gibt es fünf Hauptbereiche: Überblick, Kauf, Umbau, Vermietung und Unterlagen. Darunter siehst du nur, was dazugehört.
+- **Portfolio**: Genauso übersichtlich mit Depot, Prüfung, Im Blick, Ideen und Daten statt 19 Punkten.
+- Es ist nichts weggefallen, alte Links und Lesezeichen funktionieren weiter.
+
 ## [1.263.0] – 2026-12-26
 
 ### Verbessert (Bedienung)

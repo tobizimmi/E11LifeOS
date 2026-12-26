@@ -1588,7 +1588,7 @@ new #[Layout('layouts.app')] class extends Component
                             </span>
                             <div class="min-w-0 flex-1">
                                 <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ $day['date']->translatedFormat('l, j. F') }}@if ($dayWeather = $weather[$day['date']->toDateString()] ?? null) <span class="ms-1 whitespace-nowrap text-sm font-normal text-gray-500 dark:text-gray-400" title="{{ \App\Support\Weather::summary($dayWeather) }}">{{ $dayWeather['icon'] }} {{ $dayWeather['max'] }}°/{{ $dayWeather['min'] }}°@if ($dayWeather['rain'] >= 40) · 💧{{ $dayWeather['rain'] }} %@endif</span>@endif</h3>
-                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ $day['date']->isToday() ? __('Today').' · ' : '' }}{{ trans_choice(':count entry|:count entries', $day['stops']->count() + count($day['bookings'])) }}@if ($dayRoute = $routes['days'][$day['date']->toDateString()] ?? null) · {{ $legText($dayRoute) }}@endif</p>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ $day['date']->isToday() ? __('Today').' · ' : '' }}{{ trans_choice(':count entry|:count entries', $day['stops']->count() + count($day['bookings'])) }}@if ($dayRoute = $routes['days'][$day['date']->toDateString()] ?? null) · {!! \App\Support\Symbols::html($legText($dayRoute)) !!}@endif</p>
                             </div>
                             @if ($day['route'])
                                 <a href="{{ $day['route'] }}" target="_blank" rel="noopener noreferrer" class="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200">🗺️ {{ __('Route') }}</a>
@@ -1802,13 +1802,13 @@ new #[Layout('layouts.app')] class extends Component
                 @foreach ($mappedDays as $day)
                     <section class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800" wire:key="map-day-{{ $day['number'] }}">
                         <div class="flex items-center justify-between gap-3">
-                            <div class="min-w-0"><h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ $dayLabel($day['date'], $day['number']) }}</h3>@if ($dayRoute = $routes['days'][$day['date']->toDateString()] ?? null)<p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Whole route') }}: {{ $legText($dayRoute) }}</p>@endif</div>
+                            <div class="min-w-0"><h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ $dayLabel($day['date'], $day['number']) }}</h3>@if ($dayRoute = $routes['days'][$day['date']->toDateString()] ?? null)<p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Whole route') }}: {!! \App\Support\Symbols::html($legText($dayRoute)) !!}</p>@endif</div>
                             <a href="{{ $day['route'] }}" target="_blank" rel="noopener noreferrer" class="rounded-full bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500">🧭 {{ __('Open route') }}</a>
                         </div>
                         <ol class="mt-3 space-y-2">
                             @foreach ($day['stops']->filter(fn ($entry) => $entry->mapsUrl() && $entry->kind !== 'note')->values() as $index => $entry)
                                 @if (isset($legs[$entry->id]))
-                                    <li class="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400" wire:key="map-leg-{{ $entry->id }}"><span class="flex w-7 justify-center" aria-hidden="true"><span class="h-4 border-l-2 border-dashed border-gray-300 dark:border-gray-600"></span></span>{{ $legText($legs[$entry->id]) }}</li>
+                                    <li class="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400" wire:key="map-leg-{{ $entry->id }}"><span class="flex w-7 justify-center" aria-hidden="true"><span class="h-4 border-l-2 border-dashed border-gray-300 dark:border-gray-600"></span></span>{!! \App\Support\Symbols::html($legText($legs[$entry->id])) !!}</li>
                                 @endif
                                 <li class="flex items-center gap-3 text-sm" wire:key="map-stop-{{ $entry->id }}">
                                     <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style="background-color: {{ $scheme['to'] }}">{{ $index + 1 }}</span>

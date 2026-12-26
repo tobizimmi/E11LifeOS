@@ -12,6 +12,7 @@ use App\Models\Transaction;
 use App\Support\RealEstate\RealEstatePlan;
 use App\Support\RealEstate\RealEstateTax;
 use App\Support\RealEstate\SubsidyPrograms;
+use App\Support\Symbols;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -276,7 +277,7 @@ class RealEstateTest extends TestCase
             ExternalLink::create(['kind' => ExternalLink::MAIL, 'household_id' => $household->id, 'linkable_type' => 'real_estate_invoice', 'linkable_id' => $invoice->id, 'title' => $title, 'url' => 'https://example.com/'.urlencode($title), 'created_by' => $user->id]);
         }
 
-        Volt::test('real-estate.show', ['realEstate' => $realEstate->id])->set('tab', 'invoices')->assertSee('📄 2');
+        Volt::test('real-estate.show', ['realEstate' => $realEstate->id])->set('tab', 'invoices')->assertSeeHtml(Symbols::svg('📄').' 2');
     }
 
     public function test_financing_controlling_tracks_equity_and_loan_draws(): void

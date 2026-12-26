@@ -6,6 +6,7 @@ use App\Models\Trip;
 use App\Models\TripStop;
 use App\Support\Life\TripItinerary;
 use App\Support\Life\TripPlanner;
+use App\Support\Symbols;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -207,14 +208,14 @@ class TripItineraryTest extends TestCase
         $page = Volt::test('trips.show', ['trip' => $trip])->set('tab', 'plan')->assertSee('Wegzeiten werden berechnet');
         Http::assertNothingSent();
 
-        $page->call('loadRoutes')->assertSee('🚶 10 Min. · 800 m')->assertSee('🚶 15 Min. · 1,3 km')->assertSee('🚶 25 Min. · 2,1 km')->assertDontSee('Wegzeiten werden berechnet');
+        $page->call('loadRoutes')->assertSeeHtml(Symbols::svg('🚶').' 10 Min. · 800 m')->assertSeeHtml(Symbols::svg('🚶').' 15 Min. · 1,3 km')->assertSeeHtml(Symbols::svg('🚶').' 25 Min. · 2,1 km')->assertDontSee('Wegzeiten werden berechnet');
         Http::assertSent(fn ($request) => str_contains($request->url(), 'routed-foot/route/v1/driving/19.0402,47.4979;19.0511,47.4968;19.062,47.501'));
 
         $groups = collect(Volt::test('trips.show', ['trip' => $trip])->set('tab', 'map')->viewData('mapGroups'))->keyBy('key');
         $this->assertCount(4, $groups['2026-07-22']['line']);
         $this->assertSame([null, '🚶 10 Min. · 800 m', '🚶 15 Min. · 1,3 km'], array_column($groups['2026-07-22']['pins'], 'leg'));
 
-        $page->call('setTravelMode', 'car')->call('loadRoutes')->assertSee('🚗 25 Min. · 2,1 km');
+        $page->call('setTravelMode', 'car')->call('loadRoutes')->assertSeeHtml(Symbols::svg('🚗').' 25 Min. · 2,1 km');
         $this->assertSame('car', $trip->fresh()->travel_mode);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'routed-car/'));
         $page->call('setTravelMode', 'plane')->assertStatus(422);
@@ -236,7 +237,7 @@ class TripItineraryTest extends TestCase
             ->call('cycleTravelMode', $stops[2]->id)->call('cycleTravelMode', $stops[2]->id);
         $this->assertSame('car', $stops[2]->fresh()->travel_mode);
 
-        $page->call('loadRoutes')->assertSee('🚶 10 Min. · 800 m')->assertSee('🚗 5 Min. · 2,5 km')->assertSee('🧭 15 Min. · 3,3 km');
+        $page->call('loadRoutes')->assertSeeHtml(Symbols::svg('🚶').' 10 Min. · 800 m')->assertSeeHtml(Symbols::svg('🚗').' 5 Min. · 2,5 km')->assertSeeHtml(Symbols::svg('🧭').' 15 Min. · 3,3 km');
         Http::assertSent(fn ($request) => str_contains($request->url(), 'routed-car/route/v1/driving/19.0511,47.4968;19.062,47.501'));
 
         // Back to the trip's mode: stored as "as set for the trip".

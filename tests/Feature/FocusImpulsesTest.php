@@ -7,6 +7,7 @@ use App\Models\ReflectionEntry;
 use App\Support\Birkenbihl;
 use App\Support\Life\Journal;
 use App\Support\Navigation;
+use App\Support\Symbols;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Livewire\Volt\Volt;
@@ -188,7 +189,7 @@ class FocusImpulsesTest extends TestCase
 
         // A day marked yesterday plus today gives a streak of two; unmarking today drops it to one.
         $user->forceFill(['focus_data' => ['impulse_log' => [now()->subDay()->toDateString()]]])->save();
-        Volt::test('impulses.index')->assertSet('newNote', '')->call('toggleSeenToday')->assertSee('🔥');
+        Volt::test('impulses.index')->assertSet('newNote', '')->call('toggleSeenToday')->assertSeeHtml(Symbols::svg('🔥'));
 
         $this->assertContains(now()->toDateString(), $user->fresh()->focus_data['impulse_log']);
 

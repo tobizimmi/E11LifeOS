@@ -29,11 +29,11 @@ class Symbols
     private static ?array $symbols = null;
 
     /**
-     * The text, escaped, with line icons for its emojis.
+     * The text, escaped, with line icons for its emojis. An HtmlString (a chosen emoji) stays as it is.
      */
     public static function html(mixed $text): string
     {
-        return self::exchange($text instanceof Htmlable ? $text->toHtml() : e($text));
+        return $text instanceof Htmlable ? $text->toHtml() : self::exchange(e($text));
     }
 
     /**

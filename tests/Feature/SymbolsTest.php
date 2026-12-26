@@ -9,6 +9,7 @@ use App\Support\Symbols;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\HtmlString;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -62,6 +63,7 @@ class SymbolsTest extends TestCase
     {
         $this->assertStringContainsString('<svg', Symbols::chosen(Item::DEFAULT_PAGE_ICON));
         $this->assertSame('🏖️', Symbols::chosen('🏖️'));
+        $this->assertSame('🛋️', Symbols::html(new HtmlString('🛋️')));
     }
 
     public function test_pdfs_keep_their_emojis(): void

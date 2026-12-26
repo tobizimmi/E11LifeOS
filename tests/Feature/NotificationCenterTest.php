@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\NotificationCategory;
 use App\Models\User;
 use App\Support\InAppNotifications;
+use App\Support\Symbols;
 use App\Support\WebPush;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -56,9 +57,9 @@ class NotificationCenterTest extends TestCase
         $this->actingAs($user);
 
         Volt::test('notifications.index')
-            ->assertSee('📬 1 neue Mail')->assertSee('Kursalarm')
+            ->assertSeeHtml(Symbols::svg('📬').' 1 neue Mail')->assertSee('Kursalarm')
             ->set('category', 'mail')
-            ->assertSee('📬 1 neue Mail')->assertDontSee('Kursalarm');
+            ->assertSeeHtml(Symbols::svg('📬').' 1 neue Mail')->assertDontSee('Kursalarm');
     }
 
     public function test_notifications_of_other_members_are_not_reachable(): void

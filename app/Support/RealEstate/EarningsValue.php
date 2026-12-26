@@ -114,7 +114,7 @@ class EarningsValue
         }
 
         return [
-            'market_rent' => $number('market_rent', self::currentRent($realEstate, (float) $area)),
+            'market_rent' => $number('market_rent', $realEstate->local_rent ?? self::currentRent($realEstate, (float) $area)),
             'area' => $number('area', $area),
             'land_price' => $number('land_price', null),
             'plot' => $number('plot', $realEstate->plot_area),

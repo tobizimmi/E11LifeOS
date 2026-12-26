@@ -133,6 +133,11 @@ class RentIncrease
         $result = self::calculate($tenant, $input);
         abort_unless($result['allowed'], 422, $result['problems'][0] ?? __('Enter the new rent.'));
 
+        // The local rent is entered once and stays with the property.
+        if ($result['kind'] === RealEstateRentChange::COMPARISON && (float) ($input['local_rent'] ?? 0) > 0) {
+            $tenant->realEstate->update(['local_rent' => (float) $input['local_rent']]);
+        }
+
         return DB::transaction(fn () => RentHistory::add($tenant, [
             'created_by' => Auth::id(),
             'kind' => $result['kind'],

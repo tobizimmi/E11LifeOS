@@ -61,6 +61,9 @@ new class extends Component
     /** The landlord's details go to the member's other properties as well. */
     public bool $landlordEverywhere = false;
 
+    /** Costs of the whole house that will certainly rise, per year. */
+    public string $expectedMore = '';
+
     public ?string $message = null;
 
     /**
@@ -733,7 +736,7 @@ new class extends Component
             'statementHints' => $this->section === 'utilities' && isset($this->statement['costs']) ? UtilityStatements::hints(array_map(fn (array $cost): array => ['amount' => self::number($cost['amount'] ?? '')] + $cost, $this->statement['costs']), rescue(fn () => Carbon::parse($this->statement['period_start']), Carbon::create($this->year, 1, 1), false)) : [],
             'hasOtherProperties' => $this->section === 'tenants' && Landlord::others($realEstate, Auth::user())->exists(),
             'hasRunningCosts' => $this->section === 'utilities' && $realEstate->costs()->where('recoverable', true)->exists(),
-            'statementResult' => $statementModel ? RentalAccounting::utilityStatement($statementModel->setRelation('realEstate', $realEstate), $tenants) : null,
+            'statementResult' => $statementModel ? UtilityStatements::withExpected(RentalAccounting::utilityStatement($statementModel->setRelation('realEstate', $realEstate), $tenants), (float) self::number($this->expectedMore)) : null,
             'applicants' => $applicants,
             'handovers' => $this->section === 'handovers' ? $realEstate->handovers()->with('tenant')->get() : collect(),
             'handoverKinds' => RealEstateHandover::kindLabels(),
@@ -1404,6 +1407,12 @@ new class extends Component
                 @endforeach
                 @if ($co2 = $statementResult['co2'])
                     <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ $co2['residential'] ? __('CO₂: :specific kg per m² and year, step :step of 10. You bear :percent % (:amount).', ['specific' => \App\Support\RealEstate\Metering::number($co2['specific']), 'step' => $co2['step'], 'percent' => \App\Support\RealEstate\Metering::number($co2['landlord_percent']), 'amount' => $euro($co2['landlord'])]) : __('CO₂: you bear :percent % (:amount).', ['percent' => \App\Support\RealEstate\Metering::number($co2['landlord_percent']), 'amount' => $euro($co2['landlord'])]) }}</p>
+                @endif
+                @if (collect($statementResult['tenants'])->contains(fn ($row) => $row['suggested_advance']))
+                    <label class="mt-3 block text-sm text-gray-700 dark:text-gray-300">{{ __('Costs that will certainly rise, for the whole house a year (€)') }}
+                        <input type="text" inputmode="decimal" wire:model.live.debounce.400ms="expectedMore" class="mt-1 block min-h-10 w-40 rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
+                        <span class="mt-1 block text-xs text-gray-600 dark:text-gray-400">{{ __('Only with a reason, e.g. a new property tax notice. A flat extra such as 10 % is not allowed (BGH VIII ZR 294/10).') }}</span>
+                    </label>
                 @endif
                 <ul class="mt-3 divide-y divide-gray-100 dark:divide-gray-700">
                     @forelse ($statementResult['tenants'] as $row)

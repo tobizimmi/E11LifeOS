@@ -59,6 +59,7 @@
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             @if ($details['usage'] !== 'owner')
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Cold rent per month (€)') }}<input type="number" step="10" min="0" wire:model="details.monthly_rent" class="{{ $input }}"></label>
+                <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Local rent per m² (€)') }}<input type="number" step="0.01" min="0" wire:model="details.local_rent" class="{{ $input }}"><span class="mt-1 block text-xs text-gray-600 dark:text-gray-400">{{ __('From the rent index. Counts for rent increases, value and mentor.') }}</span><x-input-error :messages="$errors->get('details.local_rent')" /></label>
             @endif
             <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Non-recoverable costs per month (€)') }}<input type="number" step="10" min="0" wire:model="details.monthly_costs" class="{{ $input }}">@if ($model->costs()->exists())<span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{ __('Not used: your single costs under “Costs” count.') }}</span>@endif</label>
             <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Personal tax rate (%)') }}<input type="number" step="1" min="0" max="60" wire:model="details.tax_rate" class="{{ $input }}"></label>
@@ -75,6 +76,16 @@
     </form>
 
     <div class="space-y-5">
+        @if ($changed !== [])
+            <section class="rounded-2xl bg-indigo-50 p-5 dark:bg-indigo-950/40" role="status" aria-labelledby="changed-heading">
+                <h3 id="changed-heading" class="font-semibold text-gray-900 dark:text-gray-100">{{ __('This is what your change does') }}</h3>
+                <dl class="mt-2 space-y-2 text-sm">
+                    @foreach ($changed as $row)
+                        <div><dt class="text-gray-700 dark:text-gray-300">{{ $row['label'] }}</dt><dd class="tabular-nums text-gray-900 dark:text-gray-100">{{ $row['before'] === null ? '–' : number_format($row['before'], $row['unit'] === '%' ? 1 : 0, ',', '.').' '.$row['unit'] }} → <span @class(['font-semibold', 'text-green-700 dark:text-green-400' => $row['better'] === true, 'text-red-700 dark:text-red-400' => $row['better'] === false])>{{ $row['after'] === null ? '–' : number_format($row['after'], $row['unit'] === '%' ? 1 : 0, ',', '.').' '.$row['unit'] }}</span></dd></div>
+                    @endforeach
+                </dl>
+            </section>
+        @endif
         <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="closing-heading">
             <h3 id="closing-heading" class="font-semibold text-gray-900 dark:text-gray-100">{{ __('Purchase costs') }}</h3>
             <dl class="mt-2 space-y-1 text-sm">

@@ -4,6 +4,7 @@ use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\RealEstate;
 use App\Models\RealEstateRentChange;
 use App\Models\RealEstateTenant;
+use App\Support\Finance\AmountInput;
 use App\Support\RealEstate\RentHistory;
 use App\Support\RealEstate\RentIncrease;
 use App\Support\RealEstate\Tenancy;
@@ -83,7 +84,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->resetValidation();
         $this->increase = [
             'kind' => $tenant->rent_adjustment === 'graduated' ? RealEstateRentChange::GRADUATED : ($tenant->rent_adjustment === 'index' ? RealEstateRentChange::AGREEMENT : RealEstateRentChange::COMPARISON),
-            'declared_on' => today()->toDateString(), 'local_rent' => '', 'reason' => 'rent_index', 'reason_text' => '',
+            'declared_on' => today()->toDateString(), 'local_rent' => $tenant->realEstate->local_rent ? AmountInput::format($tenant->realEstate->local_rent) : '', 'reason' => 'rent_index', 'reason_text' => '',
             'costs' => '', 'maintenance' => '', 'subsidies' => '', 'whole_house' => false, 'simplified' => false, 'announced' => true, 'measure' => '',
             'effective_on' => '', 'cold_rent' => '', 'advance' => '',
         ];

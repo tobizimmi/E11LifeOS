@@ -91,6 +91,7 @@ use App\Http\Controllers\Api\V1\RealEstateFinancingController;
 use App\Http\Controllers\Api\V1\RealEstateHandoverController;
 use App\Http\Controllers\Api\V1\RealEstateLedgerController;
 use App\Http\Controllers\Api\V1\RealEstateLettingController;
+use App\Http\Controllers\Api\V1\RealEstateMentorController;
 use App\Http\Controllers\Api\V1\RealEstatePhotosController;
 use App\Http\Controllers\Api\V1\RealEstateRentalController;
 use App\Http\Controllers\Api\V1\RealEstateTaxController;
@@ -764,6 +765,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('real-estate/{estate}/expose/{purpose}', [RealEstateValueController::class, 'expose'])->whereNumber('estate')->name('real-estate.expose.show');
         Route::put('real-estate/{estate}/expose/{purpose}', [RealEstateValueController::class, 'saveExpose'])->whereNumber('estate')->name('real-estate.expose.update');
         Route::get('real-estate/{realEstate}/expose/{purpose}/pdf', [RealEstateExposeController::class, 'expose'])->whereNumber('realEstate')->middleware('throttle:api-20')->name('real-estate.expose.pdf');
+        Route::get('real-estate/mentor', [RealEstateMentorController::class, 'show'])->name('real-estate.mentor.show');
+        Route::put('real-estate/mentor', [RealEstateMentorController::class, 'update'])->name('real-estate.mentor.update');
+        Route::get('real-estate/{realEstate}/trades/csv', [RealEstateYearController::class, 'trades'])->whereNumber('realEstate')->middleware('throttle:api-30')->name('real-estate.trades-csv.api');
         Route::get('real-estate/deposits', [RealEstateDepositsController::class, 'index'])->name('real-estate.deposits.index');
         Route::put('real-estate/deposits/{tenant}', [RealEstateDepositsController::class, 'update'])->whereNumber('tenant')->name('real-estate.deposits.update');
         Route::get('real-estate/{estate}/landlord', [RealEstateDepositsController::class, 'landlord'])->whereNumber('estate')->name('real-estate.landlord.show');

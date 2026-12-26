@@ -34,6 +34,11 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
 - Commit-Footer: `Co-Authored-By: Claude …` + `Claude-Session: …` (siehe Session-Reminder). Committer-E-Mail muss
   `noreply@anthropic.com` sein, sonst „Unverified".
 
+## Tempo
+- `User::currentHousehold()`, `hasPaperless()`, `Addons::allowed()` merken sich ihre Antwort pro Request (`App\Support\RequestMemo`); Schreibzugriffe auf
+  `household*`/`paperless_instances` verwerfen sie automatisch. Neue „fragt jede Seite x-mal"-Antworten dort ablegen und die Tabelle in `TABLES` ergänzen.
+- Die App läuft als `php -S` mit 4 Workern (PM2, `PHP_CLI_SERVER_WORKERS`). Langes (IMAP, KI) in Schritte teilen oder in die Queue.
+
 ## Volt / Livewire
 - Komponenten sind Single-File: `new #[Layout('layouts.app')] class extends Component { … }` + Blade darunter.
 - Daten an die View per `with()` **oder** `#[Computed]` – pro Komponente konsistent bleiben (bestehende prüfen).

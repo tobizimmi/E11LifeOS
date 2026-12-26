@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\HasShareTokens;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Support\Addons;
+use App\Support\RequestMemo;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -202,7 +203,11 @@ class User extends Authenticatable implements HasPasskeys
 
     public function currentHousehold(): ?Household
     {
-        return $this->households()->first();
+        /** @var Household|null $household */
+        $household = RequestMemo::remember('household:'.$this->getKey(), fn () => $this->households()->first());
+
+        // A copy: what one caller loads or changes on it stays with that caller.
+        return $household ? clone $household : null;
     }
 
     /**
@@ -210,7 +215,7 @@ class User extends Authenticatable implements HasPasskeys
      */
     public function hasPaperless(): bool
     {
-        return PaperlessInstance::query()->availableTo($this)->exists();
+        return RequestMemo::remember('paperless:'.$this->getKey(), fn (): bool => PaperlessInstance::query()->availableTo($this)->exists());
     }
 
     /**

@@ -196,10 +196,8 @@ class MailSortingTest extends TestCase
         $this->mock(Mailbox::class, function (MockInterface $mailbox) {
             $mailbox->shouldReceive('open', 'logout')->once();
             $mailbox->shouldReceive('selectFolder')->once()->with('INBOX')->andReturn(['uidvalidity' => 1, 'exists' => 2]);
-            $mailbox->shouldReceive('uidFlags')->with(1)->andReturn(['\\seen']);
-            $mailbox->shouldReceive('uidFlags')->with(2)->andReturn(['\\flagged']);
-            $mailbox->shouldReceive('uidFlags')->with(3)->andReturn(null);
-            $mailbox->shouldReceive('uidMove')->once()->with(1, 'Archiv');
+            $mailbox->shouldReceive('flagsOf')->once()->andReturn([1 => ['\\seen'], 2 => ['\\flagged']]);
+            $mailbox->shouldReceive('uidMove')->once()->with([1], 'Archiv');
         });
         $this->artisan('mail:tidy')->assertSuccessful();
 
@@ -208,6 +206,45 @@ class MailSortingTest extends TestCase
         $this->assertTrue($starred->refresh()->is_flagged);
         $move = MailMove::sole();
         $this->assertSame(['Angebote', 'Archiv', true], [$move->subject, $move->to_folder, $move->automatic]);
+    }
+
+    public function test_hundreds_of_mails_are_archived_in_steps_with_few_commands(): void
+    {
+        foreach (range(1, 130) as $uid) {
+            $this->mail('Angebot '.$uid, ['uid' => $uid, 'unsubscribe' => '<https://x.example>', 'date' => now()->subDays(20)]);
+        }
+
+        $sent = 0;
+        $this->mock(Mailbox::class, function (MockInterface $mailbox) use (&$sent) {
+            $mailbox->shouldReceive('open', 'selectFolder', 'logout');
+            $mailbox->shouldReceive('flagsOf')->times(3)->andReturnUsing(fn (array $uids): array => array_fill_keys($uids, []));
+            $mailbox->shouldReceive('uidMove')->times(3)->andReturnUsing(function (array $uids) use (&$sent): void {
+                $sent += count($uids);
+            });
+        });
+        $this->actingAs($this->user);
+
+        // The first request stops after a part and lets the page ask for the rest.
+        $page = Volt::test('mail.index')->call('tidyNow')->assertSee('100 archiviert, noch 30');
+        $this->assertStringContainsString('tidyNow(null, 100)', json_encode($page->effects['xjs'] ?? []));
+        $this->assertSame(30, MailMessage::count());
+
+        $page->call('tidyNow', null, 100)->assertSee('130 Mails archiviert.');
+        $this->assertArrayNotHasKey('xjs', $page->effects);
+        $this->assertSame([130, 130, 0], [$sent, MailMove::count(), MailMessage::count()]);
+    }
+
+    public function test_a_mailbox_that_fails_stops_the_steps(): void
+    {
+        $this->mail('Angebot', ['uid' => 1, 'unsubscribe' => '<https://x.example>', 'date' => now()->subDays(20)]);
+        $this->mock(Mailbox::class, function (MockInterface $mailbox) {
+            $mailbox->shouldReceive('open')->once()->andThrow(new \RuntimeException('keine Verbindung'));
+            $mailbox->shouldReceive('logout');
+        });
+        $this->actingAs($this->user);
+
+        $page = Volt::test('mail.index')->call('tidyNow')->assertSee('keine Verbindung');
+        $this->assertArrayNotHasKey('xjs', $page->effects);
     }
 
     public function test_an_archived_mail_can_be_brought_back_and_stays_then(): void
@@ -219,7 +256,7 @@ class MailSortingTest extends TestCase
             $mailbox->shouldReceive('selectFolder')->andReturn(['uidvalidity' => 1, 'exists' => 1]);
             $mailbox->shouldReceive('uidMove')->once()->with(7, 'Archiv');
             $mailbox->shouldReceive('uidSearchMessageId')->once()->with('m7@x.example')->andReturn([3]);
-            $mailbox->shouldReceive('uidMove')->once()->with(3, 'INBOX');
+            $mailbox->shouldReceive('uidMove')->once()->with([3], 'INBOX');
         });
         $this->mock(MailSync::class, fn (MockInterface $sync) => $sync->shouldReceive('sync')->once()->andReturnUsing(function (): int {
             $this->mail('Angebote', ['uid' => 8, 'message_id' => 'm7@x.example', 'unsubscribe' => '<https://x.example>', 'date' => now()->subDays(20)]);
@@ -549,11 +586,10 @@ class MailSortingTest extends TestCase
         $this->actingAs($this->user);
         $this->mock(Mailbox::class, function (MockInterface $mailbox) {
             $mailbox->shouldReceive('open', 'selectFolder', 'logout');
-            $mailbox->shouldReceive('uidFlags')->twice()->andReturn([]);
-            $mailbox->shouldReceive('uidMove')->once()->with(1, 'Trash');
-            $mailbox->shouldReceive('uidMove')->once()->with(2, 'Trash');
+            $mailbox->shouldReceive('flagsOf')->once()->andReturnUsing(fn (array $uids): array => array_fill_keys($uids, []));
+            $mailbox->shouldReceive('uidMove')->once()->withArgs(fn (array $uids, string $folder): bool => collect($uids)->sort()->values()->all() === [1, 2] && $folder === 'Trash');
             $mailbox->shouldReceive('uidSearchMessageId')->twice()->andReturn([8]);
-            $mailbox->shouldReceive('uidMove')->twice()->with(8, 'INBOX');
+            $mailbox->shouldReceive('uidMove')->once()->with([8], 'INBOX');
         });
 
         $page = Volt::test('mail.index')->call('trashMany', [$first->id])->assertSee('2 Mails in den Papierkorb verschoben.')->assertSee('Rückgängig');
@@ -582,9 +618,8 @@ class MailSortingTest extends TestCase
 
         $this->mock(Mailbox::class, function (MockInterface $mailbox) {
             $mailbox->shouldReceive('open', 'selectFolder', 'logout');
-            $mailbox->shouldReceive('uidFlags')->andReturn([]);
-            $mailbox->shouldReceive('uidMove')->once()->with(11, 'Archiv');
-            $mailbox->shouldReceive('uidMove')->once()->with(10, 'Archiv');
+            $mailbox->shouldReceive('flagsOf')->andReturnUsing(fn (array $uids): array => array_fill_keys($uids, []));
+            $mailbox->shouldReceive('uidMove')->once()->withArgs(fn (array $uids, string $folder): bool => collect($uids)->sort()->values()->all() === [10, 11] && $folder === 'Archiv');
         });
         $page->call('open', $new->id)->call('archive', $new->id)->assertSet('openId', null)->assertSee('2 Mails archiviert.');
     }
@@ -629,8 +664,8 @@ class MailSortingTest extends TestCase
 
         $this->mock(Mailbox::class, function (MockInterface $mailbox) {
             $mailbox->shouldReceive('open', 'selectFolder', 'logout');
-            $mailbox->shouldReceive('uidFlags')->andReturn([]);
-            $mailbox->shouldReceive('uidMove')->twice();
+            $mailbox->shouldReceive('flagsOf')->andReturnUsing(fn (array $uids): array => array_fill_keys($uids, []));
+            $mailbox->shouldReceive('uidMove')->once();
         });
         $this->postJson('/api/v1/mail/messages/bulk', ['ids' => $ids, 'action' => 'archive'], $headers)->assertOk()->assertJsonPath('data.done', 2)->assertJsonCount(2, 'data.moves');
         $this->assertModelExists($foreign);

@@ -9,6 +9,7 @@ use App\Models\MailMessage;
 use App\Models\MailMove;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
 
@@ -29,6 +30,9 @@ class MailTidy
 
     /** Mails moved per account and run. */
     private const MAX = 200;
+
+    /** Mails handled with one command to the mail server. */
+    private const BATCH = 50;
 
     /**
      * Mails whose time in the inbox is over.
@@ -62,14 +66,15 @@ class MailTidy
     /**
      * Archives the due mails of an account.
      */
-    public function tidy(MailAccount $account): int
+    public function tidy(MailAccount $account, int $limit = self::MAX): int
     {
-        return $this->archive($account, self::due($account)->withoutBody()->oldest('date')->limit(self::MAX)->get(), automatic: true);
+        return $this->archive($account, self::due($account)->withoutBody()->oldest('date')->limit($limit)->get(), automatic: true);
     }
 
     /**
      * Moves mails to the archive. The server is asked for each mail first: one that got a star or was
-     * deleted on another device in the meantime is not touched.
+     * deleted on another device in the meantime is not touched. The server gets one command for many
+     * mails – one by one, a few hundred mails blocked the page for minutes.
      *
      * @param  Collection<int, MailMessage>  $messages  Mails of this account.
      */
@@ -105,25 +110,8 @@ class MailTidy
 
                 $mailbox->selectFolder((string) $from);
 
-                foreach ($group as $message) {
-                    $flags = $mailbox->uidFlags($message->uid);
-
-                    if ($flags === null) {
-                        $message->delete();
-
-                        continue;
-                    }
-
-                    if ($automatic && in_array('\\flagged', $flags, true)) {
-                        $message->forceFill(['is_flagged' => true])->save();
-
-                        continue;
-                    }
-
-                    $mailbox->uidMove($message->uid, $folder);
-                    self::log($message, $folder, $automatic);
-                    $message->delete();
-                    $moved++;
+                foreach ($group->chunk(self::BATCH) as $batch) {
+                    $moved += $this->moveBatch($mailbox, $batch, $folder, $automatic);
                 }
             }
         } finally {
@@ -131,6 +119,28 @@ class MailTidy
         }
 
         return $moved;
+    }
+
+    /**
+     * @param  Collection<int, MailMessage>  $batch  Mails of the selected folder.
+     */
+    private function moveBatch(Mailbox $mailbox, Collection $batch, string $folder, bool $automatic): int
+    {
+        $flags = $mailbox->flagsOf(array_values($batch->map(fn (MailMessage $message): int => $message->uid)->all()));
+        [$there, $gone] = $batch->partition(fn (MailMessage $message): bool => isset($flags[$message->uid]));
+        [$starred, $movable] = $there->partition(fn (MailMessage $message): bool => $automatic && in_array('\\flagged', $flags[$message->uid], true));
+
+        if ($movable->isNotEmpty()) {
+            $mailbox->uidMove(array_values($movable->map(fn (MailMessage $message): int => $message->uid)->all()), $folder);
+        }
+
+        DB::transaction(function () use ($gone, $starred, $movable, $folder, $automatic): void {
+            $movable->each(fn (MailMessage $message) => self::log($message, $folder, $automatic));
+            MailMessage::query()->whereKey($gone->concat($movable)->pluck('id'))->delete();
+            MailMessage::query()->whereKey($starred->pluck('id'))->update(['is_flagged' => true]);
+        });
+
+        return $movable->count();
     }
 
     public static function log(MailMessage $message, string $folder, bool $automatic = false): MailMove
@@ -164,16 +174,24 @@ class MailTidy
             foreach ($moves->groupBy('to_folder') as $folder => $group) {
                 $mailbox->selectFolder((string) $folder);
 
+                $found = [];
+
                 foreach ($group as $move) {
-                    $uids = $mailbox->uidSearchMessageId((string) $move->message_id);
+                    $found[$move->id] = $mailbox->uidSearchMessageId((string) $move->message_id);
+                }
 
-                    foreach ($uids as $uid) {
-                        $mailbox->uidMove($uid, $move->from_folder);
+                foreach ($group->groupBy('from_folder') as $from => $sameOrigin) {
+                    $uids = array_values(array_unique(array_merge(...$sameOrigin->map(fn (MailMove $move): array => $found[$move->id])->values()->all())));
+
+                    foreach (array_chunk($uids, self::BATCH) as $batch) {
+                        $mailbox->uidMove($batch, (string) $from);
                     }
+                }
 
+                foreach ($group as $move) {
                     $move->forceFill(['undone_at' => now()])->save();
                     MailMessage::query()->where('mail_account_id', $account->id)->where('folder', $folder)->where('message_id', $move->message_id)->delete();
-                    $back += $uids === [] ? 0 : 1;
+                    $back += $found[$move->id] === [] ? 0 : 1;
                 }
             }
         } finally {
@@ -204,9 +222,9 @@ class MailTidy
             foreach ($messages->groupBy('folder') as $folder => $group) {
                 $mailbox->selectFolder((string) $folder);
 
-                foreach ($group as $message) {
-                    $mailbox->uidStore($message->uid, '\\Seen', true);
-                    $message->forceFill(['is_read' => true, 'woken_at' => null])->save();
+                foreach ($group->chunk(self::BATCH) as $batch) {
+                    $mailbox->uidStore(array_values($batch->map(fn (MailMessage $message): int => $message->uid)->all()), '\\Seen', true);
+                    MailMessage::query()->whereKey($batch->pluck('id'))->update(['is_read' => true, 'woken_at' => null]);
                 }
             }
         } finally {

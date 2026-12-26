@@ -82,7 +82,7 @@ class Addons
             return false;
         }
 
-        $membership = HouseholdMember::where('household_id', $household->id)->where('user_id', $user->id)->first();
+        $membership = RequestMemo::remember('member:'.$household->id.':'.$user->id, fn (): ?HouseholdMember => HouseholdMember::where('household_id', $household->id)->where('user_id', $user->id)->first());
 
         return (bool) $membership?->mayUse($addon);
     }

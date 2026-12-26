@@ -46,7 +46,7 @@
             <x-primary-button>{{ $editingItemId ? __('Save') : '+ '.__('Add') }}</x-primary-button>
             @if ($editingItemId)
                 <x-secondary-button type="button" wire:click="cancelItem">{{ __('Cancel') }}</x-secondary-button>
-                <button type="button" wire:click="deleteItem({{ $editingItemId }})" wire:confirm="{{ __('Delete this budget line? Its invoices stay.') }}" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
+                <button type="button" wire:click="deleteItem({{ $editingItemId }})" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
             @elseif ($summary['items']->isEmpty())
                 <x-secondary-button type="button" wire:click="addTemplateItems">✨ {{ __('Add typical renovation trades') }}</x-secondary-button>
             @endif

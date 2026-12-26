@@ -61,7 +61,7 @@
             <x-primary-button>{{ $editingDrawId ? __('Save') : '+ '.__('Add') }}</x-primary-button>
             @if ($editingDrawId)
                 <x-secondary-button type="button" wire:click="cancelDraw">{{ __('Cancel') }}</x-secondary-button>
-                <button type="button" wire:click="deleteDraw({{ $editingDrawId }})" wire:confirm="{{ __('Delete this draw?') }}" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
+                <button type="button" wire:click="deleteDraw({{ $editingDrawId }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\RealEstateDraw::find($editingDrawId), __('Delete this draw?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete') }}</button>
             @endif
         </div>
     </form>

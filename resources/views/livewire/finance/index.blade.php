@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\BankAccount;
 use App\Models\FinanceBudget;
@@ -33,6 +34,7 @@ use Livewire\WithFileUploads;
 
 new #[Layout('layouts.app')] class extends Component
 {
+    use DeletesWithUndo;
     use InteractsWithHousehold;
     use WithFileUploads;
 
@@ -364,12 +366,11 @@ new #[Layout('layouts.app')] class extends Component
     public function deleteTransaction(int $id): void
     {
         $transaction = $this->findTransaction($id);
+        $this->deleteWithUndo($transaction, __('Booking deleted.'));
         ExternalLink::where('linkable_type', 'transaction')->where('linkable_id', $transaction->id)->get()->each->delete();
-        $transaction->delete();
 
         $this->reset('editingTxId', 'txEdit');
         $this->advice = null;
-        $this->dispatch('toast', message: __('Booking deleted.'));
     }
 
     // ── Review: internal transfers & duplicates (detection + confirm) ─

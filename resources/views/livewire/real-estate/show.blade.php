@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Collection;
 use App\Models\Item;
@@ -29,6 +30,7 @@ use Livewire\WithFileUploads;
 
 new #[Layout('layouts.app')] class extends Component
 {
+    use DeletesWithUndo;
     use InteractsWithHousehold;
     use WithFileUploads;
 
@@ -270,7 +272,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteItem(int $id): void
     {
-        $this->findRealEstate()->budgetItems()->findOrFail($id)->delete();
+        $this->deleteWithUndo($this->findRealEstate()->budgetItems()->findOrFail($id));
         $this->resetItem();
         $this->dispatch('trades-changed');
     }
@@ -493,7 +495,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteInvoice(int $id): void
     {
-        $this->findRealEstate()->invoices()->findOrFail($id)->delete();
+        $this->deleteWithUndo($this->findRealEstate()->invoices()->findOrFail($id));
         $this->resetInvoice();
     }
 
@@ -607,7 +609,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteSubsidy(int $id): void
     {
-        $this->findRealEstate()->subsidies()->findOrFail($id)->delete();
+        $this->deleteWithUndo($this->findRealEstate()->subsidies()->findOrFail($id));
         $this->resetSubsidy();
     }
 
@@ -686,7 +688,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function deleteDraw(int $id): void
     {
-        $this->findRealEstate()->draws()->findOrFail($id)->delete();
+        $this->deleteWithUndo($this->findRealEstate()->draws()->findOrFail($id));
         $this->resetDraw();
     }
 

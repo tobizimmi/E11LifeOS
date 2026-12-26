@@ -24,6 +24,9 @@ class UndoDelete
 {
     private const MINUTES = 10;
 
+    /** Files of the record itself, deleted along with it. */
+    private const FILE_COLUMNS = ['receipt_path', 'front_image_path', 'back_image_path'];
+
     /**
      * Deletes the record; the token takes it back, null when files make that impossible.
      */
@@ -103,7 +106,13 @@ class UndoDelete
     public static function hasFiles(Model $record): bool
     {
         return ($record instanceof Item && $record->attachments()->exists())
+            || self::hasOwnFiles($record)
             || ExternalLink::where('linkable_type', Str::snake(class_basename($record)))->where('linkable_id', $record->getKey())->whereNotNull('path')->exists();
+    }
+
+    private static function hasOwnFiles(Model $record): bool
+    {
+        return collect(self::FILE_COLUMNS)->contains(fn (string $column): bool => filled($record->getAttributes()[$column] ?? null));
     }
 
     /**
@@ -124,6 +133,7 @@ class UndoDelete
 
         return ExternalLink::where('linkable_type', Str::snake(class_basename($first)))->whereIn('linkable_id', $ids)->whereNotNull('path')->pluck('linkable_id')
             ->when($first instanceof Item, fn (Collection $found): Collection => $found->concat(Attachment::whereIn('item_id', $ids)->pluck('item_id')))
+            ->concat($records->filter(fn (Model $record): bool => self::hasOwnFiles($record))->map(fn (Model $record): int => (int) $record->getKey()))
             ->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
     }
 

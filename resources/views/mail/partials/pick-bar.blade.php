@@ -7,7 +7,7 @@
         <span class="min-w-0 flex-1 font-medium" aria-live="polite"><span x-text="picked.length"></span> {{ __('selected') }}</span>
         <button type="button" x-on:click="pickAll()" class="min-h-9 text-indigo-600 underline dark:text-indigo-300">{{ __('All') }}</button>
         <button type="button" x-on:click="pickDone('readMany')" :disabled="! picked.length" class="min-h-9 text-indigo-600 underline disabled:opacity-40 dark:text-indigo-300">{{ __('Read') }}</button>
-        <button type="button" x-on:click="pickStop()" class="flex h-9 w-9 items-center justify-center text-gray-400" aria-label="{{ __('Stop selecting') }}"><x-icon name="x-mark" class="h-5 w-5" /></button>
+        <button type="button" x-on:click="pickStop()" class="flex h-9 w-9 items-center justify-center text-gray-500 dark:text-gray-400" aria-label="{{ __('Stop selecting') }}"><x-icon name="x-mark" class="h-5 w-5" /></button>
     </div>
     <div class="flex gap-1">
         @if ($folder === 'INBOX')

@@ -7,7 +7,7 @@
     @endif
     <td class="px-3 py-1.5">
         <div class="flex items-center gap-2">
-            <button type="button" wire:click="openEntry({{ $entry->id }})" @class(['text-start font-medium hover:underline', 'line-through text-gray-400' => $collection->isTasks() && $entry->done, 'text-gray-900 dark:text-gray-100' => ! ($collection->isTasks() && $entry->done)])>
+            <button type="button" wire:click="openEntry({{ $entry->id }})" @class(['text-start font-medium hover:underline', 'line-through text-gray-500 dark:text-gray-400' => $collection->isTasks() && $entry->done, 'text-gray-900 dark:text-gray-100' => ! ($collection->isTasks() && $entry->done)])>
                 {{ $entry->title }}
             </button>
             @foreach ($entry->tags->sortBy('name') as $entryTag)
@@ -17,7 +17,7 @@
                 <x-private-badge />
             @endif
             @if ($entry->body() !== '')
-                <span class="text-gray-400" title="{{ __('Has notes') }}" aria-hidden="true">≡</span>
+                <span class="text-gray-500 dark:text-gray-400" title="{{ __('Has notes') }}" aria-hidden="true">≡</span>
             @endif
         </div>
     </td>
@@ -27,6 +27,6 @@
         </td>
     @endforeach
     <td class="px-3 py-1.5 text-end">
-        <button type="button" wire:click="deleteEntry({{ $entry->id }})" wire:confirm="{{ __('Delete this entry?') }}" class="text-gray-400 hover:text-red-600" title="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+        <button type="button" wire:click="deleteEntry({{ $entry->id }})" wire:confirm="{{ __('Delete this entry?') }}" class="text-gray-500 dark:text-gray-400 hover:text-red-600" title="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
     </td>
 </tr>

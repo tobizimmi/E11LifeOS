@@ -304,7 +304,7 @@ new #[Layout('layouts.app')] class extends Component
                         <div class="min-w-0">
                             <p class="font-semibold text-gray-900 dark:text-gray-100">
                                 <span class="mr-1">{{ $categories[$item->category]['icon'] ?? '🛍️' }}</span>{{ $item->title }}
-                                <span class="ms-1 align-middle text-xs text-gray-400">{{ $priorities[$item->priority]['icon'] ?? '' }}</span>
+                                <span class="ms-1 align-middle text-xs text-gray-500 dark:text-gray-400">{{ $priorities[$item->priority]['icon'] ?? '' }}</span>
                                 @if ($item->isPrivate())
                                     <x-private-badge />
                                 @endif
@@ -330,10 +330,10 @@ new #[Layout('layouts.app')] class extends Component
                                     @if ($item->hasPriceDrop()) ↓ @endif
                                 </p>
                                 @if ($item->lowest_price !== null && $item->lowest_price < $item->tracked_price)
-                                    <p class="text-xs text-gray-400 dark:text-gray-500">{{ __('low: :price', ['price' => $euro($item->lowest_price)]) }}</p>
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('low: :price', ['price' => $euro($item->lowest_price)]) }}</p>
                                 @endif
                             @elseif ($item->url && $item->price_check_status === 'failed')
-                                <p class="text-xs text-gray-400 dark:text-gray-500">{{ __('no price found') }}</p>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('no price found') }}</p>
                             @endif
                         </div>
                     </div>

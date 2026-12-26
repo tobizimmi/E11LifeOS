@@ -6,6 +6,7 @@ use App\Support\Pantry;
 use App\Models\RecipeCategory;
 use App\Models\Tag;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Session;
 use Livewire\Attributes\Url;
@@ -52,6 +53,25 @@ new #[Layout('layouts.app')] class extends Component
      */
     #[Session]
     public string $view = 'cards';
+
+    /** Recipes on the page; more come while scrolling. */
+    private const STEP = 24;
+
+    #[Locked]
+    public int $shown = self::STEP;
+
+    public function more(): void
+    {
+        $this->shown += self::STEP;
+    }
+
+    /**
+     * Another search, filter or order starts at the top again.
+     */
+    public function updated(): void
+    {
+        $this->shown = self::STEP;
+    }
 
     public function mount(): void
     {
@@ -130,12 +150,13 @@ new #[Layout('layouts.app')] class extends Component
             ->when($this->sort === 'cooked', fn ($query) => $query->orderByDesc('cooked_count'))
             ->when($this->sort === 'forgotten', fn ($query) => $query->orderByRaw('cooked_count = 0')->orderByRaw('last_cooked_at IS NOT NULL')->orderBy('last_cooked_at'))
             ->when($this->sort === 'rating', fn ($query) => $query->orderByDesc('ratings_avg_rating'))
-            ->latest('id')
-            ->get();
+            ->latest('id');
 
         // Pantry search: recipes using at least one of the ingredients, best coverage first.
         $pantryTerms = $this->pantryTerms();
         $pantryMatches = [];
+        $total = $pantryTerms === [] ? (clone $recipes)->count() : 0;
+        $recipes = $recipes->when($pantryTerms === [], fn ($query) => $query->limit($this->shown))->get();
 
         if ($pantryTerms !== []) {
             $recipes = $recipes
@@ -145,10 +166,13 @@ new #[Layout('layouts.app')] class extends Component
                 ->filter(fn (Recipe $recipe) => $pantryMatches[$recipe->id]['matched'] !== [])
                 ->sortBy(fn (Recipe $recipe) => [-count($pantryMatches[$recipe->id]['matched']), -$pantryMatches[$recipe->id]['percent']])
                 ->values();
+            $total = $recipes->count();
+            $recipes = $recipes->take($this->shown);
         }
 
         return [
             'recipes' => $recipes,
+            'total' => $total,
             'pantryMatches' => $pantryMatches,
             'expiring' => Pantry::expiring($user, $this->householdId)->take(6),
             'forgotten' => ! $this->archived && $this->search === '' && $this->category === '' && $this->tag === '' && ! $this->favorites && $pantryTerms === [] && $this->sort === 'newest'
@@ -274,7 +298,7 @@ new #[Layout('layouts.app')] class extends Component
 
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <p class="flex flex-wrap items-center gap-x-3 text-sm text-gray-500 dark:text-gray-400">
-                    {{ trans_choice(':count recipe|:count recipes', $recipes->count()) }}
+                    {{ trans_choice(':count recipe|:count recipes', $total) }}
                     @if ($recipes->isNotEmpty() && ! $archived)
                         <a href="{{ route('recipes.cookbook.plan', array_filter(['category' => $category, 'tag' => $tag, 'favorites' => $favorites ? 1 : null])) }}" wire:navigate class="text-indigo-600 hover:underline dark:text-indigo-400" title="{{ __('Choose chapters and order, then make one PDF') }}">📕 {{ __('Cookbook as PDF') }}</a>
                         <a href="{{ route('recipes.archive', array_filter(['category' => $category, 'tag' => $tag, 'favorites' => $favorites ? 1 : null])) }}" download target="_blank" rel="noopener" class="text-indigo-600 hover:underline dark:text-indigo-400" title="{{ __('All recipes of this filter as a ZIP of recipe files, for backup or moving to another app (max. :count)', ['count' => \App\Http\Controllers\RecipeArchiveController::MAX_RECIPES]) }}">🗂️ {{ __('Export as ZIP') }}</a>
@@ -291,7 +315,7 @@ new #[Layout('layouts.app')] class extends Component
                 <ul class="divide-y divide-gray-100 overflow-hidden rounded-lg bg-white shadow-xs ring-1 ring-gray-200/60 dark:divide-gray-700 dark:bg-gray-800 dark:ring-gray-700" wire:loading.class="opacity-50">
                     @forelse ($recipes as $recipe)
                         <li wire:key="recipe-list-{{ $recipe->id }}" class="flex items-center gap-3 px-3 py-2" :class="has({{ $recipe->id }}) && 'bg-indigo-50 dark:bg-indigo-900/20'">
-                            <button type="button" x-on:click="toggle({{ $recipe->id }})" :aria-pressed="has({{ $recipe->id }})" aria-label="{{ __('Select') }}" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs transition active:scale-90" :class="has({{ $recipe->id }}) ? 'bg-indigo-600 text-white' : 'text-gray-400 ring-1 ring-gray-300 dark:ring-gray-600'"><span x-show="has({{ $recipe->id }})">✓</span></button>
+                            <button type="button" x-on:click="toggle({{ $recipe->id }})" :aria-pressed="has({{ $recipe->id }})" aria-label="{{ __('Select') }}" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs transition active:scale-90" :class="has({{ $recipe->id }}) ? 'bg-indigo-600 text-white' : 'text-gray-500 dark:text-gray-400 ring-1 ring-gray-300 dark:ring-gray-600'"><span x-show="has({{ $recipe->id }})">✓</span></button>
                             <a href="{{ route('recipes.show', $recipe) }}" wire:navigate class="flex min-w-0 flex-1 items-center gap-3">
                                 <span class="h-12 w-16 shrink-0 overflow-hidden rounded-sm bg-gray-100 dark:bg-gray-700">
                                     @if ($recipe->imageUrl())
@@ -337,7 +361,7 @@ new #[Layout('layouts.app')] class extends Component
                         <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                             @forelse ($recipes as $recipe)
                                 <tr wire:key="recipe-row-{{ $recipe->id }}" class="hover:bg-gray-50 dark:hover:bg-gray-700/40" :class="has({{ $recipe->id }}) && 'bg-indigo-50 dark:bg-indigo-900/20'">
-                                    <td class="px-3 py-2"><button type="button" x-on:click="toggle({{ $recipe->id }})" :aria-pressed="has({{ $recipe->id }})" aria-label="{{ __('Select') }}" class="flex h-6 w-6 items-center justify-center rounded-full text-xs transition active:scale-90" :class="has({{ $recipe->id }}) ? 'bg-indigo-600 text-white' : 'text-gray-400 ring-1 ring-gray-300 dark:ring-gray-600'"><span x-show="has({{ $recipe->id }})">✓</span></button></td>
+                                    <td class="px-3 py-2"><button type="button" x-on:click="toggle({{ $recipe->id }})" :aria-pressed="has({{ $recipe->id }})" aria-label="{{ __('Select') }}" class="flex h-6 w-6 items-center justify-center rounded-full text-xs transition active:scale-90" :class="has({{ $recipe->id }}) ? 'bg-indigo-600 text-white' : 'text-gray-500 dark:text-gray-400 ring-1 ring-gray-300 dark:ring-gray-600'"><span x-show="has({{ $recipe->id }})">✓</span></button></td>
                                     <td class="max-w-xs px-3 py-2"><a href="{{ route('recipes.show', $recipe) }}" wire:navigate class="block truncate font-medium text-gray-900 hover:underline dark:text-gray-100">{{ $recipe->title }}</a></td>
                                     <td class="max-w-[14rem] truncate px-3 py-2 text-gray-600 dark:text-gray-400">{{ $recipe->categories->map(fn ($c) => trim($c->icon.' '.$c->name))->implode(' · ') }}</td>
                                     <td class="whitespace-nowrap px-3 py-2 text-end tabular-nums text-gray-600 dark:text-gray-400">{{ $recipe->totalTime() ? $recipe->totalTime().' '.__('min') : '–' }}</td>
@@ -357,7 +381,7 @@ new #[Layout('layouts.app')] class extends Component
             <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" wire:loading.class="opacity-50">
                 @forelse ($recipes as $recipe)
                     <li wire:key="recipe-{{ $recipe->id }}" class="group relative overflow-hidden rounded-lg bg-white dark:bg-gray-800 shadow-xs ring-1 ring-gray-200/60 dark:ring-gray-700 hover:ring-indigo-300" :class="has({{ $recipe->id }}) && 'ring-2 ring-indigo-500 dark:ring-indigo-400'">
-                        <button type="button" x-on:click="toggle({{ $recipe->id }})" :aria-pressed="has({{ $recipe->id }})" aria-label="{{ __('Select') }}" class="absolute start-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full text-sm shadow-sm transition active:scale-90" :class="has({{ $recipe->id }}) ? 'bg-indigo-600 text-white' : 'bg-white/90 text-gray-400 dark:bg-gray-900/80'"><span x-show="has({{ $recipe->id }})">✓</span><span x-show="!has({{ $recipe->id }})" aria-hidden="true">○</span></button>
+                        <button type="button" x-on:click="toggle({{ $recipe->id }})" :aria-pressed="has({{ $recipe->id }})" aria-label="{{ __('Select') }}" class="absolute start-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full text-sm shadow-sm transition active:scale-90" :class="has({{ $recipe->id }}) ? 'bg-indigo-600 text-white' : 'bg-white/90 text-gray-500 dark:text-gray-400 dark:bg-gray-900/80'"><span x-show="has({{ $recipe->id }})">✓</span><span x-show="!has({{ $recipe->id }})" aria-hidden="true">○</span></button>
                         <a href="{{ route('recipes.show', $recipe) }}" wire:navigate class="block">
                             <div class="aspect-[4/3] bg-gray-100 dark:bg-gray-700">
                                 @if ($recipe->imageUrl())
@@ -413,6 +437,12 @@ new #[Layout('layouts.app')] class extends Component
                     </li>
                 @endforelse
             </ul>
+            @endif
+
+            @if ($total > $recipes->count())
+                <div class="flex justify-center" wire:key="more-{{ $shown }}" x-intersect.margin.600px="$wire.more()">
+                    <x-secondary-button wire:click="more" wire:loading.attr="disabled" wire:target="more">{{ __('Show more') }}</x-secondary-button>
+                </div>
             @endif
 
             {{-- Selection action bar: appears when recipes are picked (cookbook/ZIP of exactly those). --}}

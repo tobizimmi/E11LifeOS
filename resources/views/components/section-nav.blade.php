@@ -8,8 +8,11 @@
 
     $groups: [group label ('' for none) => [key => [icon, label, href?, badge?, click?]]].
     Without href an item sets the Livewire property $tabProperty to its key, or runs `click`.
+
+    `two-level` (large areas): the groups become the main tabs, below them only the sections of the
+    open group. A group's label is its tab, its icon that of its first section.
 --}}
-@props(['groups', 'active', 'label', 'tabProperty' => 'tab', 'sticky' => false, 'area' => null])
+@props(['groups', 'active', 'label', 'tabProperty' => 'tab', 'sticky' => false, 'area' => null, 'twoLevel' => false])
 
 @php
     // With an area, the member's level leaves out what goes beyond it (App\Support\ViewLevel).
@@ -32,7 +35,26 @@
 @endphp
 
 <nav {{ $attributes->class(['e11-section-nav', 'sticky top-14 z-10 lg:top-2' => $sticky]) }} aria-label="{{ $label }}" x-data="{ open: false }" x-on:keydown.escape.window="open = false">
-    @if ($count <= 4)
+    @if ($twoLevel && $count > 4 && count($groups) > 1)
+        @php($openGroup = collect($groups)->search(fn ($items) => isset($items[$active])))
+        <div class="flex gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
+            @foreach ($groups as $group => $items)
+                @php([$firstKey, $first] = [array_key_first($items), $items[array_key_first($items)]])
+                <a {!! $link((string) ($group === $openGroup ? $active : $firstKey), $group === $openGroup ? $current : $first) !!} @if ($group === $openGroup) aria-current="true" @endif
+                    @class(['flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-center text-[0.6875rem] font-medium tracking-tight transition-colors md:min-h-10 md:flex-row md:gap-1.5 md:px-3 md:text-sm md:tracking-normal', 'bg-white text-gray-900 shadow-xs dark:bg-gray-700 dark:text-gray-100' => $group === $openGroup, 'text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100' => $group !== $openGroup])>
+                    <span aria-hidden="true">{!! \App\Support\Symbols::html($first[0]) !!}</span><span class="max-w-full leading-tight hyphens-auto [overflow-wrap:anywhere]">{{ $group }}</span>
+                </a>
+            @endforeach
+        </div>
+        @if (count($groups[$openGroup] ?? []) > 1)
+            <div class="mt-2 flex flex-wrap gap-1.5">
+                @foreach ($groups[$openGroup] as $key => $item)
+                    <a {!! $link((string) $key, $item) !!} @if ((string) $key === (string) $active) aria-current="page" @endif
+                        @class(['inline-flex min-h-9 items-center rounded-full px-3 py-1.5 text-sm transition-colors', 'bg-indigo-600 font-medium text-white' => (string) $key === (string) $active, 'bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-100 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-gray-700' => (string) $key !== (string) $active])>{{ $item[1] }}@if ($badge($item)) <span class="ms-1 opacity-70">{{ $badge($item) }}</span>@endif</a>
+                @endforeach
+            </div>
+        @endif
+    @elseif ($count <= 4)
         <div class="flex gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
             @foreach ($all as $key => $item)
                 <a {!! $link((string) $key, $item) !!} @if ((string) $key === (string) $active) aria-current="page" @endif
@@ -50,7 +72,7 @@
                 <span class="block truncate font-medium text-gray-900 dark:text-gray-100">{{ $current[1] }}</span>
                 <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $label }} · {{ trans_choice(':count section|:count sections', $count) }}</span>
             </span>
-            <svg class="h-5 w-5 shrink-0 text-gray-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd"/></svg>
+            <svg class="h-5 w-5 shrink-0 text-gray-500 dark:text-gray-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd"/></svg>
         </button>
 
         {{-- On <body>: an ancestor with a backdrop filter (e.g. the page header) would otherwise anchor "fixed" to itself. --}}

@@ -276,7 +276,7 @@ new #[Layout('layouts.app')] class extends Component
                                     <h3 class="text-xl font-semibold text-gray-900 dark:text-gray-100">{{ $selected->name }}</h3>
                                     <p class="text-sm text-gray-500 dark:text-gray-400">{{ $selected->relation }}</p>
                                 </div>
-                                <button type="button" wire:click="edit({{ $selected->id }})" class="text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
+                                <button type="button" wire:click="edit({{ $selected->id }})" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
                             </div>
                             <dl class="grid gap-3 text-sm sm:grid-cols-2">
                                 @if ($selected->birthday)
@@ -322,9 +322,9 @@ new #[Layout('layouts.app')] class extends Component
                                                 @endforeach
                                             </select>
                                             @if ($idea->status === 'idea')
-                                                <button type="button" wire:click="giftToShopping({{ $idea->id }})" class="text-gray-400 hover:text-indigo-600" title="{{ __('Put on the shopping list') }}" aria-label="{{ __('Put on the shopping list') }}"><x-icon name="shopping-cart" class="h-5 w-5" /></button>
+                                                <button type="button" wire:click="giftToShopping({{ $idea->id }})" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" title="{{ __('Put on the shopping list') }}" aria-label="{{ __('Put on the shopping list') }}"><x-icon name="shopping-cart" class="h-5 w-5" /></button>
                                             @endif
-                                            <button type="button" wire:click="deleteGift({{ $idea->id }})" class="text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                            <button type="button" wire:click="deleteGift({{ $idea->id }})" class="text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                                         </li>
                                     @empty
                                         <li class="text-gray-500 dark:text-gray-400">{{ __('No gift ideas yet – note them down whenever something comes to mind.') }}</li>
@@ -371,7 +371,7 @@ new #[Layout('layouts.app')] class extends Component
                     <x-primary-button form="person-form">{{ __('Save') }}</x-primary-button>
                     <x-secondary-button type="button" wire:click="closeForm">{{ __('Cancel') }}</x-secondary-button>
                     @if ($editingId)
-                        <button type="button" wire:click="delete({{ $editingId }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\Contact::find($editingId), __('Delete this person with all gift ideas?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
+                        <button type="button" wire:click="delete({{ $editingId }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\Contact::find($editingId), __('Delete this person with all gift ideas?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
                     @endif
                 </div>
             </x-slot>

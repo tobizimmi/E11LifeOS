@@ -46,14 +46,14 @@ class GoogleCalendarController extends Controller
             ],
         );
 
-        GoogleCalendar::pull($connection);
+        rescue(fn () => GoogleCalendar::sync($connection));
 
         return redirect()->route('profile')->with('status', __('Google Calendar connected.'));
     }
 
     public function disconnect(): RedirectResponse
     {
-        CalendarConnection::where('user_id', Auth::id())->where('provider', 'google')->delete();
+        CalendarConnection::where('user_id', Auth::id())->where('provider', 'google')->get()->each(fn (CalendarConnection $connection) => GoogleCalendar::disconnect($connection));
 
         return redirect()->route('profile')->with('status', __('Google Calendar disconnected.'));
     }

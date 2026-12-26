@@ -4,7 +4,10 @@ namespace App\Support\RealEstate;
 
 use App\Models\RealEstateLoan;
 use App\Models\RealEstateLoanExtra;
+use App\Models\RealEstateLoanMonth;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Repayment plan of a property loan month by month: extra repayments, the interest after the fixed
@@ -14,6 +17,9 @@ class LoanPlan
 {
     /** Nothing runs longer. */
     public const MAX_MONTHS = 600;
+
+    /** @var array<string, self> Plans worked out in this request. */
+    private static array $known = [];
 
     /**
      * "month" is the first of the calendar month the interest is for, "until" the day it is paid by;
@@ -33,6 +39,23 @@ class LoanPlan
         $from = ($start ?? today())->copy()->startOfDay();
         $extras ??= $loan->exists ? $loan->extras->all() : [];
         $corrections = $loan->exists && $start !== null ? $loan->corrections->keyBy(fn ($row) => $row->month->format('Y-m')) : collect();
+        $attributes = fn (Model $row): array => $row->getAttributes();
+        $key = md5(serialize([$from->toDateString(), $start === null, $loan->exists, $attributes($loan), $followUpRate, array_map($attributes, $extras), $corrections->map($attributes)->all()]));
+
+        // Several cards of a page need the same plan of up to 50 years; it only depends on what is in the key.
+        if (count(self::$known) > 200) {
+            self::$known = [];
+        }
+
+        return self::$known[$key] ??= self::calculate($loan, $followUpRate, $extras, $corrections, $start, $from);
+    }
+
+    /**
+     * @param  array<RealEstateLoanExtra>  $extras
+     * @param  Collection<string, RealEstateLoanMonth>  $corrections
+     */
+    private static function calculate(RealEstateLoan $loan, ?float $followUpRate, array $extras, Collection $corrections, ?Carbon $start, Carbon $from): self
+    {
         $lastCorrection = $corrections->keys()->max();
         $fixedMonths = $loan->fixed_years * 12;
         $rate = $loan->interest_rate;

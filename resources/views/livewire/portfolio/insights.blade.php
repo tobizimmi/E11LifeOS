@@ -173,22 +173,22 @@ new #[Layout('layouts.app')] class extends Component
                                     </p>
                                 </div>
                                 <div>
-                                    <p class="text-[0.6875rem] uppercase tracking-wide text-gray-400">{{ __('Analysts') }}</p>
+                                    <p class="text-[0.6875rem] uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Analysts') }}</p>
                                     @if ($check['consensus'])
                                         <span class="rounded-full px-2 py-0.5 text-xs font-medium {{ $levelClasses[$check['consensus']['level']] }}">{{ $check['consensus']['label'] }}</span>
                                         @if ($check['consensus']['upside'] !== null)
                                             <span class="text-xs text-gray-500 dark:text-gray-400">{{ __('target :upside', ['upside' => $signed($check['consensus']['upside'])]) }}</span>
                                         @endif
                                     @else
-                                        <span class="text-xs text-gray-400">—</span>
+                                        <span class="text-xs text-gray-500 dark:text-gray-400">—</span>
                                     @endif
                                 </div>
                                 <div>
-                                    <p class="text-[0.6875rem] uppercase tracking-wide text-gray-400">{{ __('Insiders') }} @if ($check['strategy']) · {{ __('Strategy') }}@endif</p>
+                                    <p class="text-[0.6875rem] uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Insiders') }} @if ($check['strategy']) · {{ __('Strategy') }}@endif</p>
                                     @if ($check['insider'])
                                         <span class="rounded-full px-2 py-0.5 text-xs font-medium {{ $levelClasses[$check['insider']['level']] }}" title="{{ __(':buys purchases, :sells sales', ['buys' => $check['insider']['buys'], 'sells' => $check['insider']['sells']]) }}">{{ $check['insider']['label'] }}</span>
                                     @else
-                                        <span class="text-xs text-gray-400">—</span>
+                                        <span class="text-xs text-gray-500 dark:text-gray-400">—</span>
                                     @endif
                                     @if ($check['strategy'])
                                         <span class="rounded-full px-2 py-0.5 text-xs font-medium {{ $levelClasses['buy'] }}">🔎 {{ $strategyLabels[$check['strategy']->rating] ?? $check['strategy']->rating }}</span>
@@ -200,7 +200,7 @@ new #[Layout('layouts.app')] class extends Component
                                     @elseif ($check['news'])
                                         <a href="{{ $check['news']->url }}" target="_blank" rel="noopener noreferrer" class="line-clamp-2 text-gray-700 hover:underline dark:text-gray-300">📰 {{ $check['news']->title }}</a>
                                     @else
-                                        <span class="text-gray-400">{{ __('No news yet.') }}</span>
+                                        <span class="text-gray-500 dark:text-gray-400">{{ __('No news yet.') }}</span>
                                     @endif
                                 </div>
                             </li>

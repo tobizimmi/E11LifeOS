@@ -14,7 +14,7 @@
             @endif
         </h3>
     @if ($href)
-            <x-icon name="chevron-right" class="h-5 w-5 text-gray-400 group-hover/head:text-indigo-600" stroke-width="2" />
+            <x-icon name="chevron-right" class="h-5 w-5 text-gray-500 dark:text-gray-400 group-hover/head:text-indigo-600" stroke-width="2" />
         </a>
     @else
         </div>

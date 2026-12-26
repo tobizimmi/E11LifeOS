@@ -156,9 +156,9 @@ new #[Layout('layouts.app')] class extends Component
                                     @foreach ($addons as $key => $addon)
                                         @continue(! $household->hasAddon($key))
                                         @if ($isOwner)
-                                            <button type="button" wire:click="toggleMemberAddon({{ $member->id }}, '{{ $key }}')" aria-pressed="{{ $member->mayUse($key) ? 'true' : 'false' }}" @class(['rounded-full px-2.5 py-1 text-xs ring-1', 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-200 dark:ring-indigo-800' => $member->mayUse($key), 'bg-gray-50 text-gray-400 line-through ring-gray-200 dark:bg-gray-900 dark:ring-gray-700' => ! $member->mayUse($key)])>{{ $addon['icon'] }} {{ $addon['label'] }}</button>
+                                            <button type="button" wire:click="toggleMemberAddon({{ $member->id }}, '{{ $key }}')" aria-pressed="{{ $member->mayUse($key) ? 'true' : 'false' }}" @class(['rounded-full px-2.5 py-1 text-xs ring-1', 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-200 dark:ring-indigo-800' => $member->mayUse($key), 'bg-gray-50 text-gray-500 dark:text-gray-400 line-through ring-gray-200 dark:bg-gray-900 dark:ring-gray-700' => ! $member->mayUse($key)])>{{ $addon['icon'] }} {{ $addon['label'] }}</button>
                                         @elseif (! $member->mayUse($key))
-                                            <span class="rounded-full bg-gray-50 px-2.5 py-1 text-xs text-gray-400 line-through ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-700">{{ $addon['icon'] }} {{ $addon['label'] }}</span>
+                                            <span class="rounded-full bg-gray-50 px-2.5 py-1 text-xs text-gray-500 dark:text-gray-400 line-through ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-700">{{ $addon['icon'] }} {{ $addon['label'] }}</span>
                                         @endif
                                     @endforeach
                                     @if ($household->hasAddon(\App\Support\Addons::SMART_HOME) && $member->mayUse(\App\Support\Addons::SMART_HOME))
@@ -166,9 +166,9 @@ new #[Layout('layouts.app')] class extends Component
                                             $controls = ($member->permissions['smart_home_control'] ?? true) !== false;
                                         @endphp
                                         @if ($isOwner)
-                                            <button type="button" wire:click="toggleMemberControl({{ $member->id }})" aria-pressed="{{ $controls ? 'true' : 'false' }}" @class(['rounded-full px-2.5 py-1 text-xs ring-1', 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-200 dark:ring-indigo-800' => $controls, 'bg-gray-50 text-gray-400 line-through ring-gray-200 dark:bg-gray-900 dark:ring-gray-700' => ! $controls])>🎛️ {{ __('Switch smart home devices') }}</button>
+                                            <button type="button" wire:click="toggleMemberControl({{ $member->id }})" aria-pressed="{{ $controls ? 'true' : 'false' }}" @class(['rounded-full px-2.5 py-1 text-xs ring-1', 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-200 dark:ring-indigo-800' => $controls, 'bg-gray-50 text-gray-500 dark:text-gray-400 line-through ring-gray-200 dark:bg-gray-900 dark:ring-gray-700' => ! $controls])>🎛️ {{ __('Switch smart home devices') }}</button>
                                         @elseif (! $controls)
-                                            <span class="rounded-full bg-gray-50 px-2.5 py-1 text-xs text-gray-400 line-through ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-700">🎛️ {{ __('Switch smart home devices') }}</span>
+                                            <span class="rounded-full bg-gray-50 px-2.5 py-1 text-xs text-gray-500 dark:text-gray-400 line-through ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-700">🎛️ {{ __('Switch smart home devices') }}</span>
                                         @endif
                                     @endif
                                 </div>

@@ -295,7 +295,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <th wire:key="quote-head-{{ $offer->id }}" @class(['min-w-[12rem] px-4 py-3 text-start align-top', 'bg-emerald-50 dark:bg-emerald-900/20' => $comparison->chosen_quote_id === $offer->id])>
                                             <div class="flex items-start justify-between gap-2">
                                                 <span class="font-semibold text-gray-900 dark:text-gray-100">{{ $offer->vendor }}</span>
-                                                <span class="flex shrink-0 gap-1 text-gray-400">
+                                                <span class="flex shrink-0 gap-1 text-gray-500 dark:text-gray-400">
                                                     <button type="button" wire:click="editQuote({{ $offer->id }})" class="hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
                                                     <button type="button" wire:click="deleteQuote({{ $offer->id }})" wire:confirm="{{ __('Delete this quote and its documents?') }}" class="hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                                                 </span>

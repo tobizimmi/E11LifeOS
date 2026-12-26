@@ -263,7 +263,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <p class="line-clamp-2 text-sm font-medium text-gray-900 dark:text-gray-100">@if ($offer['brand']){{ $offer['brand'] }} @endif{{ $offer['title'] }}</p>
                                         <p class="mt-0.5 flex items-baseline gap-2">
                                             @if ($offer['price'] !== null)<span class="font-semibold text-red-600 dark:text-red-400">{{ $euro($offer['price']) }}</span>@endif
-                                            @if ($offer['old_price'])<span class="text-xs text-gray-400 line-through">{{ $euro($offer['old_price']) }}</span>@endif
+                                            @if ($offer['old_price'])<span class="text-xs text-gray-500 dark:text-gray-400 line-through">{{ $euro($offer['old_price']) }}</span>@endif
                                             @if ($offer['old_price'] && $offer['price'])<span class="rounded-sm bg-red-50 px-1 text-xs font-medium text-red-700 dark:bg-red-900/40 dark:text-red-300">−{{ round((1 - $offer['price'] / $offer['old_price']) * 100) }} %</span>@endif
                                         </p>
                                         @if ($offer['unit'])<p class="text-xs text-gray-500">{{ $offer['unit'] }}</p>@endif

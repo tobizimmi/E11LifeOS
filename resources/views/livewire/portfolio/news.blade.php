@@ -112,7 +112,7 @@ new #[Layout('layouts.app')] class extends Component
                                         {{ $article->source }} · {{ $article->published_at?->diffForHumans() }}
                                     </span>
                                 </span>
-                                <span class="shrink-0 self-center text-gray-400" aria-hidden="true">↗</span>
+                                <span class="shrink-0 self-center text-gray-500 dark:text-gray-400" aria-hidden="true">↗</span>
                             </a>
                         </li>
                     @endforeach

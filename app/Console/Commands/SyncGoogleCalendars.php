@@ -25,7 +25,7 @@ class SyncGoogleCalendars extends Command
 
         CalendarConnection::where('provider', 'google')->each(function (CalendarConnection $connection) use (&$synced) {
             try {
-                GoogleCalendar::pull($connection);
+                GoogleCalendar::sync($connection);
                 $synced++;
             } catch (Throwable $exception) {
                 $connection->forceFill(['last_error' => mb_substr($exception->getMessage(), 0, 250)])->save();

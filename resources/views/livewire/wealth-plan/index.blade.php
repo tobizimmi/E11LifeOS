@@ -102,7 +102,7 @@ new #[Layout('layouts.app')] class extends Component
                         <p class="mt-1 text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{{ trans_choice(':count year|:count years', $plan['years_to_target'], ['count' => $plan['years_to_target']]) }}</p>
                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('in :year', ['year' => $plan['target_year']]) }}</p>
                     @else
-                        <p class="mt-1 text-2xl font-semibold text-gray-400 dark:text-gray-500">{{ __('not in :years years', ['years' => WealthPlan::HORIZON_YEARS]) }}</p>
+                        <p class="mt-1 text-2xl font-semibold text-gray-500 dark:text-gray-400">{{ __('not in :years years', ['years' => WealthPlan::HORIZON_YEARS]) }}</p>
                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Save more or adjust the return.') }}</p>
                     @endif
                 </div>
@@ -123,7 +123,7 @@ new #[Layout('layouts.app')] class extends Component
                     <label class="text-xs text-gray-600 dark:text-gray-300">{{ __('Monthly savings') }}
                         <div class="relative mt-1">
                             <input type="number" step="0.01" min="0" wire:model.live.debounce.400ms="monthlySavings" class="{{ $input }} pe-7">
-                            <span class="pointer-events-none absolute inset-y-0 end-2 flex items-center text-gray-400">€</span>
+                            <span class="pointer-events-none absolute inset-y-0 end-2 flex items-center text-gray-500 dark:text-gray-400">€</span>
                         </div>
                         @if ($plan['cashflow_surplus'] > 0 || $plan['savings_plans'] > 0)
                             <div class="mt-1.5 flex flex-wrap gap-1.5">
@@ -139,25 +139,25 @@ new #[Layout('layouts.app')] class extends Component
                     <label class="text-xs text-gray-600 dark:text-gray-300">{{ __('Monthly expenses') }}
                         <div class="relative mt-1">
                             <input type="number" step="0.01" min="0" wire:model.live.debounce.400ms="monthlyExpenses" class="{{ $input }} pe-7">
-                            <span class="pointer-events-none absolute inset-y-0 end-2 flex items-center text-gray-400">€</span>
+                            <span class="pointer-events-none absolute inset-y-0 end-2 flex items-center text-gray-500 dark:text-gray-400">€</span>
                         </div>
                     </label>
                     <label class="text-xs text-gray-600 dark:text-gray-300">{{ __('Target amount (optional)') }}
                         <div class="relative mt-1">
                             <input type="number" step="0.01" min="0" wire:model.live.debounce.400ms="target" placeholder="{{ $euro($plan['fire_number']) }}" class="{{ $input }} pe-7">
-                            <span class="pointer-events-none absolute inset-y-0 end-2 flex items-center text-gray-400">€</span>
+                            <span class="pointer-events-none absolute inset-y-0 end-2 flex items-center text-gray-500 dark:text-gray-400">€</span>
                         </div>
                     </label>
                     <label class="text-xs text-gray-600 dark:text-gray-300">{{ __('Expected return per year') }}
                         <div class="relative mt-1">
                             <input type="number" step="0.1" min="0" max="20" wire:model.live.debounce.400ms="return" class="{{ $input }} pe-7">
-                            <span class="pointer-events-none absolute inset-y-0 end-2 flex items-center text-gray-400">%</span>
+                            <span class="pointer-events-none absolute inset-y-0 end-2 flex items-center text-gray-500 dark:text-gray-400">%</span>
                         </div>
                     </label>
                     <label class="text-xs text-gray-600 dark:text-gray-300">{{ __('Withdrawal rate') }}
                         <div class="relative mt-1">
                             <input type="number" step="0.1" min="1" max="10" wire:model.live.debounce.400ms="withdrawal" class="{{ $input }} pe-7">
-                            <span class="pointer-events-none absolute inset-y-0 end-2 flex items-center text-gray-400">%</span>
+                            <span class="pointer-events-none absolute inset-y-0 end-2 flex items-center text-gray-500 dark:text-gray-400">%</span>
                         </div>
                     </label>
                 </div>

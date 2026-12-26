@@ -143,7 +143,7 @@ new #[Layout('layouts.app')] class extends Component
                 <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ __('A good next step:') }}</p>
                 <ul class="mt-4 space-y-3">
                     @foreach ($next as $entry)
-                        <li><a href="{{ $entry['url'] }}" wire:navigate class="{{ $choice }} {{ $loop->first ? $on : $off }}"><span class="min-w-0 flex-1"><span class="block font-medium text-gray-900 dark:text-gray-100">{{ $entry['label'] }}</span><span class="block text-sm text-gray-500 dark:text-gray-400">{{ $entry['hint'] }}</span></span><x-icon name="chevron-right" class="h-5 w-5 text-gray-400" /></a></li>
+                        <li><a href="{{ $entry['url'] }}" wire:navigate class="{{ $choice }} {{ $loop->first ? $on : $off }}"><span class="min-w-0 flex-1"><span class="block font-medium text-gray-900 dark:text-gray-100">{{ $entry['label'] }}</span><span class="block text-sm text-gray-500 dark:text-gray-400">{{ $entry['hint'] }}</span></span><x-icon name="chevron-right" class="h-5 w-5 text-gray-500 dark:text-gray-400" /></a></li>
                     @endforeach
                 </ul>
             @endif

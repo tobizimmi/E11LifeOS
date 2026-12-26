@@ -85,19 +85,22 @@ new class extends Component
 <div>
     @if ($about)
         <aside class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8" aria-label="{{ __('Help for this area') }}">
-            <div class="flex items-start gap-3 rounded-2xl bg-white p-4 text-sm text-gray-900 shadow-xs dark:bg-gray-800 dark:text-gray-100">
-                <x-icon :name="$about['icon']" class="mt-0.5 h-6 w-6 shrink-0 text-indigo-600 dark:text-indigo-300" />
-                <div class="min-w-0 flex-1">
-                    <p class="font-semibold">{{ __('New here: :area', ['area' => $about['label']]) }}</p>
-                    <p class="mt-0.5">{{ $about['why'] }}</p>
+            {{-- One line; the explanation opens on tap. --}}
+            <details class="group rounded-2xl bg-white text-sm text-gray-900 shadow-xs dark:bg-gray-800 dark:text-gray-100">
+                <summary class="flex min-h-12 cursor-pointer list-none items-center gap-3 py-1 ps-4 pe-1 [&::-webkit-details-marker]:hidden">
+                    <x-icon :name="$about['icon']" class="h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-300" />
+                    <span class="min-w-0 flex-1"><span class="font-medium">{{ __('New here: :area', ['area' => $about['label']]) }}</span> <span class="text-indigo-600 group-open:hidden dark:text-indigo-300">{{ __('What is this?') }}</span></span>
+                    <button type="button" wire:click="closeHint" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700" aria-label="{{ __('Got it') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                </summary>
+                <div class="px-4 pb-3 sm:ps-12">
+                    <p>{{ $about['why'] }}</p>
                     <p class="mt-1 text-gray-600 dark:text-gray-400">{{ __('Example') }}: {{ $about['example'] }}</p>
                     <div class="mt-1 flex flex-wrap gap-x-5">
-                        <button type="button" wire:click="show" class="min-h-9 font-semibold text-indigo-600 dark:text-indigo-300">{{ __('How to start') }}</button>
-                        <button type="button" wire:click="closeHint" class="min-h-9 text-indigo-600 dark:text-indigo-300">{{ __('Got it') }}</button>
-                        <button type="button" wire:click="noHints" class="min-h-9 text-gray-500 dark:text-gray-400">{{ __('No more hints') }}</button>
+                        <button type="button" wire:click="show" class="min-h-10 font-semibold text-indigo-600 dark:text-indigo-300">{{ __('How to start') }}</button>
+                        <button type="button" wire:click="noHints" class="min-h-10 text-gray-500 dark:text-gray-400">{{ __('No more hints') }}</button>
                     </div>
                 </div>
-            </div>
+            </details>
         </aside>
     @endif
 

@@ -39,7 +39,7 @@ class GoogleCalendarTest extends TestCase
             ['summary' => 'Geburtstag', 'start' => ['date' => '2026-10-25']],
         ]])]);
 
-        $count = GoogleCalendar::pull($connection);
+        $count = GoogleCalendar::sync($connection);
 
         $this->assertSame(2, $count);
         $events = $connection->fresh()->cached_events;

@@ -315,7 +315,7 @@ new #[Layout('layouts.app')] class extends Component
                     <summary class="flex min-h-10 cursor-pointer items-center gap-3">
                         <x-icon name="user-circle" class="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
                         <span class="min-w-0 flex-1"><span class="block font-semibold text-gray-900 dark:text-gray-100">{{ __('Personal data') }}</span><span class="block text-xs text-gray-500 dark:text-gray-400">{{ $personMissing > 0 ? trans_choice(':count entry missing for the forms|:count entries missing for the forms', $personMissing) : __('complete') }} · Hauptvordruck ESt 1 A</span></span>
-                        <x-icon name="chevron-down" class="h-5 w-5 text-gray-400 transition-transform group-open:rotate-180" stroke-width="2" />
+                        <x-icon name="chevron-down" class="h-5 w-5 text-gray-500 dark:text-gray-400 transition-transform group-open:rotate-180" stroke-width="2" />
                     </summary>
                     <form wire:submit="savePerson" class="mt-4 space-y-4">
                         <div class="flex flex-wrap gap-x-6 gap-y-1">
@@ -373,7 +373,7 @@ new #[Layout('layouts.app')] class extends Component
                         <summary class="flex min-h-10 cursor-pointer items-center gap-3">
                             <x-icon :name="$section['icon']" class="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
                             <span class="min-w-0 flex-1"><span class="block font-semibold text-gray-900 dark:text-gray-100">{{ $section['title'] }}</span><span class="block text-xs text-gray-500 dark:text-gray-400">{{ $section['form'] }}{{ $filled > 0 ? ' · '.trans_choice(':count figure|:count figures', $filled) : '' }}</span></span>
-                            <x-icon name="chevron-down" class="h-5 w-5 text-gray-400 transition-transform group-open:rotate-180" stroke-width="2" />
+                            <x-icon name="chevron-down" class="h-5 w-5 text-gray-500 dark:text-gray-400 transition-transform group-open:rotate-180" stroke-width="2" />
                         </summary>
                         <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ $section['hint'] }}</p>
                         @if ($sectionKey === 'kap')
@@ -395,7 +395,7 @@ new #[Layout('layouts.app')] class extends Component
                                             <div class="relative">
                                                 <input id="field-{{ $key }}" type="text" inputmode="decimal" value="{{ $field['own'] ? $show($field['value'], $field['type']) : '' }}" placeholder="{{ $field['auto'] !== null ? $show($field['auto'], $field['type']) : '0' }}" wire:change="setEntry(@js($key), $event.target.value)"
                                                     @class(['block w-full rounded-lg pe-12 text-end text-sm tabular-nums dark:bg-gray-900', 'border-indigo-400 text-gray-900 dark:border-indigo-500 dark:text-gray-100' => $field['own'], 'border-gray-300 dark:border-gray-700 dark:text-gray-200' => ! $field['own'], 'placeholder:text-gray-900 dark:placeholder:text-gray-100' => $field['auto'] !== null])>
-                                                <span class="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-gray-400">{{ ['days' => __('days'), 'km' => 'km', 'percent' => '%'][$field['type']] ?? '€' }}</span>
+                                                <span class="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-gray-500 dark:text-gray-400">{{ ['days' => __('days'), 'km' => 'km', 'percent' => '%'][$field['type']] ?? '€' }}</span>
                                             </div>
                                             @if ($field['own'] && $field['auto'] !== null)
                                                 <button type="button" wire:click="setEntry(@js($key), '')" class="mt-0.5 min-h-8 text-start text-xs text-indigo-600 underline dark:text-indigo-400">{{ __('Take :value from the app again', ['value' => $show($field['auto'], $field['type'])]) }}</button>

@@ -21,7 +21,7 @@
         <li wire:key="box{{ $account->id }}">
             <div class="flex items-center rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
                 <button type="button" x-on:click="expanded = expanded === {{ $account->id }} ? null : {{ $account->id }}" :aria-expanded="expanded === {{ $account->id }}"
-                    class="flex h-10 w-8 shrink-0 items-center justify-center text-gray-400" aria-label="{{ __('Folders of :name', ['name' => $account->label]) }}">
+                    class="flex h-10 w-8 shrink-0 items-center justify-center text-gray-500 dark:text-gray-400" aria-label="{{ __('Folders of :name', ['name' => $account->label]) }}">
                     <span class="transition-transform" :class="{ 'rotate-90': expanded === {{ $account->id }} }" aria-hidden="true"><x-icon name="chevron-right" class="h-4 w-4" /></span>
                 </button>
                 <button type="button" wire:click="selectAccount({{ $account->id }})" x-on:click="expanded = {{ $account->id }}; boxes = false"

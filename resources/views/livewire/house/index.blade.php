@@ -310,13 +310,13 @@ new #[Layout('layouts.app')] class extends Component
                         @endphp
                         @forelse ($tasks as $task)
                             <x-swipe-delete tag="li" :call="in_array($task->id, $withFiles, true) ? null : 'deleteTask('.$task->id.')'" inner="flex flex-wrap items-center gap-3 bg-white px-5 py-3 dark:bg-gray-800" wire:key="home-task-{{ $task->id }}">
-                                <button type="button" wire:click="done({{ $task->id }})" class="rounded-full p-1 text-gray-400 hover:text-emerald-600 pointer-coarse:min-h-11 pointer-coarse:min-w-11" title="{{ __('Mark as done') }}" aria-label="{{ __('Mark as done') }}"><x-icon name="check-circle" class="h-6 w-6" /></button>
+                                <button type="button" wire:click="done({{ $task->id }})" class="rounded-full p-1 text-gray-500 dark:text-gray-400 hover:text-emerald-600 pointer-coarse:min-h-11 pointer-coarse:min-w-11" title="{{ __('Mark as done') }}" aria-label="{{ __('Mark as done') }}"><x-icon name="check-circle" class="h-6 w-6" /></button>
                                 <div class="min-w-0 flex-1">
                                     <p class="font-medium text-gray-900 dark:text-gray-100">{{ $task->icon }} {{ $task->title }}</p>
                                     <p class="text-xs text-gray-500 dark:text-gray-400">{{ trans_choice('every month|every :count months', $task->interval_months) }}@if ($task->last_done_on) · {{ __('last on :date', ['date' => $task->last_done_on->format('d.m.Y')]) }}@endif @if ($task->notes) · {{ $task->notes }}@endif</p>
                                 </div>
                                 <span @class(['shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums', 'bg-red-50 text-red-800 dark:bg-red-900/40 dark:text-red-200' => $task->isOverdue(), 'bg-amber-50 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200' => $task->isDueSoon(), 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => ! $task->isOverdue() && ! $task->isDueSoon()])>{{ $task->next_due_on->format('d.m.Y') }}</span>
-                                <button type="button" wire:click="deleteTask({{ $task->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question($task, __('Remove this job from the plan?'))) wire:confirm="{{ $undoQuestion }}" @endif class="text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                <button type="button" wire:click="deleteTask({{ $task->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question($task, __('Remove this job from the plan?'))) wire:confirm="{{ $undoQuestion }}" @endif class="text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                                 <x-documents type="home_task" :id="$task->id" />
                             </x-swipe-delete>
                         @empty
@@ -373,7 +373,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ $kinds[$gauge->kind]['icon'] ?? '' }} {{ $gauge->name }}</h3>
                                 <p class="text-sm text-gray-500 dark:text-gray-400">{{ $gauge->number ? __('No. :number', ['number' => $gauge->number]).' · ' : '' }}{{ $stats['latest'] !== null ? __('last reading :value', ['value' => $amount($stats['latest'], $unit)]) : __('No readings yet') }}</p>
                             </div>
-                            <button type="button" wire:click="editMeter({{ $gauge->id }})" class="text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
+                            <button type="button" wire:click="editMeter({{ $gauge->id }})" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
                         </div>
 
                         @if ($stats['yearly'] !== null)
@@ -432,7 +432,7 @@ new #[Layout('layouts.app')] class extends Component
                                 </ul>
                                 <ul class="mt-2 flex flex-wrap gap-2">
                                     @foreach ($gauge->readings->sortByDesc('read_on') as $entry)
-                                        <li wire:key="reading-{{ $entry->id }}" class="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200">{{ $entry->read_on->format('d.m.Y') }}: {{ $amount($entry->value, $unit) }}<button type="button" wire:click="deleteReading({{ $gauge->id }}, {{ $entry->id }})" class="text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-3 w-3" stroke-width="2" /></button></li>
+                                        <li wire:key="reading-{{ $entry->id }}" class="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200">{{ $entry->read_on->format('d.m.Y') }}: {{ $amount($entry->value, $unit) }}<button type="button" wire:click="deleteReading({{ $gauge->id }}, {{ $entry->id }})" class="text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-3 w-3" stroke-width="2" /></button></li>
                                     @endforeach
                                 </ul>
                             </details>

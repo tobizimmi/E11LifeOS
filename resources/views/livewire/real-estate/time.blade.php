@@ -529,9 +529,9 @@ new class extends Component
                             <p class="text-xs text-gray-500 dark:text-gray-400">{{ $row->donated ? __('donated') : ($row->isLocked() ? __(':amount, paid', ['amount' => $euro($row->cost())]) : $euro($row->cost())) }}</p>
                         </div>
                         @if ($row->isLocked())
-                            <span class="grid size-11 place-items-center text-gray-400" title="{{ __('These hours are already paid. Mark the invoice as open first.') }}"><x-icon name="lock-closed" class="size-5" /></span>
+                            <span class="grid size-11 place-items-center text-gray-500 dark:text-gray-400" title="{{ __('These hours are already paid. Mark the invoice as open first.') }}"><x-icon name="lock-closed" class="size-5" /></span>
                         @else
-                            <button type="button" wire:click="editEntry({{ $row->id }})" class="grid size-11 place-items-center text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="size-5" /></button>
+                            <button type="button" wire:click="editEntry({{ $row->id }})" class="grid size-11 place-items-center text-gray-500 dark:text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="size-5" /></button>
                         @endif
                     </li>
                 @endforeach

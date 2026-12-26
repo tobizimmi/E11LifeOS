@@ -56,7 +56,7 @@
 
     input::placeholder,
     textarea::placeholder {
-        color: var(--color-gray-400);
+        color: var(--color-gray-500);
     }
 
     button:not(:disabled),
@@ -963,6 +963,19 @@ h1, h2, h3,
         content: '';
         inset: -10px;
         position: absolute;
+    }
+}
+
+/* Text links and text buttons are only a line high: the finger may also hit a little above and below. */
+@media (pointer: coarse) {
+    main :is(a, button):is(.underline, .hover\:underline, .text-indigo-600, .text-red-600):not([aria-label], .absolute, .fixed, .sticky, [class*='px-'], [class*='py-'], [class*='min-h-'], :has(.absolute)) {
+        position: relative;
+
+        &::before {
+            content: '';
+            inset: -7px -4px;
+            position: absolute;
+        }
     }
 }
 

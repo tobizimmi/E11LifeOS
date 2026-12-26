@@ -108,7 +108,7 @@
 @else
     <div {{ $attributes->merge(['class' => "relative flex h-full min-h-20 flex-col justify-between rounded-2xl p-3 shadow-xs transition $surface"]) }}>
         @if ($story)
-            <button type="button" wire:click="openStory({{ $entity->id }})" class="absolute end-0 top-0 flex size-11 items-center justify-center rounded-full text-gray-400 hover:text-gray-700 dark:text-gray-500 dark:hover:text-gray-200" aria-label="{{ __('Why? :name', ['name' => $name]) }}" title="{{ __('Why?') }}"><x-icon name="question-mark-circle" class="size-5" /></button>
+            <button type="button" wire:click="openStory({{ $entity->id }})" class="absolute end-0 top-0 flex size-11 items-center justify-center rounded-full text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200" aria-label="{{ __('Why? :name', ['name' => $name]) }}" title="{{ __('Why?') }}"><x-icon name="question-mark-circle" class="size-5" /></button>
         @endif
         <button type="button" {!! $press !!} @class(['flex flex-col items-start text-start', 'active:scale-[0.97]' => $tappable, 'cursor-default' => ! $tappable])>
             <span class="text-xl">{{ $entity->icon() }}</span>

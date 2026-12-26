@@ -3,6 +3,34 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.265.0] – 2026-12-26
+
+### Neu (Kalender)
+- **Google-Kalender in beide Richtungen**: Wähle unter Einstellungen, „Verbindungen“, was auch in Google stehen soll: Aufgaben, Fristen, Immobilien, Business oder Vorsorge.
+- Verschiebst du eine Aufgabe in Google, verschiebt sie sich auch hier. Was du dort löschst, bleibt weg.
+- Wer deinen Google-Kalender mitliest, sieht bei diesen Einträgen nur, dass du beschäftigt bist.
+- Trennst du die Verbindung, verschwinden die Einträge wieder aus Google.
+
+## [1.264.0] – 2026-12-26
+
+### Verbessert (Übersicht)
+- **Immobilien**: Statt 16 Punkten gibt es fünf Hauptbereiche: Überblick, Kauf, Umbau, Vermietung und Unterlagen. Darunter siehst du nur, was dazugehört.
+- **Portfolio**: Genauso übersichtlich mit Depot, Prüfung, Im Blick, Ideen und Daten statt 19 Punkten.
+- Es ist nichts weggefallen, alte Links und Lesezeichen funktionieren weiter.
+
+## [1.263.0] – 2026-12-26
+
+### Verbessert (Bedienung)
+- **Besser lesbar**: Graue Texte sind überall deutlich kräftiger, hell wie dunkel.
+- **Leichter zu treffen**: Kleine Textlinks reagieren am Handy auch, wenn der Finger etwas daneben liegt.
+- **Kürzere Hinweise**: „Neu für dich“ ist nur noch eine Zeile. Die Erklärung öffnet sich auf Tipp.
+- **Rezepte** laden in Portionen, weitere kommen beim Scrollen.
+- **Alles auf Deutsch**: Rund 60 Texte, die noch englisch waren, sind übersetzt, vor allem in den Sammlungen und in der App.
+
+### Verbessert (Tempo)
+- **Weniger Daten**: Seiten werden komprimiert übertragen, das hilft vor allem unterwegs.
+- **Finanz-Überblick und Kredite** rechnen Tilgungspläne nur noch einmal statt mehrfach.
+
 ## [1.262.0] – 2026-12-26
 
 ### Verbessert (Tempo)

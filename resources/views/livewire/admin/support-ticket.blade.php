@@ -191,7 +191,7 @@ new #[Layout('layouts.app')] class extends Component
 
             <aside class="space-y-4 text-sm">
                 <section class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ __('Requester') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Requester') }}</p>
                     <p class="mt-1 font-medium text-gray-900 dark:text-gray-100">{{ $ticket->requester?->name }}</p>
                     <p class="text-xs text-gray-500 dark:text-gray-400">{{ $ticket->requester?->email }}@if ($ticket->household) · 🏠 {{ $ticket->household->name }}@endif</p>
                     @if ($ticket->context)
@@ -205,7 +205,7 @@ new #[Layout('layouts.app')] class extends Component
                         <p class="mt-3 text-xs font-semibold text-gray-500 dark:text-gray-400">{{ __('Other requests') }}</p>
                         <ul class="mt-1 space-y-0.5 text-xs">
                             @foreach ($requesterTickets as $other)
-                                <li><a href="{{ route('admin.support.ticket', $other) }}" wire:navigate class="text-indigo-600 hover:underline dark:text-indigo-400">{{ $other->number() }} {{ \Illuminate\Support\Str::limit($other->subject, 40) }}</a> <span class="text-gray-400">({{ $statusLabels[$other->status] }})</span></li>
+                                <li><a href="{{ route('admin.support.ticket', $other) }}" wire:navigate class="text-indigo-600 hover:underline dark:text-indigo-400">{{ $other->number() }} {{ \Illuminate\Support\Str::limit($other->subject, 40) }}</a> <span class="text-gray-500 dark:text-gray-400">({{ $statusLabels[$other->status] }})</span></li>
                             @endforeach
                         </ul>
                     @endif

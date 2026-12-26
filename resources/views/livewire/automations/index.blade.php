@@ -468,7 +468,7 @@ new #[Layout('layouts.app')] class extends Component
                         <li class="p-4" wire:key="automation-{{ $automation->id }}">
                             <div class="flex flex-wrap items-start justify-between gap-3">
                                 <div class="min-w-0">
-                                    <p @class(['font-medium', 'text-gray-900 dark:text-gray-100' => $automation->active, 'text-gray-400 line-through' => ! $automation->active])>{{ $automation->name }}</p>
+                                    <p @class(['font-medium', 'text-gray-900 dark:text-gray-100' => $automation->active, 'text-gray-500 dark:text-gray-400 line-through' => ! $automation->active])>{{ $automation->name }}</p>
                                     <p class="text-xs text-gray-600 dark:text-gray-400">
                                         {{ $triggers[$automation->trigger['type']]['icon'] ?? '' }} {{ $teller->plain(\App\Support\Automation\AutomationCatalog::describe($automation->trigger)) }}
                                         → {{ collect($automation->actions)->map(fn ($action) => $teller->plain(\App\Support\Automation\AutomationCatalog::describe($action)))->implode(' · ') }}

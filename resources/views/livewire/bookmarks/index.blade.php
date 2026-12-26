@@ -486,7 +486,7 @@ new #[Layout('layouts.app')] class extends Component
             <form wire:submit="save" class="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-lg space-y-4 overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-800" role="dialog" aria-modal="true">
                 <div class="flex items-center justify-between gap-2">
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $editingId ? __('Edit link') : __('New link') }}</h3>
-                    <button type="button" wire:click="$set('adding', false)" class="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" aria-label="{{ __('Close') }}"><x-icon name="x-mark" class="h-5 w-5" stroke-width="2" /></button>
+                    <button type="button" wire:click="$set('adding', false)" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" aria-label="{{ __('Close') }}"><x-icon name="x-mark" class="h-5 w-5" stroke-width="2" /></button>
                 </div>
 
                 <div>

@@ -691,7 +691,7 @@ new #[Layout('layouts.app')] class extends Component
                     @forelse ($groups as $groupKey => $group)
                         <div wire:key="group-{{ $list->id }}-{{ $groupKey }}">
                             @if ($group['label'])
-                                <h4 class="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"><span aria-hidden="true">{{ $group['icon'] }}</span> {{ $group['label'] }} <span class="font-normal normal-case text-gray-400">· {{ $group['entries']->count() }}</span></h4>
+                                <h4 class="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"><span aria-hidden="true">{{ $group['icon'] }}</span> {{ $group['label'] }} <span class="font-normal normal-case text-gray-500 dark:text-gray-400">· {{ $group['entries']->count() }}</span></h4>
                             @endif
                             <ul class="min-h-[2.5rem] space-y-1.5 rounded-xl"
                                 @if ($group['key'])
@@ -719,7 +719,7 @@ new #[Layout('layouts.app')] class extends Component
                                             @class(['relative flex items-center gap-3 rounded-xl border border-gray-200 bg-white transition-opacity dark:border-gray-700 dark:bg-gray-800', 'px-3 py-2.5' => ! $shoppingMode, 'px-4 py-4' => $shoppingMode])
                                         >
                                             @if ($group['key'])
-                                                <span class="drag-handle hidden cursor-grab select-none text-gray-300 hover:text-gray-500 sm:inline dark:text-gray-500 dark:hover:text-gray-300" aria-hidden="true" title="{{ __('Drag to sort') }}">⋮⋮</span>
+                                                <span class="drag-handle hidden cursor-grab select-none text-gray-300 hover:text-gray-500 sm:inline dark:text-gray-400 dark:hover:text-gray-300" aria-hidden="true" title="{{ __('Drag to sort') }}">⋮⋮</span>
                                             @endif
                                             <input type="checkbox" x-on:click="E11Haptic()" wire:click="toggle({{ $entry->id }})" @checked($entry->checked) aria-label="{{ __('Bought: :item', ['item' => $entry->label]) }}"
                                                 @class(['rounded-full border-gray-300 text-emerald-600 focus:ring-emerald-500 dark:border-gray-600', 'h-5 w-5' => ! $shoppingMode, 'h-7 w-7' => $shoppingMode]) />
@@ -762,9 +762,9 @@ new #[Layout('layouts.app')] class extends Component
                             @foreach ($done as $entry)
                                 <li wire:key="done-{{ $entry->id }}" class="flex items-center gap-3 rounded-lg px-2 py-1.5">
                                     <input type="checkbox" x-on:click="E11Haptic()" wire:click="toggle({{ $entry->id }})" checked class="h-5 w-5 rounded-full border-gray-300 text-emerald-600 dark:border-gray-600" aria-label="{{ __('Not bought yet: :item', ['item' => $entry->label]) }}" />
-                                    <span class="flex-1 text-gray-400 line-through">{{ $entry->label }}</span>
-                                    @if ($entry->quantity)<span class="text-xs text-gray-400">{{ $entry->quantity }}</span>@endif
-                                    <button type="button" wire:click="delete({{ $entry->id }})" class="text-xs text-gray-400 hover:text-red-600" aria-label="{{ __('Delete :item', ['item' => $entry->label]) }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                    <span class="flex-1 text-gray-500 dark:text-gray-400 line-through">{{ $entry->label }}</span>
+                                    @if ($entry->quantity)<span class="text-xs text-gray-500 dark:text-gray-400">{{ $entry->quantity }}</span>@endif
+                                    <button type="button" wire:click="delete({{ $entry->id }})" class="text-xs text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete :item', ['item' => $entry->label]) }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
                                 </li>
                             @endforeach
                         </ul>
@@ -888,8 +888,8 @@ new #[Layout('layouts.app')] class extends Component
                             <ol class="space-y-1 border-t border-gray-100 p-2 dark:border-gray-700" x-sort="$wire.sortAisle({{ $store->id }}, $item, $position)" x-sort:config="{ animation: 150 }">
                                 @foreach ($store->aisleOrder() as $index => $aisleKey)
                                     <li wire:key="store-{{ $store->id }}-aisle-{{ $aisleKey }}" x-sort:item="@js($aisleKey)" class="flex cursor-grab items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900/50">
-                                        <span class="text-gray-400" aria-hidden="true">⋮⋮</span>
-                                        <span class="w-5 text-xs text-gray-400">{{ $index + 1 }}.</span>
+                                        <span class="text-gray-500 dark:text-gray-400" aria-hidden="true">⋮⋮</span>
+                                        <span class="w-5 text-xs text-gray-500 dark:text-gray-400">{{ $index + 1 }}.</span>
                                         <span aria-hidden="true">{{ $aisles[$aisleKey]['icon'] }}</span> {{ $aisles[$aisleKey]['label'] }}
                                     </li>
                                 @endforeach

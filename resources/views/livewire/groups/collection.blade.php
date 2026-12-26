@@ -142,7 +142,7 @@ new #[Layout('layouts.app')] class extends Component
                             @forelse ($entries as $entry)
                                 <tr wire:key="entry-{{ $entry->id }}">
                                     <td class="py-2"><input type="checkbox" wire:click="toggleDone({{ $entry->id }})" @checked($entry->done) class="rounded-sm border-gray-300 text-indigo-600" aria-label="{{ __('Done') }}"></td>
-                                    <td @class(['py-2 pe-3', 'text-gray-400 line-through' => $entry->done, 'text-gray-900 dark:text-gray-100' => ! $entry->done])>{{ $entry->title }}</td>
+                                    <td @class(['py-2 pe-3', 'text-gray-500 dark:text-gray-400 line-through' => $entry->done, 'text-gray-900 dark:text-gray-100' => ! $entry->done])>{{ $entry->title }}</td>
                                     @foreach ($properties as $property)
                                         <td class="py-2 pe-3 text-gray-600 dark:text-gray-300">{{ $this->display($property, $entry->propertyValue($property)) }}</td>
                                     @endforeach

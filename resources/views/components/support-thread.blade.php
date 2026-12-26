@@ -31,7 +31,7 @@
                             @foreach ($message->attachments as $index => $file)
                                 <li>
                                     <a href="{{ route('support.file', [$message, $index]) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-lg bg-white/70 px-2.5 py-1 text-xs text-gray-700 ring-1 ring-gray-200 hover:bg-white dark:bg-gray-900/50 dark:text-gray-200 dark:ring-gray-700">
-                                        {{ str_starts_with($file['mime'], 'image/') ? '🖼' : '📎' }} {{ $file['name'] }} <span class="text-gray-400">({{ number_format($file['size'] / 1024, 0, ',', '.') }} KB)</span>
+                                        {{ str_starts_with($file['mime'], 'image/') ? '🖼' : '📎' }} {{ $file['name'] }} <span class="text-gray-500 dark:text-gray-400">({{ number_format($file['size'] / 1024, 0, ',', '.') }} KB)</span>
                                     </a>
                                 </li>
                             @endforeach

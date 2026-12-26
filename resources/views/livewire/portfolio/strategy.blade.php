@@ -131,7 +131,7 @@ new #[Layout('layouts.app')] class extends Component
                                                 @if ($position['next_tranche']['reached']) · {{ __('reached') }} @endif
                                             </span>
                                         @else
-                                            <span class="text-gray-400 dark:text-gray-500">{{ __('Hold') }}</span>
+                                            <span class="text-gray-500 dark:text-gray-400">{{ __('Hold') }}</span>
                                         @endif
                                     </td>
                                 </tr>

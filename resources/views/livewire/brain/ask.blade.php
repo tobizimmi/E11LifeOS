@@ -180,7 +180,7 @@ new #[Layout('layouts.app')] class extends Component
                                     <a href="{{ $node['url'] }}" wire:navigate class="inline-flex items-center gap-1 rounded-full bg-gray-100 dark:bg-gray-700 px-2.5 py-1 text-xs text-gray-700 dark:text-gray-200 hover:bg-indigo-50 dark:hover:bg-gray-600">
                                         <span>{{ $node['icon'] }}</span>
                                         <span class="max-w-[14rem] truncate">{{ $node['title'] }}</span>
-                                        <span class="text-gray-400">· {{ $node['kind'] }}</span>
+                                        <span class="text-gray-500 dark:text-gray-400">· {{ $node['kind'] }}</span>
                                     </a>
                                 @endforeach
                             </div>

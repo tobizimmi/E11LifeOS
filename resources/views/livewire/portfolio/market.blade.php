@@ -65,7 +65,7 @@ new #[Layout('layouts.app')] class extends Component
 
 @php
     $pct = fn ($value) => $value !== null ? ($value >= 0 ? '+' : '').number_format($value * 100, 1, ',', '.').' %' : '—';
-    $tone = fn ($value) => $value === null ? 'text-gray-400' : ($value >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400');
+    $tone = fn ($value) => $value === null ? 'text-gray-500 dark:text-gray-400' : ($value >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400');
     $trendIcon = ['up' => '↗', 'down' => '↘', 'sideways' => '→', 'unknown' => '·'];
     $verdicts = \App\Support\Portfolio\StockScore::verdicts();
 @endphp
@@ -119,7 +119,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @foreach ($sectors as $row)
                                     <tr>
                                         <td class="py-1.5 text-gray-500">{{ $row['rank'] }}</td>
-                                        <td class="text-gray-900 dark:text-gray-100"><a href="{{ route('portfolio.security', ['symbol' => $row['symbol']]) }}" wire:navigate class="hover:underline">{{ $row['label'] }}</a> <span class="text-xs text-gray-400">{{ $row['symbol'] }}</span></td>
+                                        <td class="text-gray-900 dark:text-gray-100"><a href="{{ route('portfolio.security', ['symbol' => $row['symbol']]) }}" wire:navigate class="hover:underline">{{ $row['label'] }}</a> <span class="text-xs text-gray-500 dark:text-gray-400">{{ $row['symbol'] }}</span></td>
                                         <td class="text-end {{ $tone($row['change_3m']) }}">{{ $pct($row['change_3m']) }}</td>
                                         <td class="text-end {{ $tone($row['change_6m']) }}">{{ $pct($row['change_6m']) }}</td>
                                         <td class="text-end {{ $tone($row['change_12m']) }}">{{ $pct($row['change_12m']) }}</td>

@@ -179,7 +179,7 @@ new #[Layout('layouts.app')] class extends Component
                                     @if ($member->user->households->pluck('id')->contains($householdId))<span class="text-xs text-emerald-700 dark:text-emerald-300" title="{{ __('In your household') }}">🏠</span>@endif
                                     @if ($member->role === \App\Models\ShareGroup::ROLE_OWNER)<span class="text-xs text-gray-500 dark:text-gray-400">({{ __('Admin') }})</span>@endif
                                     @if ($isOwner && $member->user_id !== auth()->id())
-                                        <button type="button" wire:click="removeMember({{ $group->id }}, {{ $member->user_id }})" wire:confirm="{{ __('Remove :name from the group?', ['name' => $member->user->name]) }}" class="ms-1 text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
+                                        <button type="button" wire:click="removeMember({{ $group->id }}, {{ $member->user_id }})" wire:confirm="{{ __('Remove :name from the group?', ['name' => $member->user->name]) }}" class="ms-1 text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
                                     @endif
                                 </li>
                             @endforeach

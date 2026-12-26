@@ -967,7 +967,7 @@ new #[Layout('layouts.app')] class extends Component
                             <span aria-hidden="true">{{ \App\Support\TaskLists::icon($key) }}</span>
                             <span class="lg:flex-1">{{ \App\Support\TaskLists::label($key) }}</span>
                             @if (($counts[$key] ?? 0) > 0)
-                                <span @class(['text-xs tabular-nums', 'text-indigo-100' => $list === $key, 'text-gray-400' => $list !== $key])>{{ $counts[$key] }}</span>
+                                <span @class(['text-xs tabular-nums', 'text-indigo-100' => $list === $key, 'text-gray-500 dark:text-gray-400' => $list !== $key])>{{ $counts[$key] }}</span>
                             @endif
                         </button>
                         </div>
@@ -989,7 +989,7 @@ new #[Layout('layouts.app')] class extends Component
 
                 <div data-level="normal" class="mt-4">
                     <div class="flex items-center justify-between px-1">
-                        <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ __('Categories') }}</h3>
+                        <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Categories') }}</h3>
                         <button type="button" wire:click="$toggle('managingCategories')" class="text-xs text-gray-500 underline dark:text-gray-400">{{ $managingCategories ? __('Done') : __('Edit') }}</button>
                     </div>
                     @if ($managingCategories)
@@ -1020,7 +1020,7 @@ new #[Layout('layouts.app')] class extends Component
 
                 <div data-level="normal" class="mt-4">
                     <div class="flex items-center justify-between px-1">
-                        <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ __('Spaces') }}</h3>
+                        <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ __('Spaces') }}</h3>
                         <a href="{{ route('spaces.index') }}" wire:navigate class="text-xs text-gray-500 underline dark:text-gray-400">{{ $spaces->isEmpty() ? '+ '.__('New') : __('Manage') }}</a>
                     </div>
                     @if ($spaces->isNotEmpty())
@@ -1163,7 +1163,7 @@ new #[Layout('layouts.app')] class extends Component
                 @forelse ($groups as $group)
                     <section wire:key="group-{{ $group['key'] }}" class="space-y-1.5">
                         <div class="flex items-center justify-between px-1">
-                            <h3 class="text-sm font-semibold {{ $toneClass[$group['tone']] }}">{{ $group['label'] }} <span class="font-normal text-gray-400">{{ count($group['tasks']) }}</span></h3>
+                            <h3 class="text-sm font-semibold {{ $toneClass[$group['tone']] }}">{{ $group['label'] }} <span class="font-normal text-gray-500 dark:text-gray-400">{{ count($group['tasks']) }}</span></h3>
                             @if (! $selecting && $group['key'] === 'overdue')
                                 <button type="button" x-on:click="$dispatch('open-replan')" class="min-h-9 text-sm font-medium text-indigo-600 underline dark:text-indigo-300">{{ __('Plan anew') }}</button>
                             @endif
@@ -1217,7 +1217,7 @@ new #[Layout('layouts.app')] class extends Component
                                         ])
                                     >
                                         @if (! $selecting && $list !== \App\Support\TaskLists::DONE)
-                                            <span class="task-handle -ms-1 mt-1 hidden cursor-grab select-none text-gray-300 hover:text-gray-500 sm:inline dark:text-gray-500 dark:hover:text-gray-300" title="{{ __('Drag to another day or list') }}" aria-hidden="true">⋮⋮</span>
+                                            <span class="task-handle -ms-1 mt-1 hidden cursor-grab select-none text-gray-300 hover:text-gray-500 sm:inline dark:text-gray-400 dark:hover:text-gray-300" title="{{ __('Drag to another day or list') }}" aria-hidden="true">⋮⋮</span>
                                         @endif
                                         @if ($selecting)
                                             <input type="checkbox" wire:model.live="selected" value="{{ $task->id }}" class="mt-1 h-5 w-5 rounded-sm border-gray-300 dark:border-gray-600 text-indigo-600" aria-label="{{ __('Select :title', ['title' => $task->title]) }}" />
@@ -1238,7 +1238,7 @@ new #[Layout('layouts.app')] class extends Component
                                         @endif
 
                                         <button type="button" wire:click="{{ $selecting ? 'selectTasks('.json_encode($isSelected ? array_values(array_diff($selected, [$task->id])) : [...$selected, $task->id]).')' : 'openTask('.$task->id.')' }}" class="min-w-0 flex-1 text-left">
-                                            <span @class(['block break-words', 'line-through text-gray-400' => $task->done, 'text-gray-900 dark:text-gray-100' => ! $task->done])>{{ $task->title }}</span>
+                                            <span @class(['block break-words', 'line-through text-gray-500 dark:text-gray-400' => $task->done, 'text-gray-900 dark:text-gray-100' => ! $task->done])>{{ $task->title }}</span>
                                             <span class="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-gray-500 dark:text-gray-400">
                                                 @if ($due !== '')
                                                     <span @class(['font-medium text-red-600 dark:text-red-400' => $lists->isOverdue($task), 'text-indigo-600 dark:text-indigo-400' => ! $lists->isOverdue($task) && $due === now()->toDateString()])>📅 {{ \App\Support\TaskInput::dueLabel($due) }}@if ($task->due_time) · {{ $task->due_time }}@endif</span>
@@ -1295,8 +1295,8 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
                 @endforelse
 
-                <p class="hidden sm:block text-xs text-gray-400">{{ __('Tip: on the phone, swipe a task right to complete it or left to move it to tomorrow.') }}</p>
-                <p class="sm:hidden text-xs text-gray-400">{{ __('Swipe right: done · Swipe left: tomorrow') }}</p>
+                <p class="hidden sm:block text-xs text-gray-500 dark:text-gray-400">{{ __('Tip: on the phone, swipe a task right to complete it or left to move it to tomorrow.') }}</p>
+                <p class="sm:hidden text-xs text-gray-500 dark:text-gray-400">{{ __('Swipe right: done · Swipe left: tomorrow') }}</p>
             </div>
         </div>
     </div>
@@ -1368,7 +1368,7 @@ new #[Layout('layouts.app')] class extends Component
 
                     {{-- Date --}}
                     <div>
-                        <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">📅 {{ __('Due') }} @if ($due !== '') · <span class="normal-case {{ $lists->isOverdue($openTask) ? 'text-red-600' : 'text-gray-600 dark:text-gray-300' }}">{{ \Illuminate\Support\Carbon::parse($due)->translatedFormat('l, j. F Y') }}@if ($openTask->due_time), {{ $openTask->due_time }}@endif</span>@endif</h4>
+                        <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">📅 {{ __('Due') }} @if ($due !== '') · <span class="normal-case {{ $lists->isOverdue($openTask) ? 'text-red-600' : 'text-gray-600 dark:text-gray-300' }}">{{ \Illuminate\Support\Carbon::parse($due)->translatedFormat('l, j. F Y') }}@if ($openTask->due_time), {{ $openTask->due_time }}@endif</span>@endif</h4>
                         @if ($openTask->due_time)
                             <p class="-mt-0.5 mb-1.5 text-xs text-gray-500 dark:text-gray-400">⏰ {{ __('Reminder at :time (push or e-mail)', ['time' => $openTask->due_time]) }}</p>
                         @endif
@@ -1383,7 +1383,7 @@ new #[Layout('layouts.app')] class extends Component
 
                     {{-- Planning: a rough duration OR an exact time frame (which shows in the calendar) --}}
                     <div @if ($openTask->needsSchedulingInfo()) data-level="normal" @endif>
-                        <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">⏳ {{ __('Planning') }}</h4>
+                        <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">⏳ {{ __('Planning') }}</h4>
                         @if ($openTask->needsSchedulingInfo())
                             <p class="-mt-0.5 mb-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">⚠️ {{ __('No duration or date yet – add one so this task can be planned.') }}</p>
                         @endif
@@ -1403,7 +1403,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <span class="mb-1 block text-xs text-gray-500 dark:text-gray-400">{{ __('Or exact time (shown in the calendar)') }}</span>
                                 <div class="flex flex-wrap items-center gap-1.5">
                                     <input type="time" x-model="s" x-on:change="$wire.setTimeframe({{ $openTask->id }}, s, e)" class="rounded-full border-gray-300 dark:border-gray-600 dark:bg-gray-900 px-3 py-0.5 text-sm" aria-label="{{ __('Start') }}" />
-                                    <span class="text-gray-400">–</span>
+                                    <span class="text-gray-500 dark:text-gray-400">–</span>
                                     <input type="time" x-model="e" x-on:change="$wire.setTimeframe({{ $openTask->id }}, s, e)" class="rounded-full border-gray-300 dark:border-gray-600 dark:bg-gray-900 px-3 py-0.5 text-sm" aria-label="{{ __('End') }}" />
                                     @if ($openTask->start_time)
                                         <button type="button" wire:click="setTimeframe({{ $openTask->id }}, '', '')" class="text-xs text-gray-500 underline">{{ __('Remove') }}</button>
@@ -1415,7 +1415,7 @@ new #[Layout('layouts.app')] class extends Component
 
                     {{-- Priority --}}
                     <div>
-                        <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">⚑ {{ __('Priority') }}</h4>
+                        <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">⚑ {{ __('Priority') }}</h4>
                         <div class="inline-flex rounded-lg ring-1 ring-gray-200 dark:ring-gray-600 overflow-hidden text-sm" role="radiogroup" aria-label="{{ __('Priority') }}">
                             @foreach (['' => __('None'), 'low' => __('Low'), 'medium' => __('Medium'), 'high' => __('High')] as $value => $label)
                                 <button type="button" role="radio" aria-checked="{{ ($priority ?? '') === $value ? 'true' : 'false' }}" wire:click="setPriority({{ $openTask->id }}, '{{ $value }}')" @class([
@@ -1429,7 +1429,7 @@ new #[Layout('layouts.app')] class extends Component
 
                     <div class="grid grid-cols-2 gap-3">
                         <label class="block text-sm">
-                            <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-400">🔁 {{ __('Repeat') }}</span>
+                            <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">🔁 {{ __('Repeat') }}</span>
                             <select wire:change="setRepeat({{ $openTask->id }}, $event.target.value)" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm">
                                 <option value="">{{ __('Never') }}</option>
                                 @foreach ($repeatRules as $rule)
@@ -1438,7 +1438,7 @@ new #[Layout('layouts.app')] class extends Component
                             </select>
                         </label>
                         <label class="block text-sm">
-                            <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-400">👤 {{ __('Assignee') }}</span>
+                            <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">👤 {{ __('Assignee') }}</span>
                             <select wire:change="setAssignee({{ $openTask->id }}, $event.target.value)" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm">
                                 <option value="">{{ __('Nobody') }}</option>
                                 @foreach ($members as $memberId => $memberName)
@@ -1450,7 +1450,7 @@ new #[Layout('layouts.app')] class extends Component
 
                     <div class="grid grid-cols-2 gap-3">
                         <label class="block text-sm">
-                            <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-400">🏷 {{ __('Category') }}</span>
+                            <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">🏷 {{ __('Category') }}</span>
                             <select wire:change="setCategory({{ $openTask->id }}, $event.target.value)" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm">
                                 <option value="">{{ __('None') }}</option>
                                 @foreach ($categories as $categoryId => $categoryOption)
@@ -1459,7 +1459,7 @@ new #[Layout('layouts.app')] class extends Component
                             </select>
                         </label>
                         <label class="block text-sm">
-                            <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-400">🗂 {{ __('Space') }}</span>
+                            <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">🗂 {{ __('Space') }}</span>
                             <select wire:change="setSpace({{ $openTask->id }}, $event.target.value)" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm">
                                 <option value="">{{ __('None') }}</option>
                                 @foreach ($spaces as $spaceOption)
@@ -1471,13 +1471,13 @@ new #[Layout('layouts.app')] class extends Component
 
                     {{-- Pages --}}
                     <div @if ($linkedPages->isEmpty()) data-level="all" @endif>
-                        <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">📄 {{ __('Pages') }}</h4>
+                        <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">📄 {{ __('Pages') }}</h4>
                         @if ($linkedPages->isNotEmpty())
                             <ul class="mb-2 space-y-1">
                                 @foreach ($linkedPages as $linkedPage)
                                     <li wire:key="linked-page-{{ $linkedPage->id }}" class="flex items-center gap-2 text-sm">
                                         <a href="{{ route('pages.index', ['item' => $linkedPage->id]) }}" wire:navigate class="min-w-0 flex-1 truncate text-indigo-600 hover:underline dark:text-indigo-400">{{ $linkedPage->displayIcon() }} {{ $linkedPage->title }}</a>
-                                        <button type="button" wire:click="unlinkPage({{ $openTask->id }}, {{ $linkedPage->id }})" class="px-1 text-gray-400 hover:text-red-600" aria-label="{{ __('Remove link') }}: {{ $linkedPage->title }}">✕</button>
+                                        <button type="button" wire:click="unlinkPage({{ $openTask->id }}, {{ $linkedPage->id }})" class="px-1 text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove link') }}: {{ $linkedPage->title }}">✕</button>
                                     </li>
                                 @endforeach
                             </ul>
@@ -1498,7 +1498,7 @@ new #[Layout('layouts.app')] class extends Component
                             $rotation = $openTask->rotation();
                         @endphp
                         <div>
-                            <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">🔄 {{ __('Take turns') }}</h4>
+                            <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">🔄 {{ __('Take turns') }}</h4>
                             <div class="flex flex-wrap gap-1.5">
                                 @foreach ($members as $memberId => $memberName)
                                     <button type="button" wire:click="toggleRotation({{ $openTask->id }}, {{ $memberId }})" aria-pressed="{{ in_array($memberId, $rotation, true) ? 'true' : 'false' }}" @class(['rounded-full px-2.5 py-1 text-xs ring-1', 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-200 dark:ring-indigo-800' => in_array($memberId, $rotation, true), 'text-gray-500 ring-gray-200 dark:text-gray-400 dark:ring-gray-700' => ! in_array($memberId, $rotation, true)])>
@@ -1512,12 +1512,12 @@ new #[Layout('layouts.app')] class extends Component
 
                     {{-- Subtasks --}}
                     <div>
-                        <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">☑ {{ __('Subtasks') }}</h4>
+                        <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">☑ {{ __('Subtasks') }}</h4>
                         <ul class="space-y-1">
                             @foreach ($subtasks as $subtask)
                                 <li wire:key="subtask-{{ $subtask['id'] }}" class="group flex items-center gap-2">
                                     <input type="checkbox" wire:click="toggleSubtask({{ $openTask->id }}, '{{ $subtask['id'] }}')" @checked($subtask['done'] ?? false) class="h-4 w-4 rounded-sm border-gray-300 dark:border-gray-600 text-green-600" aria-label="{{ $subtask['text'] }}" />
-                                    <span @class(['flex-1 text-sm', 'line-through text-gray-400' => $subtask['done'] ?? false, 'text-gray-800 dark:text-gray-200' => ! ($subtask['done'] ?? false)])>{{ $subtask['text'] }}</span>
+                                    <span @class(['flex-1 text-sm', 'line-through text-gray-500 dark:text-gray-400' => $subtask['done'] ?? false, 'text-gray-800 dark:text-gray-200' => ! ($subtask['done'] ?? false)])>{{ $subtask['text'] }}</span>
                                     @if (($subtask['qty'] ?? 1) > 1)
                                         <div class="flex shrink-0 items-center gap-0.5 rounded-lg ring-1 ring-gray-200 dark:ring-gray-600" role="group" aria-label="{{ $subtask['text'] }}">
                                             <button type="button" wire:click="adjustSubtask({{ $openTask->id }}, '{{ $subtask['id'] }}', -1)" @disabled(($subtask['packed'] ?? 0) <= 0) class="px-2 py-0.5 text-gray-500 hover:text-indigo-600 disabled:opacity-30 dark:text-gray-400" aria-label="{{ __('One less') }}">−</button>
@@ -1525,7 +1525,7 @@ new #[Layout('layouts.app')] class extends Component
                                             <button type="button" wire:click="adjustSubtask({{ $openTask->id }}, '{{ $subtask['id'] }}', 1)" @disabled(($subtask['packed'] ?? 0) >= $subtask['qty']) class="px-2 py-0.5 text-gray-500 hover:text-indigo-600 disabled:opacity-30 dark:text-gray-400" aria-label="{{ __('One more') }}">＋</button>
                                         </div>
                                     @endif
-                                    <button type="button" wire:click="removeSubtask({{ $openTask->id }}, '{{ $subtask['id'] }}')" class="text-gray-400 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100" aria-label="{{ __('Remove') }}">×</button>
+                                    <button type="button" wire:click="removeSubtask({{ $openTask->id }}, '{{ $subtask['id'] }}')" class="text-gray-500 dark:text-gray-400 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100" aria-label="{{ __('Remove') }}">×</button>
                                 </li>
                             @endforeach
                         </ul>
@@ -1554,7 +1554,7 @@ new #[Layout('layouts.app')] class extends Component
 
                     {{-- Notes --}}
                     <label class="block">
-                        <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">📝 {{ __('Notes') }}</span>
+                        <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">📝 {{ __('Notes') }}</span>
                         <textarea
                             rows="4"
                             wire:key="task-notes-{{ $openTask->id }}-{{ md5($openTask->body()) }}"
@@ -1566,7 +1566,7 @@ new #[Layout('layouts.app')] class extends Component
 
                     {{-- Tags --}}
                     <div @if ($openTask->tags->isEmpty()) data-level="normal" @endif>
-                        <label for="task-tags" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400"># {{ __('Tags') }}</label>
+                        <label for="task-tags" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"># {{ __('Tags') }}</label>
                         <div class="flex gap-1.5">
                             <input id="task-tags" type="text" value="{{ $openTask->tags->sortBy('name')->pluck('name')->implode(', ') }}" wire:key="task-tags-{{ $openTask->id }}-{{ md5($openTask->tags->sortBy('name')->pluck('name')->implode(',')) }}" wire:change="updateTags({{ $openTask->id }}, $event.target.value)" placeholder="{{ __('e.g. garden, urgent') }}" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 text-sm" />
                             @if ($aiAvailable)
@@ -1618,7 +1618,7 @@ new #[Layout('layouts.app')] class extends Component
                                 </span>
                             </button>
                             @if ($template['own'])
-                                <button type="button" wire:click="deleteTemplate({{ (int) substr($key, 4) }})" class="rounded-lg p-2 text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
+                                <button type="button" wire:click="deleteTemplate({{ (int) substr($key, 4) }})" class="rounded-lg p-2 text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
                             @endif
                         </li>
                     @endforeach

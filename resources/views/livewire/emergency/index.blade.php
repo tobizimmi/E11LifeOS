@@ -311,7 +311,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <x-secondary-button type="button" wire:click="decline({{ $trusted->id }})">{{ __('Withdraw access') }}</x-secondary-button>
                                     @endif
                                     <x-secondary-button type="button" wire:click="resendInvitation({{ $trusted->id }})">{{ __('Send new link') }}</x-secondary-button>
-                                    <button type="button" wire:click="removePerson({{ $trusted->id }})" wire:confirm="{{ __('Remove this trusted person?') }}" class="ms-auto text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
+                                    <button type="button" wire:click="removePerson({{ $trusted->id }})" wire:confirm="{{ __('Remove this trusted person?') }}" class="ms-auto text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
                                 </div>
                             </li>
                         @empty
@@ -352,12 +352,12 @@ new #[Layout('layouts.app')] class extends Component
                                             <span @class(['block text-sm', 'text-red-700 dark:text-red-300' => $item->isExpired(), 'text-amber-800 dark:text-amber-300' => $item->expiresSoon(), 'text-gray-500 dark:text-gray-400' => ! $item->isExpired() && ! $item->expiresSoon()])>{{ $item->isExpired() ? __('expired on :date', ['date' => $item->expires_on->format('d.m.Y')]) : __('valid until :date', ['date' => $item->expires_on->format('d.m.Y')]) }}</span>
                                         @endif
                                     </button>
-                                    <x-icon name="pencil" class="h-5 w-5 text-gray-400" />
+                                    <x-icon name="pencil" class="h-5 w-5 text-gray-500 dark:text-gray-400" />
                                 </li>
                             @empty
                                 <li wire:key="preset-{{ $kind }}">
                                     <button type="button" wire:click="add('{{ $section }}', '{{ $kind }}')" class="flex w-full items-start gap-3 rounded-xl border border-dashed border-gray-300 p-3 text-left hover:bg-gray-50 dark:border-gray-600 dark:hover:bg-gray-700/40">
-                                        <span class="mt-0.5 text-gray-400" aria-hidden="true"><x-icon name="plus" /></span>
+                                        <span class="mt-0.5 text-gray-500 dark:text-gray-400" aria-hidden="true"><x-icon name="plus" /></span>
                                         <span class="min-w-0 flex-1">
                                             <span class="block font-medium text-gray-700 dark:text-gray-200">{{ $preset['label'] }}</span>
                                             @if ($preset['hint'])
@@ -377,7 +377,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <span class="block text-sm text-gray-600 dark:text-gray-300">📍 {{ $item->location }}</span>
                                     @endif
                                 </button>
-                                <x-icon name="pencil" class="h-5 w-5 text-gray-400" />
+                                <x-icon name="pencil" class="h-5 w-5 text-gray-500 dark:text-gray-400" />
                             </li>
                         @endforeach
                     </ul>
@@ -415,7 +415,7 @@ new #[Layout('layouts.app')] class extends Component
                     <x-primary-button form="emergency-form">{{ __('Save') }}</x-primary-button>
                     <x-secondary-button type="button" wire:click="closeForm">{{ __('Cancel') }}</x-secondary-button>
                     @if ($editingId)
-                        <button type="button" wire:click="delete({{ $editingId }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\EmergencyEntry::find($editingId), __('Delete this entry?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
+                        <button type="button" wire:click="delete({{ $editingId }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\EmergencyEntry::find($editingId), __('Delete this entry?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="trash" class="h-5 w-5" /></button>
                     @endif
                 </div>
             </x-slot>

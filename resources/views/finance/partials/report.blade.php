@@ -50,9 +50,9 @@
         {{-- Comparison with the previous, equally long period --}}
         @if (! empty($deltas) && $comparison)
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-white px-4 py-2.5 text-xs shadow-xs dark:bg-gray-800">
-                <span class="text-gray-400">{{ __('Compared to :from – :to', ['from' => $comparison['from']->isoFormat('DD.MM.YY'), 'to' => $comparison['to']->isoFormat('DD.MM.YY')]) }}:</span>
+                <span class="text-gray-500 dark:text-gray-400">{{ __('Compared to :from – :to', ['from' => $comparison['from']->isoFormat('DD.MM.YY'), 'to' => $comparison['to']->isoFormat('DD.MM.YY')]) }}:</span>
                 @foreach ($deltas as $d)
-                    <span class="font-medium {{ $d['delta'] == 0 ? 'text-gray-400' : (($d['delta'] > 0) === $d['higherBetter'] ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400') }}">
+                    <span class="font-medium {{ $d['delta'] == 0 ? 'text-gray-500 dark:text-gray-400' : (($d['delta'] > 0) === $d['higherBetter'] ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400') }}">
                         {{ $d['label'] }} {{ $d['delta'] > 0 ? '▲' : ($d['delta'] < 0 ? '▼' : '=') }} {{ $euro(abs($d['delta']), 0) }}
                     </span>
                 @endforeach
@@ -124,7 +124,7 @@
                     </div>
                 </div>
                 <div class="mt-4 flex gap-2" x-data="{ hover: null }">
-                    <div class="flex h-48 flex-col justify-between pb-5 text-end text-[0.625rem] tabular-nums text-gray-400" aria-hidden="true">
+                    <div class="flex h-48 flex-col justify-between pb-5 text-end text-[0.625rem] tabular-nums text-gray-500 dark:text-gray-400" aria-hidden="true">
                         @foreach (array_reverse($ticks) as $tick)
                             <span class="-translate-y-1/2 leading-none">{{ number_format($tick, 0, ',', '.') }}</span>
                         @endforeach
@@ -318,7 +318,7 @@
                     <ol class="mt-3 space-y-1.5 text-sm">
                         @foreach ($report['payees'] as $payee)
                             <li class="flex items-center justify-between gap-3">
-                                <span class="truncate text-gray-700 dark:text-gray-200">{{ $loop->iteration }}. {{ $payee['name'] }} <span class="text-xs text-gray-400">({{ $payee['count'] }}×)</span></span>
+                                <span class="truncate text-gray-700 dark:text-gray-200">{{ $loop->iteration }}. {{ $payee['name'] }} <span class="text-xs text-gray-500 dark:text-gray-400">({{ $payee['count'] }}×)</span></span>
                                 <span class="shrink-0 tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($payee['amount'], 0) }}</span>
                             </li>
                         @endforeach
@@ -336,7 +336,7 @@
                     @foreach ($report['byAccount'] as $row)
                         <li>
                             <div class="flex items-baseline justify-between gap-2 text-sm">
-                                <span class="truncate text-gray-700 dark:text-gray-200">🏦 {{ $row['label'] }} <span class="text-xs text-gray-400">({{ $row['count'] }}×)</span></span>
+                                <span class="truncate text-gray-700 dark:text-gray-200">🏦 {{ $row['label'] }} <span class="text-xs text-gray-500 dark:text-gray-400">({{ $row['count'] }}×)</span></span>
                                 <span class="shrink-0 tabular-nums text-gray-900 dark:text-gray-100">{{ $euro($row['amount'], 0) }} <span class="text-xs text-gray-500">· {{ number_format($row['share'], 0, ',', '.') }} %</span></span>
                             </div>
                             <div class="mt-1 h-2 rounded-full bg-gray-100 dark:bg-gray-700">

@@ -215,7 +215,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <x-text-input wire:model="editTitle" class="block w-full font-semibold" placeholder="{{ __('Title') }}" aria-label="{{ __('Title') }}" />
 
                                 <div x-show="mode === 'rich' && isActive('table')" x-cloak class="flex flex-wrap items-center gap-x-1 gap-y-1 rounded-md bg-gray-50 px-2 py-1 text-xs dark:bg-gray-900/50" role="toolbar" aria-label="{{ __('Table') }}">
-                                    <span class="me-1 text-gray-400">▦ {{ __('Table') }}:</span>
+                                    <span class="me-1 text-gray-500 dark:text-gray-400">▦ {{ __('Table') }}:</span>
                                     <button type="button" x-on:click="run('addRowAfter')" class="rounded-sm px-1.5 py-0.5 text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700">+ {{ __('Row') }}</button>
                                     <button type="button" x-on:click="run('deleteRow')" class="rounded-sm px-1.5 py-0.5 text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700">− {{ __('Row') }}</button>
                                     <button type="button" x-on:click="run('addColumnAfter')" class="rounded-sm px-1.5 py-0.5 text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-700">+ {{ __('Column') }}</button>
@@ -247,7 +247,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <button type="button" x-on:click="setTextSize('')" title="{{ __('Reset size') }}">A↺</button>
                                     </div>
                                     <div x-ref="editor" class="editor-frame">
-                                        <p x-show="mode === 'loading'" class="p-3 text-sm text-gray-400">{{ __('Loading editor …') }}</p>
+                                        <p x-show="mode === 'loading'" class="p-3 text-sm text-gray-500 dark:text-gray-400">{{ __('Loading editor …') }}</p>
                                     </div>
                                 </div>
                                 <textarea x-show="mode === 'markdown'" x-cloak wire:model="body" rows="8" class="block w-full rounded-lg border-gray-300 font-mono text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"></textarea>
@@ -265,15 +265,15 @@ new #[Layout('layouts.app')] class extends Component
                         <div class="flex items-start justify-between gap-3">
                             <h3 class="min-w-0 font-semibold text-gray-900 dark:text-gray-100">{{ $note['title'] }}</h3>
                             <div class="flex shrink-0 gap-1">
-                                <button type="button" wire:click="edit({{ $note['id'] }})" class="text-gray-400 hover:text-indigo-600" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
-                                <button type="button" wire:click="fileIntoPages({{ $note['id'] }})" wire:confirm="{{ __('File this note into the pages?') }}" class="text-gray-400 hover:text-indigo-600" title="{{ __('File into pages') }}" aria-label="{{ __('File into pages') }}">📄→</button>
+                                <button type="button" wire:click="edit({{ $note['id'] }})" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" title="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
+                                <button type="button" wire:click="fileIntoPages({{ $note['id'] }})" wire:confirm="{{ __('File this note into the pages?') }}" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" title="{{ __('File into pages') }}" aria-label="{{ __('File into pages') }}">📄→</button>
                             </div>
                         </div>
                         @if ($note['html'] !== '')
                             <div class="prose prose-sm mt-2 max-w-none dark:prose-invert">{!! $note['html'] !!}</div>
                         @endif
                         @if ($note['tags'] !== [])<p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ collect($note['tags'])->map(fn ($tag) => '#'.$tag)->implode(' ') }}</p>@endif
-                        <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">{{ $note['updated']?->diffForHumans() }}</p>
+                        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ $note['updated']?->diffForHumans() }}</p>
                         <livewire:notes.suggestions :note-id="$note['id']" lazy :key="'suggest-'.$note['id'].'-'.$note['updated']?->timestamp" />
                     @endif
                 </x-swipe-delete>

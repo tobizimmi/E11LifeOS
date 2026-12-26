@@ -13,13 +13,13 @@
             <p x-show="listPicker.loading" class="px-2 py-3 text-sm text-gray-500">{{ __('Loading …') }}</p>
             <template x-for="[group, options] in listGroups()" :key="group">
                 <section class="mt-2">
-                    <p class="px-2 text-xs font-semibold uppercase tracking-wide text-gray-400" x-text="group"></p>
+                    <p class="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="group"></p>
                     <template x-for="option in options" :key="option.key">
                         <div class="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-700/50">
                             <button type="button" x-on:click="insertList(option.key)" class="flex min-w-0 flex-1 items-center gap-2 text-start text-sm text-gray-800 dark:text-gray-100">
                                 <span aria-hidden="true" x-text="option.icon"></span>
                                 <span class="truncate" x-text="option.name"></span>
-                                <span class="shrink-0 text-xs text-gray-400" x-text="option.count"></span>
+                                <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400" x-text="option.count"></span>
                             </button>
                             <template x-if="option.live">
                                 <button type="button" x-on:click="insertList(option.key, true)" class="shrink-0 rounded-md px-2 py-0.5 text-xs text-indigo-600 ring-1 ring-indigo-200 dark:text-indigo-300 dark:ring-indigo-800" title="{{ __('Always shows the current entries of the list') }}">{{ __('live') }}</button>

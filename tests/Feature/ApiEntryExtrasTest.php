@@ -68,7 +68,8 @@ class ApiEntryExtrasTest extends TestCase
             ->assertJsonPath('data.properties.0.help', 'Pro Monat')->assertJsonPath('data.properties.0.default', 9.5)->assertJsonPath('data.properties.0.options.summary', 'avg');
         $this->putJson("{$path}/{$until->id}", ['default' => 'today+30', 'remind_days' => 14], $headers)->assertOk();
         $this->putJson("{$path}/{$until->id}", ['create_task' => true], $headers)->assertOk();
-        $this->assertSame(['remind_days' => 14, 'create_task' => true], $until->refresh()->options);
+        // MySQL keeps JSON keys in its own order.
+        $this->assertEquals(['remind_days' => 14, 'create_task' => true], $until->refresh()->options);
         $this->assertSame('today+30', $until->default_value);
         // Without a reminder there is no task either.
         $this->putJson("{$path}/{$until->id}", ['remind_days' => null], $headers)->assertOk();

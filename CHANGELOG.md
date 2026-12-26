@@ -13,6 +13,9 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 - **Viele Mails auf einmal archivieren**: Hunderte Mails gehen jetzt zügig und in Schritten ins Archiv, mit Anzeige, wie viele noch fehlen. Vorher konnte die App dabei hängen bleiben.
 - Auch „Rückgängig“, „Gelesen“ und „Löschen“ für viele Mails sind deutlich schneller.
 
+### Sicherheit
+- **Kalender-Abos und Vorschaubilder**: Adressen und Weiterleitungen, die auf den Server selbst zeigen, werden jetzt überall abgewiesen.
+
 ## [1.261.0] – 2026-12-26
 
 ### Verbessert (Formulare)

@@ -54,6 +54,25 @@ class CollectionImporter
     }
 
     /**
+     * Keeps only targets that exist; every other column is left out.
+     *
+     * @param  array<int, string>  $headers
+     * @param  array<int|string, mixed>  $mapping
+     * @return array<int, string>
+     */
+    public static function cleanMapping(Collection $collection, array $headers, array $mapping): array
+    {
+        $valid = [self::TITLE, self::NEW, self::SKIP, ...array_map(fn (mixed $id): string => 'property:'.$id, $collection->properties->modelKeys())];
+        $clean = [];
+
+        foreach (array_keys($headers) as $index) {
+            $clean[$index] = in_array($mapping[$index] ?? self::SKIP, $valid, true) ? (string) ($mapping[$index] ?? self::SKIP) : self::SKIP;
+        }
+
+        return $clean;
+    }
+
+    /**
      * @param  array<int, string>  $headers
      * @param  array<int, array<int, string>>  $rows
      * @param  array<int, string>  $mapping

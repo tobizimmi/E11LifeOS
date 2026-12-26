@@ -1594,12 +1594,7 @@ new #[Layout('layouts.app')] class extends Component
         $dateProperty = $this->dateProperty($collection);
         $view = in_array($this->viewMode, Collection::VIEWS, true)
             ? $this->viewMode
-            : ($collection->default_view ?: match (true) {
-                $collection->isTasks() => 'board',
-                // Collections with deadlines (contracts, pantry …) read best as cards.
-                $properties->contains(fn (CollectionProperty $property) => $property->remindDays() !== null) => 'cards',
-                default => 'table',
-            });
+            : $collection->startView();
 
         if (($view === 'board' && ! $groupProperty) || (in_array($view, ['calendar', 'timeline'], true) && ! $dateProperty)) {
             $view = 'table';

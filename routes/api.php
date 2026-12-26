@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\CareerController;
 use App\Http\Controllers\Api\V1\ChecklistTemplateController;
 use App\Http\Controllers\Api\V1\CollectionController;
 use App\Http\Controllers\Api\V1\CollectionSetupController;
+use App\Http\Controllers\Api\V1\CollectionViewsController;
 use App\Http\Controllers\Api\V1\ContactController;
 use App\Http\Controllers\Api\V1\ContractController;
 use App\Http\Controllers\Api\V1\CookbookController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\Api\V1\DriveGoogleController;
 use App\Http\Controllers\Api\V1\DrivesController;
 use App\Http\Controllers\Api\V1\EmergencyController;
 use App\Http\Controllers\Api\V1\EmergencyPeopleController;
+use App\Http\Controllers\Api\V1\EntryCommentsController;
 use App\Http\Controllers\Api\V1\FinanceBooksController;
 use App\Http\Controllers\Api\V1\FinanceClosingController;
 use App\Http\Controllers\Api\V1\FinanceController;
@@ -55,6 +57,7 @@ use App\Http\Controllers\Api\V1\KnowledgeController;
 use App\Http\Controllers\Api\V1\LearningController;
 use App\Http\Controllers\Api\V1\LettersController;
 use App\Http\Controllers\Api\V1\LifeController;
+use App\Http\Controllers\Api\V1\LinksController;
 use App\Http\Controllers\Api\V1\LoyaltyCardController;
 use App\Http\Controllers\Api\V1\MailBatchController;
 use App\Http\Controllers\Api\V1\MailController;
@@ -108,6 +111,7 @@ use App\Http\Controllers\Api\V1\RetirementController;
 use App\Http\Controllers\Api\V1\ReviewController;
 use App\Http\Controllers\Api\V1\SearchController;
 use App\Http\Controllers\Api\V1\SettingsController;
+use App\Http\Controllers\Api\V1\SharingController;
 use App\Http\Controllers\Api\V1\ShoppingListsController;
 use App\Http\Controllers\Api\V1\ShoppingNotesController;
 use App\Http\Controllers\Api\V1\ShoppingStoresController;
@@ -136,6 +140,7 @@ use App\Http\Controllers\RealEstateExposeController;
 use App\Http\Controllers\RealEstatePhotoController;
 use App\Http\Controllers\RealEstateYearController;
 use App\Http\Controllers\SmartHomeWebhookController;
+use App\Support\Sharing;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -441,6 +446,25 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('collections/{collection}/properties/{property}', [CollectionSetupController::class, 'destroyProperty'])->whereNumber(['collection', 'property'])->name('collections.properties.destroy');
         Route::post('collections/{collection}/properties/{property}/options', [CollectionSetupController::class, 'addOption'])->whereNumber(['collection', 'property'])->name('collections.options.store');
         Route::delete('collections/{collection}/properties/{property}/options/{option}', [CollectionSetupController::class, 'destroyOption'])->whereNumber(['collection', 'property'])->where('option', '[A-Za-z0-9_-]+')->name('collections.options.destroy');
+
+        Route::get('collections/{collection}/facts', [CollectionViewsController::class, 'facts'])->whereNumber('collection')->name('collections.facts');
+        Route::post('collections/{collection}/views', [CollectionViewsController::class, 'store'])->whereNumber('collection')->name('collections.views.store');
+        Route::put('collections/{collection}/views/{view}', [CollectionViewsController::class, 'update'])->whereNumber(['collection', 'view'])->name('collections.views.update');
+        Route::delete('collections/{collection}/views/{view}', [CollectionViewsController::class, 'destroy'])->whereNumber(['collection', 'view'])->name('collections.views.destroy');
+        Route::post('collections/{collection}/import/read', [CollectionViewsController::class, 'readImport'])->whereNumber('collection')->middleware('throttle:api-20')->name('collections.import.read');
+        Route::post('collections/{collection}/import', [CollectionViewsController::class, 'import'])->whereNumber('collection')->middleware('throttle:api-20')->name('collections.import');
+
+        // Together on one entry: comments, links to other entries, sharing with groups.
+        Route::get('items/{item}/comments', [EntryCommentsController::class, 'index'])->whereNumber('item')->name('items.comments');
+        Route::post('items/{item}/comments', [EntryCommentsController::class, 'store'])->whereNumber('item')->middleware('throttle:api-60')->name('items.comments.store');
+        Route::delete('items/{item}/comments/{comment}', [EntryCommentsController::class, 'destroy'])->whereNumber(['item', 'comment'])->name('items.comments.destroy');
+        Route::get('links/{type}/{id}', [LinksController::class, 'index'])->whereIn('type', ['item', 'recipe'])->whereNumber('id')->name('links.index');
+        Route::get('links/{type}/{id}/search', [LinksController::class, 'search'])->whereIn('type', ['item', 'recipe'])->whereNumber('id')->name('links.search');
+        Route::post('links/{type}/{id}', [LinksController::class, 'store'])->whereIn('type', ['item', 'recipe'])->whereNumber('id')->name('links.store');
+        Route::delete('links/{type}/{id}', [LinksController::class, 'destroy'])->whereIn('type', ['item', 'recipe'])->whereNumber('id')->name('links.destroy');
+        Route::get('sharing/{type}/{id}', [SharingController::class, 'show'])->whereIn('type', Sharing::TYPES)->whereNumber('id')->name('sharing.show');
+        Route::post('sharing/{type}/{id}/groups/{group}', [SharingController::class, 'store'])->whereIn('type', Sharing::TYPES)->whereNumber(['id', 'group'])->name('sharing.store');
+        Route::delete('sharing/{type}/{id}/groups/{group}', [SharingController::class, 'destroy'])->whereIn('type', Sharing::TYPES)->whereNumber(['id', 'group'])->name('sharing.destroy');
 
         // Pages / notes (second brain): Markdown body, offline editable.
         Route::get('pages', [PageController::class, 'index'])->name('pages.index');

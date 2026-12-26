@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Models\Collection;
 use App\Models\CollectionProperty;
 use App\Models\CollectionTemplate;
+use App\Models\CollectionView;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\ShoppingList;
@@ -73,7 +74,7 @@ class CollectionSetupController extends ApiController
     public function update(Request $request, int $collection): JsonResponse
     {
         $model = $this->find($collection);
-        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'icon' => ['sometimes', 'nullable', 'string', 'max:16']]);
+        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'icon' => ['sometimes', 'nullable', 'string', 'max:16'], 'default_view' => ['sometimes', 'nullable', Rule::in(Collection::VIEWS)]]);
         $model->update($data);
 
         return $this->ok($this->setup($model));
@@ -298,6 +299,10 @@ class CollectionSetupController extends ApiController
             'share_url' => $collection->public_token ? route('collections.public', $collection->public_token) : null,
             'share_expires_at' => $this->moment($collection->getAttribute('public_expires_at')),
             'members' => $members,
+            'me' => $this->user()->id,
+            'default_view' => $collection->default_view,
+            'start_view' => $collection->startView(),
+            'views' => CollectionView::listOf($collection->id),
             'properties' => CollectionProperty::where('collection_id', $collection->id)->orderBy('position')->orderBy('id')->get()->map(fn (CollectionProperty $property): array => [
                 'id' => $property->id, 'name' => $property->name, 'type' => $property->type, 'options' => $property->options, 'system_key' => $property->system_key, 'required' => (bool) $property->required,
             ])->all(),

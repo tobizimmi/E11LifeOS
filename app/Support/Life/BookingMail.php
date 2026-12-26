@@ -48,6 +48,16 @@ class BookingMail
         return $draft ? [$draft] : [];
     }
 
+    /**
+     * The bookings read from a mail, in a currency the booking form knows.
+     *
+     * @return list<array{kind: string, title: string, provider: string, starts_at: string, ends_at: string, reference: string, amount: string, currency: string}>
+     */
+    public static function drafts(string $raw): array
+    {
+        return array_map(fn (array $draft) => [...$draft, 'currency' => in_array($draft['currency'], ExchangeRates::COMMON, true) ? $draft['currency'] : 'EUR'], self::read($raw));
+    }
+
     private static function isMime(string $raw): bool
     {
         return (bool) preg_match('/^(?:[\w-]+:.*\R(?:[ \t].*\R)*)*?(?:Subject|Content-Type|From):/mi', substr($raw, 0, 4000));

@@ -7,13 +7,16 @@ use App\Models\ChecklistTemplate;
 use App\Models\Item;
 use App\Models\Trip;
 use App\Models\TripStop;
+use App\Support\Life\ExchangeRates;
+use App\Support\Life\TripCovers;
 use App\Support\Life\TripPlanner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Mobile API for trips: create, edit and delete a trip, ready-made packing lists, un-pack all
+ * Mobile API for trips: create, edit and delete a trip, its colour and cover photo, ready-made packing lists, un-pack all
  * and tick off stops.
  */
 class TripExtrasController extends ApiController
@@ -60,6 +63,7 @@ class TripExtrasController extends ApiController
 
         // Fields the app did not send (budget, travelers, notes) stay as they are.
         $attributes = array_intersect_key($this->attributes($data), array_flip(array_merge(['title', 'destination', 'starts_on', 'ends_on'], array_keys(array_intersect_key($data, array_flip(['budget', 'travelers', 'notes']))))));
+        $attributes += array_key_exists('currency', $data) ? ['currency' => in_array($data['currency'], [null, 'EUR'], true) ? null : $data['currency']] : [];
         $model->update($attributes + ($model->created_by === $this->user()->id && array_key_exists('private', $data) ? ['visibility' => $data['private'] ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED] : []));
 
         if ($newDestination) {
@@ -68,6 +72,58 @@ class TripExtrasController extends ApiController
         }
 
         return $this->ok(['id' => $model->id]);
+    }
+
+    /**
+     * What the edit form needs and the list does not carry.
+     */
+    public function details(int $trip): JsonResponse
+    {
+        return $this->look($this->find($trip));
+    }
+
+    public function setColor(Request $request, int $trip): JsonResponse
+    {
+        $model = $this->find($trip);
+        $data = $request->validate(['color' => ['required', Rule::in(array_keys(Trip::colorSchemes()))]]);
+        $model->update(['color' => $data['color']]);
+
+        return $this->look($model);
+    }
+
+    public function storeCover(Request $request, int $trip): JsonResponse
+    {
+        $model = $this->find($trip);
+        $request->validate(['file' => ['required', 'image', 'max:15360']]);
+        $old = $model->cover_path;
+        $model->update(['cover_path' => TripCovers::store($request->file('file'), $model->household_id)]);
+        TripCovers::delete($old);
+
+        return $this->look($model);
+    }
+
+    public function destroyCover(int $trip): JsonResponse
+    {
+        $model = $this->find($trip);
+        TripCovers::delete($model->cover_path);
+        $model->update(['cover_path' => null]);
+
+        return $this->look($model);
+    }
+
+    private function look(Trip $trip): JsonResponse
+    {
+        return $this->ok([
+            'budget' => $trip->budget,
+            'currency' => $trip->currency ?: 'EUR',
+            'currencies' => ExchangeRates::COMMON,
+            'travelers' => $trip->travelers,
+            'notes' => $trip->notes,
+            'private' => $trip->visibility === Item::VISIBILITY_PRIVATE,
+            'own' => $trip->created_by === $this->user()->id,
+            'color' => $trip->color,
+            'colors' => collect(Trip::colorSchemes())->map(fn (array $scheme, string $key) => ['key' => $key] + $scheme)->values()->all(),
+        ] + $trip->look());
     }
 
     public function destroy(int $trip): JsonResponse
@@ -166,6 +222,7 @@ class TripExtrasController extends ApiController
             'travelers' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'private' => ['nullable', 'boolean'],
+            'currency' => ['sometimes', 'nullable', Rule::in(ExchangeRates::COMMON)],
         ];
     }
 

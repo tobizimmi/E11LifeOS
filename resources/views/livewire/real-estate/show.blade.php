@@ -739,9 +739,12 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-6">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-            <x-section-nav area="real_estate" :label="__('Sections')" :active="$tab" :groups="[
-                __('Purchase') => ['overview' => ['📊', __('Overview'), null], 'purchase' => ['🏷', __('Purchase details'), null], 'financing' => ['💳', __('Financing'), null], 'budget' => ['🧱', __('Budget & trades'), null], 'controlling' => ['🏦', __('Controlling'), null], 'invoices' => ['🧾', __('Invoices'), null], 'time' => ['⏱', __('Helper hours'), null], 'subsidies' => ['🎁', __('Subsidies'), null]],
-                __('Ownership') => ['rental' => ['🔑', __('Letting'), null], 'costs' => ['💶', __('Costs'), null], 'value' => ['📈', __('Value development'), null], 'account' => ['📒', __('Property account'), null], 'tax' => ['🏛', __('Tax'), null], 'documents' => ['🗂', __('Receipts and documents'), null], 'photos' => ['📷', __('Pictures'), null], 'expose' => ['📰', __('Exposé'), null]],
+            <x-section-nav two-level area="real_estate" :label="__('Sections')" :active="$tab" :groups="[
+                __('Overview') => ['overview' => ['📊', __('Overview'), null]],
+                __('Purchase') => ['purchase' => ['🏷', __('Purchase details'), null], 'financing' => ['💳', __('Financing'), null], 'value' => ['📈', __('Value development'), null], 'account' => ['📒', __('Property account'), null]],
+                __('Building works') => ['budget' => ['🧱', __('Budget & trades'), null], 'invoices' => ['🧾', __('Invoices'), null], 'controlling' => ['🏦', __('Controlling'), null], 'time' => ['⏱', __('Helper hours'), null], 'subsidies' => ['🎁', __('Subsidies'), null]],
+                __('Letting') => ['rental' => ['🔑', __('Tenants'), null], 'costs' => ['💶', __('Costs'), null]],
+                __('Papers') => ['documents' => ['🗂', __('Receipts and documents'), null], 'tax' => ['🏛', __('Tax'), null], 'photos' => ['📷', __('Pictures'), null], 'expose' => ['📰', __('Exposé'), null]],
             ]" />
 
             @include('real-estate.partials.'.$tab)

@@ -1827,7 +1827,7 @@ new #[Layout('layouts.app')] class extends Component
                                         {{ $draft->previewLabel() }}
                                         <span class="text-xs text-gray-400">· {{ $draft->updated_at?->isoFormat('DD.MM. HH:mm') }}</span>
                                     </button>
-                                    <button type="button" wire:click="deleteDraft({{ $draft->id }})" class="shrink-0 px-2 text-gray-400 hover:text-rose-600">🗑️</button>
+                                    <button type="button" aria-label="{{ __('Delete') }}" wire:click="deleteDraft({{ $draft->id }})" class="shrink-0 px-2 text-gray-400 hover:text-rose-600">🗑️</button>
                                 </div>
                             @endforeach
                         </div>

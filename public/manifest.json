@@ -10,7 +10,7 @@
     "display_override": ["standalone", "minimal-ui"],
     "orientation": "portrait-primary",
     "categories": ["productivity", "lifestyle", "finance"],
-    "background_color": "#111827",
+    "background_color": "#161618",
     "theme_color": "#4f46e5",
     "icons": [
         {

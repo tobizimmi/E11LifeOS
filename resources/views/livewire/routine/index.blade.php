@@ -206,7 +206,7 @@ new #[Layout('layouts.app')] class extends Component
             @else
                 @php($current = $steps[$step])
                 <section class="{{ $card }} space-y-4" wire:key="step-{{ $mode }}-{{ $current }}">
-                    <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $labels[$current][0] }} {{ $labels[$current][1] }}</h3>
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{!! \App\Support\Symbols::html($labels[$current][0]) !!} {{ $labels[$current][1] }}</h3>
 
                     @switch($current)
                         @case('overview')

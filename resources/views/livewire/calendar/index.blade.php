@@ -297,7 +297,7 @@ new #[Layout('layouts.app')] class extends Component
                                             <li wire:key="agenda-event-{{ $day->toDateString() }}-{{ $loop->index }}">
                                                 <a href="{{ $event['url'] }}" wire:navigate class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm ring-1 {{ $chip($event) }}">
                                                     @if ($event['time'])<span class="font-mono text-xs opacity-70">{{ $event['time'] }}</span>@endif
-                                                    <span class="min-w-0 flex-1 truncate">{{ $event['source'] === 'tasks' ? '✅ ' : '' }}{{ $event['title'] }}</span>
+                                                    <span class="min-w-0 flex-1 truncate">{{ $event['source'] === 'tasks' ? '✅ ' : '' }}{!! $event['source'] === 'tasks' ? e($event['title']) : \App\Support\Symbols::leading($event['title']) !!}</span>
                                                     @if ($event['overdue'])<span class="text-xs font-medium text-rose-600 dark:text-rose-400">{{ __('overdue') }}</span>@endif
                                                 </a>
                                             </li>
@@ -336,7 +336,7 @@ new #[Layout('layouts.app')] class extends Component
                                             @foreach ($dayEvents->take($view === 'month' ? 4 : 20) as $event)
                                                 <li wire:key="event-{{ $date }}-{{ $event['task_id'] ?? 'x'.$loop->index }}" @if ($event['task_id']) x-sort:item="{{ $event['task_id'] }}" @endif @class(['static-event' => ! $event['task_id'], 'cursor-grab' => $event['task_id']])>
                                                     <a href="{{ $event['url'] }}" wire:navigate title="{{ $event['title'] }}" @class(['block truncate rounded-sm px-1.5 py-0.5 text-[0.6875rem] ring-1', $chip($event), 'ring-rose-300 dark:ring-rose-700' => $event['overdue']])>
-                                                        @if ($event['time'])<span class="opacity-70">{{ $event['time'] }}</span>@endif {{ $event['title'] }}
+                                                        @if ($event['time'])<span class="opacity-70">{{ $event['time'] }}</span>@endif {!! $event['source'] === 'tasks' ? e($event['title']) : \App\Support\Symbols::leading($event['title']) !!}
                                                     </a>
                                                 </li>
                                             @endforeach
@@ -377,7 +377,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <a href="{{ $event['url'] }}" wire:navigate class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm ring-1 {{ $chip($event) }}">
                                     <span aria-hidden="true">{{ $sources[$event['source']]['icon'] ?? '' }}</span>
                                     @if ($event['time'])<span class="font-mono text-xs opacity-70">{{ $event['time'] }}</span>@endif
-                                    <span class="min-w-0 flex-1">{{ $event['title'] }}</span>
+                                    <span class="min-w-0 flex-1">{!! $event['source'] === 'tasks' ? e($event['title']) : \App\Support\Symbols::leading($event['title']) !!}</span>
                                     @if ($event['overdue'])<span class="text-xs font-medium text-rose-600 dark:text-rose-400">{{ __('overdue') }}</span>@endif
                                 </a>
                             </li>

@@ -412,7 +412,7 @@ new #[Layout('layouts.app')] class extends Component
         <div class="mx-auto max-w-5xl space-y-5 px-4 sm:px-6 lg:px-8">
             <div class="flex flex-wrap items-center gap-2">
                 <x-section-nav area="smart_home" class="w-full md:w-auto" :label="__('Smart home')" :active="$tab === 'board' ? 'board-'.$board : $tab" :groups="[
-                    __('Dashboards') => ['overview' => ['🏠', __('Overview')]] + $dashboards->mapWithKeys(fn ($item) => ['board-'.$item->id => [$item->icon ?: '📋', $item->name, null, null, 'openBoard('.$item->id.')']])->all(),
+                    __('Dashboards') => ['overview' => ['🏠', __('Overview')]] + $dashboards->mapWithKeys(fn ($item) => ['board-'.$item->id => [$item->icon ? new \Illuminate\Support\HtmlString(e($item->icon)) : '📋', $item->name, null, null, 'openBoard('.$item->id.')']])->all(),
                     __('Setup') => array_filter(['energy' => $connections->contains('type', 'evcc') ? ['⚡', __('Energy flow')] : null, 'settings' => ['🔧', __('Connections & devices')]]),
                 ]" />
             </div>

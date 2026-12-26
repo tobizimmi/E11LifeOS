@@ -117,13 +117,13 @@ new #[Layout('layouts.app')] class extends Component
     <div class="py-6">
         <div class="mx-auto max-w-3xl space-y-4 px-4 sm:px-6 lg:px-8">
             @if ($offerCalm)
-                <section class="rounded-2xl bg-indigo-50 p-4 text-sm text-indigo-950 dark:bg-indigo-900/30 dark:text-indigo-100">
+                <section class="rounded-2xl bg-white p-4 text-sm text-gray-900 shadow-xs dark:bg-gray-800 dark:text-gray-100">
                     <p class="font-semibold">{{ __('Fewer interruptions?') }}</p>
                     <p class="mt-0.5">{{ __('What can wait then arrives as one push at 8, 13 and 18 o’clock. Urgent things still come at once.') }}</p>
                     <div class="mt-1 flex flex-wrap gap-x-5">
-                        <button type="button" wire:click="calm" class="min-h-9 font-semibold underline">{{ __('Yes, three times a day') }}</button>
-                        <a href="{{ route('profile') }}#tab-notifications" wire:navigate class="inline-flex min-h-9 items-center underline">{{ __('Choose myself') }}</a>
-                        <button type="button" wire:click="noCalm" class="min-h-9 underline opacity-80">{{ __('Leave as is') }}</button>
+                        <button type="button" wire:click="calm" class="min-h-9 font-semibold text-indigo-600 dark:text-indigo-300">{{ __('Yes, three times a day') }}</button>
+                        <a href="{{ route('profile') }}#tab-notifications" wire:navigate class="inline-flex min-h-9 items-center text-indigo-600 dark:text-indigo-300">{{ __('Choose myself') }}</a>
+                        <button type="button" wire:click="noCalm" class="min-h-9 text-gray-500 dark:text-gray-400">{{ __('Leave as is') }}</button>
                     </div>
                 </section>
             @else
@@ -158,7 +158,7 @@ new #[Layout('layouts.app')] class extends Component
                             <li wire:key="notification-{{ $notification->id }}" @class(['flex items-start gap-3 px-4 py-3', 'bg-indigo-50/60 dark:bg-indigo-900/20' => $notification->unread()])>
                                 <span @class(['mt-2 h-2 w-2 shrink-0 rounded-full', 'bg-indigo-500' => $notification->unread(), 'bg-transparent' => $notification->read()]) aria-hidden="true"></span>
                                 <button type="button" wire:click="open('{{ $notification->id }}')" class="min-w-0 flex-1 text-start">
-                                    <span @class(['block text-sm text-gray-900 dark:text-gray-100', 'font-semibold' => $notification->unread()])>{{ $notification->data['title'] ?? '' }}</span>
+                                    <span @class(['block text-sm text-gray-900 dark:text-gray-100', 'font-semibold' => $notification->unread()])>{!! \App\Support\Symbols::leading($notification->data['title'] ?? '') !!}</span>
                                     @if (filled($notification->data['body'] ?? null))
                                         <span class="mt-0.5 block whitespace-pre-line text-sm text-gray-600 dark:text-gray-300">{{ \Illuminate\Support\Str::limit($notification->data['body'], 300) }}</span>
                                     @endif

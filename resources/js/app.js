@@ -92,6 +92,44 @@ if (isAuthenticated) {
     window.addEventListener('load', () => window.E11Offline.flush());
 }
 
+/**
+ * Update notice: an app that stays open keeps the old page (and its look) after a deploy. Coming
+ * back to it asks for the current version, at most every five minutes; nothing reloads by itself,
+ * so a half-written text is never lost.
+ */
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('e11Update', () => ({
+        ready: false,
+        asked: Date.now(),
+        dismissed: null,
+        init() {
+            this.onVisibility = () => { if (document.visibilityState === 'visible') this.ask(); };
+            document.addEventListener('visibilitychange', this.onVisibility);
+        },
+        destroy() {
+            document.removeEventListener('visibilitychange', this.onVisibility);
+        },
+        async ask() {
+            if (Date.now() - this.asked < 300000) return;
+            this.asked = Date.now();
+
+            try {
+                const response = await fetch(`${baseUrl()}/app-version`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                if (! response.ok) return;
+                const { version } = await response.json();
+                this.latest = version;
+                this.ready = version !== document.querySelector('meta[name="e11-version"]')?.content && version !== this.dismissed;
+            } catch (e) {
+                // Offline: ask again next time.
+            }
+        },
+        later() {
+            this.dismissed = this.latest;
+            this.ready = false;
+        },
+    }));
+});
+
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         // Base URL is injected server-side (works whether the app is deployed

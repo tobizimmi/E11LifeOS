@@ -57,6 +57,7 @@ use App\Http\Controllers\TripPlaceImageController;
 use App\Http\Controllers\ViewLevelController;
 use App\Http\Controllers\XRechnungController;
 use App\Models\Collection;
+use App\Support\AppVersion;
 use App\Support\Security\Security;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
@@ -199,6 +200,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('push/subscriptions', [PushController::class, 'store'])->name('push.subscribe');
     Route::delete('push/subscriptions', [PushController::class, 'destroy'])->name('push.unsubscribe');
     Route::get('push/pending', [PushController::class, 'pending'])->name('push.pending');
+    Route::get('app-version', fn () => response()->json(['version' => AppVersion::label()])->header('Cache-Control', 'no-store'))->middleware('throttle:60,1')->name('app-version');
     Route::get('offline/token', [OfflineCaptureController::class, 'token'])->name('offline.token');
     Route::post('offline/capture', [OfflineCaptureController::class, 'store'])->middleware('throttle:120,1')->name('offline.capture');
     Route::get('attachments/{attachment}/{name?}', AttachmentController::class)->whereNumber('attachment')->name('attachments.show');

@@ -3,6 +3,26 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.260.0] – 2026-12-26
+
+### Verbessert (Design)
+- **Einheitliche Symbole**: Statt bunter Emojis zeigen Menüs, Reiter, Knöpfe und Listen überall die gleichen einfarbigen Linien-Symbole. Emojis, die du selbst gewählt hast (Listen, Gewohnheiten, Seiten), bleiben bunt.
+- **Hinweis auf neue Versionen**: Bleibt die App lange offen, meldet sie sich beim Zurückkehren, sobald es eine neue Version gibt. Ein Tipp auf „Neu laden“ genügt.
+
+## [1.259.0] – 2026-12-26
+
+### Verbessert (Design)
+- **Neuer Look**: Im dunklen Modus ist alles ruhiges Anthrazit ohne Blaustich, im hellen Modus neutrales Weiß und Grau. Lila ist die einzige Akzentfarbe und zeigt, was wichtig oder ausgewählt ist.
+- **Knöpfe und Umschalter** sind überall rund, Karten und Felder haben weichere Ecken.
+- **Eingabefelder** heben sich im dunklen Modus klar von der Karte ab.
+- **Hinweise** wie „Neu für dich“ und „Erste Schritte“ drängen sich nicht mehr in den Vordergrund.
+
+## [1.258.1] – 2026-12-26
+
+### Behoben (PDFs)
+- **Euro-Beträge**: Nach dem €-Zeichen ist jetzt in allen PDFs genug Abstand, auch auf iPhone und Mac.
+- **Brief zur Indexmiete**: Der interne Hinweis „Vorlage bitte prüfen“ steht nicht mehr im Brief an den Mieter. Die IBAN ist in Viererblöcken geschrieben, auch in der Zahlungserinnerung.
+
 ## [1.258.0] – 2026-12-26
 
 ### Neu (Immobilien)

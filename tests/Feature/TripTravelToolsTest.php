@@ -6,6 +6,7 @@ use App\Models\Trip;
 use App\Models\TripBooking;
 use App\Models\TripStop;
 use App\Support\Life\BookingMail;
+use App\Support\Symbols;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -102,7 +103,7 @@ class TripTravelToolsTest extends TestCase
 
         Volt::test('trips.show', ['trip' => $trip])->set('tab', 'plan')->call('loadWeather')
             ->assertSee('24°/15°')
-            ->assertSee('💧80 %');
+            ->assertSeeHtml(Symbols::svg('💧').'80 %');
     }
 
     public function test_the_trip_can_be_taken_along_as_offline_page_pdf_and_calendar(): void

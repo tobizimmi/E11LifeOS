@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.276.1] – 2026-12-27
+
+### Sicherheit
+- **Live läuft jetzt auch ohne Administratorrechte** und hat auf dem Server einen eigenen Benutzer, getrennt von Staging. Die Zugangsdaten von Live kann dort sonst niemand mehr lesen, außer dem Administrator des Servers.
+
 ## [1.276.0] – 2026-12-27
 
 ### Neu

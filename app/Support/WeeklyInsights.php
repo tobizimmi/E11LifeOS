@@ -7,6 +7,7 @@ use App\Models\NetWorthSnapshot;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\Finance\FinanceCategories;
+use App\Support\Security\Vault;
 
 /**
  * Short observations for the weekly review, each comparing the last seven days with the time
@@ -20,10 +21,13 @@ class WeeklyInsights
      */
     public static function for(User $user, int $householdId): array
     {
+        // The summary leaves the app by e-mail and push.
+        $money = ! Vault::on($user);
+
         return array_values(array_filter([
             self::tasks($user, $householdId),
-            ...($user->canUseAddon(Addons::FINANCE) ? self::spending($user, $householdId) : []),
-            self::netWorth($user),
+            ...($money && $user->canUseAddon(Addons::FINANCE) ? self::spending($user, $householdId) : []),
+            $money ? self::netWorth($user) : null,
             self::deadlines($user, $householdId),
             self::inbox($user, $householdId),
         ]));

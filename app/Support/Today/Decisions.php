@@ -16,6 +16,7 @@ use App\Support\Finance\MonthClosing;
 use App\Support\Life\PocketMoney;
 use App\Support\Life\WeekSync;
 use App\Support\Navigation;
+use App\Support\Security\Vault;
 use App\Support\SmartHome\DeviceHealth;
 use App\Support\TaskContext;
 use Illuminate\Support\Facades\Cache;
@@ -127,7 +128,7 @@ class Decisions
         $put = Cache::get(self::cacheKey($user), []);
 
         return [
-            'entries' => array_values(array_filter($entries, fn (array $entry): bool => ! in_array($entry['key'], $put, true))),
+            'entries' => array_values(array_filter($entries, fn (array $entry): bool => ! in_array($entry['key'], $put, true) && ! Vault::hides($user, $entry['url']))),
             'more' => max(0, $today->count() - self::TASKS),
             'load' => $load,
             'overdue' => $overdue->count(),

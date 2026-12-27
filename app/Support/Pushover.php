@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\PortfolioSetting;
 use App\Models\User;
+use App\Support\Security\Vault;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -46,6 +47,10 @@ class Pushover
 
         if ($credentials === null) {
             return false;
+        }
+
+        if (Vault::withholds($user, $url)) {
+            [$title, $body] = [Vault::cover($url), __('Open the app to read it.')];
         }
 
         try {

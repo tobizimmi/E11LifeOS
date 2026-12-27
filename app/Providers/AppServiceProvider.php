@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Http\Middleware\EnsureAddonEnabled;
 use App\Http\Middleware\EnsureModuleAllowed;
 use App\Http\Middleware\LogSensitiveAccess;
+use App\Http\Middleware\RequireVault;
 use App\Models\User;
 use App\Support\AppSettings;
 use App\Support\Life\MapHttp;
@@ -103,7 +104,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Addon, module and sensitive-area checks also apply to the Livewire requests of pages
         // behind "addon:…", "module" and "sensitive.log:…" – not just their initial page load.
-        Livewire::addPersistentMiddleware([EnsureAddonEnabled::class, EnsureModuleAllowed::class, LogSensitiveAccess::class]);
+        Livewire::addPersistentMiddleware([EnsureAddonEnabled::class, EnsureModuleAllowed::class, RequireVault::class, LogSensitiveAccess::class]);
 
         // In production this app is reached through a reverse proxy that maps a
         // URL path (e.g. https://zimmimail.de/E11LifeOS) onto an unprefixed

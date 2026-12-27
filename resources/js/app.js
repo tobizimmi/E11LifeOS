@@ -1117,6 +1117,7 @@ document.addEventListener('livewire:init', () => {
         succeed(() => LivewireFeedback.done());
         fail((payload) => {
             LivewireFeedback.done();
+            handleClosedVault(payload);
             handleExpiredSession(payload);
         });
     });
@@ -1124,6 +1125,24 @@ document.addEventListener('livewire:init', () => {
     // Any component can celebrate a small win with $this->dispatch('celebrate').
     window.Livewire.on('celebrate', () => window.E11Celebrate?.());
 });
+
+/*
+ * Protected areas (HTTP 423): instead of Livewire's error window the lock covers the page; what was
+ * typed stays, and the member taps again after Face ID.
+ */
+function handleClosedVault(payload) {
+    if (payload?.status !== 423 || typeof payload.preventDefault !== 'function') {
+        return;
+    }
+
+    payload.preventDefault();
+
+    if (document.querySelector('[data-vault-sheet]')) {
+        window.dispatchEvent(new CustomEvent('vault-needed'));
+    } else {
+        window.location.href = `${document.querySelector('meta[name="app-base-url"]')?.content ?? ''}/unlock`;
+    }
+}
 
 /*
  * Gracefully recover from an expired session (HTTP 419) instead of Livewire's default English
@@ -2070,6 +2089,160 @@ document.addEventListener('alpine:init', () => {
             } finally {
                 this.busy = false;
             }
+        },
+    }));
+});
+
+document.addEventListener('alpine:init', () => {
+    /* Face ID or password, then the approval of a new device (component x-vault-lock). */
+    window.Alpine.data('vaultLock', (config) => ({
+        ...config,
+        supported: browserSupportsWebAuthn(),
+        typing: false,
+        busy: false,
+        error: '',
+        name: '',
+        timer: null,
+
+        init() {
+            this.watch();
+        },
+
+        destroy() {
+            clearInterval(this.timer);
+        },
+
+        async send(url, body = null) {
+            const response = await fetch(url, {
+                method: body ? 'POST' : 'GET',
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '' } : {}) },
+                body: body ? JSON.stringify(body) : undefined,
+            });
+
+            // The session ended meanwhile: a fresh page asks to sign in again.
+            if (response.status === 401 || response.status === 419) {
+                window.location.reload();
+            }
+
+            const data = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                throw new Error(data.message || this.texts.failed);
+            }
+
+            return data;
+        },
+
+        async run(work) {
+            this.error = '';
+            this.busy = true;
+
+            try {
+                await work();
+            } catch (error) {
+                this.error = ['NotAllowedError', 'AbortError'].includes(error?.name) ? this.texts.cancelled : (error?.message || this.texts.failed);
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        take(state) {
+            this.confirmed = state.confirmed;
+            this.trusted = state.trusted;
+            this.code = state.code;
+            this.hasPasskey = state.hasPasskey;
+
+            if (state.confirmed && state.trusted) {
+                clearInterval(this.timer);
+
+                if (this.next) {
+                    window.location.href = this.next;
+                } else {
+                    window.dispatchEvent(new CustomEvent('vault-opened', { detail: state }));
+                }
+
+                return;
+            }
+
+            this.watch();
+        },
+
+        /** Waiting for the other device: look every three seconds while this page is in front. */
+        watch() {
+            clearInterval(this.timer);
+
+            if (this.confirmed && !this.trusted && this.code) {
+                this.timer = setInterval(async () => {
+                    if (document.visibilityState === 'visible') {
+                        await this.send(this.urls.state).then((state) => this.take(state)).catch(() => {});
+                    }
+                }, 3000);
+            }
+        },
+
+        passkey() {
+            return this.run(async () => {
+                const credential = await startAuthentication({ optionsJSON: await this.send(this.urls.options) });
+                this.take(await this.send(this.urls.confirm, { credential: JSON.stringify(credential) }));
+            });
+        },
+
+        password() {
+            return this.run(async () => {
+                const field = this.$refs.password;
+                const state = await this.send(this.urls.confirm, { password: field.value });
+                field.value = '';
+                this.take(state);
+            });
+        },
+
+        ask() {
+            return this.run(async () => this.take(await this.send(this.urls.device, { name: this.name })));
+        },
+
+        emergency() {
+            return this.run(async () => this.take(await this.send(this.urls.code, { code: this.$refs.emergency.value, name: this.name })));
+        },
+    }));
+
+    /*
+     * The cover over an open page. `until` is a time of day, not a duration, so a page the browser
+     * brings back from its history is covered as well once the time is up.
+     */
+    window.Alpine.data('vaultSheet', ({ until, armed }) => ({
+        until,
+        shown: false,
+        timer: null,
+
+        init() {
+            this.check = () => {
+                if (armed && !this.shown && Date.now() / 1000 >= this.until) {
+                    this.cover();
+                }
+            };
+            this.check();
+            this.timer = setInterval(this.check, 5000);
+            document.addEventListener('visibilitychange', this.check);
+            window.addEventListener('pageshow', this.check);
+        },
+
+        destroy() {
+            clearInterval(this.timer);
+            document.removeEventListener('visibilitychange', this.check);
+            window.removeEventListener('pageshow', this.check);
+        },
+
+        /** Opened in another tab meanwhile? The lock asks the server first. */
+        async cover() {
+            this.shown = true;
+            const lock = window.Alpine.$data(this.$root.querySelector('[data-vault-lock]'));
+            await lock.send(lock.urls.state).then((state) => lock.take(state)).catch(() => {});
+        },
+
+        opened(state) {
+            this.until = Date.now() / 1000 + (state?.seconds ?? 900);
+            this.shown = false;
         },
     }));
 });

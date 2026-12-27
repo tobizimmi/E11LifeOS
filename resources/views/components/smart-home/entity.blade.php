@@ -24,7 +24,12 @@
     $surface = $on ? 'bg-amber-100 dark:bg-amber-900/40' : 'bg-white dark:bg-gray-800';
 @endphp
 
-@if ($display === 'camera')
+@if ($display === 'camera' && ! \App\Support\Security\Vault::isOpen(auth()->user()))
+    {{-- Protected areas: pictures only after Face ID. --}}
+    <button type="button" x-data x-on:click="$dispatch('vault-needed')" x-on:vault-opened.window="$wire.$refresh()" {{ $attributes->merge(['class' => 'flex h-full min-h-32 w-full flex-col items-center justify-center gap-2 rounded-2xl bg-gray-900 p-4 text-sm text-gray-200 shadow-xs']) }}>
+        <x-icon name="shield-check" class="size-6" /> <span>{{ $name }}</span> <span class="underline">{{ __('Show the picture') }}</span>
+    </button>
+@elseif ($display === 'camera')
     {{-- Picture through the server (token stays there), refreshed every ten seconds. --}}
     <div {{ $attributes->merge(['class' => 'relative flex h-full flex-col overflow-hidden rounded-2xl bg-gray-900 shadow-xs']) }}
          data-src="{{ route('smart-home.camera', $entity) }}" x-data="{ src: $el.dataset.src, stamp: Date.now(), failed: false }" x-init="setInterval(() => stamp = Date.now(), 10000)">

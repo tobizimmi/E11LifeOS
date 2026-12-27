@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\NotificationCategory;
 use App\Models\User;
+use App\Support\Security\Vault;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Str;
 
@@ -29,6 +30,18 @@ class InAppNotifications
             'type' => self::TYPE,
             'data' => ['title' => mb_substr($title, 0, 255), 'body' => mb_substr($body, 0, 2000), 'url' => $url, 'category' => $category->value],
         ]);
+    }
+
+    /**
+     * Title and text as they may be shown in this request: neutral for closed protected areas.
+     *
+     * @return array{title: string, body: string}
+     */
+    public static function shown(User $user, DatabaseNotification $notification): array
+    {
+        return Vault::hides($user, $notification->data['url'] ?? null)
+            ? ['title' => Vault::cover($notification->data['url']), 'body' => '']
+            : ['title' => (string) ($notification->data['title'] ?? ''), 'body' => (string) ($notification->data['body'] ?? '')];
     }
 
     public static function unreadCount(User $user): int

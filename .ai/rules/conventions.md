@@ -133,3 +133,12 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
   per `git archive <sha> | tar -x` nach `vendor/nemiah/php-fints/` entpacken. Patch: `patches/nemiah-phpfints-hkwpd-v6.patch`.
 - `git push` gelegentlich mit Backoff wiederholen. GitHub nur via `gh api` (REST), **nicht** `gh pr/issue` (GraphQL gesperrt).
 - Einstellungen je Bereich: `App\Support\ModuleSettings` (Links, eingebettete Formulare in `FORMS`, Umfang der Ansicht) → Panels `settings/modules` auf der Profilseite, erreichbar über `ModuleSettings::url('recipes')` (`#tab-recipes`). Neue Einstellung eines Moduls dort eintragen (`shared` = gilt für den Haushalt).
+
+## Geschützte Bereiche (Tresor)
+- `App\Support\Security\Vault` entscheidet allein, was auf nicht freigegebenen Geräten oder ohne Face ID/Passwort (15 Minuten) zu ist; die Middleware `RequireVault`
+  (web, API `vault`, Livewire-persistent) setzt es durch. **Neue Seite/Route/API in Finanzen, Gesundheit, Dokumente, Smart Home → Name muss in `Vault::AREAS` passen**
+  (`VaultTest::test_every_page_of_the_areas_is_covered`; neue URL-Bereiche dort ergänzen).
+- Zeigt eine andere Stelle Daten daraus: `Vault::hidesArea()/hides()/mask()` (in der App), `withholds()/outgoing()` (Push, Mail, Kalender-Feed). Jobs und Befehle sehen alles;
+  Ergebnisse, die nicht angezeigt werden, in `Vault::unmasked()`.
+- Heikle Einzelaktion: `Vault::demand($user)` (423 → Sperrblatt `x-vault-sheet` bzw. App fragt). Ausgesperrt ohne Codes: auf dem Server `php artisan vault:off {email}`.
+- Mitglieder ohne eingeschalteten Schutz (`users.vault_enabled_at`) merken nichts davon; Browser = `trusted_devices` (Cookie, nur Hash), App = `api_tokens.trusted_at`.

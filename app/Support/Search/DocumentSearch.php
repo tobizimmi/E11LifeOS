@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\Drives\GoogleDriveClient;
 use App\Support\Modules\ModuleAccess;
 use App\Support\Paperless\PaperlessClient;
+use App\Support\Security\Vault;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -51,12 +52,13 @@ class DocumentSearch
             return [];
         }
 
-        $drives = ModuleAccess::allows($user, 'drives')
+        $closed = Vault::hidesArea($user, Vault::DOCUMENTS);
+        $drives = ! $closed && ModuleAccess::allows($user, 'drives')
             ? NetworkDrive::where('user_id', $user->id)->pluck('type')
             : collect();
 
         return array_filter([
-            self::PAPERLESS => ModuleAccess::allows($user, 'documents') && PaperlessInstance::query()->availableTo($user)->exists() ? __('Documents in paperless') : null,
+            self::PAPERLESS => ! $closed && ModuleAccess::allows($user, 'documents') && PaperlessInstance::query()->availableTo($user)->exists() ? __('Documents in paperless') : null,
             self::DRIVES => $drives->contains(fn (string $type) => $type !== 'google') ? __('Files on network drives') : null,
             self::GOOGLE => $drives->contains('google') ? 'Google Drive' : null,
             self::MAIL => ModuleAccess::allows($user, 'mail') && MailAccount::where('user_id', $user->id)->where('household_id', $householdId)->exists() ? __('Mails') : null,
@@ -69,6 +71,10 @@ class DocumentSearch
     public static function search(User $user, string $source, string|SearchTerm $term, int $limit = 6, SearchFilter $filter = new SearchFilter, bool $deep = false): array
     {
         $term = is_string($term) ? SearchTerm::parse($term) : $term;
+
+        if ($source !== self::MAIL && Vault::hidesArea($user, Vault::DOCUMENTS)) {
+            return [];
+        }
 
         return match ($source) {
             self::PAPERLESS => self::paperless($user, $term, $limit, $filter),

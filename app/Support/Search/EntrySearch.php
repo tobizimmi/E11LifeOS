@@ -20,6 +20,7 @@ use App\Support\Guide;
 use App\Support\Modules\ModuleAccess;
 use App\Support\Portfolio\PortfolioLink;
 use App\Support\RealEstate\RealEstateLink;
+use App\Support\Security\Vault;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -137,7 +138,7 @@ class EntrySearch
             default => [],
         };
 
-        return array_values(array_filter($hits, fn (array $hit): bool => ModuleAccess::allowsUrl($this->user, $hit['url'])));
+        return array_values(array_filter($hits, fn (array $hit): bool => ModuleAccess::allowsUrl($this->user, $hit['url']) && ! Vault::hides($this->user, $hit['url'])));
     }
 
     private function entryUrl(Item $item): string

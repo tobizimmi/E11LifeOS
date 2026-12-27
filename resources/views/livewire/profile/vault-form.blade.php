@@ -1,0 +1,223 @@
+<?php
+
+use App\Models\ApiToken;
+use App\Models\TrustedDevice;
+use App\Models\User;
+use App\Support\Security\ApiConfirmation;
+use App\Support\Security\SecurityLog;
+use App\Support\Security\Vault;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Volt\Component;
+
+/**
+ * Protected areas: switching them on (codes first, then this browser), approving and blocking devices.
+ * Every change needs Face ID or the password within the last 15 minutes on an approved device.
+ */
+new class extends Component
+{
+    /** @var list<string> shown once */
+    public array $codes = [];
+
+    public bool $saved = false;
+
+    private function user(): User
+    {
+        return Auth::user() ?? abort(401);
+    }
+
+    /**
+     * Without a confirmation the lock sheet opens; the member taps again afterwards.
+     */
+    private function mayChange(): bool
+    {
+        if (Vault::confirmed() && Vault::isOpen($this->user())) {
+            return true;
+        }
+
+        $this->js("window.dispatchEvent(new CustomEvent('vault-needed'))");
+
+        return false;
+    }
+
+    public function setUp(): void
+    {
+        if (! Vault::on($this->user()) && $this->mayChange()) {
+            $this->codes = Vault::newCodes($this->user());
+            $this->saved = false;
+        }
+    }
+
+    public function activate(): void
+    {
+        $user = $this->user();
+        $this->validate(['saved' => ['accepted']], ['saved.accepted' => __('Please store the codes first: without them a lost phone locks you out.')]);
+
+        if (Vault::on($user) || count($user->vault_codes ?? []) !== Vault::CODES || ! $this->mayChange()) {
+            return;
+        }
+
+        Vault::register($user, '', approved: true);
+        $user->forceFill(['vault_enabled_at' => now()])->save();
+        SecurityLog::record($user, 'vault_enabled');
+        $this->codes = [];
+        $this->dispatch('toast', message: __('Your sensitive areas are protected now.'));
+    }
+
+    public function approve(int $id): void
+    {
+        if ($this->mayChange()) {
+            Vault::approve($this->user(), TrustedDevice::where('user_id', $this->user()->id)->findOrFail($id));
+            $this->dispatch('toast', message: __('Device approved.'));
+        }
+    }
+
+    public function block(int $id): void
+    {
+        if ($this->mayChange()) {
+            $device = TrustedDevice::where('user_id', $this->user()->id)->findOrFail($id);
+            $device->delete();
+            SecurityLog::record($this->user(), 'vault_device_removed', details: $device->name);
+            $this->dispatch('toast', message: __('Device blocked.'));
+        }
+    }
+
+    public function toggleApp(int $id): void
+    {
+        if (! Vault::on($this->user()) || ! $this->mayChange()) {
+            return;
+        }
+
+        $token = ApiToken::where('user_id', $this->user()->id)->whereNull('scope')->findOrFail($id);
+        $trusted = $token->trusted_at === null;
+        $token->forceFill(['trusted_at' => $trusted ? now() : null] + ($trusted ? [] : ['unlock_hash' => null]))->save();
+        ApiConfirmation::forget($token);
+        SecurityLog::record($this->user(), $trusted ? 'vault_device_added' : 'vault_device_removed', details: $token->name);
+    }
+
+    public function renewCodes(): void
+    {
+        if (Vault::on($this->user()) && $this->mayChange()) {
+            $this->codes = Vault::newCodes($this->user());
+            SecurityLog::record($this->user(), 'vault_codes_renewed');
+        }
+    }
+
+    public function hideCodes(): void
+    {
+        $this->codes = [];
+    }
+
+    public function switchOff(): void
+    {
+        if (Vault::on($this->user()) && $this->mayChange()) {
+            Vault::off($this->user());
+            $this->codes = [];
+            $this->dispatch('toast', message: __('The protection is switched off.'));
+        }
+    }
+
+    public function with(): array
+    {
+        $user = $this->user();
+        $on = Vault::on($user);
+
+        return [
+            'on' => $on,
+            'open' => Vault::isOpen($user),
+            'current' => $on ? Vault::device($user)?->id : null,
+            'pending' => $on ? TrustedDevice::where('user_id', $user->id)->pending()->latest()->get() : collect(),
+            'devices' => $on ? TrustedDevice::where('user_id', $user->id)->approved()->latest('last_used_at')->get() : collect(),
+            'apps' => $on ? ApiToken::where('user_id', $user->id)->whereNull('scope')->latest()->get() : collect(),
+            'codesLeft' => count($user->vault_codes ?? []),
+            'hasPasskey' => $user->passkeys()->exists(),
+        ];
+    }
+}; ?>
+
+<section x-data x-on:vault-opened.window="$wire.$refresh()" @if ($on) wire:poll.visible.20s @endif>
+    <header>
+        <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">🛡️ {{ __('Protected areas') }}</h2>
+        <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ __('Like in a banking app: finances, health, emergency folder, paperless and drives open only on devices you approved, and for 15 minutes after Face ID. The smart home only needs an approved device; locks, alarm and cameras also ask for Face ID.') }}</p>
+    </header>
+
+    @if ($codes !== [])
+        <div class="mt-4 rounded-xl bg-amber-50 p-4 dark:bg-amber-900/30">
+            <h3 class="font-medium text-amber-900 dark:text-amber-100">{{ __('Your emergency codes') }}</h3>
+            <p class="mt-1 text-sm text-amber-900 dark:text-amber-100">{{ __('Print them or keep them in your password manager. Each works once and approves a new device if your phone is lost. They are shown only now.') }}</p>
+            <ul class="mt-3 grid grid-cols-1 gap-1 font-mono text-sm text-gray-900 min-[380px]:grid-cols-2 dark:text-gray-100" x-ref="codes">
+                @foreach ($codes as $code)<li>{{ $code }}</li>@endforeach
+            </ul>
+            <button type="button" x-data="{ done: false }" x-on:click="navigator.clipboard?.writeText([...$refs.codes.children].map((entry) => entry.textContent.trim()).join('\n')).then(() => done = true)" class="mt-2 min-h-11 text-sm font-medium text-indigo-700 underline dark:text-indigo-300"><span x-text="done ? @js(__('Copied')) : @js(__('Copy all'))">{{ __('Copy all') }}</span></button>
+            @if ($on)
+                <x-primary-button type="button" wire:click="hideCodes" class="mt-2 w-full">{{ __('I stored them') }}</x-primary-button>
+            @else
+                <label class="mt-2 flex min-h-11 items-center gap-3 text-sm text-gray-900 dark:text-gray-100"><input type="checkbox" wire:model="saved" class="size-5 rounded border-gray-300 text-indigo-600"> {{ __('I stored the codes in a safe place.') }}</label>
+                <x-input-error :messages="$errors->get('saved')" class="mt-1" />
+                <x-primary-button type="button" wire:click="activate" class="mt-3 w-full">{{ __('Switch the protection on') }}</x-primary-button>
+            @endif
+        </div>
+    @endif
+
+    @if (! $on)
+        @if ($codes === [])
+            @unless ($hasPasskey)
+                <p class="mt-4 rounded-lg bg-gray-50 p-3 text-sm text-gray-700 dark:bg-gray-900/40 dark:text-gray-300">{{ __('Tip: add a passkey above first. Then Face ID is enough; otherwise you type your password each time.') }}</p>
+            @endunless
+            <x-primary-button type="button" wire:click="setUp" class="mt-4">{{ __('Set up') }}</x-primary-button>
+        @endif
+    @else
+        @foreach ($pending as $device)
+            <div wire:key="pending-{{ $device->id }}" class="mt-4 rounded-xl bg-indigo-50 p-4 dark:bg-indigo-900/30">
+                <p class="font-medium text-gray-900 dark:text-gray-100">{{ __(':name wants access', ['name' => $device->name]) }}</p>
+                <p class="mt-1 text-sm text-gray-700 dark:text-gray-300">{{ __('Allow it only if the new device shows this number:') }}</p>
+                <p class="my-2 text-3xl font-semibold tracking-widest tabular-nums text-gray-900 dark:text-gray-100">{{ $device->code }}</p>
+                <p class="text-xs text-gray-600 dark:text-gray-400">{{ $device->created_at->diffForHumans() }} · {{ $device->ip_address }}</p>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <x-primary-button type="button" wire:click="approve({{ $device->id }})">{{ __('Allow') }}</x-primary-button>
+                    <x-secondary-button type="button" wire:click="block({{ $device->id }})">{{ __('Reject') }}</x-secondary-button>
+                </div>
+            </div>
+        @endforeach
+
+        <h3 class="mt-6 text-sm font-medium text-gray-900 dark:text-gray-100">{{ __('Approved browsers') }}</h3>
+        <ul class="mt-1 divide-y divide-gray-100 dark:divide-gray-700">
+            @forelse ($devices as $device)
+                <li wire:key="trusted-{{ $device->id }}" class="flex items-center justify-between gap-3 py-2 text-sm">
+                    <span class="min-w-0">
+                        <span class="block truncate font-medium text-gray-900 dark:text-gray-100">{{ $device->name }}@if ($device->id === $current) · {{ __('this device') }}@endif</span>
+                        <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('last used :time', ['time' => ($device->last_used_at ?? $device->created_at)->diffForHumans()]) }}</span>
+                    </span>
+                    <button type="button" wire:click="block({{ $device->id }})" wire:confirm="{{ $device->id === $current ? __('Block this device here? You then need another approved device or an emergency code.') : __('Block this device for protected areas?') }}" class="min-h-11 shrink-0 text-red-600 underline dark:text-red-400">{{ __('Block') }}</button>
+                </li>
+            @empty
+                <li class="py-2 text-sm text-gray-500 dark:text-gray-400">{{ __('No browser approved.') }}</li>
+            @endforelse
+        </ul>
+
+        @if ($apps->isNotEmpty())
+            <h3 class="mt-6 text-sm font-medium text-gray-900 dark:text-gray-100">{{ __('Mobile app') }}</h3>
+            <ul class="mt-1 divide-y divide-gray-100 dark:divide-gray-700">
+                @foreach ($apps as $app)
+                    <li wire:key="app-{{ $app->id }}" class="flex items-center justify-between gap-3 py-2 text-sm">
+                        <span class="min-w-0">
+                            <span class="block truncate font-medium text-gray-900 dark:text-gray-100">{{ $app->name }}</span>
+                            <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $app->trusted_at ? __('approved') : __('not approved') }} · {{ __('Signed in :date', ['date' => $app->created_at->format('d.m.Y')]) }}</span>
+                        </span>
+                        <button type="button" wire:click="toggleApp({{ $app->id }})" @class(['min-h-11 shrink-0 underline', 'text-red-600 dark:text-red-400' => $app->trusted_at, 'text-indigo-600 dark:text-indigo-400' => ! $app->trusted_at])>{{ $app->trusted_at ? __('Block') : __('Allow') }}</button>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @if ($codes === [])
+            <div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+                <span @class(['text-gray-600 dark:text-gray-400' => $codesLeft > 2, 'font-medium text-amber-700 dark:text-amber-300' => $codesLeft <= 2])>{{ __('Emergency codes left: :count', ['count' => $codesLeft]) }}</span>
+                <button type="button" wire:click="renewCodes" wire:confirm="{{ __('Create new codes? The old ones stop working.') }}" class="min-h-11 text-indigo-600 underline dark:text-indigo-400">{{ __('New codes') }}</button>
+                <button type="button" wire:click="switchOff" wire:confirm="{{ __('Switch the protection off? All devices can then open everything again.') }}" class="min-h-11 text-red-600 underline dark:text-red-400">{{ __('Switch off') }}</button>
+            </div>
+            @if ($open)
+                <form method="POST" action="{{ route('vault.lock') }}" class="mt-2">@csrf<x-secondary-button type="submit">{{ __('Lock now') }}</x-secondary-button></form>
+            @endif
+        @endif
+    @endif
+</section>

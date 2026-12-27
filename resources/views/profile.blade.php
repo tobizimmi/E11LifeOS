@@ -109,6 +109,12 @@
                 </div>
             </div>
 
+            <div id="vault" class="scroll-mt-20 p-4 sm:p-6 bg-white dark:bg-gray-800 shadow-xs rounded-2xl">
+                <div class="max-w-xl">
+                    <livewire:profile.vault-form />
+                </div>
+            </div>
+
             <div class="p-4 sm:p-6 bg-white dark:bg-gray-800 shadow-xs rounded-2xl">
                 <div class="max-w-xl">
                     <livewire:profile.security-form />

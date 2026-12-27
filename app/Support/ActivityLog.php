@@ -34,6 +34,11 @@ class ActivityLog
             self::add($item, 'renamed', ['from' => (string) $item->getOriginal('title'), 'to' => $item->title]);
         }
 
+        // A repeating task opens again at once, on its next day.
+        if ($item->rescheduledTo !== null && $item->wasChanged('properties')) {
+            self::add($item, 'completed', ['repeating' => true]);
+        }
+
         if ($item->wasChanged('done')) {
             self::add($item, $item->done ? 'completed' : 'reopened');
         }

@@ -68,7 +68,7 @@ class DayPlan
      */
     public function show(): array
     {
-        $entries = [...$this->events(), ...$this->taskEntries(), ...$this->blockEntries()];
+        $entries = [...$this->events(), ...$this->ways(), ...$this->taskEntries(), ...$this->blockEntries()];
         $left = array_filter($entries, fn (array $entry): bool => ! $entry['done']);
         $timed = array_values(array_filter($left, fn (array $entry): bool => $entry['time'] !== null || $entry['kind'] === 'event'));
         usort($timed, fn (array $a, array $b): int => [$a['time'] ?? '', $a['title']] <=> [$b['time'] ?? '', $b['title']]);
@@ -335,6 +335,19 @@ class DayPlan
             'key' => 'event:'.md5($event['title'].$event['time']), 'kind' => 'event', 'id' => null, 'title' => $event['title'], 'time' => $event['time'], 'minutes' => 0,
             'done' => false, 'top' => false, 'hint' => null, 'url' => $event['url'], 'list_id' => null,
         ], CalendarEvents::between($this->user, $this->householdId, $this->date->copy(), $this->date->copy(), $sources));
+    }
+
+    /**
+     * When to leave for appointments with an address.
+     *
+     * @return list<Entry>
+     */
+    private function ways(): array
+    {
+        return array_map(fn (array $way): array => [
+            'key' => 'leave:'.md5($way['title'].$way['time']), 'kind' => 'event', 'id' => null, 'title' => '🚗 '.__('Leave for: :title', ['title' => $way['title']]), 'time' => $way['leave'], 'minutes' => $way['minutes'],
+            'done' => false, 'top' => false, 'hint' => $way['location'], 'url' => null, 'list_id' => null,
+        ], TravelTimes::between($this->user, $this->householdId, $this->date, $this->date)[$this->day] ?? []);
     }
 
     /**

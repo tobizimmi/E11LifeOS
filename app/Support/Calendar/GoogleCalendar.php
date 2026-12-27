@@ -121,7 +121,7 @@ class GoogleCalendar
             [$items, $complete] = self::fetch($connection, $token, $days);
             $events = collect($items)
                 ->reject(fn (array $item): bool => isset($item['extendedProperties']['private'][GoogleExport::MARK]))
-                ->map(fn (array $item): ?array => ($start = self::startOf($item)) ? $start + ['title' => (string) ($item['summary'] ?? '—')] : null)
+                ->map(fn (array $item): ?array => ($start = self::startOf($item)) ? $start + ['title' => (string) ($item['summary'] ?? '—'), 'location' => isset($item['location']) ? mb_substr((string) $item['location'], 0, 255) : null] : null)
                 ->filter()->values()->all();
             $connection->forceFill(['cached_events' => $events, 'last_synced_at' => now(), 'last_error' => null])->save();
             GoogleExport::run($connection, $token, $items, $complete);

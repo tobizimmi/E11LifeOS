@@ -67,6 +67,8 @@ class DayLoad
         $events = collect(CalendarEvents::between($tasks->user, $tasks->householdId, today(), today()->addDays($days - 1), $sources))->whereNotNull('time')->groupBy('date');
         // Blocks of the day plan (cooking, a way) take their time as well.
         $blocks = DayPlan::blockMinutes($tasks->user, $tasks->householdId, today(), today()->addDays($days - 1));
+        // Ways to appointments that count: there and back.
+        $ways = TravelTimes::between($tasks->user, $tasks->householdId, today(), today()->addDays($days - 1));
         $load = [];
 
         for ($offset = 0; $offset < $days; $offset++) {
@@ -75,7 +77,7 @@ class DayLoad
             $times = array_map(strval(...), array_column($events->get($date, collect())->all(), 'time'));
             $onDay = $tasks->on($date);
             $load[$date] = [
-                'planned' => (int) $onDay->sum(self::of(...)) + ($blocks[$date] ?? 0),
+                'planned' => (int) $onDay->sum(self::of(...)) + ($blocks[$date] ?? 0) + self::travel($day, $ways[$date] ?? []),
                 'free' => self::free($tasks->user, $day, $times),
                 'tasks' => $onDay->count(),
                 'appointments' => self::appointments($day, $times),
@@ -93,6 +95,16 @@ class DayLoad
     public static function free(User $user, Carbon $day, array $times): int
     {
         return max(0, self::minutes($user)[$day->isWeekend() ? 'weekend' : 'weekday'] - self::appointments($day, $times) * self::APPOINTMENT);
+    }
+
+    /**
+     * Minutes on the way, there and back, for the appointments that take from the time for tasks.
+     *
+     * @param  list<array{time: string, leave: string, minutes: int, title: string, location: string}>  $ways
+     */
+    public static function travel(Carbon $day, array $ways): int
+    {
+        return array_sum(array_map(fn (array $way): int => self::appointments($day, [$way['time']]) * $way['minutes'] * 2, $ways));
     }
 
     /**

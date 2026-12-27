@@ -926,6 +926,7 @@ new #[Layout('layouts.app')] class extends Component
             <x-view-switch :label="__('View')" active="list" :views="[
                 'list' => ['list-bullet', __('Task list'), route('tasks.index')],
                 'day' => ['sun', __('My day'), route('tasks.day')],
+                'week' => ['arrow-path', __('Week in review'), route('tasks.week')],
                 'board' => ['view-columns', __('Board'), route('collections.show', ['collection' => $collection, 'view' => 'board'])],
                 'table' => ['table-cells', __('Table'), route('collections.show', ['collection' => $collection, 'view' => 'table'])],
                 'calendar' => ['calendar-days', __('Calendar'), route('collections.show', ['collection' => $collection, 'view' => 'calendar'])],

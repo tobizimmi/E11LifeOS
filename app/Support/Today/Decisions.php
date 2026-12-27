@@ -141,6 +141,10 @@ class Decisions
             $entries[] = ['key' => 'inbox', 'icon' => 'inbox', 'title' => trans_choice(':count thought to sort|:count thoughts to sort', $inbox->count()), 'hint' => self::titles($inbox->all()), 'url' => route('inbox.index'), 'task_id' => null, 'actions' => [['do' => 'open', 'label' => __('Sort them'), 'url' => route('inbox.index')], $later]];
         }
 
+        if (WeekReview::due($user)) {
+            $entries[] = ['key' => 'weekreview', 'icon' => 'calendar-days', 'title' => __('Your week in review'), 'hint' => __('What got done, and a plan for the new week'), 'url' => route('tasks.week'), 'task_id' => null, 'actions' => [['do' => 'open', 'label' => __('Begin now'), 'url' => route('tasks.week')], $later]];
+        }
+
         $household = Household::find($householdId);
 
         if ($household && WeekSync::due($user, $household)) {

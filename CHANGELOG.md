@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.287.0] – 2026-12-28
+
+### Neu
+- **Wochenrückblick**: Sonntags zeigt die App, was du geschafft hast und was du immer wieder verschiebst. Dazu schlägt sie einen Plan für die neue Woche vor: Liegengebliebenes und Wichtiges ohne Datum, verteilt auf Tage mit freier Zeit. Du änderst einzelne Tage oder lässt etwas, wie es ist. „Rückgängig“ nimmt alles zurück. Sonntags um 18 Uhr kommt eine Erinnerung, abschaltbar auf der Seite.
+- **Wegzeiten zu Terminen**: „Mein Tag“ zeigt bei Kalenderterminen mit Adresse, wann du losmusst, und rechnet Hin- und Rückweg mit ein. Das ist zu Beginn aus. Schaltest du es ein, gehen deine Startadresse und die Adressen der Termine an die Kartendienste von OpenStreetMap, nie Titel oder Namen. Beim Ausschalten wird deine Adresse gelöscht.
+
 ## [1.286.0] – 2026-12-28
 
 ### Neu

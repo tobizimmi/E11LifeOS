@@ -141,6 +141,10 @@ class FamilyDay
             }
         }
 
+        if ($showsBusy) {
+            $planned += DayLoad::travel($this->date, TravelTimes::between($member, $this->householdId, $this->date, $this->date)[$this->day] ?? []);
+        }
+
         usort($rows, fn (array $a, array $b): int => [$a['time'] ?? '99', $a['title']] <=> [$b['time'] ?? '99', $b['title']]);
         usort($busy, fn (array $a, array $b): int => ($a['time'] ?? '99') <=> ($b['time'] ?? '99'));
         $free = DayLoad::free($member, $this->date, $times);

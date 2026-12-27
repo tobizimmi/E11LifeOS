@@ -72,6 +72,16 @@ new #[Layout('layouts.app')] class extends Component
         };
     }
 
+    /**
+     * Empties the list once the errors are dealt with; the log files stay as they are.
+     */
+    public function clearErrors(): void
+    {
+        $this->authorize('admin');
+        Cache::store('monitoring')->forget(\App\Support\ErrorReporter::CACHE_KEY);
+        $this->dispatch('toast', message: __('The list of errors is empty again.'));
+    }
+
     public function deleteFailedJobs(): void
     {
         $this->authorize('admin');
@@ -160,7 +170,7 @@ new #[Layout('layouts.app')] class extends Component
                             $created => __('Backup created, but the copy off the server failed.'),
                             default => __('The backup failed.'),
                         } }} <span class="text-xs opacity-75">{{ Carbon::parse($backupRun['at'])->diffForHumans() }}</span></p>
-                        <details class="mt-1 text-xs"><summary class="cursor-pointer">{{ __('Details') }}</summary><pre class="mt-1 whitespace-pre-wrap break-words">{{ $backupRun['output'] }}</pre></details>
+                        <details wire:ignore.self wire:key="backup-output" class="mt-1 text-xs"><summary class="cursor-pointer">{{ __('Details') }}</summary><pre class="mt-1 whitespace-pre-wrap break-words">{{ $backupRun['output'] }}</pre></details>
                     </div>
                 @endif
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Checked every ten minutes – admins get a push when something turns red and when it is fine again.') }}</p>
@@ -180,7 +190,7 @@ new #[Layout('layouts.app')] class extends Component
                     </ul>
                 @endif
                 @if ($slowRoutes !== [] || $slowRequests !== [])
-                    <details class="mt-3 text-xs">
+                    <details wire:ignore.self wire:key="slow-pages" class="mt-3 text-xs">
                         <summary class="cursor-pointer text-gray-700 dark:text-gray-300">{{ __('Slow pages (this week)') }}</summary>
                         @if ($slowRoutes !== [])
                             <table class="mt-2 w-full text-start">
@@ -222,17 +232,18 @@ new #[Layout('layouts.app')] class extends Component
                     <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ __('Last copy off the server: :date', ['date' => \Illuminate\Support\Carbon::parse($remoteBackup)->diffForHumans()]) }}</p>
                 @endif
                 @if ($recentErrors !== [])
-                    <details class="mt-3 text-xs">
+                    <details wire:ignore.self wire:key="recent-errors" class="mt-3 text-xs">
                         <summary class="cursor-pointer text-orange-700 dark:text-orange-400">{{ trans_choice(':count recent error|:count recent errors', count($recentErrors)) }}</summary>
                         <ul class="mt-2 space-y-1.5">
                             @foreach ($recentErrors as $error)
                                 <li class="rounded-sm bg-gray-50 p-2 dark:bg-gray-900"><span class="text-gray-500">{{ \Illuminate\Support\Carbon::parse($error['at'])->format('d.m. H:i') }}</span> <strong>{{ $error['type'] }}</strong>: {{ $error['message'] }}<br><span class="text-gray-500">{{ $error['where'] }} · {{ $error['url'] }}</span></li>
                             @endforeach
                         </ul>
+                        <x-secondary-button type="button" wire:click="clearErrors" class="mt-2">🗑 {{ __('Clear the list') }}</x-secondary-button>
                     </details>
                 @endif
                 @if ($failedJobs > 0)
-                    <details class="mt-3 text-xs">
+                    <details wire:ignore.self wire:key="failed-jobs" class="mt-3 text-xs">
                         <summary class="cursor-pointer text-orange-700 dark:text-orange-400">{{ trans_choice(':count background job failed.|:count background jobs failed.', $failedJobs) }}</summary>
                         <ul class="mt-2 space-y-1.5">
                             @foreach ($recentFailedJobs as $job)

@@ -10924,5 +10924,7 @@
     "Checked step by step: :host answers, but only after :seconds seconds. Perhaps its disks were asleep – try again right away.": "Schritt für Schritt geprüft: :host antwortet, aber erst nach :seconds Sekunden. Vielleicht haben die Festplatten geschlafen. Versuch es gleich noch einmal.",
     "Checked step by step: :host answers on port :port after :seconds seconds. The way through the VPN works.": "Schritt für Schritt geprüft: :host antwortet auf Port :port nach :seconds Sekunden. Der Weg durch das VPN funktioniert.",
     "Checked step by step: the name :host cannot be found in the home network (asked for :seconds seconds). Enter it with its address under “Networks through the VPN”, for example :host=192.168.1.20.": "Schritt für Schritt geprüft: Der Name :host ist im Heimnetz nicht zu finden (:seconds Sekunden gefragt). Trag ihn unter „Netze durch das VPN“ mit seiner Adresse ein, zum Beispiel :host=192.168.1.20.",
-    "The last backup was interrupted, for example by a restart of the server. Please start it again.": "Das letzte Backup wurde unterbrochen, zum Beispiel durch einen Neustart des Servers. Bitte starte es noch einmal."
+    "The last backup was interrupted, for example by a restart of the server. Please start it again.": "Das letzte Backup wurde unterbrochen, zum Beispiel durch einen Neustart des Servers. Bitte starte es noch einmal.",
+    "Clear the list": "Liste leeren",
+    "The list of errors is empty again.": "Die Fehlerliste ist geleert."
 }

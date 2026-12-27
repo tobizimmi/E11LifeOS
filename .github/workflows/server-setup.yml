@@ -85,6 +85,9 @@ jobs:
             php .env-merge.php .env .env.incoming "$2"
             status=$?
             rm -f .env.incoming .env-merge.php
+            # The app runs without root rights (deploy.yml, APP_USER) and still has to read its .env.
+            app_group=$(stat -c %G storage 2>/dev/null)
+            case "$app_group" in e11live|e11staging) chown "root:$app_group" .env && chmod 640 .env ;; esac
             exit $status
           EOF
 
@@ -101,4 +104,6 @@ jobs:
             fi
             php artisan config:clear
             php artisan app:install --no-interaction
+            app_user=$(stat -c %U storage)
+            case "$app_user" in e11live|e11staging) chown -R "$app_user:$app_user" storage bootstrap/cache ;; esac
           EOF

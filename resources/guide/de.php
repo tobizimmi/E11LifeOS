@@ -699,7 +699,7 @@ return [
         'why' => 'Deine Dokumente aus Paperless, durchsuchbar und mit dem Rest der App verknüpft.',
         'example' => 'Den Kaufvertrag vom Kühlschrank finden, ohne Ordner zu wälzen.',
         'steps' => [
-            ['Scanne ein Papier mit der Kamera.', 'scan.index', 'Scannen'],
+            ['Scanne ein Papier mit der Kamera, oder zieh am Computer PDF-Dateien hinein.', 'scan.index', 'Scannen'],
             ['Such nach Wörtern, die im Dokument stehen.'],
         ],
         'tips' => ['Dokumente lassen sich an Verträge, Fahrzeuge, Reisen und vieles mehr hängen.', 'Die Lupe oben durchsucht auch Texte in Dokumenten.'],

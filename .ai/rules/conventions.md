@@ -135,6 +135,7 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
 - Einstellungen je Bereich: `App\Support\ModuleSettings` (Links, eingebettete Formulare in `FORMS`, Umfang der Ansicht) → Panels `settings/modules` auf der Profilseite, erreichbar über `ModuleSettings::url('recipes')` (`#tab-recipes`). Neue Einstellung eines Moduls dort eintragen (`shared` = gilt für den Haushalt).
 
 ## Geschützte Bereiche (Tresor)
+- **Prozesse ohne root** (`APP_USER` in `deploy.yml`): PM2 läuft als root, die App-Prozesse als `e11live` bzw. `e11staging`. Schreibbar sind nur `storage/` und `bootstrap/cache` – nie woanders hin schreiben. Artisan im Deploy nur über `as_app`. Antwortet die App danach nicht, startet der Deploy sie wieder als root und schlägt fehl.
 - **Von Mitgliedern eingegebene Adressen** (URL, Mailserver, WebSocket) nur über `App\Support\Security\PrivateNetwork` verbinden: `httpOptions($url, $householdId)` statt `Vpn::httpOptions()`,
   `address($host, $householdId)` bei Sockets, `rule($householdId)` in der Validierung. Heimnetz/VPN nur für Haushalte mit Administrator (`security.private_network`; in Tests `all`). Nur-öffentliche Adressen: `UrlGuard::isPublicHost()`.
 - Noch nicht freigegebene Haushalte sperren `RequireApproval` (web) und `AuthenticateApiToken` (API). Testhaushalte brauchen `approved_at` (Factory und `memberWithHousehold()` setzen es).

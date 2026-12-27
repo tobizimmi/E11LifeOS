@@ -7,6 +7,7 @@ use App\Models\ShoppingListEntry;
 use App\Models\ShoppingListReminder;
 use App\Models\ShoppingStore;
 use App\Support\Shopping\ShoppingNeeds;
+use App\Support\Shopping\ShoppingReminder;
 use App\Support\Shopping\ShoppingTrip;
 use App\Support\Shopping\StoreRoute;
 use App\Support\ShoppingAisles;
@@ -200,6 +201,12 @@ new #[Layout('layouts.app')] class extends Component
     public function askFrom(string $items): void
     {
         ShoppingTrip::saveThreshold(Auth::user() ?? abort(401), (int) $items);
+        $this->dispatch('toast', message: __('Saved'));
+    }
+
+    public function remindAt(string $hour): void
+    {
+        ShoppingReminder::saveHour(Auth::user() ?? abort(401), (int) $hour);
         $this->dispatch('toast', message: __('Saved'));
     }
 
@@ -509,6 +516,7 @@ new #[Layout('layouts.app')] class extends Component
             'done' => $entries->where('checked', true)->values(),
             'total' => round((float) $open->sum('price'), 2),
             'trip' => ShoppingTrip::for($list),
+            'remindHour' => ShoppingReminder::hour(Auth::user()),
             'askFrom' => ShoppingTrip::threshold(Auth::user()),
             'aisles' => $aisles,
             'stores' => ShoppingStore::where('household_id', $this->householdId)->orderBy('position')->orderBy('id')->get(),
@@ -894,6 +902,16 @@ new #[Layout('layouts.app')] class extends Component
                         @endforeach
                     </select>
                 </div>
+                @if ($askFrom > 0)
+                    <div>
+                        <label for="shopping-remind" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Then also ask with a notification') }}</label>
+                        <select id="shopping-remind" wire:change="remindAt($event.target.value)" class="{{ $input }} mt-1">
+                            @foreach (\App\Support\Shopping\ShoppingReminder::HOURS as $hour)
+                                <option value="{{ $hour }}" @selected($remindHour === $hour)>{{ $hour === 0 ? __('Never') : __('At :time', ['time' => $hour.':00']) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
             </form>
             <x-slot name="footer">
                 <x-primary-button form="list-form">{{ __('Save') }}</x-primary-button>

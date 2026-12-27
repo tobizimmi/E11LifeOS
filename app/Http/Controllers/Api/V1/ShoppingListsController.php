@@ -8,6 +8,7 @@ use App\Models\ShoppingListEntry;
 use App\Models\ShoppingStore;
 use App\Support\ProductLookup;
 use App\Support\Shopping\ShoppingNeeds;
+use App\Support\Shopping\ShoppingReminder;
 use App\Support\Shopping\ShoppingScan;
 use App\Support\Shopping\ShoppingTrip;
 use App\Support\ShoppingAisles;
@@ -33,7 +34,7 @@ class ShoppingListsController extends ApiController
             'lists' => ShoppingList::where('household_id', $household->id)->withCount(['entries as open_count' => fn ($query) => $query->where('checked', false)])
                 ->orderBy('position')->orderBy('id')->get()->map(fn (ShoppingList $list): array => $this->listData($list))->all(),
             'icons' => ShoppingList::ICONS,
-            'ask' => ['from' => ShoppingTrip::threshold($this->user()), 'choices' => ShoppingTrip::CHOICES],
+            'ask' => ['from' => ShoppingTrip::threshold($this->user()), 'choices' => ShoppingTrip::CHOICES, 'hour' => ShoppingReminder::hour($this->user()), 'hours' => ShoppingReminder::HOURS],
             'stores' => ShoppingStore::where('household_id', $household->id)->orderBy('position')->orderBy('id')->get(['id', 'name'])
                 ->map(fn (ShoppingStore $store): array => ['id' => $store->id, 'name' => $store->name])->all(),
             'aisles' => collect(ShoppingAisles::all())->map(fn (array $aisle, string $key): array => ['key' => $key, 'label' => $aisle['label']])->values()->all(),
@@ -206,9 +207,20 @@ class ShoppingListsController extends ApiController
 
     public function ask(Request $request): JsonResponse
     {
-        ShoppingTrip::saveThreshold($this->user(), (int) $request->validate(['from' => ['required', 'integer', Rule::in(ShoppingTrip::CHOICES)]])['from']);
+        $data = $request->validate([
+            'from' => ['required_without:hour', 'integer', Rule::in(ShoppingTrip::CHOICES)],
+            'hour' => ['required_without:from', 'integer', Rule::in(ShoppingReminder::HOURS)],
+        ]);
 
-        return $this->ok(['from' => ShoppingTrip::threshold($this->user())]);
+        if (isset($data['from'])) {
+            ShoppingTrip::saveThreshold($this->user(), (int) $data['from']);
+        }
+
+        if (isset($data['hour'])) {
+            ShoppingReminder::saveHour($this->user(), (int) $data['hour']);
+        }
+
+        return $this->ok(['from' => ShoppingTrip::threshold($this->user()), 'hour' => ShoppingReminder::hour($this->user())]);
     }
 
     /**

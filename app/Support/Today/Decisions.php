@@ -269,6 +269,14 @@ class Decisions
     }
 
     /**
+     * "Not today" was the answer today.
+     */
+    public static function isPutOff(User $user, string $key): bool
+    {
+        return in_array($key, Cache::get(self::cacheKey($user), []), true);
+    }
+
+    /**
      * @param  array<mixed>  $titles
      */
     private static function titles(array $titles): string

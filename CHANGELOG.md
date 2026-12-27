@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.285.0] – 2026-12-28
+
+### Neu
+- **Nachmittags-Hinweis zum Einkauf**: Ist die Liste voll und noch kein Einkauf geplant, fragt die App um 16 Uhr per Mitteilung, wann du gehst. In der iPhone-App tippst du direkt auf „Heute“, „Morgen“ oder „Samstag“. Dieselbe Liste kommt frühestens nach drei Tagen wieder, sonntags und in deinen Ruhezeiten nie. Die Uhrzeit änderst du beim Bearbeiten der Liste, dort schaltest du den Hinweis auch aus.
+
 ## [1.284.0] – 2026-12-28
 
 ### Neu (Einkauf & Alltag)

@@ -206,9 +206,8 @@ class User extends Authenticatable implements HasPasskeys
      */
     public function awaitsHouseholdApproval(): bool
     {
-        return ! $this->isAdmin()
-            && $this->households()->exists()
-            && ! $this->households()->whereNotNull('approved_at')->exists();
+        return ! $this->isAdmin() && RequestMemo::remember('pending:'.$this->getKey(), fn (): bool => $this->households()->exists()
+            && ! $this->households()->whereNotNull('approved_at')->exists());
     }
 
     public function currentHousehold(): ?Household

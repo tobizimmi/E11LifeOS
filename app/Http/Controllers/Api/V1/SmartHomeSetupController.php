@@ -7,6 +7,7 @@ use App\Models\SmartHomeConnection;
 use App\Models\SmartHomeEntity;
 use App\Support\Automation\AutomationCatalog;
 use App\Support\Drives\WebDavClient;
+use App\Support\Security\PrivateNetwork;
 use App\Support\SmartHome\EntityControl;
 use App\Support\SmartHome\EvccClient;
 use Illuminate\Http\JsonResponse;
@@ -203,8 +204,8 @@ class SmartHomeSetupController extends ApiController
         $data = $request->validate([
             'type' => [$existing ? 'sometimes' : 'required', 'in:'.implode(',', array_keys(SmartHomeConnection::types()))],
             'name' => ['required', 'string', 'max:100'],
-            'url' => ['nullable', 'url:http,https', 'max:500', $allowed, 'required_without:external_url'],
-            'external_url' => ['nullable', 'url:https', 'max:500', $allowed],
+            'url' => ['nullable', 'url:http,https', 'max:500', $allowed, PrivateNetwork::rule($this->user()->currentHousehold()?->id), 'required_without:external_url'],
+            'external_url' => ['nullable', 'url:https', 'max:500', $allowed, PrivateNetwork::rule($this->user()->currentHousehold()?->id)],
             'token' => [$existing || $type === SmartHomeConnection::EVCC ? 'nullable' : 'required', 'string', 'max:1000'],
         ]);
 

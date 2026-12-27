@@ -3,7 +3,7 @@
 namespace App\Support\SmartHome;
 
 use App\Models\SmartHomeConnection;
-use App\Support\Vpn;
+use App\Support\Security\PrivateNetwork;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -37,7 +37,7 @@ trait ConnectionRoutes
 
         foreach ($this->routes() as $route => $base) {
             try {
-                $response = $send($this->prepare(Http::timeout(10)->acceptJson()->withOptions(Vpn::httpOptions($base))), $base);
+                $response = $send($this->prepare(Http::timeout(10)->acceptJson()->withOptions(PrivateNetwork::httpOptions($base, $this->connection->household_id))), $base);
             } catch (ConnectionException $exception) {
                 $errors[] = ($route === 'vpn' ? __('Home network (VPN)') : __('External address')).': '.mb_strimwidth($exception->getMessage(), 0, 150, '…');
 

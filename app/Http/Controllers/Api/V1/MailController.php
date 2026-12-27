@@ -114,6 +114,7 @@ class MailController extends ApiController
             $mailbox->open([
                 'host' => $data['imap_host'], 'port' => $data['imap_port'], 'encryption' => $data['imap_encryption'],
                 'validate_cert' => $data['validate_cert'], 'username' => $data['username'], 'password' => $password,
+                'household_id' => $this->user()->currentHousehold()?->id,
             ], false);
             $state = $mailbox->selectFolder('INBOX');
             $mailbox->logout();

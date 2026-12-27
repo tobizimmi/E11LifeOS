@@ -7,6 +7,7 @@ use App\Models\Household;
 use App\Models\Item;
 use App\Models\User;
 use App\Support\IcsCalendar;
+use App\Support\Security\PrivateNetwork;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,7 +49,7 @@ class CalendarController extends ApiController
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'url' => ['required', 'string', 'max:2000', fn (string $attribute, mixed $value, Closure $fail) => IcsCalendar::validUrl((string) $value) ? null : $fail(__('Enter the calendar address (ICS link, starts with https:// or webcal://).'))],
+            'url' => ['required', 'string', 'max:2000', fn (string $attribute, mixed $value, Closure $fail) => IcsCalendar::validUrl((string) $value) ? null : $fail(__('Enter the calendar address (ICS link, starts with https:// or webcal://).')), PrivateNetwork::rule($this->household()->id)],
             'visibility' => ['sometimes', Rule::in([Item::VISIBILITY_SHARED, Item::VISIBILITY_PRIVATE])],
         ]);
 

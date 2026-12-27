@@ -12,7 +12,7 @@ use Illuminate\Console\Command;
  * For a member whose mail with the setup code does not arrive.
  */
 #[Signature('vault:code {email : The member\'s e-mail address}')]
-#[Description('Show a code to set up the protected areas when the mail does not arrive (valid for 15 minutes)')]
+#[Description('Show a code to set up the protected areas when the mail does not arrive (valid for an hour)')]
 class ShowVaultSetupCode extends Command
 {
     public function handle(): int
@@ -25,7 +25,7 @@ class ShowVaultSetupCode extends Command
             return self::FAILURE;
         }
 
-        $this->line(Vault::newMailCode($user));
+        $this->line(Vault::newHandCode($user));
 
         return self::SUCCESS;
     }

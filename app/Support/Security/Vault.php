@@ -41,9 +41,11 @@ class Vault
     /** How long the areas stay open after Face ID or the password; the same as Security::SENSITIVE. */
     public const SECONDS = ApiConfirmation::SECONDS;
 
-    public const COOKIE = 'e11_device';
+    private const OLD_COOKIE = 'e11_device';
 
     public const CODES = 8;
+
+    public const HAND_CODE_MINUTES = 60;
 
     /**
      * Names of routes (web, and the app's without "api.v1.") and Livewire components.
@@ -291,9 +293,9 @@ class Vault
      */
     public static function device(User $user): ?TrustedDevice
     {
-        $plain = request()->cookie(self::COOKIE);
+        $plain = self::deviceKey();
 
-        if (! is_string($plain) || $plain === '') {
+        if ($plain === '') {
             return null;
         }
 
@@ -308,7 +310,7 @@ class Vault
     public static function register(User $user, string $name, bool $approved): TrustedDevice
     {
         TrustedDevice::where('user_id', $user->id)->whereNull('approved_at')
-            ->where(fn ($query) => $query->where('created_at', '<', now()->subMinutes(TrustedDevice::PENDING_MINUTES))->orWhere('token', hash('sha256', (string) request()->cookie(self::COOKIE))))->delete();
+            ->where(fn ($query) => $query->where('created_at', '<', now()->subMinutes(TrustedDevice::PENDING_MINUTES))->orWhere('token', hash('sha256', self::deviceKey())))->delete();
         abort_if(! $approved && TrustedDevice::where('user_id', $user->id)->pending()->count() >= 3, 429, __('Too many attempts. Please wait a moment.'));
 
         $plain = Str::random(64);
@@ -350,17 +352,36 @@ class Vault
     {
         $device = self::token() ? null : self::device($user);
 
-        if ($device?->approved_at !== null && ($device->last_used_at === null || $device->last_used_at->lt(now()->subDay()))) {
+        if ($device?->approved_at !== null && ($device->last_used_at === null || $device->last_used_at->lt(now()->subDay()) || request()->cookie(self::cookieName()) === null)) {
             $device->update(['last_used_at' => now()]);
-            self::remember((string) request()->cookie(self::COOKIE));
+            self::remember(self::deviceKey());
         }
+    }
+
+    /**
+     * Every installation has its own cookie: live and staging on one domain would otherwise overwrite
+     * each other's approval.
+     */
+    public static function cookieName(): string
+    {
+        return self::OLD_COOKIE.'_'.substr(hash('sha256', 'device-cookie|'.config('app.key')), 0, 8);
+    }
+
+    /**
+     * The key of this browser; devices approved before 1.275 still carry it under the shared name.
+     */
+    private static function deviceKey(): string
+    {
+        $key = request()->cookie(self::cookieName()) ?? request()->cookie(self::OLD_COOKIE);
+
+        return is_string($key) ? $key : '';
     }
 
     private static function remember(string $plain): void
     {
-        Cookie::queue(Cookie::make(self::COOKIE, $plain, 60 * 24 * 395, httpOnly: true, sameSite: 'lax'));
+        Cookie::queue(Cookie::make(self::cookieName(), $plain, 60 * 24 * 395, httpOnly: true, sameSite: 'lax'));
         // The rest of this request already belongs to the device.
-        request()->cookies->set(self::COOKIE, $plain);
+        request()->cookies->set(self::cookieName(), $plain);
     }
 
     // ── First setup ─────────────────────────────────────────────────────
@@ -388,15 +409,29 @@ class Vault
         return $code;
     }
 
+    /**
+     * A code an administrator (or the server) hands to the member when the mail does not arrive. Kept
+     * apart from the one in the mail, so asking for a mail does not make it worthless.
+     */
+    public static function newHandCode(User $user): string
+    {
+        $code = (string) random_int(100000, 999999);
+        Cache::put(self::mailKey($user).':hand', hash('sha256', $code), now()->addMinutes(self::HAND_CODE_MINUTES));
+
+        return $code;
+    }
+
     public static function checkMailCode(User $user, string $code): bool
     {
-        $expected = Cache::get(self::mailKey($user));
+        $hash = hash('sha256', (string) preg_replace('/\D/', '', $code));
+        $valid = collect([Cache::get(self::mailKey($user)), Cache::get(self::mailKey($user).':hand')])->contains(fn (mixed $expected): bool => is_string($expected) && hash_equals($expected, $hash));
 
-        if (! is_string($expected) || ! hash_equals($expected, hash('sha256', (string) preg_replace('/\D/', '', $code)))) {
+        if (! $valid) {
             return false;
         }
 
         Cache::forget(self::mailKey($user));
+        Cache::forget(self::mailKey($user).':hand');
 
         return true;
     }
@@ -454,11 +489,28 @@ class Vault
      */
     public static function off(User $user): void
     {
-        $user->forceFill(['vault_enabled_at' => null, 'vault_codes' => null])->save();
-        TrustedDevice::where('user_id', $user->id)->delete();
-        ApiToken::where('user_id', $user->id)->update(['trusted_at' => null]);
+        self::clear($user);
         SecurityLog::record($user, 'vault_disabled');
         SecurityLog::alert($user, __('The protection of sensitive areas was switched off'), [__('If this was not you, change your password.')]);
+    }
+
+    /**
+     * For a member who lost all devices and codes: they set the protection up anew, with a new code.
+     */
+    public static function reset(User $user, User $admin): void
+    {
+        self::clear($user);
+        SecurityLog::record($user, 'vault_reset_by_admin', details: '#'.$admin->id);
+        SecurityLog::alert($user, __('An administrator reset your protected areas'), [
+            __(':name did this so you can set up the protection again. If you did not ask for it, change your password.', ['name' => $admin->name]),
+        ]);
+    }
+
+    private static function clear(User $user): void
+    {
+        $user->forceFill(['vault_enabled_at' => null, 'vault_codes' => null])->save();
+        TrustedDevice::where('user_id', $user->id)->delete();
+        ApiToken::where('user_id', $user->id)->update(['trusted_at' => null, 'unlock_hash' => null]);
     }
 
     /** Fifteen characters without look-alikes: about 73 bits, so a plain hash is enough. */

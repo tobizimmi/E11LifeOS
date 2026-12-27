@@ -2,12 +2,16 @@
 
 use App\Models\SecurityEvent;
 use App\Models\User;
+use App\Support\Security\AdminSeal;
 use App\Support\Security\SecurityLog;
+use App\Support\Security\Vault;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 
@@ -30,6 +34,10 @@ new #[Layout('layouts.app')] class extends Component
 
     public string $adminPassword = '';
 
+    /** The setup code just created, shown once below the open account. */
+    #[Locked]
+    public ?string $setupCode = null;
+
     public function mount(): void
     {
         $this->authorize('admin');
@@ -39,7 +47,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $this->authorize('admin');
         $this->openId = $this->openId === $id ? null : $id;
-        $this->reset('adminChangeId', 'adminPassword');
+        $this->reset('adminChangeId', 'adminPassword', 'setupCode');
         $this->resetValidation();
     }
 
@@ -65,6 +73,11 @@ new #[Layout('layouts.app')] class extends Component
             throw ValidationException::withMessages(['adminPassword' => __('You cannot take away your own administrator right.')]);
         }
 
+        // A new administrator could bring an own security key.
+        if (AdminSeal::inUse() && ! $this->isSealed()) {
+            return;
+        }
+
         $key = 'admin-confirm:'.Auth::id();
 
         if (RateLimiter::tooManyAttempts($key, 5)) {
@@ -83,6 +96,68 @@ new #[Layout('layouts.app')] class extends Component
         SecurityLog::record($user, 'admin_action', details: $user->is_admin ? 'admin_granted_by #'.Auth::id() : 'admin_revoked_by #'.Auth::id());
         $this->reset('adminChangeId', 'adminPassword');
         $this->dispatch('toast', message: $user->is_admin ? __(':name is now an administrator.', ['name' => $user->name]) : __(':name is no longer an administrator.', ['name' => $user->name]));
+    }
+
+    /**
+     * Lifting someone's protection takes the administrator's device, a mail code and the security key.
+     */
+    private function isSealed(): bool
+    {
+        $this->authorize('admin');
+
+        if (AdminSeal::isConfirmed(Auth::user())) {
+            return true;
+        }
+
+        $this->dispatch('toast', message: __('Please confirm at the top under “Protected actions” first.'));
+        $this->js("document.getElementById('seal')?.scrollIntoView({ behavior: 'smooth', block: 'center' })");
+
+        return false;
+    }
+
+    #[On('admin-sealed')]
+    public function sealed(): void {}
+
+    /**
+     * A code for a member whose mail with the setup code does not arrive.
+     */
+    public function createSetupCode(int $id): void
+    {
+        $user = User::findOrFail($id);
+        $this->setupCode = null;
+
+        if (! $this->isSealed()) {
+            return;
+        }
+
+        abort_if(Vault::isSetUp($user), 422);
+        $admin = Auth::user();
+        $this->openId = $user->id;
+        $this->setupCode = Vault::newHandCode($user);
+        SecurityLog::record($admin, 'admin_action', details: 'vault_code user #'.$user->id);
+        SecurityLog::record($user, 'vault_code_by_admin', details: '#'.$admin->id);
+        SecurityLog::alert($user, __('An administrator created a code for your protected areas'), [
+            __(':name gives you the code so you can set up the protection. If you did not ask for it, change your password.', ['name' => $admin->name]),
+        ]);
+    }
+
+    /**
+     * For a member who lost every approved device and all emergency codes.
+     */
+    public function resetProtection(int $id): void
+    {
+        $user = User::findOrFail($id);
+        $this->setupCode = null;
+
+        if (! $this->isSealed()) {
+            return;
+        }
+
+        abort_if(! Vault::isSetUp($user) || $user->is(Auth::user()), 422);
+        Vault::reset($user, Auth::user());
+        SecurityLog::record(Auth::user(), 'admin_action', details: 'vault_reset user #'.$user->id);
+        $this->openId = $user->id;
+        $this->dispatch('toast', message: __('Protection reset. :name can set it up again now.', ['name' => $user->name]));
     }
 
     public function with(): array
@@ -128,6 +203,8 @@ new #[Layout('layouts.app')] class extends Component
 
             <input type="search" wire:model.live.debounce.300ms="search" class="{{ $input }}" placeholder="{{ __('Search name or e-mail') }}" aria-label="{{ __('Search') }}">
 
+            <livewire:admin.seal />
+
             <ul class="divide-y divide-gray-100 rounded-2xl bg-white shadow-xs dark:divide-gray-700 dark:bg-gray-800">
                 @forelse ($users as $user)
                     @php($secured = $user->hasTwoFactor() || $user->passkeys_count > 0)
@@ -160,6 +237,26 @@ new #[Layout('layouts.app')] class extends Component
                                         <x-secondary-button type="button" wire:click="startAdminChange({{ $user->id }})">{{ $user->is_admin ? '🛡 '.__('Remove administrator right') : '🛡 '.__('Make administrator') }}</x-secondary-button>
                                     @endunless
                                 </div>
+
+                                @if ($user->vault_enabled_at === null)
+                                    <div class="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+                                        <p class="font-medium text-gray-900 dark:text-gray-100">{{ __('Protected areas') }}</p>
+                                        @if ($setupCode)
+                                            <p class="text-xs text-gray-600 dark:text-gray-400">{{ __('Tell :name this code in person or by phone. It works once within an hour:', ['name' => $user->name]) }}</p>
+                                            <p class="text-3xl font-semibold tracking-widest tabular-nums text-gray-900 dark:text-gray-100">{{ $setupCode }}</p>
+                                            <p class="text-xs text-gray-600 dark:text-gray-400">{{ __('It goes into the field for the code under Profile, “Login & security”, “Protected areas”, “Set up”.') }}</p>
+                                        @else
+                                            <p class="text-xs text-gray-600 dark:text-gray-400">{{ __('Not set up yet. If the e-mail with the code does not arrive, you can create one here.') }}</p>
+                                        @endif
+                                        <x-secondary-button type="button" wire:click="createSetupCode({{ $user->id }})">{{ $setupCode ? __('New code') : __('Create a setup code') }}</x-secondary-button>
+                                    </div>
+                                @elseif (! $user->is(auth()->user()))
+                                    <div class="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+                                        <p class="font-medium text-gray-900 dark:text-gray-100">{{ __('Protected areas') }}</p>
+                                        <p class="text-xs text-gray-600 dark:text-gray-400">{{ __('Set up. Reset it only if :name lost all approved devices and all emergency codes; then it is set up anew.', ['name' => $user->name]) }}</p>
+                                        <x-secondary-button type="button" wire:click="resetProtection({{ $user->id }})" wire:confirm="{{ __('Reset the protection of :name? All their devices and codes stop working.', ['name' => $user->name]) }}">{{ __('Reset the protection') }}</x-secondary-button>
+                                    </div>
+                                @endif
 
                                 @if ($adminChangeId === $user->id)
                                     <form wire:submit="changeAdmin" class="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">

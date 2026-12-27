@@ -2056,6 +2056,30 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    /* A security key (YubiKey) confirms a protected action of an administrator (admin/seal). */
+    window.Alpine.data('securityKey', () => ({
+        busy: false,
+        error: '',
+
+        async check() {
+            this.error = '';
+            this.busy = true;
+
+            try {
+                const options = await this.$wire.keyOptions();
+
+                if (options) {
+                    const credential = await startAuthentication({ optionsJSON: JSON.parse(options) });
+                    await this.$wire.checkKey(JSON.stringify(credential));
+                }
+            } catch (error) {
+                this.error = passkeyError(error, this.$root.dataset);
+            } finally {
+                this.busy = false;
+            }
+        },
+    }));
+
     window.Alpine.data('passkeyLogin', () => ({
         supported: browserSupportsWebAuthn(),
         busy: false,

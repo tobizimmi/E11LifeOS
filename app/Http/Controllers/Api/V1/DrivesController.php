@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\NetworkDrive;
 use App\Support\Drives\WebDavClient;
+use App\Support\Security\PrivateNetwork;
 use App\Support\Security\VirusScanner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -134,7 +135,7 @@ class DrivesController extends ApiController
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'url' => ['required', 'url:http,https', 'max:500', fn ($attribute, $value, $fail) => WebDavClient::isAllowedUrl((string) $value) ? null : $fail(__('This address is not allowed: it is neither in a VPN network nor public.'))],
+            'url' => ['required', 'url:http,https', 'max:500', fn ($attribute, $value, $fail) => WebDavClient::isAllowedUrl((string) $value) ? null : $fail(__('This address is not allowed: it is neither in a VPN network nor public.')), PrivateNetwork::rule($this->user()->currentHousehold()?->id)],
             'username' => ['nullable', 'string', 'max:150'],
             'password' => ['nullable', 'string', 'max:255'],
         ]);

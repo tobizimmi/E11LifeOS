@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Security\PrivateNetwork;
 use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Automation;
@@ -231,7 +232,7 @@ new #[Layout('layouts.app')] class extends Component
             'form.actions.*.until' => ['nullable', ...$time],
             'form.actions.*.time' => ['nullable', ...$time],
             'form.actions.*.minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
-            'form.actions.*.url' => ['nullable', 'string', 'max:500', fn ($attribute, $value, $fail) => blank($value) || WebDavClient::isAllowedUrl((string) $value) ? null : $fail(__('This address is not allowed. Use an address in the home network that goes through the VPN, or a public address.'))],
+            'form.actions.*.url' => ['nullable', 'string', 'max:500', fn ($attribute, $value, $fail) => blank($value) || WebDavClient::isAllowedUrl((string) $value) ? null : $fail(__('This address is not allowed. Use an address in the home network that goes through the VPN, or a public address.')), PrivateNetwork::rule((int) $this->householdId)],
             'form.actions.*.data' => ['nullable', 'string', 'max:2000', fn ($attribute, $value, $fail) => blank($value) || is_array(json_decode((string) $value, true)) ? null : $fail(__('Enter valid JSON, e.g. {"brightness_pct": 40}.'))],
             'form.cooldown_minutes' => ['required', 'integer', 'min:1', 'max:1440'],
         ], attributes: ['form.actions' => __('Actions')]);
@@ -250,9 +251,7 @@ new #[Layout('layouts.app')] class extends Component
         $attributes = $this->validatedForm();
 
         if ($this->editingId) {
-            // A changed trigger starts from scratch, so a state that already holds fires again.
-            $automation = $this->findAutomation($this->editingId);
-            $automation->update($attributes + ($automation->trigger != $attributes['trigger'] ? ['trigger_state' => false] : []));
+            $this->findAutomation($this->editingId)->change($attributes, Auth::user());
         } else {
             Automation::create($attributes + ['household_id' => $this->householdId, 'user_id' => Auth::id(), 'active' => true]);
         }

@@ -135,6 +135,10 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
 - Einstellungen je Bereich: `App\Support\ModuleSettings` (Links, eingebettete Formulare in `FORMS`, Umfang der Ansicht) → Panels `settings/modules` auf der Profilseite, erreichbar über `ModuleSettings::url('recipes')` (`#tab-recipes`). Neue Einstellung eines Moduls dort eintragen (`shared` = gilt für den Haushalt).
 
 ## Geschützte Bereiche (Tresor)
+- **Von Mitgliedern eingegebene Adressen** (URL, Mailserver, WebSocket) nur über `App\Support\Security\PrivateNetwork` verbinden: `httpOptions($url, $householdId)` statt `Vpn::httpOptions()`,
+  `address($host, $householdId)` bei Sockets, `rule($householdId)` in der Validierung. Heimnetz/VPN nur für Haushalte mit Administrator (`security.private_network`; in Tests `all`). Nur-öffentliche Adressen: `UrlGuard::isPublicHost()`.
+- Noch nicht freigegebene Haushalte sperren `RequireApproval` (web) und `AuthenticateApiToken` (API). Testhaushalte brauchen `approved_at` (Factory und `memberWithHousehold()` setzen es).
+- Automationen im Editor nur mit `Automation::change($attributes, $editor)` speichern (läuft danach mit den Rechten des Bearbeiters). Falsche 2FA-Codes: `TwoFactor::countWrongCode()/isLocked()`. Tests ohne DNS: `UrlGuard::resolveUsing()`.
 - `App\Support\Security\Vault` entscheidet allein, was auf nicht freigegebenen Geräten oder ohne Face ID/Passwort (15 Minuten) zu ist; die Middleware `RequireVault`
   (web, API `vault`, Livewire-persistent) setzt es durch. **Neue Seite/Route/API in Finanzen, Gesundheit, Dokumente, Smart Home → Name muss in `Vault::AREAS` passen**
   (`VaultTest::test_every_page_of_the_areas_is_covered`; neue URL-Bereiche dort ergänzen).
@@ -142,5 +146,6 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
   Ergebnisse, die nicht angezeigt werden, in `Vault::unmasked()`.
 - Heikle Einzelaktion: `Vault::demand($user)` (423 → Sperrblatt `x-vault-sheet` bzw. App fragt). Ausgesperrt ohne Codes: auf dem Server `php artisan vault:off {email}`.
 - **Pflicht für alle** ist Standard (`security.require_vault`, Admin-Einstellung; in Tests aus): `Vault::on()` = eingerichtet oder Pflicht, `isSetUp()` = wirklich eingerichtet.
-  Erste Einrichtung nur mit Code per Mail (`needsMailCode()`; kommt keine Mail: `php artisan vault:code {email}`). Browser = `trusted_devices` (Cookie, nur Hash), App = `api_tokens.trusted_at`.
+  Erste Einrichtung nur mit Code per Mail (`needsMailCode()`; kommt keine Mail: Admin › Nutzer „Code erzeugen“ oder `php artisan vault:code {email}`). Browser = `trusted_devices` (Cookie, nur Hash), App = `api_tokens.trusted_at`.
 - Links aus Mails/Mitteilungen: immer absolutes `route()`, nie `url(route(…, false))` (Pfad von APP_URL stünde doppelt); signierte Links prüft `ValidatePublicSignature` gegen die öffentliche Adresse.
+- Admin-Aktionen, die den Schutz anderer aufheben: nur nach `AdminSeal::isConfirmed()` (offenes freigegebenes Gerät + Mail-Code + YubiKey, 10 Minuten; Komponente `admin.seal`, Model `AdminKey` getrennt von den Passkeys). Beide Schlüssel verloren: `php artisan admin:forget-keys {email}`.

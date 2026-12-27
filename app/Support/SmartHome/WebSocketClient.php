@@ -2,6 +2,7 @@
 
 namespace App\Support\SmartHome;
 
+use App\Support\Security\PrivateNetwork;
 use App\Support\Vpn;
 use RuntimeException;
 
@@ -37,7 +38,7 @@ class WebSocketClient
     /**
      * Opens ws(s)://… for an http(s) base address of Home Assistant (path /api/websocket).
      */
-    public static function connect(string $baseUrl, int $timeout = 10): self
+    public static function connect(string $baseUrl, ?int $householdId, int $timeout = 10): self
     {
         $parts = parse_url(rtrim($baseUrl, '/'));
         $secure = ($parts['scheme'] ?? 'http') === 'https';
@@ -49,9 +50,10 @@ class WebSocketClient
             throw new RuntimeException('No host in '.$baseUrl);
         }
 
-        $proxy = Vpn::proxyFor($baseUrl);
+        $address = PrivateNetwork::address($host, $householdId);
+        $proxy = PrivateNetwork::allowedFor($householdId) ? Vpn::proxyFor($baseUrl) : null;
         $context = stream_context_create(['ssl' => ['peer_name' => $host, 'SNI_enabled' => true]]);
-        $target = $proxy ? 'tcp://'.parse_url($proxy, PHP_URL_HOST).':'.parse_url($proxy, PHP_URL_PORT) : 'tcp://'.$host.':'.$port;
+        $target = $proxy ? 'tcp://'.parse_url($proxy, PHP_URL_HOST).':'.parse_url($proxy, PHP_URL_PORT) : 'tcp://'.$address.':'.$port;
         $stream = @stream_socket_client($target, $errno, $error, $timeout, STREAM_CLIENT_CONNECT, $context);
 
         if ($stream === false) {

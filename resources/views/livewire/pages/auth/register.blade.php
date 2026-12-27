@@ -48,7 +48,8 @@ new #[Layout('layouts.guest')] class extends Component
      */
     public function with(): array
     {
-        $invite = trim($this->invite_code) !== ''
+        // The form shows whether a code exists, so trying them out is limited.
+        $invite = trim($this->invite_code) !== '' && RateLimiter::attempt('invite-code:'.request()->ip(), 30, fn (): bool => true, 600)
             ? HouseholdInvite::where('code', strtoupper(trim($this->invite_code)))->first()
             : null;
 

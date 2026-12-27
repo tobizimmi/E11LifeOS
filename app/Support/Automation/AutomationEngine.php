@@ -21,10 +21,10 @@ use App\Support\Drives\WebDavClient;
 use App\Support\Finance\Budgets;
 use App\Support\Pantry;
 use App\Support\QuickCapture;
+use App\Support\Security\PrivateNetwork;
 use App\Support\ShoppingLists;
 use App\Support\SmartHome\EntityStates;
 use App\Support\SmartHome\PresenceSimulator;
-use App\Support\Vpn;
 use App\Support\Weather;
 use App\Support\WebPush;
 use Illuminate\Support\Carbon;
@@ -648,7 +648,7 @@ class AutomationEngine
                     throw new \RuntimeException(__('This address is not allowed. Use an address in the home network that goes through the VPN, or a public address.'));
                 }
 
-                $response = Http::timeout(10)->withOptions(['allow_redirects' => false] + Vpn::httpOptions($url))
+                $response = Http::timeout(10)->withOptions(['allow_redirects' => false] + PrivateNetwork::httpOptions($url, $householdId))
                     ->post($url, ['automation' => $automation->name, 'reason' => $reason, 'message' => (string) ($action['body'] ?? ''), 'time' => now()->toIso8601String()]);
 
                 if (! $response->successful()) {

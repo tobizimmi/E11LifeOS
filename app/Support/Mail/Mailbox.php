@@ -2,6 +2,7 @@
 
 namespace App\Support\Mail;
 
+use App\Support\Security\PrivateNetwork;
 use RuntimeException;
 
 /**
@@ -47,14 +48,16 @@ class Mailbox
      * Opens the connection and logs in, then selects the INBOX. The catch-all intake passes no
      * config and uses the server's own mailbox; a personal mail account passes its own settings.
      *
-     * @param  array{host: string, port: int, encryption: string, validate_cert: bool, username: string, password: string}|null  $config
+     * @param  array{host: string, port: int, encryption: string, validate_cert: bool, username: string, password: string, household_id?: ?int}|null  $config
      */
     public function open(?array $config = null, bool $select = true): void
     {
+        $personal = $config !== null;
         $config ??= config('services.inbound_mail');
 
         if (! $this->stream) {
-            $this->connect((string) $config['host'], (int) $config['port'], (string) $config['encryption'], (bool) $config['validate_cert']);
+            $address = $personal ? PrivateNetwork::address((string) $config['host'], $config['household_id'] ?? null) : (string) $config['host'];
+            $this->connect($address, (string) $config['host'], (int) $config['port'], (string) $config['encryption'], (bool) $config['validate_cert']);
         }
 
         $greeting = $this->line();
@@ -382,7 +385,7 @@ class Mailbox
         }
     }
 
-    private function connect(string $host, int $port, string $encryption, bool $validateCertificate): void
+    private function connect(string $address, string $host, int $port, string $encryption, bool $validateCertificate): void
     {
         $context = stream_context_create(['ssl' => [
             'verify_peer' => $validateCertificate,
@@ -391,7 +394,7 @@ class Mailbox
             'SNI_enabled' => true,
             'peer_name' => $host,
         ]]);
-        $address = ($encryption === 'ssl' ? 'ssl://' : 'tcp://').$host.':'.$port;
+        $address = ($encryption === 'ssl' ? 'ssl://' : 'tcp://').$address.':'.$port;
         $stream = @stream_socket_client($address, $errorCode, $errorMessage, self::TIMEOUT, STREAM_CLIENT_CONNECT, $context);
 
         if ($stream === false) {

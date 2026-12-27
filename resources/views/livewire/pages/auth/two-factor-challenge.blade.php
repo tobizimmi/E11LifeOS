@@ -51,8 +51,15 @@ new #[Layout('layouts.guest')] class extends Component
             return;
         }
 
+        if (TwoFactor::isLocked($user)) {
+            $this->addError('code', __('Too many wrong codes. Please try again in :minutes minutes.', ['minutes' => TwoFactor::lockedMinutes($user)]));
+
+            return;
+        }
+
         if (! TwoFactor::verify($user, $this->code)) {
             RateLimiter::hit($key);
+            TwoFactor::countWrongCode($user);
             SecurityLog::record($user, 'two_factor_failed');
             $this->addError('code', __('The code is not valid.'));
 
@@ -60,6 +67,7 @@ new #[Layout('layouts.guest')] class extends Component
         }
 
         RateLimiter::clear($key);
+        TwoFactor::forgetWrongCodes($user);
         Auth::login($user, (bool) session('login.remember'));
         session()->forget(['login.id', 'login.remember', 'login.expires']);
         Session::regenerate();

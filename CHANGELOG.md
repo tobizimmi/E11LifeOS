@@ -3,6 +3,20 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.279.0] – 2026-12-27
+
+### Neu (Sicherheit)
+- **Geschützte Bereiche nur mit Passkey**: Auf Wunsch öffnet dein Passwort Finanzen, Gesundheit und Dokumente nicht mehr, nur noch Face ID, Touch ID, Windows Hello oder ein YubiKey. Ein mitgelesenes Passwort ist dort dann wertlos. Einschalten: Profil, „Anmeldung & Sicherheit“, „Geschützte Bereiche“.
+- **Passkey verloren?** Dann hilft ein Notfallcode zusammen mit deinem Passwort. Der letzte Passkey lässt sich nicht aus Versehen löschen.
+- **iPhone-App**: Mit der Einstellung nimmt die App dein Passwort nur in den ersten 15 Minuten nach ihrer Freigabe, um Face ID einzurichten. Ab App-Version 1.7 bleibt die Anmeldung fest auf diesem iPhone und zieht nicht mehr mit einem Backup um.
+
+### Neu (Administration)
+- **Anmeldungen**: Unter Admin siehst du jede Anmeldung und jeden Fehlversuch aller Konten mit Zeit, Gerät und Adresse, dazu wer gerade gesperrt ist.
+- **Sperre nach Fehlversuchen**: Nach fünf falschen Passwörtern ist die Anmeldung mit Passwort 15 Minuten gesperrt, danach 30 und 60, für Web und App zusammen. Passkeys und deine freigegebenen Browser gehen weiter, damit dich niemand aussperren kann. Unter „Anmeldungen“ hebst du eine Sperre sofort auf.
+
+### Verbessert (Sicherheit)
+- Einen Passkey zu entfernen braucht bei eingerichteten geschützten Bereichen jetzt eine Bestätigung.
+
 ## [1.278.0] – 2026-12-27
 
 ### Neu (Finanzen)

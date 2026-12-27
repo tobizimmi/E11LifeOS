@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Models\ApiToken;
 use App\Models\User;
 use App\Support\Security\ApiConfirmation;
+use App\Support\Security\LoginLock;
 use App\Support\Security\SecurityLog;
 use App\Support\Security\Vault;
 use App\Support\TwoFactor;
@@ -29,6 +30,10 @@ class AuthController extends ApiController
             'code' => ['nullable', 'string', 'max:30'],
         ]);
 
+        if ($minutes = LoginLock::minutesLeft($data['email'])) {
+            return response()->json(['success' => false, 'error' => LoginLock::message($minutes)], 429);
+        }
+
         $user = User::where('email', $data['email'])->first();
 
         // Without an account a password is hashed all the same: a faster answer would tell that the
@@ -39,9 +44,12 @@ class AuthController extends ApiController
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             SecurityLog::record($user, 'login_failed');
+            LoginLock::fail($data['email']);
 
             return response()->json(['success' => false, 'error' => __('auth.failed')], 422);
         }
+
+        LoginLock::succeed($data['email']);
 
         if ($user->awaitsHouseholdApproval()) {
             return response()->json(['success' => false, 'error' => __('Your account is waiting for an administrator to approve it.')], 403);
@@ -87,6 +95,10 @@ class AuthController extends ApiController
         $data = $request->validate(['password' => ['required', 'string', 'max:255']]);
         $token = $request->attributes->get('api_token');
         abort_unless($token instanceof ApiToken, 401);
+
+        if (! Vault::appTakesPassword($this->user(), $token)) {
+            return response()->json(['success' => false, 'passkey_only' => true, 'error' => __('The password alone opens nothing here. In the browser under Profile, “Login & security”, block this app and allow it again; then you can set up Face ID here for :minutes minutes.', ['minutes' => Vault::PAIRING_MINUTES])], 422);
+        }
 
         // Only wrong passwords count: five of them per minute lock the check for a minute.
         $limiterKey = 'confirm-password:'.$this->user()->id;
@@ -179,10 +191,12 @@ class AuthController extends ApiController
     }
 
     /**
-     * @return array{id: int, username: string, name: string, email: string, role: string, portfolio_enabled: bool, vault: array{on: bool, trusted: bool, set_up: bool}}
+     * @return array{id: int, username: string, name: string, email: string, role: string, portfolio_enabled: bool, vault: array{on: bool, trusted: bool, set_up: bool, password: bool}}
      */
     private function present(User $user): array
     {
+        $token = request()->attributes->get('api_token');
+
         return [
             'id' => $user->id,
             'username' => $user->name,
@@ -190,7 +204,7 @@ class AuthController extends ApiController
             'email' => $user->email,
             'role' => 'user',
             'portfolio_enabled' => $user->canUseAddon('portfolio'),
-            'vault' => ['on' => Vault::on($user), 'trusted' => ! Vault::on($user) || Vault::trusted($user), 'set_up' => Vault::isSetUp($user)],
+            'vault' => ['on' => Vault::on($user), 'trusted' => ! Vault::on($user) || Vault::trusted($user), 'set_up' => Vault::isSetUp($user), 'password' => $token instanceof ApiToken ? Vault::appTakesPassword($user, $token) : ! Vault::passkeyOnly($user)],
         ];
     }
 }

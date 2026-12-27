@@ -2227,6 +2227,16 @@ document.addEventListener('alpine:init', () => {
             return this.run(async () => this.take(await this.send(this.urls.device, { name: this.name })));
         },
 
+        /** Without the passkey: password and emergency code together. */
+        rescue() {
+            return this.run(async () => {
+                const { rescuePassword, rescueCode } = this.$refs;
+                const state = await this.send(this.urls.code, { code: rescueCode.value, password: rescuePassword.value });
+                rescuePassword.value = rescueCode.value = '';
+                this.take(state);
+            });
+        },
+
         emergency() {
             return this.run(async () => this.take(await this.send(this.urls.code, { code: this.$refs.emergency.value, name: this.name })));
         },

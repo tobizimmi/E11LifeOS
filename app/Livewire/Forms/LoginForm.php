@@ -3,6 +3,7 @@
 namespace App\Livewire\Forms;
 
 use App\Models\User;
+use App\Support\Security\LoginLock;
 use App\Support\Security\SecurityLog;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Auth;
@@ -37,6 +38,7 @@ class LoginForm extends Form
             RateLimiter::hit($this->throttleKey());
             RateLimiter::hit($this->ipThrottleKey(), 60);
             SecurityLog::record(User::where('email', $this->email)->first(), 'login_failed');
+            LoginLock::fail($this->email);
 
             throw ValidationException::withMessages([
                 'form.email' => trans('auth.failed'),
@@ -44,6 +46,7 @@ class LoginForm extends Form
         }
 
         RateLimiter::clear($this->throttleKey());
+        LoginLock::succeed($this->email);
         $user = User::where('email', $this->email)->firstOrFail();
 
         if ($user->hasSecondFactor()) {
@@ -78,6 +81,10 @@ class LoginForm extends Form
                     'minutes' => ceil($seconds / 60),
                 ]),
             ]);
+        }
+
+        if ($minutes = LoginLock::minutesLeft($this->email)) {
+            throw ValidationException::withMessages(['form.email' => LoginLock::message($minutes)]);
         }
 
         if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {

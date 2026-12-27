@@ -23,6 +23,9 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Livewire\Volt\Volt;
+use Mockery\MockInterface;
+use Spatie\LaravelPasskeys\Actions\FindPasskeyToAuthenticateAction;
+use Spatie\LaravelPasskeys\Models\Passkey;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
 
@@ -397,7 +400,7 @@ class VaultTest extends TestCase
         $token = ApiToken::where('user_id', $user->id)->sole();
         $this->withToken($plain);
 
-        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.user.vault', ['on' => true, 'trusted' => false, 'set_up' => true]);
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.user.vault', ['on' => true, 'trusted' => false, 'set_up' => true, 'password' => true]);
         $this->postJson('/api/v1/auth/confirm-password', ['password' => 'password'])->assertOk();
         $this->getJson('/api/v1/net-worth')->assertStatus(403)->assertJson(['device_not_trusted' => true]);
         $this->getJson('/api/v1/smart-home')->assertStatus(403);
@@ -411,6 +414,125 @@ class VaultTest extends TestCase
         $this->getJson('/api/v1/net-worth')->assertStatus(423)->assertJson(['confirmation_required' => true]);
         $this->getJson('/api/v1/smart-home')->assertOk();
         $this->postJson('/api/v1/auth/unlock', ['key' => 'wrong'])->assertStatus(422);
+        $this->postJson('/api/v1/auth/unlock', ['key' => $key])->assertOk();
+        $this->getJson('/api/v1/net-worth')->assertOk();
+    }
+
+    /**
+     * A member on an approved device whose areas open only with a passkey.
+     */
+    private function memberWithPasskeyOnly(): User
+    {
+        $user = $this->member();
+        $this->approveThisDevice($user);
+        Passkey::factory()->create(['authenticatable_id' => $user->id]);
+        $user->forceFill(['vault_passkey_only' => true])->save();
+
+        return $user;
+    }
+
+    private function openWithPasskey(User $user): void
+    {
+        $this->mock(FindPasskeyToAuthenticateAction::class, fn (MockInterface $mock) => $mock->shouldReceive('execute')->andReturn($user->passkeys()->first()));
+        $this->withSession(['passkey-authentication-options' => '{}'])->postJson(route('vault.confirm'), ['credential' => '{}'])->assertOk()->assertJson(['confirmed' => true]);
+    }
+
+    public function test_with_passkeys_only_the_password_opens_nothing(): void
+    {
+        $user = $this->memberWithPasskeyOnly();
+
+        $this->postJson(route('vault.confirm'), ['password' => 'password'])->assertStatus(422);
+        $this->postJson(route('vault.device'))->assertStatus(423);
+        // The page that asks for the password elsewhere is no way around it either.
+        Volt::test('pages.auth.confirm-password')->set('password', 'password')->call('confirmPassword')->assertHasNoErrors();
+        $this->confirmed()->get(route('finance.index'))->assertRedirect(route('vault.unlock'));
+        $this->get(route('vault.unlock'))->assertOk()->assertDontSee('vault-password', false)->assertSee('vault-rescue-code', false);
+
+        $this->openWithPasskey($user);
+        $this->get(route('finance.index'))->assertOk();
+
+        $this->travel(16)->minutes();
+        $this->get(route('finance.index'))->assertRedirect(route('vault.unlock'));
+    }
+
+    public function test_with_passkeys_only_a_new_passkey_needs_an_old_one_and_the_last_one_stays(): void
+    {
+        $user = $this->memberWithPasskeyOnly();
+        $passkey = $user->passkeys()->sole();
+
+        Volt::test('profile.passkeys-form')->set('name', 'Dieb')->set('password', 'password')->call('prepare')->assertReturned('');
+        $this->assertNull(session('passkey-registration-options'));
+        session(['passkey-registration-options' => '{}']);
+        Volt::test('profile.passkeys-form')->set('name', 'Dieb')->call('store', '{}')->assertHasNoErrors();
+        Volt::test('profile.passkeys-form')->call('remove', $passkey->id)->assertHasNoErrors();
+        Volt::test('profile.vault-form')->call('togglePasskeyOnly');
+        $this->assertSame(1, $user->passkeys()->count());
+        $this->assertTrue($user->refresh()->vault_passkey_only);
+
+        Livewire::withCookie(Vault::cookieName(), 'secret');
+        Vault::confirm(strong: true);
+        Volt::test('profile.passkeys-form')->call('remove', $passkey->id)->assertHasErrors('remove');
+        $this->assertSame(1, $user->passkeys()->count());
+    }
+
+    public function test_the_password_stops_counting_only_after_the_passkey_worked_here(): void
+    {
+        $user = $this->member();
+        $this->approveThisDevice($user);
+        Livewire::withCookie(Vault::cookieName(), 'secret');
+        Vault::newCodes($user);
+
+        Vault::confirm(strong: false);
+        Volt::test('profile.vault-form')->call('togglePasskeyOnly')->assertHasErrors('passkeyOnly');
+        Passkey::factory()->create(['authenticatable_id' => $user->id]);
+        Volt::test('profile.vault-form')->call('togglePasskeyOnly')->assertHasErrors('passkeyOnly');
+        $this->assertFalse($user->refresh()->vault_passkey_only);
+        $this->assertFalse(Vault::confirmed());
+
+        Vault::confirm(strong: true);
+        Volt::test('profile.vault-form')->call('togglePasskeyOnly')->assertHasNoErrors();
+        $this->assertTrue($user->refresh()->vault_passkey_only);
+        $this->assertDatabaseHas('security_events', ['user_id' => $user->id, 'event' => 'vault_passkey_only_on']);
+    }
+
+    public function test_a_lost_passkey_is_replaced_by_password_and_emergency_code_together(): void
+    {
+        $user = $this->memberWithPasskeyOnly();
+        [$code] = Vault::newCodes($user);
+
+        $this->postJson(route('vault.code'), ['code' => $code])->assertStatus(422);
+        $this->postJson(route('vault.code'), ['code' => $code, 'password' => 'wrong'])->assertStatus(422);
+        $this->postJson(route('vault.code'), ['code' => 'AAAAA-AAAAA-AAAAA', 'password' => 'password'])->assertStatus(422);
+        $this->assertCount(Vault::CODES, $user->refresh()->vault_codes);
+
+        $this->postJson(route('vault.code'), ['code' => $code, 'password' => 'password'])->assertOk()->assertJson(['confirmed' => true, 'trusted' => true]);
+        $this->assertCount(Vault::CODES - 1, $user->refresh()->vault_codes);
+        $this->assertSame(1, TrustedDevice::where('user_id', $user->id)->count());
+        $this->get(route('finance.index'))->assertOk();
+    }
+
+    public function test_with_passkeys_only_the_app_takes_the_password_once_after_its_approval(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $user->forceFill(['vault_enabled_at' => now(), 'vault_passkey_only' => true])->save();
+        $plain = ApiToken::issue($user, 'iPhone');
+        $token = ApiToken::where('user_id', $user->id)->sole();
+        $this->withToken($plain);
+        $confirm = fn () => $this->postJson('/api/v1/auth/confirm-password', ['password' => 'password']);
+
+        $confirm()->assertStatus(422)->assertJson(['passkey_only' => true]);
+        $token->forceFill(['trusted_at' => now()->subMinutes(16)])->save();
+        $confirm()->assertStatus(422);
+
+        $token->forceFill(['trusted_at' => now()])->save();
+        $this->getJson('/api/v1/auth/me')->assertJsonPath('data.user.vault.password', true);
+        $confirm()->assertOk();
+        $key = $this->postJson('/api/v1/auth/unlock-key')->assertCreated()->json('data.key');
+
+        $this->deleteJson('/api/v1/auth/confirm-password')->assertOk();
+        $this->getJson('/api/v1/auth/me')->assertJsonPath('data.user.vault.password', false);
+        $confirm()->assertStatus(422);
+        $this->getJson('/api/v1/net-worth')->assertStatus(423);
         $this->postJson('/api/v1/auth/unlock', ['key' => $key])->assertOk();
         $this->getJson('/api/v1/net-worth')->assertOk();
     }

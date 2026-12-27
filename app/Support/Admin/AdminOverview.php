@@ -7,6 +7,7 @@ use App\Models\SecurityEvent;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Support\ErrorReporter;
+use App\Support\Security\SecurityLog;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -15,8 +16,6 @@ use Illuminate\Support\Facades\DB;
  */
 class AdminOverview
 {
-    private const LOGIN_EVENTS = ['login', 'login_new_device', 'api_login', 'login_passkey'];
-
     /**
      * @return array{total: int, admins: int, new30: int, active7: int, active30: int}
      */
@@ -37,7 +36,7 @@ class AdminOverview
     public static function activeSince(int $days): int
     {
         $since = now()->subDays($days);
-        $ids = SecurityEvent::whereIn('event', self::LOGIN_EVENTS)->where('created_at', '>=', $since)->distinct()->pluck('user_id');
+        $ids = SecurityEvent::whereIn('event', SecurityLog::LOGINS)->where('created_at', '>=', $since)->distinct()->pluck('user_id');
         $sessions = rescue(fn () => DB::table('sessions')->whereNotNull('user_id')->where('last_activity', '>=', $since->getTimestamp())->distinct()->pluck('user_id'), collect(), false);
 
         return $ids->merge($sessions)->filter()->unique()->count();

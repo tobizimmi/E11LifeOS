@@ -7,6 +7,7 @@
 @php
     $user = auth()->user();
     $hasPasskey = $user->passkeys()->exists();
+    $passkeyOnly = \App\Support\Security\Vault::passkeyOnly($user);
     $trusted = ! \App\Support\Security\Vault::isSetUp($user) || \App\Support\Security\Vault::trusted($user);
 @endphp
 <div x-data="vaultLock(@js([
@@ -29,6 +30,25 @@
     <div x-show="! confirmed" class="mt-3 space-y-4">
         <p class="text-center text-sm text-gray-600 dark:text-gray-400">{{ __('Please confirm that it is you. Then it stays open for 15 minutes.') }}</p>
             <button type="button" x-show="supported && hasPasskey" @unless ($hasPasskey) x-cloak @endunless x-on:click="passkey()" x-bind:disabled="busy" class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60" x-text="texts[method]">{{ __('Open with a passkey') }}</button>
+        @if ($passkeyOnly)
+            <p x-show="! supported" x-cloak class="text-center text-sm text-gray-600 dark:text-gray-400">{{ __('This browser does not support passkeys.') }}</p>
+            <details class="text-sm">
+                <summary class="flex min-h-11 cursor-pointer items-center justify-center text-gray-600 underline dark:text-gray-400">{{ __('Passkey lost?') }}</summary>
+                <form x-on:submit.prevent="rescue()" class="space-y-3 pt-2">
+                    <p class="text-gray-600 dark:text-gray-400">{{ __('An emergency code together with your password opens the areas once. Then add a new passkey in your profile.') }}</p>
+                    <input type="text" name="username" value="{{ $user->email }}" autocomplete="username" class="hidden" tabindex="-1" aria-hidden="true">
+                    <div>
+                        <x-input-label for="vault-rescue-password" :value="__('Password')" />
+                        <x-text-input id="vault-rescue-password" x-ref="rescuePassword" type="password" class="mt-1 block w-full" autocomplete="current-password" required />
+                    </div>
+                    <div>
+                        <x-input-label for="vault-rescue-code" :value="__('Emergency code')" />
+                        <x-text-input id="vault-rescue-code" x-ref="rescueCode" class="mt-1 block w-full font-mono uppercase" autocomplete="off" autocapitalize="characters" placeholder="ABCDE-FGHJK-LMNPQ" maxlength="40" required />
+                    </div>
+                    <x-primary-button x-bind:disabled="busy" class="w-full justify-center">{{ __('Open with the code') }}</x-primary-button>
+                </form>
+            </details>
+        @else
             <button type="button" x-show="supported && hasPasskey && ! typing" @unless ($hasPasskey) x-cloak @endunless x-on:click="typing = true; $nextTick(() => $refs.password.focus())" class="block min-h-11 w-full text-center text-sm text-gray-600 underline dark:text-gray-400">{{ __('Use the password instead') }}</button>
         <form x-show="typing || ! supported || ! hasPasskey" @if ($hasPasskey) x-cloak @endif x-on:submit.prevent="password()" class="space-y-3">
             <input type="text" name="username" value="{{ $user->email }}" autocomplete="username" class="hidden" tabindex="-1" aria-hidden="true">
@@ -39,6 +59,7 @@
             <x-primary-button x-bind:disabled="busy" class="w-full justify-center">{{ __('Confirm') }}</x-primary-button>
         </form>
             <p x-show="! hasPasskey" @if ($hasPasskey) x-cloak @endif class="text-center text-xs text-gray-500 dark:text-gray-400">{{ __('With a passkey this works with Face ID: add one in your profile under “Login & security”.') }}</p>
+        @endif
     </div>
 
     {{-- 2. This device --}}

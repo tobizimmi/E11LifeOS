@@ -150,6 +150,7 @@ class User extends Authenticatable implements HasPasskeys
             'two_factor_recovery_codes' => 'encrypted:array',
             'vault_enabled_at' => 'datetime',
             'vault_codes' => 'encrypted:array',
+            'vault_passkey_only' => 'boolean',
             'two_factor_confirmed_at' => 'datetime',
             'onboarding_dismissed_at' => 'datetime',
         ];

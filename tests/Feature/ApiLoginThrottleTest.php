@@ -17,7 +17,7 @@ class ApiLoginThrottleTest extends TestCase
     public function test_one_account_is_limited_but_others_on_the_same_address_are_not(): void
     {
         RateLimiter::clear('login|nobody@example.com');
-        for ($i = 0; $i < 10; $i++) {
+        for ($i = 0; $i < 5; $i++) {
             $this->postJson('/api/v1/auth/login', ['email' => 'nobody@example.com', 'password' => 'x'])->assertUnprocessable();
         }
         $this->postJson('/api/v1/auth/login', ['email' => 'nobody@example.com', 'password' => 'x'])->assertStatus(429);

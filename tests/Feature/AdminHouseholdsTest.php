@@ -40,7 +40,7 @@ class AdminHouseholdsTest extends TestCase
         [$member] = $this->memberWithHousehold();
         $this->actingAs($member);
 
-        foreach (['admin.system', 'admin.households', 'admin.audit', 'admin.settings'] as $route) {
+        foreach (['admin.system', 'admin.households', 'admin.audit', 'admin.logins', 'admin.settings'] as $route) {
             $this->get(route($route))->assertForbidden();
         }
 

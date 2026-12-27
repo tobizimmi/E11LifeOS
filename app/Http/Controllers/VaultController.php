@@ -63,9 +63,15 @@ class VaultController extends Controller
     {
         $data = $request->validate(['credential' => ['required_without:password', 'nullable', 'string', 'max:20000'], 'password' => ['required_without:credential', 'nullable', 'string', 'max:255']]);
         $user = $this->user($request);
+        $strong = filled($data['credential'] ?? null);
+
+        if (! $strong && Vault::passkeyOnly($user)) {
+            return response()->json(['message' => __('The password alone opens nothing here. Please use your passkey.')], 422);
+        }
+
         $this->guard($user, 'confirm-password:'.$user->id);
 
-        if (filled($data['credential'] ?? null)) {
+        if ($strong) {
             $options = Session::pull('passkey-authentication-options');
             $passkey = $options ? rescue(fn () => $findPasskey->execute($data['credential'], $options), null, false) : null;
             $valid = $passkey?->authenticatable instanceof User && $passkey->authenticatable->id === $user->id;
@@ -77,11 +83,11 @@ class VaultController extends Controller
             RateLimiter::hit('confirm-password:'.$user->id, 300);
             SecurityLog::record($user, 'login_failed', $request, 'vault');
 
-            return response()->json(['message' => filled($data['credential'] ?? null) ? __('This passkey could not be verified. Please use your password.') : __('The password is incorrect.')], 422);
+            return response()->json(['message' => $strong ? (Vault::passkeyOnly($user) ? __('This passkey could not be verified. Please try again.') : __('This passkey could not be verified. Please use your password.')) : __('The password is incorrect.')], 422);
         }
 
         RateLimiter::clear('confirm-password:'.$user->id);
-        $request->session()->put('auth.password_confirmed_at', now()->getTimestamp());
+        Vault::confirm($strong);
 
         return $this->answer($user);
     }
@@ -103,23 +109,34 @@ class VaultController extends Controller
     }
 
     /**
-     * A one-time code approves this browser without another device.
+     * A one-time code approves this browser without another device. Where only passkeys count, it also
+     * stands in for a lost passkey, together with the password.
      */
     public function code(Request $request): JsonResponse
     {
-        $data = $request->validate(['code' => ['required', 'string', 'max:40'], 'name' => ['nullable', 'string', 'max:100']]);
+        $data = $request->validate(['code' => ['required', 'string', 'max:40'], 'name' => ['nullable', 'string', 'max:100'], 'password' => ['nullable', 'string', 'max:255']]);
         $user = $this->user($request);
-        abort_unless(Vault::isSetUp($user) && Vault::confirmed(), 423);
+        $instead = Vault::passkeyOnly($user) && ! Vault::confirmed();
+        abort_unless(Vault::isSetUp($user) && ($instead || Vault::confirmed()), 423);
         $this->guard($user, 'vault-code:'.$user->id);
 
-        if (! Vault::useCode($user, $data['code'])) {
+        // The code is only spent when the password is right.
+        if (($instead && ! Hash::check((string) ($data['password'] ?? ''), $user->password)) || ! Vault::useCode($user, $data['code'])) {
             RateLimiter::hit('vault-code:'.$user->id, 900);
 
-            return response()->json(['message' => __('This code is not valid or was already used.')], 422);
+            return response()->json(['message' => $instead ? __('Password or code is not right, or the code was already used.') : __('This code is not valid or was already used.')], 422);
         }
 
         RateLimiter::clear('vault-code:'.$user->id);
-        Vault::register($user, (string) ($data['name'] ?? ''), approved: true);
+
+        if ($instead) {
+            Vault::confirm(strong: true);
+        }
+
+        if (! Vault::trusted($user)) {
+            Vault::register($user, (string) ($data['name'] ?? ''), approved: true);
+        }
+
         SecurityLog::record($user, 'vault_code_used', $request);
         SecurityLog::alert($user, __('An emergency code opened your protected areas'), [
             __('Codes left: :count', ['count' => count($user->vault_codes ?? [])]),
@@ -134,7 +151,7 @@ class VaultController extends Controller
      */
     public function lock(Request $request): RedirectResponse
     {
-        $request->session()->forget('auth.password_confirmed_at');
+        Vault::lock();
 
         return redirect()->route('dashboard');
     }

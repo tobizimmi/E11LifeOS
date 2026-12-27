@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.277.0] – 2026-12-27
+
+### Neu (Administration)
+- **Backup jetzt erstellen**: Unter Admin, System startest du ein Backup von Hand und siehst danach, ob auch die Kopie außer Haus geklappt hat oder was dafür noch fehlt.
+
+### Verbessert
+- Beim Aufspielen einer neuen Version entsteht das Backup nur noch auf dem Server. Ein Problem mit der Kopie außer Haus hält die Aktualisierung nicht mehr auf.
+
 ## [1.276.1] – 2026-12-27
 
 ### Sicherheit

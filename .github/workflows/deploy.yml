@@ -296,10 +296,10 @@ jobs:
             # The backup/migrate commands run under the server's default PHP (128 MB memory_limit),
             # which the growing database dump exhausts – so lift the limit for these commands only.
             if [ "$DEPLOY_ENV" = live ] && as_app artisan migrate:status > /dev/null 2>&1; then
-              if ! as_app -d memory_limit=-1 artisan backup:run; then
+              if ! as_app -d memory_limit=-1 artisan backup:run --local; then
                 [ -n "$APP_USER" ] || exit 1
                 echo "::warning::The backup did not work as $APP_USER – trying it with root rights."
-                "$PHP_BIN" -d memory_limit=-1 artisan backup:run
+                "$PHP_BIN" -d memory_limit=-1 artisan backup:run --local
                 hand_over
               fi
             fi

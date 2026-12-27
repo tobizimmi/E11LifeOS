@@ -33,7 +33,7 @@ class SmartHomeDashboardsController extends ApiController
         $household = $user->currentHousehold() ?? abort(404);
         $cards = $model->cards()->with('entity')->get();
         $has = fn (string $kind): bool => $cards->contains('kind', $kind);
-        $weather = $has('weather') && $user->weather_latitude !== null ? Weather::today($user->weather_latitude, $user->weather_longitude) : null;
+        $weather = $has('weather') && $user->weather_latitude !== null ? Weather::stored($user->weather_latitude, $user->weather_longitude) : null;
         $agenda = $has('agenda') ? TodayView::for($user, $household->id, hiddenTaskIds: ApiTaskLens::workTaskIds($household->id))['events'] : [];
 
         return $this->ok([

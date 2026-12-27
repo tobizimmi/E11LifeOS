@@ -11023,5 +11023,6 @@
     "Approve this device": "Dieses Gerät freigeben",
     "This device has to be approved again. Please use your passkey for that.": "Dieses Gerät muss neu freigegeben werden. Bitte nimm dafür deinen Passkey.",
     "Open on your approved device: Profile, “Login & security”, or in the iPhone app: Settings, “Account & security”, “Approve browsers”. Allow the device with this number:": "Öffne auf deinem freigegebenen Gerät: Profil, „Anmeldung & Sicherheit“, oder in der iPhone-App: Einstellungen, „Konto & Sicherheit“, „Browser freigeben“. Erlaube dort das Gerät mit dieser Nummer:",
-    "Please set up Face ID in the app first: open a protected area once.": "Bitte richte zuerst Face ID in der App ein: Öffne dort einmal einen geschützten Bereich."
+    "Please set up Face ID in the app first: open a protected area once.": "Bitte richte zuerst Face ID in der App ein: Öffne dort einmal einen geschützten Bereich.",
+    "waited :ms ms for :host": ":ms ms gewartet auf :host"
 }

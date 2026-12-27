@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.281.1] – 2026-12-27
+
+### Verbessert
+- **Startseite wartet nicht mehr auf den Wetterdienst**: Wetter und abonnierte Kalender holt die App alle 30 Minuten im Hintergrund. Antwortet ein Dienst nicht, bleibt der letzte Stand stehen.
+- **Messung langsamer Seiten** (Admin, System): Sie nennt jetzt den Baustein und den Dienst, auf den gewartet wurde.
+
 ## [1.281.0] – 2026-12-27
 
 ### Neu (Sicherheit)

@@ -14,11 +14,11 @@ use Throwable;
 /**
  * Reads external calendars (ICS links from Google, iCloud, Outlook …): events with their date or
  * time, including simple repetitions (daily, weekly, monthly, yearly with COUNT/UNTIL/INTERVAL).
- * Parsed events are cached for an hour.
+ * Parsed events are cached for two hours and fetched anew in advance (pages:warm).
  */
 class IcsCalendar
 {
-    private const CACHE_MINUTES = 60;
+    private const CACHE_MINUTES = 120;
 
     private const MAX_BYTES = 5_000_000;
 
@@ -43,7 +43,7 @@ class IcsCalendar
      */
     public static function eventsBetween(CalendarSubscription $subscription, Carbon $from, Carbon $until): array
     {
-        $events = Cache::remember('ics-calendar:'.$subscription->id.':'.md5((string) $subscription->updated_at), now()->addMinutes(self::CACHE_MINUTES), fn () => self::fetch($subscription));
+        $events = Cache::remember(self::key($subscription), now()->addMinutes(self::CACHE_MINUTES), fn () => self::fetch($subscription));
         $fromDate = $from->toDateString();
         $untilDate = $until->toDateString();
         $result = [];
@@ -59,6 +59,23 @@ class IcsCalendar
         }
 
         return $result;
+    }
+
+    /**
+     * Fetches the calendar again; when that fails the last events stay.
+     */
+    public static function refresh(CalendarSubscription $subscription): void
+    {
+        $events = self::fetch($subscription);
+
+        if ($subscription->error === null || ! Cache::has(self::key($subscription))) {
+            Cache::put(self::key($subscription), $events, now()->addMinutes(self::CACHE_MINUTES));
+        }
+    }
+
+    private static function key(CalendarSubscription $subscription): string
+    {
+        return 'ics-calendar:'.$subscription->id.':'.md5((string) $subscription->updated_at);
     }
 
     /**

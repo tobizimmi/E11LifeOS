@@ -39,20 +39,55 @@ class Weather
     }
 
     /**
-     * Forecast for today, cached for an hour; null if the service is not reachable.
+     * What a page shows: the forecast "pages:warm" fetched. A page never waits for the weather service;
+     * without a forecast yet (a new place) it is fetched in the background.
+     *
+     * @return array{icon: string, label: string, min: int, max: int, rain: int}|null
+     */
+    public static function stored(float $latitude, float $longitude): ?array
+    {
+        $key = self::key($latitude, $longitude);
+
+        if (! Cache::has($key) && ! Cache::has($key.':failed') && Cache::add($key.':asked', true, now()->addMinutes(5))) {
+            dispatch(fn () => Weather::refresh($latitude, $longitude));
+        }
+
+        return Cache::get($key);
+    }
+
+    /**
+     * The same for work in the background (briefing, automations): asks the service if need be.
      *
      * @return array{icon: string, label: string, min: int, max: int, rain: int}|null
      */
     public static function today(float $latitude, float $longitude): ?array
     {
-        $key = 'weather:'.round($latitude, 2).':'.round($longitude, 2).':'.today()->toDateString();
+        $key = self::key($latitude, $longitude);
 
         if (($cached = Cache::get($key)) !== null) {
             return $cached;
         }
 
+        return Cache::has($key.':failed') ? null : self::refresh($latitude, $longitude);
+    }
+
+    private static function key(float $latitude, float $longitude): string
+    {
+        return 'weather:'.round($latitude, 2).':'.round($longitude, 2).':'.today()->toDateString();
+    }
+
+    /**
+     * Asks for today's forecast; when that fails the last one stays.
+     *
+     * @return array{icon: string, label: string, min: int, max: int, rain: int}|null
+     */
+    public static function refresh(float $latitude, float $longitude): ?array
+    {
+        $key = self::key($latitude, $longitude);
+        $daily = null;
+
         try {
-            $daily = Http::timeout(8)->get('https://api.open-meteo.com/v1/forecast', [
+            $daily = Http::connectTimeout(4)->timeout(8)->get('https://api.open-meteo.com/v1/forecast', [
                 'latitude' => $latitude,
                 'longitude' => $longitude,
                 'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
@@ -61,11 +96,11 @@ class Weather
             ])->json('daily');
         } catch (Throwable $exception) {
             report($exception);
-
-            return null;
         }
 
         if (! is_array($daily) || ! isset($daily['weather_code'][0], $daily['temperature_2m_max'][0], $daily['temperature_2m_min'][0])) {
+            Cache::put($key.':failed', true, now()->addMinutes(10));
+
             return null;
         }
 
@@ -78,7 +113,8 @@ class Weather
             'rain' => (int) ($daily['precipitation_probability_max'][0] ?? 0),
         ];
 
-        Cache::put($key, $weather, now()->addHour());
+        // Fresh every half hour (pages:warm); kept longer in case the service is away for a while.
+        Cache::put($key, $weather, now()->addHours(6));
 
         return $weather;
     }

@@ -12,8 +12,11 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Support\ExternalLinks;
 use App\Support\Finance\InsuranceCheck;
+use App\Support\Paperless\PaperlessClient;
 use App\Support\Paperless\PaperlessDocuments;
+use App\Support\Paperless\PaperlessException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -132,5 +135,41 @@ class PaperlessDocumentsTest extends TestCase
 
         $this->assertNull(ExternalLinks::resolve($this->user, $this->householdId, 'financing', $loan->id));
         $this->assertNotNull(ExternalLinks::resolve($stranger, $this->householdId, 'financing', $loan->id));
+    }
+
+    public function test_after_waiting_in_vain_paperless_is_left_alone_for_a_minute(): void
+    {
+        $asked = 0;
+        $seconds = 10;
+        Http::fake(function () use (&$asked, &$seconds) {
+            $asked++;
+            $this->travel($seconds)->seconds();
+
+            throw new ConnectionException('timed out');
+        });
+        $client = new PaperlessClient('https://paperless.test', 'token');
+        $search = function () use ($client): ?bool {
+            try {
+                $client->search('Rechnung');
+            } catch (PaperlessException $exception) {
+                return $exception->paused;
+            }
+
+            return null;
+        };
+
+        $this->assertFalse($search());
+        $this->assertTrue($search());
+        $this->assertSame(1, $asked);
+
+        $this->travel(61)->seconds();
+        $this->assertFalse($search());
+        $this->assertSame(2, $asked);
+
+        // Testing the connection asks at once, and a quick failure holds nobody up.
+        $seconds = 0;
+        $this->assertThrows(fn () => $client->count(), PaperlessException::class);
+        $this->assertFalse($search());
+        $this->assertSame(4, $asked);
     }
 }

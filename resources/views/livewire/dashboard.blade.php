@@ -394,7 +394,7 @@ new #[Layout('layouts.app')] class extends Component
             'portfolio' => $shows('portfolio') ? PortfolioLink::summary($this->currentUser()) : null,
             'portfolioEvents' => $shows('portfolio') ? array_slice(PortfolioLink::events($this->currentUser(), today(), today()->addDays(30)), 0, 3) : [],
             'weather' => $this->widgetsLoaded && $this->currentUser()->weather_latitude !== null
-                ? \App\Support\Weather::today($this->currentUser()->weather_latitude, $this->currentUser()->weather_longitude)
+                ? \App\Support\Weather::stored($this->currentUser()->weather_latitude, $this->currentUser()->weather_longitude)
                 : null,
             'realEstates' => $shows('real_estate')
                 ? \App\Support\RealEstate\RealEstateLink::properties($this->currentUser(), $this->householdId)->map(fn ($realEstate) => ['model' => $realEstate, 'summary' => \App\Support\RealEstate\RealEstatePlan::summary($realEstate)])

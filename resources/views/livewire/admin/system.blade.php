@@ -206,7 +206,7 @@ new #[Layout('layouts.app')] class extends Component
                             <p class="mt-3 font-medium text-gray-700 dark:text-gray-300">{{ __('Requests over one second') }}</p>
                             <ul class="mt-1 space-y-1">
                                 @foreach ($slowRequests as $request)
-                                    <li class="rounded-sm bg-gray-50 p-1.5 dark:bg-gray-900"><span class="text-gray-500">{{ \Illuminate\Support\Carbon::parse($request['at'])->format('d.m. H:i') }}</span> <span class="font-mono">{{ $request['route'] }}</span> · {{ $request['ms'] }} ms · {{ trans_choice(':count query|:count queries', $request['queries']) }}</li>
+                                    <li class="rounded-sm bg-gray-50 p-1.5 dark:bg-gray-900"><span class="text-gray-500">{{ \Illuminate\Support\Carbon::parse($request['at'])->format('d.m. H:i') }}</span> <span class="font-mono">{{ $request['route'] }}</span> · {{ $request['ms'] }} ms · {{ trans_choice(':count query|:count queries', $request['queries']) }}@isset($request['host']) · {{ __('waited :ms ms for :host', ['ms' => $request['waited'], 'host' => $request['host']]) }}@endisset</li>
                                 @endforeach
                             </ul>
                         @endif

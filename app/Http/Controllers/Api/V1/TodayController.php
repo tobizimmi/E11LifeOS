@@ -217,7 +217,7 @@ class TodayController extends ApiController
             return null;
         }
 
-        $weather = Weather::today($user->weather_latitude, $user->weather_longitude);
+        $weather = Weather::stored($user->weather_latitude, $user->weather_longitude);
 
         return $weather ? ['icon' => $weather['icon'], 'label' => $weather['label'], 'min' => $weather['min'], 'max' => $weather['max'], 'rain' => $weather['rain']] : null;
     }

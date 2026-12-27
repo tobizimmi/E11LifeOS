@@ -17,6 +17,7 @@ class FlushPaperlessUploads extends Command
 
     public function handle(PaperlessUploader $uploader, PaperlessDocuments $documents): int
     {
+        @ini_set('memory_limit', '512M'); // Documents of up to 50 MB; the server default is 128 MB.
         $sent = $uploader->flush() + $documents->flush();
         $this->info($sent === 0 ? 'Nothing to send.' : $sent.' document(s) sent to paperless.');
 

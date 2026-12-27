@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\PaperlessInstance;
 use App\Models\PaperlessPendingUpload;
 use App\Support\Paperless\PaperlessUploader;
+use App\Support\Paperless\ScanPdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Volt\Volt;
@@ -101,5 +103,43 @@ class DocumentScanTest extends TestCase
         $this->assertSame(1, app(PaperlessUploader::class)->flush());
         $this->assertSame(0, PaperlessPendingUpload::count());
         Storage::disk('local')->assertMissing($pending->path);
+    }
+
+    public function test_pdf_files_go_to_paperless_as_documents_of_their_own(): void
+    {
+        Storage::fake('local');
+        $titles = [];
+        Http::fake(function ($request) use (&$titles) {
+            if (str_contains($request->url(), 'post_document')) {
+                $titles[] = collect($request->data())->firstWhere('name', 'title')['contents'];
+            }
+
+            return str_contains($request->url(), '/api/tags/')
+                ? Http::response(['results' => [['id' => 3, 'name' => 'Posteingang', 'is_inbox_tag' => true]]])
+                : Http::response('"task-9"');
+        });
+        [$user, $household] = $this->memberWithHousehold();
+        $this->paperlessInstance($user->id, $household->id);
+        $this->actingAs($user);
+        $pdf = fn (string $name) => UploadedFile::fake()->createWithContent($name, "%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF");
+
+        $page = Volt::test('scan.index')
+            ->set('incoming', [$pdf('Rechnung Mai.pdf'), UploadedFile::fake()->createWithContent('getarnt.pdf', '<html>kein PDF</html>')])
+            ->assertHasErrors('documents')->assertSee('getarnt.pdf ist keine PDF-Datei')
+            ->call('clearProblems')
+            ->set('incoming', [$pdf('Vertrag.pdf'), $pdf('Weg.pdf')])
+            ->assertHasNoErrors()->assertCount('documents', 3)
+            ->call('removeDocument', 2)
+            ->call('save', [], 'Titel')
+            ->assertSet('documents', [])->assertSet('queued', false)->assertSee('2 Dokumente an Paperless gesendet');
+        $this->assertSame(['Rechnung Mai', 'Vertrag'], $titles);
+
+        // The title counts for a single file, and for the scanned pages when both are sent.
+        $page->set('incoming', [$pdf('scan0001.pdf')])->call('save', [], 'Stromrechnung');
+        $page->set('incoming', [$pdf('Anhang.pdf')])->call('save', [$this->pageDataUri()], 'Brief');
+        $this->assertSame(['Stromrechnung', 'Brief', 'Anhang'], array_slice($titles, 2));
+
+        $page->set('incoming', [$pdf('Doch nicht.pdf')])->call('discardDocuments')->assertSet('documents', []);
+        $page->call('save', [], '')->assertSet('message', 'Bitte zwischen 1 und '.ScanPdf::MAX_PAGES.' Seiten aufnehmen.');
     }
 }

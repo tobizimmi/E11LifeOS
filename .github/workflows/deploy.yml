@@ -322,9 +322,9 @@ jobs:
             as_app artisan vpn:install --if-missing || echo "wireproxy could not be installed – VPN stays off."
 
             start_all() {
-              # The built-in server uses the CLI php.ini (uploads max. 2 MB): allow photos and documents up to 20 MB.
+              # The built-in server uses the CLI php.ini (uploads max. 2 MB): allow photos and documents up to 50 MB.
               # Several workers: with only one, a single slow request (mail server, AI, PDF) made everybody wait.
-              PHP_CLI_SERVER_WORKERS=4 ensure_process "$PM2_APP_NAME" -d upload_max_filesize=25M -d post_max_size=30M -d memory_limit=512M -S "127.0.0.1:$APP_PORT" -t public/
+              PHP_CLI_SERVER_WORKERS=4 ensure_process "$PM2_APP_NAME" -d upload_max_filesize=50M -d post_max_size=55M -d memory_limit=512M -S "127.0.0.1:$APP_PORT" -t public/
               ensure_process "$PM2_REVERB_NAME" artisan reverb:start ${APP_USER:+--host=127.0.0.1} "--port=$REVERB_PORT"
               ensure_process "$PM2_SCHEDULER_NAME" artisan schedule:work
               ensure_process "$PM2_QUEUE_NAME" artisan queue:work --queue=admin,default --tries=1 --sleep=3

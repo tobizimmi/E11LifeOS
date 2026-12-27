@@ -46,7 +46,7 @@ class DocumentLinksController extends ApiController
         $data = $request->validate([
             'type' => ['required', Rule::in(ExternalLinks::TYPES)],
             'id' => ['required', 'integer'],
-            'file' => ['required', 'file', 'max:30720', 'mimes:pdf,eml,msg,jpg,jpeg,png,webp,txt,doc,docx,odt'],
+            'file' => ['required', 'file', 'max:51200', 'mimes:pdf,eml,msg,jpg,jpeg,png,webp,txt,doc,docx,odt'],
             'title' => ['nullable', 'string', 'max:255'],
         ]);
         $user = $this->user();

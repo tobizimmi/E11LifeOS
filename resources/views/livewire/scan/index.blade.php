@@ -7,17 +7,29 @@ use App\Support\Paperless\PaperlessException;
 use App\Support\Paperless\PaperlessUploader;
 use App\Support\Paperless\ScanPdf;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Volt\Component;
+use Livewire\WithFileUploads;
 
 /**
  * Scan documents with the phone camera: capture several pages, enhance them, join them into one
  * PDF and send it to paperless. If paperless is unreachable the PDF is cached and the scheduler
- * retries the upload later, so a scan is never lost.
+ * retries the upload later, so a scan is never lost. PDF files from the computer go to paperless as
+ * they are, each as a document of its own.
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold;
+    use InteractsWithHousehold, WithFileUploads;
+
+    private const MAX_FILES = 10;
+
+    private const MAX_KILOBYTES = 51200;
+
+    /** After this time the remaining files are queued: the web server ends requests that take too long. */
+    private const SEND_SECONDS = 25;
 
     public string $title = '';
 
@@ -44,6 +56,13 @@ new #[Layout('layouts.app')] class extends Component
     public array $documentTypes = [];
 
     public bool $optionsFailed = false;
+
+    /** @var array<int, mixed> PDF files that were just chosen */
+    public array $incoming = [];
+
+    /** @var list<TemporaryUploadedFile> checked PDF files waiting to be sent */
+    #[Locked]
+    public array $documents = [];
 
     public function mount(): void
     {
@@ -88,8 +107,61 @@ new #[Layout('layouts.app')] class extends Component
             : [...$this->selectedTagIds, $tagId];
     }
 
+    public function clearProblems(): void
+    {
+        $this->message = null;
+        $this->resetValidation();
+    }
+
     /**
-     * Builds the PDF from the captured pages and sends it to paperless (or queues it).
+     * Checks the chosen PDF files and puts them on the list; several rounds add up.
+     */
+    public function updatedIncoming(): void
+    {
+        $this->message = null;
+        $files = $this->incoming;
+        $this->incoming = [];
+
+        if (count($this->documents) + count($files) > self::MAX_FILES) {
+            $this->addError('documents', __('At most :max PDF files at once.', ['max' => self::MAX_FILES]));
+
+            return;
+        }
+
+        foreach ($files as $file) {
+            $valid = $file instanceof TemporaryUploadedFile
+                && validator(['file' => $file], ['file' => ['file', 'mimes:pdf', 'max:'.self::MAX_KILOBYTES]])->passes()
+                && str_contains((string) file_get_contents($file->getRealPath(), length: 1024), '%PDF-');
+
+            if ($valid) {
+                $this->documents[] = $file;
+            } else {
+                $this->addError('documents', __(':name is not a PDF file or larger than :mb MB.', ['name' => $file instanceof TemporaryUploadedFile ? $file->getClientOriginalName() : '?', 'mb' => intdiv(self::MAX_KILOBYTES, 1024)]));
+            }
+        }
+    }
+
+    public function removeDocument(int $index): void
+    {
+        $file = $this->documents[$index] ?? null;
+        $file?->delete();
+        unset($this->documents[$index]);
+        $this->documents = array_values($this->documents);
+    }
+
+    public function discardDocuments(): void
+    {
+        foreach ($this->documents as $file) {
+            $file->delete();
+        }
+
+        $this->documents = [];
+        $this->resetValidation();
+    }
+
+    /**
+     * Builds the PDF from the captured pages and sends it together with the chosen PDF files to paperless
+     * (or queues them).
      *
      * @param  list<string>  $pages  data:image/...;base64,... – one per page
      */
@@ -102,33 +174,55 @@ new #[Layout('layouts.app')] class extends Component
 
         abort_if($instance === null, 404);
 
-        if (count($pages) === 0 || count($pages) > ScanPdf::MAX_PAGES) {
+        if (($pages === [] && $this->documents === []) || count($pages) > ScanPdf::MAX_PAGES) {
             $this->message = __('Please capture between 1 and :max pages.', ['max' => ScanPdf::MAX_PAGES]);
 
             return;
         }
 
-        $title = trim($title) !== '' ? trim($title) : __('Scan :date', ['date' => now()->format('d.m.Y H:i')]);
+        $title = trim($title);
+        $outgoing = [];
 
-        try {
-            $pdf = ScanPdf::fromImages($pages);
-        } catch (\InvalidArgumentException) {
-            $this->message = __('The scan could not be processed. Please try again.');
+        if ($pages !== []) {
+            try {
+                $outgoing[] = ['contents' => ScanPdf::fromImages($pages), 'title' => $title ?: __('Scan :date', ['date' => now()->format('d.m.Y H:i')])];
+            } catch (\InvalidArgumentException) {
+                $this->message = __('The scan could not be processed. Please try again.');
 
-            return;
+                return;
+            }
+        }
+
+        foreach ($this->documents as $file) {
+            // The title belongs to the scan, or to the only file; several files keep their own names.
+            $own = trim(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) ?: __('Document');
+            $outgoing[] = ['contents' => (string) $file->get(), 'title' => $title !== '' && $pages === [] && count($this->documents) === 1 ? $title : $own];
         }
 
         $tagIds = array_values(array_intersect(array_map('intval', $this->selectedTagIds), array_keys($this->tags)));
         $correspondentId = $this->correspondentId !== null && isset($this->correspondents[$this->correspondentId]) ? (int) $this->correspondentId : null;
         $documentTypeId = $this->documentTypeId !== null && isset($this->documentTypes[$this->documentTypeId]) ? (int) $this->documentTypeId : null;
 
-        $filename = \Illuminate\Support\Str::slug($title) ?: 'scan';
-        $this->queued = app(PaperlessUploader::class)->store($instance, $user, (int) $this->householdId, $pdf, $filename.'.pdf', $title, $tagIds, $correspondentId, $documentTypeId);
+        $waiting = 0;
+        $started = now();
 
+        foreach ($outgoing as $document) {
+            $arguments = [$instance, $user, (int) $this->householdId, $document['contents'], (Str::slug($document['title']) ?: 'scan').'.pdf', $document['title'], $tagIds, $correspondentId, $documentTypeId];
+
+            if ($started->diffInSeconds(now()) >= self::SEND_SECONDS) {
+                app(PaperlessUploader::class)->queue(...$arguments);
+                $waiting++;
+            } else {
+                $waiting += (int) app(PaperlessUploader::class)->store(...$arguments);
+            }
+        }
+
+        $this->queued = $waiting > 0;
         $this->message = $this->queued
-            ? __('paperless was not reachable – the scan is saved and will be uploaded automatically as soon as the connection is back.')
-            : __('Scan sent to paperless. It appears in the inbox for filing.');
+            ? trans_choice('paperless did not take it right away – the document is saved and will be uploaded automatically within a few minutes.|paperless did not take all of them right away – :count documents are saved and will be uploaded automatically within a few minutes.', $waiting)
+            : trans_choice('Document sent to paperless. It appears in the inbox for filing.|:count documents sent to paperless. They appear in the inbox for filing.', count($outgoing));
 
+        $this->discardDocuments();
         $this->reset('title', 'selectedTagIds', 'correspondentId', 'documentTypeId');
         $this->dispatch('scan-done');
         $this->dispatch('inbox-updated');
@@ -148,7 +242,7 @@ new #[Layout('layouts.app')] class extends Component
 
 <div>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">📷 {{ __('Scan document') }}</h2>
+        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">📷 {{ __('Scan or upload a document') }}</h2>
     </x-slot>
 
     <div class="py-6">
@@ -160,7 +254,10 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
             @else
                 <div
-                    class="space-y-4 rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800"
+                    class="relative space-y-4 rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800"
+                    x-on:dragover="if (hasFiles($event)) { $event.preventDefault(); over = true }"
+                    x-on:dragleave="if (! $el.contains($event.relatedTarget)) over = false"
+                    x-on:drop="if (hasFiles($event)) { $event.preventDefault(); over = false; addFiles($event.dataTransfer.files) }"
                     x-data="documentScanner({ max: {{ $maxPages }} })"
                 >
                     @if ($instances->count() > 1)
@@ -240,9 +337,16 @@ new #[Layout('layouts.app')] class extends Component
                         <x-primary-button type="button" x-show="!cameraOn" x-on:click="startCamera()">📷 {{ __('Start camera') }}</x-primary-button>
                         <x-primary-button type="button" x-show="cameraOn" x-cloak x-on:click="capture()">➕ {{ __('Capture page') }}</x-primary-button>
                         <x-secondary-button type="button" x-show="cameraOn" x-cloak x-on:click="stopCamera()">{{ __('Stop camera') }}</x-secondary-button>
-                        <x-secondary-button type="button" x-on:click="$refs.fileInput.click()">🖼 {{ __('From photos / files') }}</x-secondary-button>
-                        <input type="file" x-ref="fileInput" accept="image/*" multiple capture="environment" class="hidden" x-on:change="addFiles($event.target.files); $event.target.value = ''">
+                        <x-secondary-button type="button" x-on:click="$refs.fileInput.click()">📎 {{ __('Photos or PDF files') }}</x-secondary-button>
+                        <input type="file" x-ref="fileInput" accept="image/*,application/pdf,.pdf" multiple class="hidden" x-on:change="addFiles($event.target.files); $event.target.value = ''">
                     </div>
+
+                    <p class="hidden text-xs text-gray-500 sm:block dark:text-gray-400">{{ __('On the computer you can also drop PDF files and pictures here.') }}</p>
+
+                    <p x-show="uploading" x-cloak role="status" class="text-sm text-gray-600 dark:text-gray-300">{{ __('Uploading …') }} <span x-text="progress + ' %'"></span></p>
+                    @foreach ($errors->get('documents') as $documentError)
+                        <p class="text-sm text-red-600 dark:text-red-400" role="alert">{{ $documentError }}</p>
+                    @endforeach
 
                     <p x-show="error" x-cloak x-text="error" class="text-sm text-red-600 dark:text-red-400"></p>
 
@@ -264,12 +368,31 @@ new #[Layout('layouts.app')] class extends Component
                         </div>
                     </div>
 
+                    {{-- PDF files --}}
+                    @if ($documents !== [])
+                        <div>
+                            <p class="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">{{ trans_choice(':count PDF file|:count PDF files', count($documents)) }}</p>
+                            <ul class="divide-y divide-gray-100 rounded-md border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
+                                @foreach ($documents as $index => $document)
+                                    <li wire:key="document-{{ $document->getFilename() }}" class="flex items-center gap-3 px-3 py-1 text-sm">
+                                        <span class="min-w-0 flex-1 truncate text-gray-800 dark:text-gray-200">📄 {{ $document->getClientOriginalName() }}</span>
+                                        <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">{{ \Illuminate\Support\Number::fileSize($document->getSize(), 1) }}</span>
+                                        <button type="button" wire:click="removeDocument({{ $index }})" class="min-h-11 min-w-11 shrink-0 text-gray-500 hover:text-red-600 dark:text-gray-400" aria-label="{{ __('Remove :name', ['name' => $document->getClientOriginalName()]) }}">✕</button>
+                                    </li>
+                                @endforeach
+                            </ul>
+                            @if (count($documents) > 1)
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Every PDF becomes a document of its own, named after its file. Tags, correspondent and type apply to all.') }}</p>
+                            @endif
+                        </div>
+                    @endif
+
                     <div class="flex flex-wrap items-center gap-3 border-t border-gray-100 pt-4 dark:border-gray-700">
-                        <x-primary-button type="button" x-bind:disabled="pages.length === 0 || saving" x-on:click="submit()">
+                        <x-primary-button type="button" x-bind:disabled="(pages.length === 0 && $wire.documents.length === 0) || saving || uploading" x-on:click="submit()">
                             <span x-show="!saving">📤 {{ __('Send to paperless') }}</span>
                             <span x-show="saving" x-cloak>{{ __('Processing …') }}</span>
                         </x-primary-button>
-                        <button type="button" x-show="pages.length" x-cloak x-on:click="pages = []" class="text-sm text-gray-500 underline">{{ __('Discard all') }}</button>
+                        <button type="button" x-show="pages.length || $wire.documents.length" x-cloak x-on:click="pages = []; if ($wire.documents.length) $wire.discardDocuments()" class="min-h-11 text-sm text-gray-500 underline">{{ __('Discard all') }}</button>
                     </div>
 
                     @if ($message)
@@ -277,6 +400,8 @@ new #[Layout('layouts.app')] class extends Component
                     @endif
 
                     <canvas x-ref="canvas" class="hidden"></canvas>
+
+                    <div x-show="over" x-cloak class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-indigo-400 bg-indigo-50/90 text-sm font-medium text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-200">📥 {{ __('Drop files here') }}</div>
                 </div>
 
                 @if ($pendingCount > 0)
@@ -296,6 +421,9 @@ new #[Layout('layouts.app')] class extends Component
         enhance: true,
         pages: [],
         saving: false,
+        uploading: false,
+        progress: 0,
+        over: false,
         error: '',
         stream: null,
         nextId: 1,
@@ -307,7 +435,7 @@ new #[Layout('layouts.app')] class extends Component
                 this.$refs.video.srcObject = this.stream;
                 this.cameraOn = true;
             } catch (e) {
-                this.error = @js(__('The camera could not be opened. Use “From photos / files” instead.'));
+                this.error = @js(__('The camera could not be opened. Use “Photos or PDF files” instead.'));
             }
         },
         stopCamera() {
@@ -317,15 +445,35 @@ new #[Layout('layouts.app')] class extends Component
         capture() {
             const video = this.$refs.video;
             if (!video.videoWidth) { return; }
+            this.error = '';
             this.addPage(video, video.videoWidth, video.videoHeight);
         },
+        hasFiles(event) { return Array.from(event.dataTransfer?.types ?? []).includes('Files'); },
+        isPdf(file) { return file.type === 'application/pdf' || /\.pdf$/i.test(file.name); },
         addFiles(files) {
-            Array.from(files).forEach(file => {
-                if (!file.type.startsWith('image/')) { return; }
+            this.error = '';
+            files = Array.from(files);
+            this.uploadPdfs(files.filter(file => this.isPdf(file)));
+            files.filter(file => !this.isPdf(file)).forEach(file => {
+                if (!file.type.startsWith('image/')) { this.error = @js(__('Only pictures and PDF files can be added.')); return; }
                 const img = new Image();
                 img.onload = () => { this.addPage(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(img.src); };
                 img.src = URL.createObjectURL(file);
             });
+        },
+        // One after another: together they could be more than the server takes in one request.
+        async uploadPdfs(files) {
+            if (!files.length) { return; }
+            if (this.uploading) { this.error = @js(__('Please wait until the upload is finished.')); return; }
+            this.uploading = true;
+            this.progress = 0;
+            await this.$wire.clearProblems();
+            for (const [index, file] of files.entries()) {
+                await new Promise(resolve => this.$wire.uploadMultiple('incoming', [file], resolve,
+                    () => { this.error = @js(__('The upload failed. A PDF file may have up to 50 MB.')); resolve(); },
+                    (event) => { this.progress = Math.round((index * 100 + event.detail.progress) / files.length); }));
+            }
+            this.uploading = false;
         },
         addPage(source, w, h) {
             if (this.pages.length >= max) { this.error = @js(__('The maximum number of pages is reached.')); return; }
@@ -338,7 +486,6 @@ new #[Layout('layouts.app')] class extends Component
             ctx.drawImage(source, 0, 0, cw, ch);
             if (this.enhance) { this.optimise(ctx, cw, ch); }
             this.pages.push({ id: this.nextId++, src: canvas.toDataURL('image/jpeg', 0.82) });
-            this.error = '';
         },
         optimise(ctx, w, h) {
             const image = ctx.getImageData(0, 0, w, h);
@@ -360,7 +507,7 @@ new #[Layout('layouts.app')] class extends Component
         },
         remove(index) { this.pages.splice(index, 1); },
         async submit() {
-            if (!this.pages.length || this.saving) { return; }
+            if ((!this.pages.length && !this.$wire.documents.length) || this.saving || this.uploading) { return; }
             this.saving = true;
             this.stopCamera();
             try {

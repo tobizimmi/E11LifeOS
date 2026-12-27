@@ -40,7 +40,9 @@ return [
             'connection' => env('DB_QUEUE_CONNECTION'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),
-            'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 90),
+            // Longer than the longest job (App\Jobs\RunAdminCommand, 3000 s): otherwise a second worker takes
+            // a job that still runs and reports it as failed.
+            'retry_after' => max(3300, (int) env('DB_QUEUE_RETRY_AFTER', 3300)),
             'after_commit' => false,
         ],
 

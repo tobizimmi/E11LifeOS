@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.277.1] – 2026-12-27
+
+### Behoben
+- **Lange Aufgaben im Hintergrund**, etwa „Backup jetzt erstellen“ oder Importe, wurden nach 90 Sekunden als fehlgeschlagen gemeldet, obwohl sie noch liefen.
+
 ## [1.277.0] – 2026-12-27
 
 ### Neu (Administration)

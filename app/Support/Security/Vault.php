@@ -470,11 +470,28 @@ class Vault
      */
     public static function off(User $user): void
     {
-        $user->forceFill(['vault_enabled_at' => null, 'vault_codes' => null])->save();
-        TrustedDevice::where('user_id', $user->id)->delete();
-        ApiToken::where('user_id', $user->id)->update(['trusted_at' => null]);
+        self::clear($user);
         SecurityLog::record($user, 'vault_disabled');
         SecurityLog::alert($user, __('The protection of sensitive areas was switched off'), [__('If this was not you, change your password.')]);
+    }
+
+    /**
+     * For a member who lost all devices and codes: they set the protection up anew, with a new code.
+     */
+    public static function reset(User $user, User $admin): void
+    {
+        self::clear($user);
+        SecurityLog::record($user, 'vault_reset_by_admin', details: '#'.$admin->id);
+        SecurityLog::alert($user, __('An administrator reset your protected areas'), [
+            __(':name did this so you can set up the protection again. If you did not ask for it, change your password.', ['name' => $admin->name]),
+        ]);
+    }
+
+    private static function clear(User $user): void
+    {
+        $user->forceFill(['vault_enabled_at' => null, 'vault_codes' => null])->save();
+        TrustedDevice::where('user_id', $user->id)->delete();
+        ApiToken::where('user_id', $user->id)->update(['trusted_at' => null, 'unlock_hash' => null]);
     }
 
     /** Fifteen characters without look-alikes: about 73 bits, so a plain hash is enough. */

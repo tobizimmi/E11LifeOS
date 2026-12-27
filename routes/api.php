@@ -345,6 +345,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('shopping/lists/{list}/share', [ShoppingListsController::class, 'unshare'])->whereNumber('list')->name('shopping.lists.unshare');
         Route::post('shopping/lists/{list}/scan', [ShoppingListsController::class, 'scan'])->whereNumber('list')->middleware('throttle:api-60')->name('shopping.lists.scan');
         Route::post('shopping/lists/{list}/plan', [ShoppingListsController::class, 'plan'])->whereNumber('list')->name('shopping.lists.plan');
+        Route::post('shopping/needs/dismiss', [ShoppingListsController::class, 'dismissNeed'])->name('shopping.needs.dismiss');
         Route::put('shopping/ask', [ShoppingListsController::class, 'ask'])->name('shopping.ask');
         Route::post('shopping/entries/{entry}/pieces', [ShoppingListsController::class, 'pieces'])->whereNumber('entry')->name('shopping.entries.pieces');
         Route::put('shopping/entries/{entry}', [ShoppingListsController::class, 'updateEntry'])->whereNumber('entry')->name('shopping.entries.update');
@@ -457,6 +458,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('day/suggestion', [DayPlanController::class, 'suggestion'])->name('day.suggestion');
         Route::post('day/plan', [DayPlanController::class, 'plan'])->middleware('throttle:api-60')->name('day.plan');
         Route::post('day/top', [DayPlanController::class, 'top'])->middleware('throttle:api-60')->name('day.top');
+        Route::post('day/errands', [DayPlanController::class, 'errands'])->middleware('throttle:api-60')->name('day.errands');
+        Route::post('day/duration', [DayPlanController::class, 'duration'])->middleware('throttle:api-60')->name('day.duration');
         Route::post('day/blocks', [DayPlanController::class, 'addBlock'])->middleware('throttle:api-60')->name('day.blocks.store');
         Route::put('day/blocks/{block}', [DayPlanController::class, 'updateBlock'])->whereNumber('block')->middleware('throttle:api-60')->name('day.blocks.update');
         Route::delete('day/blocks/{block}', [DayPlanController::class, 'removeBlock'])->whereNumber('block')->middleware('throttle:api-60')->name('day.blocks.destroy');

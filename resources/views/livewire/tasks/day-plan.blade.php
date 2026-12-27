@@ -144,6 +144,21 @@ new class extends Component
         }
     }
 
+    public function takeErrands(): void
+    {
+        $this->undo = $this->plan()->takeErrands();
+        $this->dispatch('toast', message: trans_choice(':count errand comes along.|:count errands come along.', count($this->undo)), action: ['label' => __('Undo'), 'event' => 'day-plan-undo']);
+    }
+
+    /**
+     * How long it really took; the next task of that name knows it.
+     */
+    public function setDuration(int $id, string $minutes): void
+    {
+        $this->plan()->setDuration($id, (int) $minutes);
+        $this->dispatch('toast', message: __('Remembered for the next time.'));
+    }
+
     public function addTask(): void
     {
         $text = trim($this->newTask);
@@ -303,6 +318,13 @@ new class extends Component
         @endif
         @if ($day['timed'] === [] && $day['open'] === [])
             <p class="text-sm text-gray-600 dark:text-gray-400">{{ $day['done'] !== [] ? __('Everything is done. The rest of the day is yours.') : __('Nothing is planned yet.') }}</p>
+        @endif
+
+        @if ($day['errands'] !== [])
+            <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-indigo-50 p-3 text-sm dark:bg-indigo-900/30">
+                <p class="min-w-0 flex-1 basis-48 text-gray-800 dark:text-gray-200"><span class="font-medium">{{ __('You are out shopping anyway. Do this on the way?') }}</span> {{ implode(', ', array_column($day['errands'], 'title')) }}</p>
+                <x-secondary-button type="button" wire:click="takeErrands">{{ __('Take along') }}</x-secondary-button>
+            </div>
         @endif
 
         <form wire:submit="addTask" class="mt-3 flex gap-2">

@@ -6,6 +6,7 @@ use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Models\ShoppingListReminder;
 use App\Models\ShoppingStore;
+use App\Support\Shopping\ShoppingNeeds;
 use App\Support\Shopping\ShoppingTrip;
 use App\Support\Shopping\StoreRoute;
 use App\Support\ShoppingAisles;
@@ -167,6 +168,25 @@ new #[Layout('layouts.app')] class extends Component
     /**
      * Puts going shopping with this list on a day: a task that ticks itself off when the list is empty.
      */
+    /**
+     * Puts suggestions on the list (null: all of them).
+     */
+    public function addNeed(?string $label = null): void
+    {
+        $list = $this->currentList();
+
+        foreach (ShoppingNeeds::for($this->currentUser(), $list) as $need) {
+            if ($label === null || $need['label'] === $label) {
+                ShoppingLists::add($list, $need['label'], $need['quantity'], Auth::id());
+            }
+        }
+    }
+
+    public function dismissNeed(string $label): void
+    {
+        ShoppingNeeds::dismiss($this->currentUser(), (int) $this->householdId, mb_substr($label, 0, 255));
+    }
+
     public function planTrip(string $date): void
     {
         if (! Replan::isDay($date)) {
@@ -476,6 +496,8 @@ new #[Layout('layouts.app')] class extends Component
                 ])
             : collect(['all' => ['key' => null, 'label' => null, 'icon' => null, 'entries' => $open->values()]]);
 
+        $needs = $this->shoppingMode ? [] : ShoppingNeeds::for($this->currentUser(), $list);
+
         return [
             'list' => $list->load('shareGroups'),
             'reminders' => $list->reminders()->get(),
@@ -491,7 +513,9 @@ new #[Layout('layouts.app')] class extends Component
             'aisles' => $aisles,
             'stores' => ShoppingStore::where('household_id', $this->householdId)->orderBy('position')->orderBy('id')->get(),
             'chains' => ShoppingStore::CHAINS,
-            'frequent' => $this->shoppingMode ? [] : ShoppingLists::frequent((int) $this->householdId, $list->id, 12),
+            // What is suggested as missing does not need a second place.
+            'frequent' => $this->shoppingMode ? [] : array_values(array_filter(ShoppingLists::frequent((int) $this->householdId, $list->id, 12), fn (array $item): bool => ! in_array($item['label'], array_column($needs, 'label'), true))),
+            'needs' => $needs,
             'suggestions' => ShoppingLists::suggestions((int) $this->householdId),
             'shareUrl' => $list->share_token ? route('shopping-list.shared', $list->share_token) : null,
             'icons' => ShoppingList::ICONS,
@@ -622,6 +646,23 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
                 @endif
             </section>
+
+            {{-- What is probably missing --}}
+            @if ($needs !== [])
+                <details class="rounded-2xl bg-white shadow-xs dark:bg-gray-800" wire:key="needs" wire:ignore.self>
+                    <summary class="flex min-h-12 cursor-pointer items-center gap-2 px-4 text-sm font-medium text-gray-900 dark:text-gray-100"><x-icon name="sparkles" class="size-5 shrink-0 text-indigo-600 dark:text-indigo-400" /><span class="min-w-0 flex-1">{{ __('Anything missing?') }} <span class="font-normal text-gray-500 dark:text-gray-400">{{ trans_choice(':count suggestion|:count suggestions', count($needs)) }}</span></span><x-icon name="chevron-down" class="size-4 text-gray-400" /></summary>
+                    <ul class="divide-y divide-gray-100 px-4 dark:divide-gray-700">
+                        @foreach ($needs as $need)
+                            <li wire:key="need-{{ md5($need['label']) }}" class="flex items-center gap-1 py-1.5">
+                                <span class="min-w-0 flex-1"><span class="block break-words text-sm text-gray-900 dark:text-gray-100">{{ $need['label'] }}@if ($need['quantity']) <span class="text-gray-500 dark:text-gray-400">{{ $need['quantity'] }}</span>@endif</span><span class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ $need['reason'] }}</span></span>
+                                <button type="button" wire:click="addNeed({{ \Illuminate\Support\Js::from($need['label']) }})" class="flex size-11 shrink-0 items-center justify-center rounded-full text-indigo-600 hover:bg-gray-100 dark:text-indigo-400 dark:hover:bg-gray-700" aria-label="{{ __('Add :title', ['title' => $need['label']]) }}"><x-icon name="plus" class="size-5" /></button>
+                                <button type="button" wire:click="dismissNeed({{ \Illuminate\Support\Js::from($need['label']) }})" class="flex size-11 shrink-0 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700" aria-label="{{ __(':title is not needed', ['title' => $need['label']]) }}" title="{{ __('Not needed') }}"><x-icon name="x-mark" class="size-5" /></button>
+                            </li>
+                        @endforeach
+                    </ul>
+                    @if (count($needs) > 1)<div class="p-4 pt-2"><x-secondary-button type="button" wire:click="addNeed">{{ __('Add all') }}</x-secondary-button></div>@endif
+                </details>
+            @endif
 
             {{-- Going shopping as a part of the day --}}
             @if (! $shoppingMode && ($openCount > 0 || $trip))

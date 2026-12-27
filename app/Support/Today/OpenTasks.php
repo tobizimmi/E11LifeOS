@@ -39,6 +39,7 @@ class OpenTasks
             ->inTaskLens($lens, $householdId)->orderBy('position')->limit(2000)->get()->toBase()
             ->filter(fn (Item $task): bool => ! $this->assignee || in_array((int) $task->propertyValue($this->assignee), [0, $user->id], true))
             ->each(fn (Item $task) => $task->setRelation('collection', $tasks))->values();
+        Durations::teach($this->all, $user, $householdId);
     }
 
     public function dueOn(Item $task): string

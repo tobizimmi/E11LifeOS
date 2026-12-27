@@ -11080,5 +11080,20 @@
     "Way": "Weg",
     "important": "wichtig",
     "due on this day": "an diesem Tag fällig",
-    "without a date": "ohne Datum"
+    "without a date": "ohne Datum",
+    "Do :count errand on the way?|Do :count errands on the way?": ":count Besorgung unterwegs miterledigen?|:count Besorgungen unterwegs miterledigen?",
+    "Take along": "Mitnehmen",
+    ":count errand comes along.|:count errands come along.": ":count Besorgung ist jetzt mit eingeplant.|:count Besorgungen sind jetzt mit eingeplant.",
+    "Remembered for the next time.": "Für das nächste Mal gemerkt.",
+    "You are out shopping anyway. Do this on the way?": "Du gehst sowieso einkaufen. Gleich miterledigen?",
+    "How long did :title take?": "Wie lange hat :title gedauert?",
+    "How long did it take?": "Wie lange hat es gedauert?",
+    "Supply runs low": "Vorrat geht zur Neige",
+    "For :meal": "Für :meal",
+    "Usually every :count day|Usually every :count days": "Sonst jeden Tag|Sonst alle :count Tage",
+    "Anything missing?": "Fehlt noch etwas?",
+    ":count suggestion|:count suggestions": ":count Vorschlag|:count Vorschläge",
+    "Add :title": ":title hinzufügen",
+    ":title is not needed": ":title wird nicht gebraucht",
+    "Add all": "Alle hinzufügen"
 }

@@ -89,6 +89,14 @@ class Decisions
             ];
         }
 
+        if (($errands = Errands::for($tasks, today()->toDateString())) !== []) {
+            $entries[] = [
+                'key' => 'errands', 'icon' => 'shopping-cart', 'url' => route('tasks.day'), 'task_id' => null,
+                'title' => trans_choice('Do :count errand on the way?|Do :count errands on the way?', count($errands)), 'hint' => self::titles(array_column($errands, 'title')),
+                'actions' => [['do' => 'along', 'label' => __('Take along')], $later],
+            ];
+        }
+
         if (isset($modules['shopping']) && $shopping = ShoppingTrip::suggestion($user, $householdId)) {
             $entries[] = self::shopping($shopping['list'], $shopping['count']);
         }
@@ -188,9 +196,9 @@ class Decisions
     /**
      * Carries out an action; returns what to tell the member and, for tasks, how to take it back.
      *
-     * @return array{message: string, undo: ?array{id: int, due: ?string, time: ?string, postponed: int}}|null
+     * @return array{message: string, undo: ?array{id: int, due: ?string, time: ?string, postponed: int}, undos?: list<array{id: int, due: ?string, time: ?string, postponed: int}>}|null
      */
-    public static function decide(User $user, int $householdId, string $key, string $action): ?array
+    public static function decide(User $user, int $householdId, string $key, string $action, string $lens = TaskContext::PERSONAL): ?array
     {
         [$kind, $id] = explode(':', $key.':') + ['', ''];
 
@@ -214,6 +222,12 @@ class Decisions
             $task->update(['done' => true]);
 
             return ['message' => __('Done: :title', ['title' => mb_strimwidth($task->title, 0, 40, '…')]), 'undo' => null];
+        }
+
+        if ($kind === 'errands' && $action === 'along') {
+            $moves = Errands::takeAlong(new OpenTasks($user, $householdId, $lens), today()->toDateString());
+
+            return $moves === [] ? null : ['message' => trans_choice(':count errand comes along.|:count errands come along.', count($moves)), 'undo' => null, 'undos' => $moves];
         }
 
         if ($kind === 'shopping' && isset(ShoppingTrip::days()[$action])) {

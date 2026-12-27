@@ -276,7 +276,7 @@ new #[Layout('layouts.app')] class extends Component
      */
     public function decide(string $key, string $action): void
     {
-        $result = Decisions::decide($this->currentUser(), (int) $this->householdId, $key, $action);
+        $result = Decisions::decide($this->currentUser(), (int) $this->householdId, $key, $action, TaskContext::active());
 
         if ($result === null) {
             return;
@@ -284,6 +284,7 @@ new #[Layout('layouts.app')] class extends Component
 
         $taskId = $action === 'done' && str_starts_with($key, 'task:') ? (int) substr($key, 5) : null;
         $this->dispatch('toast', message: $result['message'], action: match (true) {
+            isset($result['undos']) => ['label' => __('Undo'), 'event' => 'task-moves-undo', 'params' => ['undos' => $result['undos']]],
             $result['undo'] !== null => ['label' => __('Undo'), 'event' => 'task-move-undo', 'params' => ['undo' => $result['undo']]],
             $taskId !== null => ['label' => __('Undo'), 'event' => 'dashboard-task-undo', 'params' => ['taskId' => $taskId]],
             default => null,

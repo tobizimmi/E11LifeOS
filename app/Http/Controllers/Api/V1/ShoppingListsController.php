@@ -7,6 +7,7 @@ use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Models\ShoppingStore;
 use App\Support\ProductLookup;
+use App\Support\Shopping\ShoppingNeeds;
 use App\Support\Shopping\ShoppingScan;
 use App\Support\Shopping\ShoppingTrip;
 use App\Support\ShoppingAisles;
@@ -48,7 +49,18 @@ class ShoppingListsController extends ApiController
                 ->map(fn (ShoppingListEntry $entry): array => $this->entryData($entry))->all(),
             'frequent' => ShoppingLists::frequent($model->household_id, $model->id, 12),
             'trip' => $this->tripData($model),
+            'needs' => ShoppingNeeds::for($this->user(), $model),
         ]);
+    }
+
+    /**
+     * A suggestion the member does not need; it stays away for a week.
+     */
+    public function dismissNeed(Request $request): JsonResponse
+    {
+        ShoppingNeeds::dismiss($this->user(), $this->household()->id, $request->validate(['label' => ['required', 'string', 'max:255']])['label']);
+
+        return $this->ok();
     }
 
     public function store(Request $request): JsonResponse

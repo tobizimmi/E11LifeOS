@@ -3,6 +3,19 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.284.0] – 2026-12-28
+
+### Neu (Einkauf & Alltag)
+- **Fehlt noch etwas?** Die Einkaufsseite schlägt vor, was fehlen könnte: Zutaten für die Gerichte der nächsten sieben Tage, Vorräte unter dem Mindestbestand und was ihr regelmäßig kauft. Einzeln oder alles zusammen übernehmen. „Nicht nötig“ blendet einen Vorschlag für eine Woche aus.
+- **Besorgungen mitnehmen**: Steht ein Einkauf im Tag, bietet die App Aufgaben wie „Paket abgeben“ oder „Geschenk besorgen“ an, die auf dem Weg liegen. Ein Tipp plant sie für denselben Tag ein, „Rückgängig“ nimmt es zurück.
+- **Gelernte Dauer**: Bei erledigten Aufgaben in „Mein Tag“ stellst du ein, wie lange es wirklich gedauert hat. Die nächste Aufgabe mit demselben Namen rechnet damit, genauso der nächste Einkauf.
+
+### Verbessert
+- **Kompakte Startseite am Handy**: „Das braucht dich heute“ zeigt eine Zeile pro Eintrag, die Knöpfe öffnen sich beim Antippen. Aufgaben hakst du direkt vorne ab.
+
+### Behoben
+- „Mein Tag“ nennt beim Vorschlag „Kochen“ keine Rezepte mehr, die ein anderes Mitglied als privat markiert hat.
+
 ## [1.283.0] – 2026-12-28
 
 ### Neu (Mein Tag)

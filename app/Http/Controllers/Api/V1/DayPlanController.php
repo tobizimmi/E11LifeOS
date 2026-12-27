@@ -55,6 +55,27 @@ class DayPlanController extends ApiController
         return $this->show($request);
     }
 
+    /**
+     * Errands of the next days join the shopping of this one.
+     */
+    public function errands(Request $request): JsonResponse
+    {
+        $undo = $this->forDay($request)->takeErrands();
+
+        return $this->ok(['undo' => $undo, 'day' => $this->forDay($request)->show()]);
+    }
+
+    /**
+     * How long a task finished today really took.
+     */
+    public function duration(Request $request): JsonResponse
+    {
+        $data = $request->validate(['task' => ['required', 'integer'], 'minutes' => ['required', 'integer', 'between:5,480']]);
+        $this->on(today())->setDuration((int) $data['task'], (int) $data['minutes']);
+
+        return $this->ok($this->on(today())->show());
+    }
+
     public function addBlock(Request $request): JsonResponse
     {
         $data = $request->validate([

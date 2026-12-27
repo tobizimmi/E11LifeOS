@@ -119,7 +119,12 @@ new #[Layout('layouts.app')] class extends Component
             'form.vapid_subject' => ['nullable', 'regex:/^(mailto:|https:\/\/)/'],
             'form.instagram_limit' => ['nullable', 'integer', 'between:1,100'],
             'form.backup_keep' => ['nullable', 'integer', 'between:1,365'],
-            'form.backup_remote_url' => ['nullable', 'url:https'],
+            'form.backup_remote_url' => ['nullable', 'url:http,https', function ($attribute, $value, $fail) {
+                // Without encryption only through the VPN, which encrypts the way to the home network itself.
+                if (str_starts_with(strtolower((string) $value), 'http://') && ! Vpn::routes((string) $value)) {
+                    $fail(__('Use an https address. Only an address in the networks through the VPN may start with http://.'));
+                }
+            }],
             'form.require_two_factor' => ['nullable', 'in:0,1'],
             'form.require_vault' => ['nullable', 'in:0,1'],
             'form.error_report_email' => ['nullable', 'email'],

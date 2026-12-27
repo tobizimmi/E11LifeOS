@@ -8,8 +8,10 @@ use App\Http\Middleware\LogSensitiveAccess;
 use App\Http\Middleware\RecordSlowRequests;
 use App\Http\Middleware\RequireApiConfirmation;
 use App\Http\Middleware\RequireTwoFactor;
+use App\Http\Middleware\RequireVault;
 use App\Http\Middleware\ScanUploads;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\ValidatePublicSignature;
 use App\Support\ErrorReporter;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
@@ -40,13 +42,15 @@ return Application::configure(basePath: dirname(__DIR__))
             'module' => EnsureModuleAllowed::class,
             'auth.token' => AuthenticateApiToken::class,
             'sensitive.log' => LogSensitiveAccess::class,
+            'signed' => ValidatePublicSignature::class,
+            'vault' => RequireVault::class,
             'api.confirmed' => RequireApiConfirmation::class,
         ]);
 
         // Uploads are checked for viruses after the session started, so errors reach the form.
         // Answers from push notifications come from the service worker without a form token.
         $middleware->validateCsrfTokens(except: ['push-actions/*', 'push-less/*', 'push-task/*']);
-        $middleware->web(append: [RequireTwoFactor::class, EnsureModuleAllowed::class, ScanUploads::class, ApplyUrlPrefix::class, RecordSlowRequests::class]);
+        $middleware->web(append: [RequireTwoFactor::class, EnsureModuleAllowed::class, RequireVault::class, ScanUploads::class, ApplyUrlPrefix::class, RecordSlowRequests::class]);
         $middleware->api(append: [ScanUploads::class]);
         $middleware->append(SecurityHeaders::class);
 

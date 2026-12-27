@@ -70,6 +70,7 @@ class AppSettings
         'maps_tile_url' => ['group' => 'maps', 'config' => ['services.maps.tile_url'], 'secret' => false, 'type' => 'text'],
 
         'require_two_factor' => ['group' => 'security', 'config' => ['security.require_two_factor'], 'secret' => false, 'type' => 'yesno'],
+        'require_vault' => ['group' => 'security', 'config' => ['security.require_vault'], 'secret' => false, 'type' => 'yesno'],
         'error_report_email' => ['group' => 'security', 'config' => ['security.error_report_email'], 'secret' => false, 'type' => 'email'],
         'idle_minutes' => ['group' => 'security', 'config' => ['security.idle_minutes'], 'secret' => false, 'type' => 'number'],
         'session_lifetime' => ['group' => 'security', 'config' => ['session.lifetime'], 'secret' => false, 'type' => 'number'],

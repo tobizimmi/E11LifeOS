@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\User;
 use App\Notifications\LifeReminder;
 use App\Support\Life\LifeDates;
+use App\Support\Security\Vault;
 use App\Support\WebPush;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -20,7 +21,7 @@ class SendLifeReminders extends Command
         $sent = 0;
 
         User::query()->each(function (User $user) use ($webPush, &$sent) {
-            $events = LifeDates::dueForReminder($user);
+            $events = Vault::outgoing($user, LifeDates::dueForReminder($user));
 
             if ($events === []) {
                 return;

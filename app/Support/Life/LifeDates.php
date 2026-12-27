@@ -12,6 +12,7 @@ use App\Models\Trip;
 use App\Models\TripBooking;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Support\Security\Vault;
 use Illuminate\Support\Carbon;
 
 /**
@@ -57,9 +58,10 @@ class LifeDates
                 $events[] = ['date' => $entry->next_due_on->toDateString(), 'title' => ($entry->kind === HealthEntry::VACCINATION ? '💉 ' : '🩺 ').$entry->title.' · '.$entry->profile->name, 'url' => route('health.index', ['profile' => $entry->health_profile_id, 'tab' => $entry->kind === HealthEntry::APPOINTMENT ? 'appointments' : 'prevention']), 'kind' => 'health', 'remind_days' => $entry->kind === HealthEntry::APPOINTMENT ? 1 : 14, 'remind' => true];
             });
 
+        /** @var list<array{date: string, title: string, url: string, kind: string, remind_days: int, remind: bool}> $events */
         usort($events, fn (array $a, array $b) => [$a['date'], $a['title']] <=> [$b['date'], $b['title']]);
 
-        return $events;
+        return array_values(Vault::mask($user, $events));
     }
 
     /**

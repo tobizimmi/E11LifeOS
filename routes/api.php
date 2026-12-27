@@ -169,11 +169,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Home Assistant reports state changes here (secret in the address, see Smart home › Settings).
     Route::post('smart-home/webhook/{secret}', SmartHomeWebhookController::class)->middleware('throttle:240,1')->where('secret', '[A-Za-z0-9]{32,64}')->name('smart-home.webhook');
 
-    Route::middleware(['auth.token', 'throttle:600,1', 'module'])->group(function () {
+    Route::middleware(['auth.token', 'throttle:600,1', 'module', 'vault'])->group(function () {
         Route::get('auth/me', [AuthController::class, 'me'])->name('me');
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('logout');
         Route::post('auth/confirm-password', [AuthController::class, 'confirmPassword'])->name('confirm-password');
         Route::delete('auth/confirm-password', [AuthController::class, 'forgetConfirmation'])->name('confirm-password.forget');
+        Route::post('auth/unlock', [AuthController::class, 'unlock'])->middleware('throttle:api-20')->name('unlock');
+        Route::post('auth/unlock-key', [AuthController::class, 'createUnlockKey'])->middleware('throttle:api-20')->name('unlock-key');
+        Route::delete('auth/unlock-key', [AuthController::class, 'forgetUnlockKey'])->name('unlock-key.destroy');
 
         // Account & settings (the web profile page) and the start page cards.
         Route::get('account', [AccountController::class, 'show'])->name('account.show');

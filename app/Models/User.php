@@ -6,6 +6,7 @@ use App\Models\Concerns\HasShareTokens;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Support\Addons;
 use App\Support\RequestMemo;
+use App\Support\Security\SecurityLog;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -28,7 +29,7 @@ use Spatie\LaravelPasskeys\Models\Concerns\InteractsWithPasskeys;
  * @property array<int, mixed>|null $dashboard_widgets
  */
 #[Fillable(['name', 'email', 'password', 'reminder_emails', 'weekly_digest', 'weekly_digest_day', 'weekly_digest_hour', 'morning_briefing', 'morning_briefing_hour', 'weather_place', 'weather_latitude', 'weather_longitude', 'tax_rate', 'tax_children', 'tax_auto_mark', 'postal_address', 'insurance_answers', 'retirement_plan', 'pension_plan', 'cashflow_manual_only', 'cashflow_categories', 'career_profile', 'dismissed_subscriptions', 'bank_alerts', 'calendar_feed_options', 'push_quiet_from', 'push_quiet_until', 'push_bundle', 'pushover_all', 'mail_swipe_right', 'mail_swipe_left', 'mail_groups', 'notification_prefs', 'focus_data', 'estate_prepayment', 'estate_stress'])]
-#[Hidden(['calendar_token_encrypted', 'password', 'remember_token', 'calendar_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
+#[Hidden(['calendar_token_encrypted', 'password', 'remember_token', 'calendar_token', 'two_factor_secret', 'two_factor_recovery_codes', 'vault_codes'])]
 class User extends Authenticatable implements HasPasskeys
 {
     /** @use HasFactory<UserFactory> */
@@ -40,6 +41,13 @@ class User extends Authenticatable implements HasPasskeys
      */
     protected static function booted(): void
     {
+        // Keeps the address before: the setup of the protected areas must not trust a fresh one (Vault::mailAddress()).
+        static::updating(function (User $user): void {
+            if ($user->isDirty('email')) {
+                SecurityLog::record($user, 'email_changed', details: (string) $user->getOriginal('email'));
+            }
+        });
+
         static::deleting(function (User $user) {
             // Files of private pages and unsaved uploads first (the query delete below skips model events).
             Attachment::where('created_by', $user->id)
@@ -138,6 +146,8 @@ class User extends Authenticatable implements HasPasskeys
             'tax_children' => 'integer',
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
+            'vault_enabled_at' => 'datetime',
+            'vault_codes' => 'encrypted:array',
             'two_factor_confirmed_at' => 'datetime',
             'onboarding_dismissed_at' => 'datetime',
         ];

@@ -373,7 +373,7 @@ new #[Layout('layouts.app')] class extends Component
                     ->map(fn ($plan) => ['variant' => $plan->variant, 'label' => \App\Models\OdysseyPlan::variants()[$plan->variant]['label'] ?? $plan->variant, 'step' => (string) $plan->next_step])
                     ->values()
                 : collect(),
-            'budgetAlerts' => ($this->widgetsLoaded && $this->currentUser()->canUseAddon(\App\Support\Addons::FINANCE))
+            'budgetAlerts' => ($this->widgetsLoaded && $this->currentUser()->canUseAddon(\App\Support\Addons::FINANCE) && ! \App\Support\Security\Vault::hidesArea($this->currentUser(), \App\Support\Security\Vault::FINANCE))
                 ? collect(\App\Support\Finance\Budgets::status($this->currentUser(), (int) $this->householdId))
                     ->filter(fn ($row) => $row['percent'] >= 80 || $row['remaining'] < 0)
                     ->sortByDesc('percent')->take(3)->values()
@@ -387,6 +387,7 @@ new #[Layout('layouts.app')] class extends Component
             'hasRecipes' => $hasRecipes,
             'todaysMeals' => $hasRecipes ? $this->todaysMeals() : collect(),
             'widgets' => $widgets,
+            'closedCards' => count(array_filter($this->activeWidgets(), fn (string $key): bool => DashboardWidgets::isClosed($this->currentUser(), $key))),
             'allWidgets' => array_filter(DashboardWidgets::all(), fn (string $key) => $this->widgetAvailable($key), ARRAY_FILTER_USE_KEY),
             'dashboards' => $this->dashboards(),
             'activeDashboard' => $this->activeDashboard(),
@@ -659,6 +660,14 @@ new #[Layout('layouts.app')] class extends Component
                             @endforeach
                         </ul>
                     </section>
+                @endif
+
+                @if ($closedCards > 0)
+                    <a href="{{ route('vault.unlock') }}" class="flex min-h-12 items-center gap-3 rounded-2xl bg-white px-4 py-3 text-sm text-gray-700 shadow-xs dark:bg-gray-800 dark:text-gray-300">
+                        <x-icon name="shield-check" class="size-5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                        <span class="min-w-0 flex-1">{{ trans_choice(':count protected card is closed|:count protected cards are closed', $closedCards) }}</span>
+                        <span class="font-medium text-indigo-600 dark:text-indigo-400">{{ __('Open') }}</span>
+                    </a>
                 @endif
 
                 @if ($budgetAlerts->isNotEmpty())

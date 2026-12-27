@@ -54,6 +54,7 @@ use App\Http\Controllers\TaxReturnPdfController;
 use App\Http\Controllers\TripCoverController;
 use App\Http\Controllers\TripExportController;
 use App\Http\Controllers\TripPlaceImageController;
+use App\Http\Controllers\VaultController;
 use App\Http\Controllers\ViewLevelController;
 use App\Http\Controllers\XRechnungController;
 use App\Models\Collection;
@@ -74,6 +75,17 @@ Volt::route('dashboard', 'dashboard')
 Route::view('profile', 'profile')
     ->middleware(['auth'])
     ->name('profile');
+
+// Protected areas: the lock page and what it needs (App\Support\Security\Vault).
+Route::middleware('auth')->controller(VaultController::class)->prefix('unlock')->name('vault.')->group(function () {
+    Route::get('/', 'show')->name('unlock');
+    Route::get('state', 'state')->middleware('throttle:60,1,vault-state')->name('state');
+    Route::get('options', 'options')->middleware('throttle:30,1,vault-options')->name('options');
+    Route::post('confirm', 'confirm')->middleware('throttle:20,1,vault-confirm')->name('confirm');
+    Route::post('device', 'device')->middleware('throttle:10,1,vault-device')->name('device');
+    Route::post('code', 'code')->middleware('throttle:10,1,vault-code')->name('code');
+    Route::post('lock', 'lock')->name('lock');
+});
 
 Route::get('profile/export', DataExportController::class)
     ->middleware(['auth', Security::SENSITIVE])

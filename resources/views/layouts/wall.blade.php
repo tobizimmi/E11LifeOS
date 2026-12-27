@@ -13,5 +13,10 @@
     </head>
     <body class="h-full bg-gray-100 font-sans text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-100">
         {{ $slot }}
+        @auth
+            @if (\App\Support\Security\Vault::on(auth()->user()))
+                <x-vault-sheet />
+            @endif
+        @endauth
     </body>
 </html>

@@ -228,8 +228,7 @@ class LifeController extends ApiController
             'offer_calm' => ! ($user->notification_prefs['times_asked'] ?? false),
             'items' => $user->notifications()->latest()->limit(50)->get()->map(fn (DatabaseNotification $notification) => [
                 'id' => $notification->id,
-                'title' => $notification->data['title'] ?? '',
-                'body' => $notification->data['body'] ?? '',
+                ...InAppNotifications::shown($user, $notification),
                 'url' => $notification->data['url'] ?? null,
                 'read' => $notification->read_at !== null,
                 'created_at' => $notification->created_at?->toIso8601String(),

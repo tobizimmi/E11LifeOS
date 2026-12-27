@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
  * Bearer token of a signed-in device (e.g. the mobile app). Only the SHA-256 hash is stored.
  */
 #[Fillable(['user_id', 'name', 'scope', 'token', 'last_used_at'])]
-#[Hidden(['token'])]
+#[Hidden(['token', 'unlock_hash'])]
 class ApiToken extends Model
 {
     /** A Siri shortcut or automation: it travels in an address, so it may only add things. */
@@ -26,6 +26,7 @@ class ApiToken extends Model
     {
         return [
             'last_used_at' => 'datetime',
+            'trusted_at' => 'datetime',
         ];
     }
 

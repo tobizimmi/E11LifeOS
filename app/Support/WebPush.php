@@ -7,6 +7,7 @@ use App\Models\DevicePushToken;
 use App\Models\PushMessage;
 use App\Models\PushSubscription;
 use App\Models\User;
+use App\Support\Security\Vault;
 use App\Support\Today\TaskHandover;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -76,6 +77,11 @@ class WebPush
 
         if ($level === NotificationTopics::BELL) {
             return 0;
+        }
+
+        // The lock screen is readable for everyone: protected areas only say where something happened.
+        if (Vault::withholds($user, $url)) {
+            [$title, $body] = [Vault::cover($url), __('Open the app to read it.')];
         }
 
         $quiet = ! $urgent && self::inQuietHours($user);

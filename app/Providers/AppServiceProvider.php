@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Http\Middleware\EnsureAddonEnabled;
 use App\Http\Middleware\EnsureModuleAllowed;
 use App\Http\Middleware\LogSensitiveAccess;
+use App\Http\Middleware\RequireVault;
 use App\Models\User;
 use App\Support\AppSettings;
 use App\Support\Life\MapHttp;
@@ -14,6 +15,7 @@ use App\Support\ResponseCompression;
 use App\Support\Security\EncryptedFilesystemAdapter;
 use App\Support\Symbols;
 use Facades\Livewire\Features\SupportFileUploads\GenerateSignedUploadUrl;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -87,6 +89,9 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(120)->by('login-ip|'.$request->ip()),
         ]);
 
+        // Laravel builds this link from the bare path and would add the path of APP_URL twice.
+        ResetPassword::createUrlUsing(fn (User $user, string $token): string => route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()]));
+
         Gate::define('admin', fn (User $user) => $user->isAdmin());
 
         // Documents, ID scans and receipts are stored encrypted (disk "secure").
@@ -103,7 +108,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Addon, module and sensitive-area checks also apply to the Livewire requests of pages
         // behind "addon:…", "module" and "sensitive.log:…" – not just their initial page load.
-        Livewire::addPersistentMiddleware([EnsureAddonEnabled::class, EnsureModuleAllowed::class, LogSensitiveAccess::class]);
+        Livewire::addPersistentMiddleware([EnsureAddonEnabled::class, EnsureModuleAllowed::class, RequireVault::class, LogSensitiveAccess::class]);
 
         // In production this app is reached through a reverse proxy that maps a
         // URL path (e.g. https://zimmimail.de/E11LifeOS) onto an unprefixed

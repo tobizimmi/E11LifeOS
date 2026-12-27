@@ -8,6 +8,7 @@ use App\Models\Collection;
 use App\Models\Item;
 use App\Models\User;
 use App\Support\CalendarEvents;
+use App\Support\Security\Vault;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
@@ -61,7 +62,7 @@ class GoogleExport
         }
 
         $wanted = $household && $connection->exportSources() !== []
-            ? CalendarEvents::between($user, $household->id, today(), today()->addDays(self::DAYS), $connection->exportSources())
+            ? Vault::unmasked(fn (): array => CalendarEvents::between($user, $household->id, today(), today()->addDays(self::DAYS), $connection->exportSources()))
             : [];
         $export->write($wanted, $exports->keyBy('key'));
     }

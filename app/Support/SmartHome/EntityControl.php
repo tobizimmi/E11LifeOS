@@ -6,6 +6,7 @@ use App\Models\HouseholdMember;
 use App\Models\SmartHomeEntity;
 use App\Models\User;
 use App\Support\Security\SecurityLog;
+use App\Support\Security\Vault;
 use Closure;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
@@ -53,12 +54,26 @@ class EntityControl
     }
 
     /**
+     * Locks, the alarm and doors that lead into the house: with protected areas only after Face ID.
+     * Blinds and shutters are covers too, but harmless.
+     */
+    public static function guardsHouse(SmartHomeEntity $entity): bool
+    {
+        return in_array($entity->domain(), ['lock', 'alarm_control_panel'], true)
+            || ($entity->domain() === 'cover' && in_array($entity->ha_attributes['device_class'] ?? '', ['garage', 'door', 'gate'], true));
+    }
+
+    /**
      * Switches the entity (on/off, open/close, start) and stores its new state.
      */
     public static function press(User $user, SmartHomeEntity $entity, bool $confirmed = false): void
     {
         abort_unless(self::mayControl($user, $entity->household_id), 403);
         abort_unless($entity->isSwitchable() || $entity->isRunnable() || self::isCritical($entity), 422);
+
+        if (self::guardsHouse($entity)) {
+            Vault::demand($user);
+        }
 
         if (self::isCritical($entity) && ! $confirmed) {
             throw new SmartHomeException(__('Please confirm switching :name.', ['name' => $entity->name]));
@@ -92,6 +107,11 @@ class EntityControl
     public static function setValue(User $user, SmartHomeEntity $entity, float $value): void
     {
         abort_unless(self::mayControl($user, $entity->household_id), 403);
+
+        if (self::guardsHouse($entity)) {
+            Vault::demand($user);
+        }
+
         $client = $entity->connection->homeAssistant();
 
         match ($entity->domain()) {

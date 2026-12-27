@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.277.5] – 2026-12-27
+
+### Behoben
+- **Unterbrochenes Backup**: Nach einem Neustart des Servers blieb „Das Backup wird erstellt“ bis zu eine Stunde stehen. Jetzt steht dort sofort, dass es unterbrochen wurde, und du kannst es neu starten. Halb fertige Dateien werden beim nächsten Backup gelöscht.
+
 ## [1.277.4] – 2026-12-27
 
 ### Neu (Administration)

@@ -229,6 +229,7 @@ Route::middleware(['auth'])->group(function () {
     })->name('todos.index');
     Volt::route('tasks', 'tasks.index')->name('tasks.index');
     Volt::route('finance', 'finance.index')->name('finance.index')->middleware('addon:finance');
+    Volt::route('finance/net-pay', 'finance.net-pay')->name('finance.net-pay')->middleware('addon:finance');
     Volt::route('finance/closing', 'finance.closing')->name('finance.closing')->middleware('addon:finance');
     Route::get('finance/tax/{year}.csv', FinanceTaxExportController::class)->whereNumber('year')->name('finance.tax-export')->middleware('addon:finance');
     Route::get('finance/report.pdf', FinanceReportPdfController::class)->name('finance.report')->middleware('addon:finance');

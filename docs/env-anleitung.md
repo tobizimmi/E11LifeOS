@@ -143,6 +143,7 @@ den Versand von Rechnungen, Angeboten und Mahnungen.
 | `BACKUP_REMOTE_URL`, `_USERNAME`, `_PASSWORD` | Empfohlen | WebDAV-Ordner für eine Kopie außer Haus (z. B. Hetzner Storage Box, Nextcloud, NAS). Jedes Backup wird verschlüsselt hochgeladen, alte Kopien werden aufgeräumt (`BACKUP_REMOTE_KEEP`, Standard 30). |
 | `BACKUP_ENCRYPTION_PASSWORD` | Mit Kopie außer Haus Pflicht | Passwort für die Verschlüsselung der Kopien. **Ohne dieses Passwort lässt sich kein Backup wiederherstellen** – im Passwortmanager ablegen. Entschlüsseln: `php artisan backup:decrypt datei.zip.enc` |
 | `SECURITY_REQUIRE_TWO_FACTOR` | Optional | `true` = alle Mitglieder müssen die Zwei-Faktor-Anmeldung einrichten, bevor sie die App nutzen können |
+| `SECURITY_REQUIRE_VAULT` | Optional | `true` (Standard) = Finanzen, Gesundheit, Dokumente und Smart Home bleiben für jeden zu, bis die geschützten Bereiche eingerichtet sind; auch in den Admin-Einstellungen |
 | `ERROR_REPORT_EMAIL` | Empfohlen | Adresse für Fehlermeldungen vom Server (höchstens einmal pro Fehler und Stunde); die letzten Fehler stehen auch auf der Admin-Seite |
 
 ### Portfolio: Banksync (FinTS)

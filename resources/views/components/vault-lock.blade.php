@@ -7,7 +7,7 @@
 @php
     $user = auth()->user();
     $hasPasskey = $user->passkeys()->exists();
-    $trusted = ! \App\Support\Security\Vault::on($user) || \App\Support\Security\Vault::trusted($user);
+    $trusted = ! \App\Support\Security\Vault::isSetUp($user) || \App\Support\Security\Vault::trusted($user);
 @endphp
 <div x-data="vaultLock(@js([
         'next' => $next,

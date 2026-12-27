@@ -15,6 +15,10 @@ return [
 
     'require_two_factor' => (bool) env('SECURITY_REQUIRE_TWO_FACTOR', false),
 
+    // Finances, health, documents and the smart home stay closed for every member until they set up
+    // the protected areas (approved devices and Face ID, App\Support\Security\Vault).
+    'require_vault' => (bool) env('SECURITY_REQUIRE_VAULT', true),
+
     'error_report_email' => env('ERROR_REPORT_EMAIL'),
 
     // Signed-in browsers without activity for this many minutes are signed out (0 = never).

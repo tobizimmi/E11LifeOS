@@ -88,6 +88,7 @@ new #[Layout('layouts.app')] class extends Component
                 __('Encrypted backup off the server') => filled(config('backup.remote_url')) && filled(config('backup.encryption_password')),
                 __('Error reports by e-mail') => filled(config('security.error_report_email')),
                 __('Two-factor authentication required') => (bool) config('security.require_two_factor'),
+                __('Protected areas required') => (bool) config('security.require_vault'),
                 __('Virus scan of uploads') => VirusScanner::isEnabled(),
                 __('VPN connected') => Vpn::isRunning(),
             ],

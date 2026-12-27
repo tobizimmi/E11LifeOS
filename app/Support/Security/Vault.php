@@ -3,13 +3,17 @@
 namespace App\Support\Security;
 
 use App\Models\ApiToken;
+use App\Models\SecurityEvent;
 use App\Models\TrustedDevice;
 use App\Models\User;
+use App\Notifications\VaultSetupCode;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -72,9 +76,23 @@ class Vault
     /** Set while something is worked out that is not shown in this request (unmasked()). */
     private static bool $working = false;
 
+    /**
+     * Whether the areas are protected for the member: set up by themselves, or required for everyone
+     * (then they stay closed until it is set up).
+     */
     public static function on(?User $user): bool
     {
-        return $user !== null && $user->vault_enabled_at !== null;
+        return $user !== null && (self::required() || self::isSetUp($user));
+    }
+
+    public static function required(): bool
+    {
+        return (bool) config('security.require_vault');
+    }
+
+    public static function isSetUp(User $user): bool
+    {
+        return $user->vault_enabled_at !== null;
     }
 
     /**
@@ -133,6 +151,10 @@ class Vault
      */
     public static function trusted(User $user): bool
     {
+        if (! self::isSetUp($user)) {
+            return false;
+        }
+
         if (self::token() instanceof ApiToken) {
             return self::token()->user_id === $user->id && self::token()->trusted_at !== null;
         }
@@ -339,6 +361,59 @@ class Vault
         Cookie::queue(Cookie::make(self::COOKIE, $plain, 60 * 24 * 395, httpOnly: true, sameSite: 'lax'));
         // The rest of this request already belongs to the device.
         request()->cookies->set(self::COOKIE, $plain);
+    }
+
+    // ── First setup ─────────────────────────────────────────────────────
+
+    /**
+     * The first device has no other device to vouch for it, and a stolen password must not be enough to
+     * become it: a code goes to the member's mailbox. Where no mail server is set up there is nothing
+     * to check against.
+     */
+    public static function needsMailCode(): bool
+    {
+        return ! in_array(config('mail.default'), ['log', 'array', 'null', null], true);
+    }
+
+    public static function sendMailCode(User $user): void
+    {
+        Notification::route('mail', self::mailAddress($user))->notify(new VaultSetupCode(self::newMailCode($user)));
+    }
+
+    public static function newMailCode(User $user): string
+    {
+        $code = (string) random_int(100000, 999999);
+        Cache::put(self::mailKey($user), hash('sha256', $code), now()->addMinutes(15));
+
+        return $code;
+    }
+
+    public static function checkMailCode(User $user, string $code): bool
+    {
+        $expected = Cache::get(self::mailKey($user));
+
+        if (! is_string($expected) || ! hash_equals($expected, hash('sha256', (string) preg_replace('/\D/', '', $code)))) {
+            return false;
+        }
+
+        Cache::forget(self::mailKey($user));
+
+        return true;
+    }
+
+    /**
+     * An address changed in the last 30 days could be the thief's: then the code goes to the one before.
+     */
+    public static function mailAddress(User $user): string
+    {
+        $changed = SecurityEvent::where('user_id', $user->id)->where('event', 'email_changed')->where('created_at', '>=', now()->subDays(30))->oldest('id')->first();
+
+        return filled($changed?->details) ? (string) $changed->details : $user->email;
+    }
+
+    private static function mailKey(User $user): string
+    {
+        return 'vault-setup:'.$user->id;
     }
 
     // ── One-time codes ──────────────────────────────────────────────────

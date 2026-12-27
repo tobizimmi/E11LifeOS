@@ -40,6 +40,7 @@ class SecurityLog
             'session_revoked' => ['label' => __('Signed out a device'), 'icon' => '🚪', 'level' => 'info'],
             'idle_logout' => ['label' => __('Signed out after inactivity'), 'icon' => '⏱️', 'level' => 'info'],
             'password_changed' => ['label' => __('Password changed'), 'icon' => '🔒', 'level' => 'warning'],
+            'email_changed' => ['label' => __('E-mail address changed'), 'icon' => '✉️', 'level' => 'warning'],
             'two_factor_enabled' => ['label' => __('Two-factor authentication switched on'), 'icon' => '🛡️', 'level' => 'info'],
             'two_factor_disabled' => ['label' => __('Two-factor authentication switched off'), 'icon' => '⚠️', 'level' => 'critical'],
             'export' => ['label' => __('Data exported'), 'icon' => '📦', 'level' => 'warning'],

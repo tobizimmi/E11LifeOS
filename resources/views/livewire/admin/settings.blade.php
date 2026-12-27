@@ -3,6 +3,7 @@
 use App\Jobs\RunAdminCommand;
 use App\Models\User;
 use App\Support\AppSettings;
+use App\Support\Security\Vault;
 use App\Support\AiFeatures;
 use App\Support\Portfolio\InstagramAi;
 use App\Support\Security\VirusScanner;
@@ -119,6 +120,7 @@ new #[Layout('layouts.app')] class extends Component
             'form.backup_keep' => ['nullable', 'integer', 'between:1,365'],
             'form.backup_remote_url' => ['nullable', 'url:https'],
             'form.require_two_factor' => ['nullable', 'in:0,1'],
+            'form.require_vault' => ['nullable', 'in:0,1'],
             'form.error_report_email' => ['nullable', 'email'],
             'form.idle_minutes' => ['nullable', 'integer', 'between:0,1440'],
             'form.session_lifetime' => ['nullable', 'integer', 'between:5,43200'],
@@ -165,9 +167,38 @@ new #[Layout('layouts.app')] class extends Component
             }
         }
 
+        if (! $this->maySaveSecurity($values)) {
+            return;
+        }
+
         AppSettings::save($values);
         $this->fillForm();
         $this->dispatch('toast', message: __('Settings saved.'));
+    }
+
+    /**
+     * A stolen administrator password must not switch the protected areas off for everyone, nor send
+     * their setup codes to another mail server: that takes an approved device and Face ID.
+     *
+     * @param  array<string, ?string>  $values
+     */
+    private function maySaveSecurity(array $values): bool
+    {
+        $stored = AppSettings::stored();
+        $changes = collect($values)->filter(fn (?string $value, string $key): bool => $value !== null && ($key === 'require_vault' || $key === 'require_two_factor' || str_starts_with($key, 'mail_')) && $value !== (string) ($stored[$key] ?? ''));
+        $admin = Auth::user();
+
+        if ($changes->isEmpty() || (Vault::isSetUp($admin) ? Vault::isOpen($admin) : ! Vault::on($admin) || ! Vault::needsMailCode())) {
+            return true;
+        }
+
+        if (Vault::isSetUp($admin)) {
+            $this->js("window.dispatchEvent(new CustomEvent('vault-needed'))");
+        }
+
+        $this->dispatch('toast', message: Vault::isSetUp($admin) ? __('Please confirm, then save again.') : __('Please set up your own protection first: Profile, “Login & security”.'));
+
+        return false;
     }
 
     /**
@@ -418,6 +449,7 @@ new #[Layout('layouts.app')] class extends Component
         'offers_client_key' => [__('marktguru client key (optional)'), ''],
         'maps_tile_url' => [__('Tile address (optional)'), 'https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=…'],
         'require_two_factor' => [__('Two-factor authentication required'), ''],
+        'require_vault' => [__('Protected areas required'), ''],
         'error_report_email' => [__('Send error reports to'), 'admin@example.com'],
         'idle_minutes' => [__('Sign out after inactivity (minutes, 0 = never)'), '30'],
         'session_lifetime' => [__('Maximum session length (minutes)'), '120'],

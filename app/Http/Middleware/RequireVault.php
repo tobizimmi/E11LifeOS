@@ -34,7 +34,7 @@ class RequireVault
         $confirm = collect($names)->contains(fn (string $name): bool => Vault::needsConfirmation($name));
 
         if (! $trusted || ($confirm && ! Vault::confirmed())) {
-            return $this->refuse($trusted);
+            return $this->refuse($trusted, Vault::isSetUp($user));
         }
 
         Vault::touch($user);
@@ -48,14 +48,14 @@ class RequireVault
         return $response;
     }
 
-    private function refuse(bool $trusted): Response
+    private function refuse(bool $trusted, bool $isSetUp): Response
     {
         $request = request();
 
         if ($request->is('api/*')) {
             return response()->json($trusted
                 ? ['success' => false, 'error' => __('Please confirm your password to open this area.'), 'confirmation_required' => true]
-                : ['success' => false, 'error' => __('This device is not approved for protected areas yet. Allow it in the browser under Profile, “Login & security”.'), 'device_not_trusted' => true], $trusted ? 423 : 403)
+                : ['success' => false, 'error' => ! $isSetUp ? __('Please set up the protected areas in the browser first: Profile, “Login & security”.') : __('This device is not approved for protected areas yet. Allow it in the browser under Profile, “Login & security”.'), 'device_not_trusted' => true], $trusted ? 423 : 403)
                 ->header('Cache-Control', 'no-store');
         }
 

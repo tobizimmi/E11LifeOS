@@ -7,6 +7,8 @@ use App\Support\Security\ApiConfirmation;
 use App\Support\Security\SecurityLog;
 use App\Support\Security\Vault;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Livewire\Attributes\Locked;
 use Livewire\Volt\Component;
 
 /**
@@ -20,6 +22,12 @@ new class extends Component
 
     public bool $saved = false;
 
+    /** The code from the mail, asked for at the first setup. */
+    public string $mailCode = '';
+
+    #[Locked]
+    public ?string $mailedTo = null;
+
     private function user(): User
     {
         return Auth::user() ?? abort(401);
@@ -30,7 +38,7 @@ new class extends Component
      */
     private function mayChange(): bool
     {
-        if (Vault::confirmed() && Vault::isOpen($this->user())) {
+        if (Vault::confirmed() && (! Vault::isSetUp($this->user()) || Vault::isOpen($this->user()))) {
             return true;
         }
 
@@ -41,10 +49,81 @@ new class extends Component
 
     public function setUp(): void
     {
-        if (! Vault::on($this->user()) && $this->mayChange()) {
-            $this->codes = Vault::newCodes($this->user());
-            $this->saved = false;
+        $user = $this->user();
+
+        if (Vault::isSetUp($user) || ! $this->mayChange()) {
+            return;
         }
+
+        if (! $this->isProven()) {
+            $this->sendMailCode();
+
+            return;
+        }
+
+        $this->codes = Vault::newCodes($user);
+        $this->saved = false;
+    }
+
+    /**
+     * A stolen password must not be enough to become the first approved device.
+     */
+    private function isProven(): bool
+    {
+        return ! Vault::needsMailCode() || (int) session('vault.proven_at', 0) > now()->subMinutes(15)->getTimestamp();
+    }
+
+    public function sendMailCode(): void
+    {
+        $this->resetErrorBag('mailCode');
+        $user = $this->user();
+
+        if (Vault::isSetUp($user) || ! $this->mayChange()) {
+            return;
+        }
+
+        if (! RateLimiter::attempt('vault-mail:'.$user->id, 5, fn (): bool => true, 3600)) {
+            $this->addError('mailCode', __('Too many attempts. Please wait a moment.'));
+
+            return;
+        }
+
+        try {
+            Vault::sendMailCode($user);
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->addError('mailCode', __('The mail could not be sent. Please try again later or ask your administrator.'));
+
+            return;
+        }
+
+        $this->mailedTo = preg_replace('/(?<=.).(?=[^@]*?.@)/u', '•', Vault::mailAddress($user));
+        $this->mailCode = '';
+    }
+
+    public function checkMailCode(): void
+    {
+        $this->resetErrorBag('mailCode');
+        $user = $this->user();
+        $key = 'vault-mail-code:'.$user->id;
+
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            $this->addError('mailCode', __('Too many attempts. Please wait a moment.'));
+
+            return;
+        }
+
+        if (! Vault::checkMailCode($user, $this->mailCode)) {
+            RateLimiter::hit($key, 900);
+            $this->addError('mailCode', __('The code is not valid.'));
+
+            return;
+        }
+
+        RateLimiter::clear($key);
+        session(['vault.proven_at' => now()->getTimestamp()]);
+        $this->reset('mailCode', 'mailedTo');
+        $this->setUp();
     }
 
     public function activate(): void
@@ -52,15 +131,25 @@ new class extends Component
         $user = $this->user();
         $this->validate(['saved' => ['accepted']], ['saved.accepted' => __('Please store the codes first: without them a lost phone locks you out.')]);
 
-        if (Vault::on($user) || count($user->vault_codes ?? []) !== Vault::CODES || ! $this->mayChange()) {
+        if (Vault::isSetUp($user) || count($user->vault_codes ?? []) !== Vault::CODES || ! $this->mayChange() || ! $this->isProven()) {
             return;
         }
 
         Vault::register($user, '', approved: true);
         $user->forceFill(['vault_enabled_at' => now()])->save();
         SecurityLog::record($user, 'vault_enabled');
+        SecurityLog::alert($user, __('The protection of sensitive areas was set up'), [
+            __('Device: :device', ['device' => SecurityLog::device((string) request()->userAgent())]),
+            __('If this was not you, change your password.'),
+        ]);
+        session()->forget('vault.proven_at');
         $this->codes = [];
         $this->dispatch('toast', message: __('Your sensitive areas are protected now.'));
+
+        // Back to where the lock page interrupted.
+        if ($next = session()->pull('url.intended')) {
+            $this->redirect($next, navigate: true);
+        }
     }
 
     public function approve(int $id): void
@@ -83,7 +172,7 @@ new class extends Component
 
     public function toggleApp(int $id): void
     {
-        if (! Vault::on($this->user()) || ! $this->mayChange()) {
+        if (! Vault::isSetUp($this->user()) || ! $this->mayChange()) {
             return;
         }
 
@@ -96,7 +185,7 @@ new class extends Component
 
     public function renewCodes(): void
     {
-        if (Vault::on($this->user()) && $this->mayChange()) {
+        if (Vault::isSetUp($this->user()) && $this->mayChange()) {
             $this->codes = Vault::newCodes($this->user());
             SecurityLog::record($this->user(), 'vault_codes_renewed');
         }
@@ -109,7 +198,7 @@ new class extends Component
 
     public function switchOff(): void
     {
-        if (Vault::on($this->user()) && $this->mayChange()) {
+        if (Vault::isSetUp($this->user()) && ! Vault::required() && $this->mayChange()) {
             Vault::off($this->user());
             $this->codes = [];
             $this->dispatch('toast', message: __('The protection is switched off.'));
@@ -119,10 +208,11 @@ new class extends Component
     public function with(): array
     {
         $user = $this->user();
-        $on = Vault::on($user);
+        $on = Vault::isSetUp($user);
 
         return [
             'on' => $on,
+            'required' => Vault::required(),
             'open' => Vault::isOpen($user),
             'current' => $on ? Vault::device($user)?->id : null,
             'pending' => $on ? TrustedDevice::where('user_id', $user->id)->pending()->latest()->get() : collect(),
@@ -159,7 +249,22 @@ new class extends Component
     @endif
 
     @if (! $on)
-        @if ($codes === [])
+        @if ($required)
+            <p class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{{ __('Required for everyone here: until you set it up, these areas stay closed.') }}</p>
+        @endif
+        @if ($mailedTo)
+            <form wire:submit="checkMailCode" class="mt-4 rounded-xl bg-indigo-50 p-4 dark:bg-indigo-900/30">
+                <x-input-label for="vault-mail-code" :value="__('Code from the e-mail to :address', ['address' => $mailedTo])" />
+                <x-text-input id="vault-mail-code" wire:model="mailCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" class="mt-1 block w-full text-lg tracking-widest" required />
+                <x-input-error :messages="$errors->get('mailCode')" class="mt-1" />
+                <p class="mt-2 text-xs text-gray-600 dark:text-gray-400">{{ __('So a stolen password alone is not enough to set this up. The code is valid for 15 minutes.') }}</p>
+                <div class="mt-3 flex flex-wrap items-center gap-3">
+                    <x-primary-button>{{ __('Continue') }}</x-primary-button>
+                    <button type="button" wire:click="sendMailCode" class="min-h-11 text-sm text-indigo-700 underline dark:text-indigo-300">{{ __('Send again') }}</button>
+                </div>
+            </form>
+        @elseif ($codes === [])
+            <x-input-error :messages="$errors->get('mailCode')" class="mt-3" />
             @unless ($hasPasskey)
                 <p class="mt-4 rounded-lg bg-gray-50 p-3 text-sm text-gray-700 dark:bg-gray-900/40 dark:text-gray-300">{{ __('Tip: add a passkey above first. Then Face ID is enough; otherwise you type your password each time.') }}</p>
             @endunless
@@ -213,7 +318,7 @@ new class extends Component
             <div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
                 <span @class(['text-gray-600 dark:text-gray-400' => $codesLeft > 2, 'font-medium text-amber-700 dark:text-amber-300' => $codesLeft <= 2])>{{ __('Emergency codes left: :count', ['count' => $codesLeft]) }}</span>
                 <button type="button" wire:click="renewCodes" wire:confirm="{{ __('Create new codes? The old ones stop working.') }}" class="min-h-11 text-indigo-600 underline dark:text-indigo-400">{{ __('New codes') }}</button>
-                <button type="button" wire:click="switchOff" wire:confirm="{{ __('Switch the protection off? All devices can then open everything again.') }}" class="min-h-11 text-red-600 underline dark:text-red-400">{{ __('Switch off') }}</button>
+                @unless ($required)<button type="button" wire:click="switchOff" wire:confirm="{{ __('Switch the protection off? All devices can then open everything again.') }}" class="min-h-11 text-red-600 underline dark:text-red-400">{{ __('Switch off') }}</button>@endunless
             </div>
             @if ($open)
                 <form method="POST" action="{{ route('vault.lock') }}" class="mt-2">@csrf<x-secondary-button type="submit">{{ __('Lock now') }}</x-secondary-button></form>

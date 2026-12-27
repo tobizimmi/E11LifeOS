@@ -163,7 +163,7 @@ class AuthController extends ApiController
     }
 
     /**
-     * @return array{id: int, username: string, name: string, email: string, role: string, portfolio_enabled: bool, vault: array{on: bool, trusted: bool}}
+     * @return array{id: int, username: string, name: string, email: string, role: string, portfolio_enabled: bool, vault: array{on: bool, trusted: bool, set_up: bool}}
      */
     private function present(User $user): array
     {
@@ -174,7 +174,7 @@ class AuthController extends ApiController
             'email' => $user->email,
             'role' => 'user',
             'portfolio_enabled' => $user->canUseAddon('portfolio'),
-            'vault' => ['on' => Vault::on($user), 'trusted' => ! Vault::on($user) || Vault::trusted($user)],
+            'vault' => ['on' => Vault::on($user), 'trusted' => ! Vault::on($user) || Vault::trusted($user), 'set_up' => Vault::isSetUp($user)],
         ];
     }
 }

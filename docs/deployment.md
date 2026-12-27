@@ -116,9 +116,9 @@ pm2 save
 Scheduler (`artisan schedule:work`) und Queue-Worker (`artisan queue:work`) legt der Deploy
 selbst als `e11lifeos-scheduler(-staging)` / `e11lifeos-queue(-staging)` an – kein Cronjob nötig.
 
-**Ohne root-Rechte:** Auf Staging startet der Deploy diese Prozesse als Systembenutzer `e11staging` (`APP_USER` in
+**Ohne root-Rechte:** Der Deploy startet diese Prozesse als Systembenutzer `e11live` bzw. `e11staging` (`APP_USER` in
 `.github/workflows/deploy.yml`; das Paket `acl` installiert er bei Bedarf). Befehle von Hand deshalb so ausführen:
-`runuser -u e11staging -- /opt/plesk/php/8.4/bin/php artisan …`, sonst gehören neue Dateien in `storage/` root. Der nächste Deploy behebt das.
+`runuser -u e11live -- /opt/plesk/php/8.4/bin/php artisan …`, sonst gehören neue Dateien in `storage/` root. Der nächste Deploy behebt das.
 
 ## 5. Apache Reverse Proxy (Pfad statt Subdomain)
 

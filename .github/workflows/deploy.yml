@@ -74,8 +74,8 @@ jobs:
       PM2_QUEUE_NAME: ${{ github.ref == 'refs/heads/main' && 'e11lifeos-queue' || 'e11lifeos-queue-staging' }}
       # Keeps the WireGuard connection (wireproxy, no root) as configured under Server settings → VPN.
       PM2_VPN_NAME: ${{ github.ref == 'refs/heads/main' && 'e11lifeos-vpn' || 'e11lifeos-vpn-staging' }}
-      # The app's processes run as this system user without root rights (created on demand). Empty: as root.
-      APP_USER: ${{ github.ref == 'refs/heads/main' && 'none' || 'e11staging' }}
+      # The app's processes run as this system user without root rights (created on demand). "none": as root.
+      APP_USER: ${{ github.ref == 'refs/heads/main' && 'e11live' || 'e11staging' }}
       PM2_HOMEASSISTANT_NAME: ${{ github.ref == 'refs/heads/main' && 'e11lifeos-homeassistant' || 'e11lifeos-homeassistant-staging' }}
       # Baked into the built JS by Vite — these are the PUBLIC Reverb app key/host/etc.
       # (never the secret), so plain repo Variables are fine, no need for Secrets.
@@ -267,16 +267,41 @@ jobs:
               if [ -n "$APP_USER" ]; then runuser -u "$APP_USER" -- "$PHP_BIN" "$@"; else "$PHP_BIN" "$@"; fi
             }
 
+            # The backup folder may lie outside the app: the app user gets access to it, the owner stays.
+            open_backup_folder() {
+              [ -n "$APP_USER" ] || return 0
+              backup_path=$(as_app -r 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo config("backup.path");' 2>/dev/null) || backup_path=""
+              [ -z "$backup_path" ] || backup_path=$(realpath "$backup_path" 2>/dev/null) || backup_path=""
+              case "$backup_path" in
+                ""|"$(realpath "$APP_PATH")"/*) return 0 ;;
+                /*/*) ;;
+                *) echo "::warning::The backup folder lies directly below / – its rights stay as they are."; return 0 ;;
+              esac
+              folder=$(dirname "$backup_path")
+              while [ "$folder" != / ]; do
+                runuser -u "$APP_USER" -- test -x "$folder" || setfacl -m "u:$APP_USER:x" "$folder"
+                folder=$(dirname "$folder")
+              done
+              setfacl -m "u:$APP_USER:rwx" -m "d:u:$APP_USER:rwX" "$backup_path"
+              find "$backup_path" -maxdepth 1 -type f -name '*.zip*' -exec setfacl -m "u:$APP_USER:rw" {} +
+            }
+
             hand_over
 
             as_app artisan package:discover --ansi
+            open_backup_folder
 
             # Live: back up database and files before migrating (stops the deploy if the backup fails)
             # (skipped on a fresh installation without tables yet).
             # The backup/migrate commands run under the server's default PHP (128 MB memory_limit),
             # which the growing database dump exhausts – so lift the limit for these commands only.
             if [ "$DEPLOY_ENV" = live ] && as_app artisan migrate:status > /dev/null 2>&1; then
-              as_app -d memory_limit=-1 artisan backup:run
+              if ! as_app -d memory_limit=-1 artisan backup:run; then
+                [ -n "$APP_USER" ] || exit 1
+                echo "::warning::The backup did not work as $APP_USER – trying it with root rights."
+                "$PHP_BIN" -d memory_limit=-1 artisan backup:run
+                hand_over
+              fi
             fi
 
             # Migrations, push keys and – on a fresh installation – the invite code for the first account

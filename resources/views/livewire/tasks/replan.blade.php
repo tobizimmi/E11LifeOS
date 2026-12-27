@@ -98,6 +98,17 @@ new class extends Component
     }
 
     /**
+     * @param  list<array<string, mixed>>  $undos
+     */
+    #[On('task-moves-undo')]
+    public function undoMoves(array $undos): void
+    {
+        foreach (array_slice($undos, 0, 20) as $undo) {
+            $this->undoMove($undo);
+        }
+    }
+
+    /**
      * Takes back a single move made elsewhere (overview, task list).
      *
      * @param  array<string, mixed>  $undo

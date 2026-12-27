@@ -64,7 +64,7 @@ class DayPlan
     /**
      * The day as it stands: with a time in that order, then the most important, then the rest.
      *
-     * @return array{date: string, load: array{planned: int, free: int, tasks: int, appointments: int}, timed: list<Entry>, open: list<Entry>, done: list<Entry>, blocks: list<Block>}
+     * @return array{date: string, load: array{planned: int, free: int, tasks: int, appointments: int}, timed: list<Entry>, open: list<Entry>, done: list<Entry>, blocks: list<Block>, errands: list<array{id: int, title: string}>}
      */
     public function show(): array
     {
@@ -81,6 +81,7 @@ class DayPlan
             'open' => [...array_values(array_filter($open, fn (array $entry): bool => $entry['top'])), ...array_values(array_filter($open, fn (array $entry): bool => ! $entry['top']))],
             'done' => array_values(array_filter($entries, fn (array $entry): bool => $entry['done'])),
             'blocks' => $this->offers(),
+            'errands' => array_map(fn (Item $task): array => ['id' => $task->id, 'title' => (string) $task->title], Errands::for($this->tasks, $this->day)),
         ];
     }
 
@@ -207,6 +208,34 @@ class DayPlan
         }
     }
 
+    /**
+     * The errands of the next days join the shopping of this one.
+     *
+     * @return list<Undo>
+     */
+    public function takeErrands(): array
+    {
+        return Errands::takeAlong($this->tasks, $this->day);
+    }
+
+    /**
+     * How long a finished task really took; the next one of that name knows it.
+     */
+    public function setDuration(int $taskId, int $minutes): void
+    {
+        abort_unless($minutes >= 5 && $minutes <= 480, 422);
+        Durations::save($this->finished()->findOrFail($taskId), $this->user, $minutes);
+    }
+
+    /**
+     * @return Builder<Item>
+     */
+    private function finished(): Builder
+    {
+        return Item::query()->forHousehold($this->householdId)->ofType(Item::TYPE_TODO)->visibleTo($this->user)->inTaskLens($this->lens, $this->householdId)
+            ->where('done', true)->where('completed_at', '>=', today());
+    }
+
     // ── Blocks ───────────────────────────────────────────────────────────
 
     public function addBlock(string $kind, string $title, int $minutes, ?string $time = null, ?int $refId = null): FocusEntry
@@ -272,7 +301,9 @@ class DayPlan
         $offers = [];
 
         if ($this->user->canUseAddon(Addons::RECIPES)) {
-            foreach (MealPlan::query()->visibleTo($this->user, $this->householdId)->with('recipe')->whereDate('date', $this->day)->whereIn('meal_type', ['lunch', 'dinner'])->get() as $meal) {
+            $meals = MealPlan::query()->visibleTo($this->user, $this->householdId)->with('recipe')->whereDate('date', $this->day)->whereIn('meal_type', ['lunch', 'dinner'])->get();
+
+            foreach (MealPlan::withVisibleRecipes($meals, $this->user, $this->householdId) as $meal) {
                 if (! $isThere(self::COOK, $meal->id)) {
                     $minutes = (int) $meal->recipe?->prep_time + (int) $meal->recipe?->cook_time;
                     $offers[] = ['kind' => self::COOK, 'ref_id' => $meal->id, 'title' => __('Cooking: :meal', ['meal' => $meal->recipe !== null ? $meal->recipe->title : $meal->title]), 'minutes' => $minutes > 0 ? min(240, $minutes) : 45, 'icon' => self::ICONS[self::COOK]];
@@ -315,8 +346,9 @@ class DayPlan
         $tasks = $this->tasks->on($this->day);
 
         if ($this->date->isToday()) {
-            $tasks = $tasks->concat(Item::query()->forHousehold($this->householdId)->ofType(Item::TYPE_TODO)->visibleTo($this->user)->inTaskLens($this->lens, $this->householdId)
-                ->where('done', true)->where('completed_at', '>=', today())->orderBy('completed_at')->limit(30)->get());
+            $finished = $this->finished()->orderBy('completed_at')->limit(30)->get()->toBase();
+            Durations::teach($finished, $this->user, $this->householdId);
+            $tasks = $tasks->concat($finished);
         }
 
         $toBuy = ShoppingTrip::counts($tasks->pluck('shopping_list_id'));

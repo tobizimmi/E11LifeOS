@@ -53,7 +53,7 @@ class DayLoad
             return max(5, (int) Carbon::parse($task->start_time)->diffInMinutes(Carbon::parse($task->end_time)));
         }
 
-        return self::DEFAULT_TASK;
+        return $task->learnedMinutes ?? self::DEFAULT_TASK;
     }
 
     /**

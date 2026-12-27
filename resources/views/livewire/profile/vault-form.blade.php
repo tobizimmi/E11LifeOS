@@ -126,7 +126,7 @@ new class extends Component
         $this->setUp();
     }
 
-    public function activate(): void
+    public function activate(string $publicKey): void
     {
         $user = $this->user();
         $this->validate(['saved' => ['accepted']], ['saved.accepted' => __('Please store the codes first: without them a lost phone locks you out.')]);
@@ -135,7 +135,7 @@ new class extends Component
             return;
         }
 
-        Vault::register($user, '', approved: true);
+        Vault::register($user, '', approved: true, publicKey: $publicKey);
         $user->forceFill(['vault_enabled_at' => now()])->save();
         SecurityLog::record($user, 'vault_enabled');
         SecurityLog::alert($user, __('The protection of sensitive areas was set up'), [
@@ -191,6 +191,43 @@ new class extends Component
         }
     }
 
+    /**
+     * Only after opening with a passkey here: that proves it works before the password stops counting.
+     */
+    public function togglePasskeyOnly(): void
+    {
+        $this->resetErrorBag('passkeyOnly');
+        $user = $this->user();
+
+        if (! Vault::isSetUp($user) || ! $this->mayChange()) {
+            return;
+        }
+
+        if ($user->vault_passkey_only) {
+            Vault::setPasskeyOnly($user, false);
+            $this->dispatch('toast', message: __('The password opens your protected areas again.'));
+
+            return;
+        }
+
+        if (! $user->passkeys()->exists() || ($user->vault_codes ?? []) === []) {
+            $this->addError('passkeyOnly', $user->passkeys()->exists() ? __('Create new emergency codes first: they are your way in if the passkey is lost.') : __('Add a passkey above first.'));
+
+            return;
+        }
+
+        if (! Vault::confirmedWithPasskey()) {
+            Vault::lock();
+            $this->addError('passkeyOnly', __('Please open once with your passkey, then tap here again.'));
+            $this->mayChange();
+
+            return;
+        }
+
+        Vault::setPasskeyOnly($user, true);
+        $this->dispatch('toast', message: __('From now on only your passkey opens the protected areas.'));
+    }
+
     public function hideCodes(): void
     {
         $this->codes = [];
@@ -220,6 +257,8 @@ new class extends Component
             'apps' => $on ? ApiToken::where('user_id', $user->id)->whereNull('scope')->latest()->get() : collect(),
             'codesLeft' => count($user->vault_codes ?? []),
             'hasPasskey' => $user->passkeys()->exists(),
+            'passkeyCount' => $user->passkeys()->count(),
+            'passkeyOnly' => Vault::passkeyOnly($user),
         ];
     }
 }; ?>
@@ -243,7 +282,7 @@ new class extends Component
             @else
                 <label class="mt-2 flex min-h-11 items-center gap-3 text-sm text-gray-900 dark:text-gray-100"><input type="checkbox" wire:model="saved" class="size-5 rounded border-gray-300 text-indigo-600"> {{ __('I stored the codes in a safe place.') }}</label>
                 <x-input-error :messages="$errors->get('saved')" class="mt-1" />
-                <x-primary-button type="button" wire:click="activate" class="mt-3 w-full">{{ __('Switch the protection on') }}</x-primary-button>
+                <x-primary-button type="button" x-data="vaultSetup({{ \Illuminate\Support\Js::from(['slot' => Vault::keySlot(auth()->user()), 'failed' => __('This browser could not create its key. Please try again or use another browser.')]) }})" x-on:click="activate()" class="mt-3 w-full">{{ __('Switch the protection on') }}</x-primary-button>
             @endif
         </div>
     @endif
@@ -290,7 +329,7 @@ new class extends Component
                 <li wire:key="trusted-{{ $device->id }}" class="flex items-center justify-between gap-3 py-2 text-sm">
                     <span class="min-w-0">
                         <span class="block truncate font-medium text-gray-900 dark:text-gray-100">{{ $device->name }}@if ($device->id === $current) · {{ __('this device') }}@endif</span>
-                        <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('last used :time', ['time' => ($device->last_used_at ?? $device->created_at)->diffForHumans()]) }}</span>
+                        <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('last used :time', ['time' => ($device->last_used_at ?? $device->created_at)->diffForHumans()]) }}@if ($device->isOutdated()) · <span class="text-amber-700 dark:text-amber-300">{{ __('has to be approved again') }}</span>@endif</span>
                     </span>
                     <button type="button" wire:click="block({{ $device->id }})" wire:confirm="{{ $device->id === $current ? __('Block this device here? You then need another approved device or an emergency code.') : __('Block this device for protected areas?') }}" class="min-h-11 shrink-0 text-red-600 underline dark:text-red-400">{{ __('Block') }}</button>
                 </li>
@@ -313,6 +352,20 @@ new class extends Component
                 @endforeach
             </ul>
         @endif
+
+        <div class="mt-6 rounded-xl bg-gray-50 p-4 dark:bg-gray-900/40">
+            <h3 class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ __('Only with a passkey') }}</h3>
+            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ $passkeyOnly ? __('On: your password opens nothing here any more, not even if someone knows it. If you lose your passkey, an emergency code together with the password helps.') : __('Then your password no longer opens the protected areas, only Face ID, Touch ID, Windows Hello or a YubiKey.') }}</p>
+            @if ($passkeyCount === 1)
+                <p class="mt-2 text-sm text-amber-700 dark:text-amber-300">{{ __('You have only one passkey. A second one, for example on a YubiKey, saves you if it is lost.') }}</p>
+            @endif
+            <x-input-error :messages="$errors->get('passkeyOnly')" class="mt-2" />
+            @if ($passkeyOnly)
+                <button type="button" wire:click="togglePasskeyOnly" wire:confirm="{{ __('Allow the password again? Whoever knows it can then open the areas on an approved device.') }}" class="mt-1 min-h-11 text-sm text-red-600 underline dark:text-red-400">{{ __('Allow the password again') }}</button>
+            @else
+                <x-secondary-button type="button" wire:click="togglePasskeyOnly" class="mt-3">{{ __('Switch on') }}</x-secondary-button>
+            @endif
+        </div>
 
         @if ($codes === [])
             <div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">

@@ -174,7 +174,7 @@ new #[Layout('layouts.app')] class extends Component
 
         return [
             'users' => $users,
-            'lastLogins' => SecurityEvent::whereIn('user_id', $users->modelKeys())->whereIn('event', ['login', 'login_new_device', 'api_login'])
+            'lastLogins' => SecurityEvent::whereIn('user_id', $users->modelKeys())->whereIn('event', SecurityLog::LOGINS)
                 ->groupBy('user_id')->selectRaw('user_id, max(created_at) as last_at')->pluck('last_at', 'user_id'),
             'counts' => ['all' => User::count(), 'admins' => User::where('is_admin', true)->count(), 'withoutHousehold' => User::doesntHave('householdMemberships')->count()],
         ];

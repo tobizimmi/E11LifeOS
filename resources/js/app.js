@@ -1,5 +1,6 @@
 import sort from '@alpinejs/sort';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
+import { createDeviceKey, signWithDeviceKey } from './device-key';
 import { unlockMethod } from './unlock-method';
 
 import './echo';
@@ -2122,6 +2123,7 @@ document.addEventListener('alpine:init', () => {
     /* Face ID or password, then the approval of a new device (component x-vault-lock). */
     window.Alpine.data('vaultLock', (config) => ({
         ...config,
+        mailed: false,
         method: unlockMethod(window.navigator, window.screen),
         supported: browserSupportsWebAuthn(),
         typing: false,
@@ -2132,10 +2134,44 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             this.watch();
+
+            // In a sheet the page does it (vaultSheet).
+            if (this.next && this.provable) {
+                this.run(() => this.prove());
+            }
         },
 
         destroy() {
             clearInterval(this.timer);
+        },
+
+        /** Challenge and signature of this browser, or nothing when it has no key. */
+        async signature() {
+            const { challenge } = await this.send(this.urls.challenge);
+            const signature = await signWithDeviceKey(this.slot, challenge);
+
+            return signature ? { challenge, signature } : {};
+        },
+
+        /** Shows the server that this is the approved browser. Without its key it counts as a new one. */
+        async prove() {
+            this.provable = false;
+            const proof = await this.signature();
+
+            if (proof.signature) {
+                await this.take(await this.send(this.urls.prove, proof));
+            }
+        },
+
+        /** A key for the approval; it replaces the old one only when the server took it. */
+        async withNewKey(work) {
+            const key = await createDeviceKey(this.slot).catch(() => {
+                throw new Error(this.texts.noKey);
+            });
+            const state = await work(key.publicKey);
+            await key.keep();
+
+            return state;
         },
 
         async send(url, body = null) {
@@ -2173,11 +2209,25 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        take(state) {
+        async take(state) {
+            const waited = this.code;
             this.confirmed = state.confirmed;
             this.trusted = state.trusted;
             this.code = state.code;
             this.hasPasskey = state.hasPasskey;
+            this.renewable = state.renewable;
+            // Just allowed on the other device (or the session is new): now show the key.
+            this.provable = state.provable && (this.provable || Boolean(waited));
+
+            if (this.provable) {
+                return this.prove();
+            }
+
+            if (state.trusted && this.deviceOnly && this.next) {
+                window.location.href = this.next;
+
+                return;
+            }
 
             if (state.confirmed && state.trusted) {
                 clearInterval(this.timer);
@@ -2210,25 +2260,52 @@ document.addEventListener('alpine:init', () => {
         passkey() {
             return this.run(async () => {
                 const credential = await startAuthentication({ optionsJSON: await this.send(this.urls.options) });
-                this.take(await this.send(this.urls.confirm, { credential: JSON.stringify(credential) }));
+                await this.take(await this.send(this.urls.confirm, { credential: JSON.stringify(credential), ...(await this.signature()) }));
             });
         },
 
         password() {
             return this.run(async () => {
                 const field = this.$refs.password;
-                const state = await this.send(this.urls.confirm, { password: field.value });
+                const state = await this.send(this.urls.confirm, { password: field.value, ...(await this.signature()) });
                 field.value = '';
-                this.take(state);
+                await this.take(state);
             });
         },
 
         ask() {
-            return this.run(async () => this.take(await this.send(this.urls.device, { name: this.name })));
+            return this.run(async () => this.take(await this.withNewKey((key) => this.send(this.urls.device, { name: this.name, key }))));
+        },
+
+        /** Without the passkey: password and emergency code together. */
+        rescue() {
+            return this.run(async () => {
+                const { rescuePassword, rescueCode } = this.$refs;
+                const send = (key) => this.send(this.urls.code, { code: rescueCode.value, password: rescuePassword.value, key });
+                const state = this.trusted ? await send() : await this.withNewKey(send);
+                rescuePassword.value = rescueCode.value = '';
+                await this.take(state);
+            });
         },
 
         emergency() {
-            return this.run(async () => this.take(await this.send(this.urls.code, { code: this.$refs.emergency.value, name: this.name })));
+            return this.run(async () => this.take(await this.withNewKey((key) => this.send(this.urls.code, { code: this.$refs.emergency.value, name: this.name, key }))));
+        },
+
+        /** An approval from before browsers had keys: a code by mail renews the first device. */
+        sendCode() {
+            return this.run(async () => {
+                const answer = await this.withNewKey((key) => this.send(this.urls.renew, { key }));
+                this.mailed = Boolean(answer.mailed);
+
+                if (!this.mailed) {
+                    await this.take(answer);
+                }
+            });
+        },
+
+        renew() {
+            return this.run(async () => this.take(await this.withNewKey((key) => this.send(this.urls.renew, { code: this.$refs.renewCode.value, key }))));
         },
     }));
 
@@ -2236,7 +2313,20 @@ document.addEventListener('alpine:init', () => {
      * The cover over an open page. `until` is a time of day, not a duration, so a page the browser
      * brings back from its history is covered as well once the time is up.
      */
-    window.Alpine.data('vaultSheet', ({ until, armed }) => ({
+    /* The first setup: this browser makes its key and becomes the first approved device. */
+    window.Alpine.data('vaultSetup', ({ slot, failed }) => ({
+        async activate() {
+            try {
+                const key = await createDeviceKey(slot);
+                await key.keep();
+                await this.$wire.activate(key.publicKey);
+            } catch {
+                window.dispatchEvent(new CustomEvent('toast', { detail: { message: failed } }));
+            }
+        },
+    }));
+
+    window.Alpine.data('vaultSheet', ({ until, armed, provable }) => ({
         until,
         shown: false,
         timer: null,
@@ -2249,6 +2339,17 @@ document.addEventListener('alpine:init', () => {
             };
             this.check();
             this.timer = setInterval(this.check, 5000);
+
+            if (provable && !this.shown) {
+                this.$nextTick(async () => {
+                    const lock = this.lock();
+                    await lock.prove().catch(() => {});
+
+                    if (lock.trusted) {
+                        window.location.reload();
+                    }
+                });
+            }
             document.addEventListener('visibilitychange', this.check);
             window.addEventListener('pageshow', this.check);
         },
@@ -2262,8 +2363,23 @@ document.addEventListener('alpine:init', () => {
         /** Opened in another tab meanwhile? The lock asks the server first. */
         async cover() {
             this.shown = true;
-            const lock = window.Alpine.$data(this.$root.querySelector('[data-vault-lock]'));
-            await lock.send(lock.urls.state).then((state) => lock.take(state)).catch(() => {});
+            const lock = this.lock();
+            let proving = false;
+            await lock.send(lock.urls.state).then((state) => {
+                lock.provable = state.provable;
+                proving = state.provable;
+
+                return lock.take(state);
+            }).catch(() => {});
+
+            // Only the key was missing (a new session): what was tapped works now or asks for Face ID.
+            if (proving && lock.trusted && !armed) {
+                window.dispatchEvent(new CustomEvent('vault-opened', { detail: { seconds: 0 } }));
+            }
+        },
+
+        lock() {
+            return window.Alpine.$data(this.$root.querySelector('[data-vault-lock]'));
         },
 
         opened(state) {

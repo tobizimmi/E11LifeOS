@@ -1,9 +1,11 @@
 @php
     $user = auth()->user();
     $name = (string) request()->route()?->getName();
+    // Approved, but it has not shown its key in this session yet: done quietly, then the page is loaded anew.
+    $provable = \App\Support\Security\Vault::isSetUp($user) && ! \App\Support\Security\Vault::trusted($user) && \App\Support\Security\Vault::isBound(\App\Support\Security\Vault::device($user));
     $armed = \App\Support\Security\Vault::on($user) && \App\Support\Security\Vault::needsConfirmation($name);
 @endphp
-<div x-data="vaultSheet(@js(['until' => now()->getTimestamp() + \App\Support\Security\Vault::secondsLeft(), 'armed' => $armed]))"
+<div x-data="vaultSheet(@js(['until' => now()->getTimestamp() + \App\Support\Security\Vault::secondsLeft(), 'armed' => $armed, 'provable' => $provable]))"
     data-vault-sheet
     x-on:vault-needed.window="cover()" x-on:vault-opened.window="opened($event.detail)"
     x-show="shown" x-cloak x-trap.noscroll="shown"

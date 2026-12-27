@@ -80,6 +80,9 @@ Route::view('profile', 'profile')
 Route::middleware('auth')->controller(VaultController::class)->prefix('unlock')->name('vault.')->group(function () {
     Route::get('/', 'show')->name('unlock');
     Route::get('state', 'state')->middleware('throttle:60,1,vault-state')->name('state');
+    Route::get('challenge', 'challenge')->middleware('throttle:60,1,vault-challenge')->name('challenge');
+    Route::post('prove', 'prove')->middleware('throttle:60,1,vault-prove')->name('prove');
+    Route::post('renew', 'renew')->middleware('throttle:10,1,vault-renew')->name('renew');
     Route::get('options', 'options')->middleware('throttle:30,1,vault-options')->name('options');
     Route::post('confirm', 'confirm')->middleware('throttle:20,1,vault-confirm')->name('confirm');
     Route::post('device', 'device')->middleware('throttle:10,1,vault-device')->name('device');
@@ -395,6 +398,7 @@ Volt::route('admin/roadmap', 'admin.roadmap')->middleware(['auth', 'can:admin'])
 Route::get('admin/roadmap/export.md', RoadmapExportController::class)->middleware(['auth', 'can:admin'])->name('admin.roadmap.export');
 Route::get('admin/roadmap/images/{image}', RoadmapImageController::class)->whereNumber('image')->middleware(['auth', 'can:admin'])->name('admin.roadmap.image');
 Volt::route('admin/log', 'admin.audit')->middleware(['auth', 'can:admin'])->name('admin.audit');
+Volt::route('admin/logins', 'admin.logins')->middleware(['auth', 'can:admin'])->name('admin.logins');
 Volt::route('admin/settings', 'admin.settings')->middleware(['auth', 'can:admin'])->name('admin.settings');
 
 // Instagram videos analysed on another machine (header X-Push-Key, no session).

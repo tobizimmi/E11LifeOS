@@ -18,6 +18,11 @@ class SecurityLog
     /** A device counts as known when it signed in within this many days. */
     public const KNOWN_DEVICE_DAYS = 180;
 
+    /** Everything that lets someone in. */
+    public const LOGINS = ['login', 'login_new_device', 'login_passkey', 'login_remembered', 'api_login'];
+
+    public const FAILED_LOGINS = ['login_failed', 'two_factor_failed', 'lockout'];
+
     /** Sensitive areas are logged at most once per this many minutes. */
     public const SENSITIVE_REPEAT_MINUTES = 30;
 
@@ -31,6 +36,8 @@ class SecurityLog
             'login_new_device' => ['label' => __('Signed in on a new device'), 'icon' => '🆕', 'level' => 'warning'],
             'api_login' => ['label' => __('App signed in'), 'icon' => '📱', 'level' => 'info'],
             'login_passkey' => ['label' => __('Signed in with a passkey'), 'icon' => '🔑', 'level' => 'info'],
+            'login_remembered' => ['label' => __('Signed in again by itself (stay signed in)'), 'icon' => '🔁', 'level' => 'info'],
+            'login_unlocked' => ['label' => __('Administrator lifted the sign-in block'), 'icon' => '🔓', 'level' => 'info'],
             'passkey_added' => ['label' => __('Passkey added'), 'icon' => '🔐', 'level' => 'warning'],
             'passkey_removed' => ['label' => __('Passkey removed'), 'icon' => '⚠️', 'level' => 'warning'],
             'login_failed' => ['label' => __('Wrong password'), 'icon' => '⛔', 'level' => 'warning'],
@@ -61,6 +68,8 @@ class SecurityLog
             'vault_device_removed' => ['label' => __('Device blocked for protected areas'), 'icon' => '🚫', 'level' => 'warning'],
             'vault_code_used' => ['label' => __('Emergency code for protected areas used'), 'icon' => '🆘', 'level' => 'critical'],
             'vault_codes_renewed' => ['label' => __('New emergency codes created'), 'icon' => '🔐', 'level' => 'warning'],
+            'vault_passkey_only_on' => ['label' => __('Protected areas only with a passkey: switched on'), 'icon' => '🛡️', 'level' => 'info'],
+            'vault_passkey_only_off' => ['label' => __('Protected areas only with a passkey: switched off'), 'icon' => '⚠️', 'level' => 'critical'],
             'virus_found' => ['label' => __('Upload with a virus blocked'), 'icon' => '🦠', 'level' => 'critical'],
             'admin_action' => ['label' => __('Administrator action'), 'icon' => '🛠', 'level' => 'warning'],
             'module_trial' => ['label' => __('Module trial started'), 'icon' => '🧪', 'level' => 'info'],
@@ -100,9 +109,9 @@ class SecurityLog
         $request ??= request();
         $agent = (string) $request->userAgent();
         $hash = $agent !== '' ? hash('sha256', self::device($agent).'|'.$agent) : null;
-        $isKnown = $hash === null || SecurityEvent::where('user_id', $user->id)->whereIn('event', ['login', 'login_new_device', 'api_login'])
+        $isKnown = $hash === null || SecurityEvent::where('user_id', $user->id)->whereIn('event', self::LOGINS)
             ->where('device_hash', $hash)->where('created_at', '>=', now()->subDays(self::KNOWN_DEVICE_DAYS))->exists();
-        $isFirst = ! SecurityEvent::where('user_id', $user->id)->whereIn('event', ['login', 'login_new_device', 'api_login'])->exists();
+        $isFirst = ! SecurityEvent::where('user_id', $user->id)->whereIn('event', self::LOGINS)->exists();
 
         if ($isKnown || $isFirst) {
             self::record($user, $event, $request);
@@ -121,10 +130,10 @@ class SecurityLog
     /**
      * Too many failed attempts: logged and the member is alerted once per blocking period.
      */
-    public static function lockout(User $user, ?Request $request = null): void
+    public static function lockout(User $user, ?Request $request = null, ?string $details = null): void
     {
         $recent = SecurityEvent::where('user_id', $user->id)->where('event', 'lockout')->where('created_at', '>=', now()->subMinutes(15))->exists();
-        self::record($user, 'lockout', $request);
+        self::record($user, 'lockout', $request, $details);
 
         if (! $recent) {
             self::alert($user, __('Repeated failed sign-ins'), [
@@ -150,11 +159,13 @@ class SecurityLog
 
     /**
      * @param  list<string>  $lines
+     * @param  bool  $urgent  the member has to answer within minutes: not held back by quiet hours
+     * @param  string  $anchor  the part of the profile it leads to
      */
-    public static function alert(User $user, string $subject, array $lines): void
+    public static function alert(User $user, string $subject, array $lines, bool $urgent = false, string $anchor = '#security'): void
     {
         try {
-            app(WebPush::class)->send($user, '🔐 '.$subject, implode(' · ', $lines), route('profile').'#security');
+            app(WebPush::class)->send($user, '🔐 '.$subject, implode(' · ', $lines), route('profile').$anchor, urgent: $urgent);
             $user->notify(new SecurityAlert($subject, $lines));
         } catch (Throwable $exception) {
             report($exception);

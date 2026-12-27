@@ -47,6 +47,15 @@ class Vault
 
     public const HAND_CODE_MINUTES = 60;
 
+    /** How long after its approval an app may be opened with the password although only passkeys count. */
+    public const PAIRING_MINUTES = 15;
+
+    /** Session: when the member confirmed with a passkey (or an emergency code), not with the password. */
+    private const STRONG = 'vault.strong_at';
+
+    /** Session: the device that proved with its key that it is the approved one. */
+    private const PROVEN = 'vault.proven_device';
+
     /**
      * Names of routes (web, and the app's without "api.v1.") and Livewire components.
      */
@@ -149,7 +158,8 @@ class Vault
     }
 
     /**
-     * Whether this browser or app installation may open the protected areas of the member.
+     * Whether this browser or app installation may open the protected areas of the member. A browser
+     * needs both: its cookie and, once per session and at every opening, a signature with its key.
      */
     public static function trusted(User $user): bool
     {
@@ -161,7 +171,51 @@ class Vault
             return self::token()->user_id === $user->id && self::token()->trusted_at !== null;
         }
 
-        return self::device($user)?->approved_at !== null;
+        $device = self::device($user);
+
+        return $device !== null && self::isBound($device) && session(self::PROVEN) === $device->id;
+    }
+
+    public static function isBound(?TrustedDevice $device): bool
+    {
+        return $device?->approved_at !== null && $device->public_key !== null;
+    }
+
+    /**
+     * Notes whether this browser signed the challenge with the key of its approval.
+     */
+    public static function prove(User $user, string $challenge, string $signature): bool
+    {
+        $device = self::device($user);
+        $valid = $device !== null && self::isBound($device) && DeviceKey::check($device, $challenge, $signature);
+        session([self::PROVEN => $valid ? $device->id : null]);
+
+        return $valid;
+    }
+
+    /**
+     * An approval from before browsers had keys may be renewed with a code from the mail while there is
+     * no device with a key; from then on only an approved device or an emergency code lets others in.
+     */
+    public static function canRenew(User $user): bool
+    {
+        return self::device($user)?->isOutdated() === true
+            && ! TrustedDevice::where('user_id', $user->id)->approved()->whereNotNull('public_key')->exists();
+    }
+
+    /**
+     * The mail alone proves too little for the first device with a key: whoever has a passkey opens with
+     * it before, the password is not enough here.
+     */
+    public static function renewsWithPasskey(User $user): bool
+    {
+        return self::canRenew($user) && ! self::confirmedWithPasskey() && $user->passkeys()->exists();
+    }
+
+    /** Under which name the browser keeps its key: separate for live and staging, and for each member. */
+    public static function keySlot(User $user): string
+    {
+        return self::cookieName().':'.$user->id;
     }
 
     /**
@@ -178,7 +232,60 @@ class Vault
             return ApiConfirmation::isConfirmed($token) ? self::SECONDS : 0;
         }
 
-        return max(0, self::SECONDS - (now()->getTimestamp() - (int) session('auth.password_confirmed_at', 0)));
+        $user = Auth::user();
+        $key = $user instanceof User && self::passkeyOnly($user) ? self::STRONG : 'auth.password_confirmed_at';
+
+        return max(0, self::SECONDS - (now()->getTimestamp() - (int) session($key, 0)));
+    }
+
+    /**
+     * The member chose that the password opens nothing: only a passkey or security key does. An
+     * emergency code together with the password is the way back in.
+     */
+    public static function passkeyOnly(User $user): bool
+    {
+        return self::isSetUp($user) && $user->vault_passkey_only;
+    }
+
+    /**
+     * Whether this app installation may be opened with the password: with passkeys only just once, right
+     * after its approval in the browser, to store the key that lies behind Face ID from then on.
+     */
+    public static function appTakesPassword(User $user, ApiToken $token): bool
+    {
+        return ! self::passkeyOnly($user)
+            || ($token->unlock_hash === null && $token->trusted_at !== null && now()->subMinutes(self::PAIRING_MINUTES)->lt($token->trusted_at));
+    }
+
+    /**
+     * Opens the areas in this browser for 15 minutes. $strong: with a passkey or an emergency code.
+     */
+    public static function confirm(bool $strong): void
+    {
+        session(['auth.password_confirmed_at' => now()->getTimestamp()] + ($strong ? [self::STRONG => now()->getTimestamp()] : []));
+    }
+
+    public static function lock(): void
+    {
+        session()->forget(['auth.password_confirmed_at', self::STRONG]);
+    }
+
+    public static function confirmedWithPasskey(): bool
+    {
+        return (int) session(self::STRONG, 0) > now()->getTimestamp() - self::SECONDS;
+    }
+
+    public static function setPasskeyOnly(User $user, bool $only): void
+    {
+        $user->forceFill(['vault_passkey_only' => $only])->save();
+
+        if ($only) {
+            // What was opened with the password closes at once.
+            ApiToken::where('user_id', $user->id)->get()->each(ApiConfirmation::forget(...));
+        }
+
+        SecurityLog::record($user, $only ? 'vault_passkey_only_on' : 'vault_passkey_only_off');
+        SecurityLog::alert($user, $only ? __('Your protected areas now open only with a passkey') : __('Your protected areas open with the password again'), [__('If this was not you, change your password.')]);
     }
 
     public static function isOpen(User $user): bool
@@ -305,10 +412,12 @@ class Vault
     }
 
     /**
-     * Registers this browser; without $approved another device has to allow it first.
+     * Registers this browser with its public key; without $approved another device has to allow it first.
      */
-    public static function register(User $user, string $name, bool $approved): TrustedDevice
+    public static function register(User $user, string $name, bool $approved, string $publicKey): TrustedDevice
     {
+        abort_if(DeviceKey::publicKey($publicKey) === null, 422, __('This browser could not create its key. Please try again or use another browser.'));
+        $former = $approved ? self::device($user) : null;
         TrustedDevice::where('user_id', $user->id)->whereNull('approved_at')
             ->where(fn ($query) => $query->where('created_at', '<', now()->subMinutes(TrustedDevice::PENDING_MINUTES))->orWhere('token', hash('sha256', self::deviceKey())))->delete();
         abort_if(! $approved && TrustedDevice::where('user_id', $user->id)->pending()->count() >= 3, 429, __('Too many attempts. Please wait a moment.'));
@@ -318,6 +427,7 @@ class Vault
             'user_id' => $user->id,
             'name' => mb_substr(trim($name) ?: SecurityLog::device((string) request()->userAgent()), 0, 100),
             'token' => hash('sha256', $plain),
+            'public_key' => $publicKey,
             'code' => $approved ? null : (string) random_int(1000, 9999),
             'ip_address' => request()->ip(),
             'approved_at' => $approved ? now() : null,
@@ -326,13 +436,17 @@ class Vault
         self::remember($plain);
 
         if ($approved) {
+            // The same browser again: its former approval goes.
+            $former?->delete();
+            session([self::PROVEN => $device->id]);
+            self::dropOutdated($user);
             SecurityLog::record($user, 'vault_device_added', details: $device->name);
         } else {
             SecurityLog::record($user, 'vault_device_asked', details: $device->name);
             SecurityLog::alert($user, __('A device wants to open your protected areas'), [
                 __('Name: :name', ['name' => $device->name]),
                 __('Allow it in your profile under “Login & security” if this was you. Otherwise change your password.'),
-            ]);
+            ], urgent: true, anchor: '#vault');
         }
 
         return $device;
@@ -342,7 +456,16 @@ class Vault
     {
         abort_unless($device->user_id === $user->id && $device->isPending(), 404);
         $device->update(['approved_at' => now(), 'code' => null]);
+        self::dropOutdated($user);
         SecurityLog::record($user, 'vault_device_added', details: $device->name);
+    }
+
+    /**
+     * With the first device that has a key, approvals without one are over: so the way by mail works only once.
+     */
+    private static function dropOutdated(User $user): void
+    {
+        TrustedDevice::where('user_id', $user->id)->approved()->whereNull('public_key')->delete();
     }
 
     /**
@@ -508,7 +631,7 @@ class Vault
 
     private static function clear(User $user): void
     {
-        $user->forceFill(['vault_enabled_at' => null, 'vault_codes' => null])->save();
+        $user->forceFill(['vault_enabled_at' => null, 'vault_codes' => null, 'vault_passkey_only' => false])->save();
         TrustedDevice::where('user_id', $user->id)->delete();
         ApiToken::where('user_id', $user->id)->update(['trusted_at' => null, 'unlock_hash' => null]);
     }

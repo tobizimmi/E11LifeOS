@@ -14,6 +14,7 @@ on:
           - deploy
           - server-einrichten
           - status
+          - sicherheitscheck
         default: deploy
       environment:
         description: 'Nur für server-einrichten / status: welcher Server?'
@@ -29,7 +30,7 @@ on:
 
 jobs:
   tests:
-    if: inputs.action != 'server-einrichten' && inputs.action != 'status'
+    if: inputs.action != 'server-einrichten' && inputs.action != 'status' && inputs.action != 'sicherheitscheck'
     uses: ./.github/workflows/tests.yml
 
   server-setup:
@@ -45,6 +46,11 @@ jobs:
     uses: ./.github/workflows/server-status.yml
     with:
       environment: ${{ inputs.environment }}
+    secrets: inherit
+
+  server-security:
+    if: inputs.action == 'sicherheitscheck'
+    uses: ./.github/workflows/server-security.yml
     secrets: inherit
 
   deploy:

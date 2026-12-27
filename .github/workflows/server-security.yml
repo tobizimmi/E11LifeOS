@@ -1,0 +1,88 @@
+name: Server-Sicherheitscheck
+
+# Read-only security check of the server (updates, SSH, ports, rights of files, backups). Changes nothing
+# and prints no secrets. This repository's logs are public, so the result is encrypted: only the holder of
+# the key for the certificate below can read it. Started from deploy.yml (action "sicherheitscheck").
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check the server and print the encrypted result
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "${{ secrets.SSH_HOST_STAGING }}" >> ~/.ssh/known_hosts 2>/dev/null
+          cat > recipient.pem << 'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEDzCCAnegAwIBAgIUSW0lXrLyxEbN02oOisO9f12WYyAwDQYJKoZIhvcNAQEL
+          BQAwFzEVMBMGA1UEAwwMc2VydmVyLWNoZWNrMB4XDTI2MTIyNzEzMDM1MFoXDTI3
+          MDMyNzEzMDM1MFowFzEVMBMGA1UEAwwMc2VydmVyLWNoZWNrMIIBojANBgkqhkiG
+          9w0BAQEFAAOCAY8AMIIBigKCAYEAw6CcCpeRMyrRMq4ZEN3o6okAv5Lz1omrWjop
+          mOmYEOG+Y5RLDUP+Ep5CJ6cwHkROm4iGKUGml85omBi+Z483sD7PY9MWvBr+lw9+
+          v5ZJPr2HS4lcq3Jl9hzhDD8xpiLWjQJIh6Nw+F95h7/lbQtKWUvZrzrzUTE6Rowm
+          tf41RuTZLMnUIEcHcqqmr9BLz2yg7PlyEXW1CWnL9Eu/7gZFOKeU+nE43jo2RBlc
+          WRAb6TyLTA3XVrVh1uCY8f0Z/8ApEcJn0bhoMOv9OFwyt8shVEjMvdV4AgtSp5yo
+          pKnpWHEbMDW9id1U02IP51TWm51EV21ieOlm1Ko7SDAa2E84+nWuqPqwC+vI97s3
+          ndRHVQx/I3AD87IOJmfliHdPzNdCFJKk97xZah+C1y+sOkZiIEgKFd7cKj4fF+r+
+          OpceKgJSldWHgjyPR7xUKmUQxcmY7kaLc3KsKCnejvbUVAkf+U7SsPl777zN2N8g
+          H9VL88WUe+aLbrPvzG/+kG6Z2RvvAgMBAAGjUzBRMB0GA1UdDgQWBBQr9MyjMpVZ
+          rEtinzlk+ZHHq54wdzAfBgNVHSMEGDAWgBQr9MyjMpVZrEtinzlk+ZHHq54wdzAP
+          BgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQBoeOwwMgRrKgyv6gUo
+          uvJxaXa0I4tdJFaTMRiCWXJZdhjiJcRhCAJef/z1hxL0Ir4Gu6aehllGFT4H2hf4
+          +Jt3rSfp3Gzi11JcPg2bnyyXWUVTZyAttbHUAq82OTwvKd9U2FdpCQuoiVAsW3g6
+          sBiHFl87OUWDvutdH1LB4MXTl2dLJ5OCivjEgnpFwhlbrT2bVCq3r4yZLQTZF+mE
+          eyUuxjgwegsJGDG1wDtEGqTUF9D0XMJSspmUOKW+rXvWEF/IPi5rfKAEGQPZ4rEa
+          OeNkSYkQ7FFVJDiKgR5Sajgk5Sn/1DliihohbP0vnwrE15bn0nNBscghLoV+x1X5
+          73O948AsppkxsCl6L37sDgD4gBuJrmfYuqRdtAVW55mopXwfdJ8K3Nd2POyPkA//
+          YKzcYfbPpgINBUpJ4yEUlWsV2stpnvz1n97+UoBpDU5c+SnmkcY2xUBcLBE2uxcr
+          xBCdyFwAsWNkyRNZlVhoVrdIzDNejtkc//4e/CF3CGlhnDo=
+          -----END CERTIFICATE-----
+          CERT
+          ssh -i ~/.ssh/id_rsa -o BatchMode=yes ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST_STAGING }} bash -s -- "${{ secrets.APP_PATH_STAGING }}" > result.txt 2>&1 << 'EOF' || true
+          export PATH="/opt/plesk/php/8.4/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH" LC_ALL=C
+          APP_PATH="$1"; HTTPDOCS=$(dirname "$APP_PATH")
+          h() { echo; echo "== $*"; }
+          S=""; [ "$(id -u)" = 0 ] || { sudo -n true 2>/dev/null && S="sudo -n"; }
+          h "Who runs this"; id; echo "rights: $([ "$(id -u)" = 0 ] && echo root || echo "${S:-normal user}")"
+          h "System"; grep PRETTY_NAME /etc/os-release; uname -r; uptime; [ -e /var/run/reboot-required ] && echo "REBOOT REQUIRED" || echo "no reboot pending"
+          h "Pending updates"; (timeout 60 apt list --upgradable 2>/dev/null | grep -v Listing > /tmp/.e11u.$$; echo "all: $(wc -l < /tmp/.e11u.$$) security: $(grep -c security /tmp/.e11u.$$)"; grep security /tmp/.e11u.$$ | head -20 | cut -c1-110; rm -f /tmp/.e11u.$$); ls -l --time-style=long-iso /var/lib/apt/periodic/ 2>/dev/null; cat /etc/apt/apt.conf.d/20auto-upgrades 2>/dev/null; tail -n 3 /var/log/dpkg.log 2>/dev/null
+          h "SSH settings"; ($S sshd -T 2>/dev/null || cat /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>/dev/null) | grep -iE '^(port|permitrootlogin|passwordauthentication|pubkeyauthentication|kbdinteractive|permitempty|maxauthtries|x11forwarding|allowusers|allowgroups)' | sort -u
+          h "Listening on the outside"; $S ss -tulnpH 2>/dev/null | awk '{print $1,$5,$7}' | grep -vE ' (127\.|\[::1\]|\[::ffff:127\.)' | sort -u | cut -c1-140
+          h "Firewall"; ($S iptables -S 2>/dev/null | head -5; echo "iptables rules: $($S iptables -S 2>/dev/null | wc -l)"; $S ufw status 2>/dev/null | head -3; $S nft list ruleset 2>/dev/null | wc -l) 2>&1
+          h "Fail2ban"; systemctl is-active fail2ban 2>&1; $S fail2ban-client status 2>&1 | tail -2 | cut -c1-400
+          h "Failed sign-ins (24 h)"; $S journalctl -u ssh -u sshd --since -24h 2>/dev/null | grep -ciE 'failed password|invalid user'
+          h "Accounts with a shell"; awk -F: '$7 !~ /(nologin|false|sync)$/ {print $1,$3,$7}' /etc/passwd; echo "uid 0: $(awk -F: '$3==0{print $1}' /etc/passwd | xargs)"; getent group sudo wheel; for d in /root "$HOME"; do f=$d/.ssh/authorized_keys; $S test -r $f 2>/dev/null && echo "$f keys: $($S grep -cE '^(ssh|ecdsa|sk-)' $f)"; done
+          h "Plesk"; $S plesk version 2>/dev/null | head -4 || echo "not readable"; $S plesk bin extension --list 2>/dev/null | cut -c1-80 | head -40
+          h "Versions"; php -v | head -1; (nginx -v; $S apache2 -v | head -1; mysql --version; node -v; openssl version) 2>&1
+          h "Programs of the app run as"; ps -eo user,args | grep -iE 'E11LifeOS|e11lifeos|artisan|127.0.0.1:30(12|20)|pm2' | grep -v grep | cut -c1-130 | sort | uniq -c
+          h "Rights of files"
+          for a in "$HTTPDOCS"/E11LifeOS*; do [ -d "$a" ] || continue; echo "$(basename "$a")"; for f in .env .git storage storage/logs storage/backups storage/app/vpn database; do [ -e "$a/$f" ] && stat -c '  %A %U:%G %n' "$a/$f" | sed "s#$a/##"; done; echo "  writable by everybody: $(find "$a" -path '*/node_modules' -prune -o -path '*/vendor' -prune -o -perm -o+w ! -type l -print 2>/dev/null | wc -l)"; done
+          stat -c '%A %U:%G %n' "$HTTPDOCS" "$HOME" 2>/dev/null
+          h "Settings of the app (no values)"
+          for a in "$APP_PATH"; do [ -r "$a/.env" ] || continue; echo "$(basename "$a")"; grep -E '^(APP_ENV|APP_DEBUG|SESSION_SECURE_COOKIE|SESSION_ENCRYPT|SESSION_DRIVER|LOG_LEVEL|SECURITY_[A-Z_]+|DB_CONNECTION|DB_HOST|REDIS_HOST|BROADCAST_CONNECTION)=' "$a/.env" | sed 's/^/  /'; echo "  database user is root: $(grep -qE '^DB_USERNAME="?root"?$' "$a/.env" && echo YES || echo no)"; done
+          h "Reachable from the web although internal (only the status)"
+          for u in E11LifeOS-live E11LifeOS-staging E11LifeOS; do for f in .env .git/config .git/HEAD storage/logs/laravel.log composer.json artisan public/index.php storage/backups/ vendor/autoload.php; do printf '  %s %s\n' "$(curl -s -o /dev/null -m 10 -I -w '%{http_code} %{content_type} %{size_header}' "https://zimmimail.de/$u/$f")" "$u/$f"; done; done
+          h "Certificate and TLS"; echo | openssl s_client -connect zimmimail.de:443 -servername zimmimail.de 2>/dev/null | openssl x509 -noout -enddate -issuer; for v in tls1 tls1_1 tls1_2 tls1_3; do echo | timeout 8 openssl s_client -connect zimmimail.de:443 -servername zimmimail.de -$v 2>/dev/null | grep -q 'Cipher is (NONE)\|no peer' && echo "  $v no" || echo "  $v yes?"; done; curl -s -o /dev/null -m 10 -w 'http -> %{http_code} %{redirect_url}\n' http://zimmimail.de/; curl -sI -m 10 https://zimmimail.de/ | grep -iE '^(server|x-powered|strict)'
+          h "Backups"
+          for a in "$APP_PATH"; do [ -f "$a/artisan" ] || continue; echo "$(basename "$a")"; (cd "$a" && timeout 40 php -r '
+          require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+          $p = config("backup.path"); $z = glob($p."/*") ?: []; usort($z, fn ($x, $y) => filemtime($y) <=> filemtime($x));
+          printf("  outside the app folder: %s, files: %d, newest: %s (%d MB), rights: %s\n", str_starts_with($p, base_path()) ? "no" : "yes", count($z), $z ? date("Y-m-d H:i", filemtime($z[0])) : "none", $z ? filesize($z[0]) / 1e6 : 0, $z ? substr(sprintf("%o", fileperms($z[0])), -4) : "-");
+          printf("  copy off the server: %s, encrypted: %s, restore test database: %s\n", config("backup.remote_url") ? "yes" : "NO", config("backup.encryption_password") ? "yes" : "NO", config("backup.verify_connection") ? "yes" : "no");
+          echo "  last restore test: ", json_encode(Illuminate\Support\Facades\Cache::get("backup:verify-last")), "\n";
+          printf("  virus scan: %s, vpn: %s, 2fa for all: %s, home network: %s, debug: %s\n", config("security.clamav.enabled") ? "on" : "off", config("vpn.enabled") ? "on" : "off", config("security.require_two_factor") ? "yes" : "no", config("security.private_network"), config("app.debug") ? "ON" : "off");
+          printf("  admins: %d, with second factor: %d, users: %d, with second factor: %d, households without administrator: %d, not approved: %d, admin keys: %d\n", App\Models\User::where("is_admin", true)->count(), App\Models\User::where("is_admin", true)->get()->filter->hasSecondFactor()->count(), App\Models\User::count(), App\Models\User::all()->filter->hasSecondFactor()->count(), App\Models\Household::whereDoesntHave("users", fn ($q) => $q->where("is_admin", true))->count(), App\Models\Household::whereNull("approved_at")->count(), App\Models\AdminKey::count());' 2>&1 | cut -c1-400 | tail -8); done
+          $S ls -l --time-style=long-iso /var/lib/psa/dumps 2>/dev/null | tail -4
+          h "Space"; df -h / /var /home 2>/dev/null | sort -u; echo END
+          EOF
+          echo "lines: $(wc -l < result.txt)"
+          openssl cms -encrypt -binary -aes256 -in result.txt -outform PEM recipient.pem
+          rm -f result.txt ~/.ssh/id_rsa

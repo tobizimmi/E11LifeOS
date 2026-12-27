@@ -144,3 +144,4 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
 - **Pflicht für alle** ist Standard (`security.require_vault`, Admin-Einstellung; in Tests aus): `Vault::on()` = eingerichtet oder Pflicht, `isSetUp()` = wirklich eingerichtet.
   Erste Einrichtung nur mit Code per Mail (`needsMailCode()`; kommt keine Mail: Admin › Nutzer „Code erzeugen“ oder `php artisan vault:code {email}`). Browser = `trusted_devices` (Cookie, nur Hash), App = `api_tokens.trusted_at`.
 - Links aus Mails/Mitteilungen: immer absolutes `route()`, nie `url(route(…, false))` (Pfad von APP_URL stünde doppelt); signierte Links prüft `ValidatePublicSignature` gegen die öffentliche Adresse.
+- Admin-Aktionen, die den Schutz anderer aufheben: nur nach `AdminSeal::isConfirmed()` (offenes freigegebenes Gerät + Mail-Code + YubiKey, 10 Minuten; Komponente `admin.seal`, Model `AdminKey` getrennt von den Passkeys). Beide Schlüssel verloren: `php artisan admin:forget-keys {email}`.

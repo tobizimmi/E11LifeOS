@@ -3,6 +3,7 @@
 use App\Jobs\RunAdminCommand;
 use App\Models\User;
 use App\Support\AppSettings;
+use App\Support\Security\AdminSeal;
 use App\Support\Security\Vault;
 use App\Support\AiFeatures;
 use App\Support\Portfolio\InstagramAi;
@@ -187,6 +188,13 @@ new #[Layout('layouts.app')] class extends Component
         $stored = AppSettings::stored();
         $changes = collect($values)->filter(fn (?string $value, string $key): bool => $value !== null && ($key === 'require_vault' || $key === 'require_two_factor' || str_starts_with($key, 'mail_')) && $value !== (string) ($stored[$key] ?? ''));
         $admin = Auth::user();
+
+        // Lifting the duty for everyone is the furthest-reaching of all: with the security key.
+        if (AdminSeal::inUse() && $changes->has('require_vault') && ! AdminSeal::isConfirmed($admin)) {
+            $this->dispatch('toast', message: __('Please confirm under “Users”, “Protected actions” first, then save again.'));
+
+            return false;
+        }
 
         if ($changes->isEmpty() || (Vault::isSetUp($admin) ? Vault::isOpen($admin) : ! Vault::on($admin) || ! Vault::needsMailCode())) {
             return true;

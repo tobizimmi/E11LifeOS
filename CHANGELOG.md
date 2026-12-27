@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.274.0] – 2026-12-27
+
+### Neu (Administration)
+- **Schutz zurücksetzen**: Hat jemand alle freigegebenen Geräte und Notfall-Codes verloren, setzt du den Schutz unter Admin, Nutzer zurück. Danach richtet die Person ihn neu ein.
+- **Nur mit YubiKey**: Code erzeugen und Schutz zurücksetzen gehen nur noch als Administrator mit deinem freigegebenen Gerät, einem Code per E-Mail und deinem Sicherheitsschlüssel. Die Bestätigung gilt zehn Minuten.
+- **Zwei Schlüssel**: einer für den Alltag, einer als Ersatz. Passkeys aus Handy oder Computer werden dafür nicht angenommen.
+- Ist ein Schlüssel hinterlegt, brauchst du ihn auch, um jemanden zum Administrator zu machen oder die Pflicht zum Schutz aufzuheben.
+
 ## [1.273.0] – 2026-12-27
 
 ### Neu (Administration)

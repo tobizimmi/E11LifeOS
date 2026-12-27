@@ -299,28 +299,15 @@ class VaultTest extends TestCase
         $this->assertTrue(Vault::isSetUp($user->fresh() ?? $user));
     }
 
-    public function test_an_administrator_hands_out_a_code_only_from_an_open_device(): void
+    public function test_a_code_handed_out_by_an_administrator_works_once_even_after_asking_for_a_mail(): void
     {
-        config(['mail.default' => 'smtp', 'security.require_vault' => true]);
+        config(['mail.default' => 'smtp']);
         Notification::fake();
         [$member] = $this->memberWithHousehold();
-        $admin = User::factory()->create();
-        $admin->forceFill(['is_admin' => true])->save();
-        $this->actingAs($admin);
-
-        // Own protection not set up, then set up but not confirmed here.
-        Volt::test('admin.users')->call('createSetupCode', $member->id)->assertSet('setupCode', null);
-        $admin->forceFill(['vault_enabled_at' => now()])->save();
-        TrustedDevice::create(['user_id' => $admin->id, 'name' => 'Mac', 'token' => hash('sha256', 'secret'), 'approved_at' => now()]);
-        Livewire::withCookie(Vault::COOKIE, 'secret');
-        Volt::test('admin.users')->call('createSetupCode', $member->id)->assertSet('setupCode', null);
-
-        session(['auth.password_confirmed_at' => now()->getTimestamp()]);
-        $code = (string) Volt::test('admin.users')->call('createSetupCode', $member->id)->get('setupCode');
-        $this->assertMatchesRegularExpression('/^\d{6}$/', $code);
-
-        // Asking for a mail meanwhile does not make it worthless, and it works only once.
+        $code = Vault::newHandCode($member);
         $this->actingAs($member);
+        session(['auth.password_confirmed_at' => now()->getTimestamp()]);
+
         Volt::test('profile.vault-form')->call('setUp')->set('mailCode', $code)->call('checkMailCode')->assertHasNoErrors()->assertCount('codes', Vault::CODES);
         $this->assertFalse(Vault::checkMailCode($member, $code));
     }

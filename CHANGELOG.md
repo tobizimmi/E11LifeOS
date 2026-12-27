@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.281.2] – 2026-12-27
+
+### Verbessert
+- **Paperless-Ausfall bremst nicht mehr**: Antwortet Paperless nicht, fragt die App eine Minute lang nicht erneut und zeigt sofort einen Hinweis. Bisher wartete jede Suche und jede Dokumentenseite 10 Sekunden. Hochladen wird weiter jedes Mal versucht.
+
 ## [1.281.1] – 2026-12-27
 
 ### Verbessert

@@ -13,14 +13,19 @@ use App\Support\PrefixAwareSignedUploadUrl;
 use App\Support\RequestMemo;
 use App\Support\ResponseCompression;
 use App\Support\Security\EncryptedFilesystemAdapter;
+use App\Support\Security\LoginLock;
+use App\Support\Security\SecurityLog;
 use App\Support\Symbols;
 use Facades\Livewire\Features\SupportFileUploads\GenerateSignedUploadUrl;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -92,6 +97,19 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(10)->by('login|'.mb_strtolower((string) $request->input('email', $request->input('username', '')))),
             Limit::perMinute(120)->by('login-ip|'.$request->ip()),
         ]);
+
+        // Coming back with "stay signed in" is a sign-in as well.
+        Event::listen(function (Login $event): void {
+            if ($event->user instanceof User && $event->guard === 'web' && Auth::guard('web')->viaRemember()) {
+                SecurityLog::record($event->user, 'login_remembered');
+            }
+        });
+        // Whoever could read the mail and set a new password may use it at once.
+        Event::listen(function (PasswordReset $event): void {
+            if ($event->user instanceof User) {
+                LoginLock::lift($event->user);
+            }
+        });
 
         // Laravel builds this link from the bare path and would add the path of APP_URL twice.
         ResetPassword::createUrlUsing(fn (User $user, string $token): string => route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()]));

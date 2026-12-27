@@ -395,6 +395,7 @@ Volt::route('admin/roadmap', 'admin.roadmap')->middleware(['auth', 'can:admin'])
 Route::get('admin/roadmap/export.md', RoadmapExportController::class)->middleware(['auth', 'can:admin'])->name('admin.roadmap.export');
 Route::get('admin/roadmap/images/{image}', RoadmapImageController::class)->whereNumber('image')->middleware(['auth', 'can:admin'])->name('admin.roadmap.image');
 Volt::route('admin/log', 'admin.audit')->middleware(['auth', 'can:admin'])->name('admin.audit');
+Volt::route('admin/logins', 'admin.logins')->middleware(['auth', 'can:admin'])->name('admin.logins');
 Volt::route('admin/settings', 'admin.settings')->middleware(['auth', 'can:admin'])->name('admin.settings');
 
 // Instagram videos analysed on another machine (header X-Push-Key, no session).

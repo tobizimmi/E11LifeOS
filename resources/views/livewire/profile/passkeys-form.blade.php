@@ -2,6 +2,7 @@
 
 use App\Support\Security\Passkeys\RegisterOptions;
 use App\Support\Security\SecurityLog;
+use App\Support\Security\Vault;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -15,11 +16,32 @@ new class extends Component
     public string $password = '';
 
     /**
+     * With protected areas a passkey is a key to them: whoever adds or removes one has to open them
+     * first. Adding needs that where only passkeys count, else the password would be a way in again.
+     */
+    private function mayChange(bool $removing = false): bool
+    {
+        $user = Auth::user();
+
+        if (! ($removing ? Vault::isSetUp($user) : Vault::passkeyOnly($user)) || Vault::isOpen($user)) {
+            return true;
+        }
+
+        $this->js("window.dispatchEvent(new CustomEvent('vault-needed'))");
+
+        return false;
+    }
+
+    /**
      * Checks name and password and returns the registration options for the browser (JSON).
      */
     public function prepare(RegisterOptions $options): string
     {
         $this->validate(['name' => ['required', 'string', 'max:60'], 'password' => ['required', 'string']], attributes: ['name' => __('Name of the passkey')]);
+
+        if (! $this->mayChange()) {
+            return '';
+        }
 
         if (! Hash::check($this->password, Auth::user()->password)) {
             SecurityLog::record(Auth::user(), 'login_failed', details: 'passkey');
@@ -38,6 +60,10 @@ new class extends Component
      */
     public function store(string $credential, StorePasskeyAction $storePasskey): void
     {
+        if (! $this->mayChange()) {
+            return;
+        }
+
         $options = session()->pull('passkey-registration-options');
 
         try {
@@ -59,6 +85,17 @@ new class extends Component
     public function remove(int $passkeyId): void
     {
         $passkey = Auth::user()->passkeys()->findOrFail($passkeyId);
+
+        if (! $this->mayChange(removing: true)) {
+            return;
+        }
+
+        if (Vault::passkeyOnly(Auth::user()) && Auth::user()->passkeys()->count() < 2) {
+            $this->addError('remove', __('This is your last passkey, and your protected areas open only with one. Add another one first.'));
+
+            return;
+        }
+
         $passkey->delete();
 
         SecurityLog::record(Auth::user(), 'passkey_removed', details: $passkey->name);
@@ -92,6 +129,8 @@ new class extends Component
             @endforeach
         </ul>
     @endif
+
+    <x-input-error :messages="$errors->get('remove')" class="mt-2" />
 
     <p x-show="! supported" x-cloak class="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">{{ __('This browser does not support passkeys.') }}</p>
 

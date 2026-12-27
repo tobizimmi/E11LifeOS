@@ -47,6 +47,12 @@ class Vault
 
     public const HAND_CODE_MINUTES = 60;
 
+    /** How long after its approval an app may be opened with the password although only passkeys count. */
+    public const PAIRING_MINUTES = 15;
+
+    /** Session: when the member confirmed with a passkey (or an emergency code), not with the password. */
+    private const STRONG = 'vault.strong_at';
+
     /**
      * Names of routes (web, and the app's without "api.v1.") and Livewire components.
      */
@@ -178,7 +184,60 @@ class Vault
             return ApiConfirmation::isConfirmed($token) ? self::SECONDS : 0;
         }
 
-        return max(0, self::SECONDS - (now()->getTimestamp() - (int) session('auth.password_confirmed_at', 0)));
+        $user = Auth::user();
+        $key = $user instanceof User && self::passkeyOnly($user) ? self::STRONG : 'auth.password_confirmed_at';
+
+        return max(0, self::SECONDS - (now()->getTimestamp() - (int) session($key, 0)));
+    }
+
+    /**
+     * The member chose that the password opens nothing: only a passkey or security key does. An
+     * emergency code together with the password is the way back in.
+     */
+    public static function passkeyOnly(User $user): bool
+    {
+        return self::isSetUp($user) && $user->vault_passkey_only;
+    }
+
+    /**
+     * Whether this app installation may be opened with the password: with passkeys only just once, right
+     * after its approval in the browser, to store the key that lies behind Face ID from then on.
+     */
+    public static function appTakesPassword(User $user, ApiToken $token): bool
+    {
+        return ! self::passkeyOnly($user)
+            || ($token->unlock_hash === null && $token->trusted_at !== null && now()->subMinutes(self::PAIRING_MINUTES)->lt($token->trusted_at));
+    }
+
+    /**
+     * Opens the areas in this browser for 15 minutes. $strong: with a passkey or an emergency code.
+     */
+    public static function confirm(bool $strong): void
+    {
+        session(['auth.password_confirmed_at' => now()->getTimestamp()] + ($strong ? [self::STRONG => now()->getTimestamp()] : []));
+    }
+
+    public static function lock(): void
+    {
+        session()->forget(['auth.password_confirmed_at', self::STRONG]);
+    }
+
+    public static function confirmedWithPasskey(): bool
+    {
+        return (int) session(self::STRONG, 0) > now()->getTimestamp() - self::SECONDS;
+    }
+
+    public static function setPasskeyOnly(User $user, bool $only): void
+    {
+        $user->forceFill(['vault_passkey_only' => $only])->save();
+
+        if ($only) {
+            // What was opened with the password closes at once.
+            ApiToken::where('user_id', $user->id)->get()->each(ApiConfirmation::forget(...));
+        }
+
+        SecurityLog::record($user, $only ? 'vault_passkey_only_on' : 'vault_passkey_only_off');
+        SecurityLog::alert($user, $only ? __('Your protected areas now open only with a passkey') : __('Your protected areas open with the password again'), [__('If this was not you, change your password.')]);
     }
 
     public static function isOpen(User $user): bool
@@ -508,7 +567,7 @@ class Vault
 
     private static function clear(User $user): void
     {
-        $user->forceFill(['vault_enabled_at' => null, 'vault_codes' => null])->save();
+        $user->forceFill(['vault_enabled_at' => null, 'vault_codes' => null, 'vault_passkey_only' => false])->save();
         TrustedDevice::where('user_id', $user->id)->delete();
         ApiToken::where('user_id', $user->id)->update(['trusted_at' => null, 'unlock_hash' => null]);
     }

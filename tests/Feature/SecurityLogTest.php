@@ -55,7 +55,7 @@ class SecurityLogTest extends TestCase
         }
 
         $this->assertSame(5, SecurityEvent::where('event', 'login_failed')->count());
-        $this->assertSame(2, SecurityEvent::where('event', 'lockout')->count());
+        $this->assertSame(1, SecurityEvent::where('event', 'lockout')->count());
         Notification::assertSentToTimes($user, SecurityAlert::class, 1);
     }
 

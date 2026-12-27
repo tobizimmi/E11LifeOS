@@ -77,6 +77,6 @@ class BackupTest extends TestCase
         $this->assertCount($sent, Http::recorded());
 
         $this->actingAs($this->addMemberTo($admin->currentHousehold()));
-        Volt::test('admin.system')->assertNotFound();
+        Volt::test('admin.system')->assertForbidden();
     }
 }

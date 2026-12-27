@@ -295,7 +295,7 @@ new class extends Component
             'hasEvcc' => SmartHomeConnection::where('household_id', $this->householdId)->where('type', SmartHomeConnection::EVCC)->exists(),
             'energy' => $dashboard->cards->contains('kind', 'energy') ? EnergyRecorder::latest($this->householdId) : [],
             'histories' => $historyCards->mapWithKeys(fn (SmartHomeDashboardCard $card) => [$card->id => $card->history($this->householdId)])->all(),
-            'weather' => $dashboard->cards->contains('kind', 'weather') && Auth::user()->weather_latitude !== null ? Weather::today(Auth::user()->weather_latitude, Auth::user()->weather_longitude) : null,
+            'weather' => $dashboard->cards->contains('kind', 'weather') && Auth::user()->weather_latitude !== null ? Weather::stored(Auth::user()->weather_latitude, Auth::user()->weather_longitude) : null,
             'agenda' => $dashboard->cards->contains('kind', 'agenda') ? TodayView::for(Auth::user(), $this->householdId) : null,
             'scenes' => $dashboard->cards->contains('kind', 'scenes') ? SmartHomeEntity::scenes($this->householdId) : collect(),
             'visible' => fn (SmartHomeDashboardCard $card) => $this->editing || $card->isVisible(fn (string $entityId) => EntityStates::get($this->householdId, $entityId)),

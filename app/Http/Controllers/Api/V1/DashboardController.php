@@ -255,7 +255,7 @@ class DashboardController extends ApiController
             return $this->build(link: '/preferences', empty: __('Set a place for the weather under Settings.'));
         }
 
-        $weather = Weather::today($user->weather_latitude, $user->weather_longitude);
+        $weather = Weather::stored($user->weather_latitude, $user->weather_longitude);
 
         return $weather ? $this->build(
             value: $weather['icon'].' '.$weather['max'].'°',

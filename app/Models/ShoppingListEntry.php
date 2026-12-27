@@ -44,6 +44,9 @@ class ShoppingListEntry extends Model
         return $this->belongsTo(Household::class);
     }
 
+    /**
+     * @return BelongsTo<ShoppingList, $this>
+     */
     public function list(): BelongsTo
     {
         return $this->belongsTo(ShoppingList::class, 'shopping_list_id');

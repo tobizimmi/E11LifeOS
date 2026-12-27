@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.282.0] – 2026-12-28
+
+### Neu (Einkauf & Tagesplan)
+- **Einkaufen einplanen**: Stehen genug Artikel auf der Liste, schlägt die Startseite vor, den Einkauf für heute, morgen oder Samstag einzuplanen. Ab wie vielen, stellst du beim Bearbeiten der Liste ein, voreingestellt sind 8. Auf der Einkaufsseite wählst du auch jeden anderen Tag.
+- **Aufgabe, die mitdenkt**: „Einkaufen gehen“ zeigt die aktuelle Zahl der Artikel, führt direkt zur Liste, zählt mit 45 Minuten im Tag und hakt sich ab, sobald die Liste leer ist.
+- **Artikel scannen**: Neuer Knopf auf der Startseite, unter „Anlegen“ und beim langen Druck auf das App-Symbol. Die Kamera bleibt offen, jeder Artikel landet sofort auf der Liste, noch einmal gescannt sind es zwei. Unbekanntes benennst du einmal, danach wird es erkannt. QR-Codes gehen, wenn eine Artikelnummer darin steckt.
+
 ## [1.281.2] – 2026-12-27
 
 ### Verbessert

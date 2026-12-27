@@ -7,6 +7,8 @@ use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Models\ShoppingStore;
 use App\Support\ProductLookup;
+use App\Support\Shopping\ShoppingScan;
+use App\Support\Shopping\ShoppingTrip;
 use App\Support\ShoppingAisles;
 use App\Support\ShoppingLists;
 use Illuminate\Http\JsonResponse;
@@ -30,6 +32,7 @@ class ShoppingListsController extends ApiController
             'lists' => ShoppingList::where('household_id', $household->id)->withCount(['entries as open_count' => fn ($query) => $query->where('checked', false)])
                 ->orderBy('position')->orderBy('id')->get()->map(fn (ShoppingList $list): array => $this->listData($list))->all(),
             'icons' => ShoppingList::ICONS,
+            'ask' => ['from' => ShoppingTrip::threshold($this->user()), 'choices' => ShoppingTrip::CHOICES],
             'stores' => ShoppingStore::where('household_id', $household->id)->orderBy('position')->orderBy('id')->get(['id', 'name'])
                 ->map(fn (ShoppingStore $store): array => ['id' => $store->id, 'name' => $store->name])->all(),
             'aisles' => collect(ShoppingAisles::all())->map(fn (array $aisle, string $key): array => ['key' => $key, 'label' => $aisle['label']])->values()->all(),
@@ -44,6 +47,7 @@ class ShoppingListsController extends ApiController
             'items' => ShoppingListEntry::where('shopping_list_id', $model->id)->orderBy('checked')->orderBy('position')->orderBy('id')->get()
                 ->map(fn (ShoppingListEntry $entry): array => $this->entryData($entry))->all(),
             'frequent' => ShoppingLists::frequent($model->household_id, $model->id, 12),
+            'trip' => $this->tripData($model),
         ]);
     }
 
@@ -132,16 +136,77 @@ class ShoppingListsController extends ApiController
         $action = $request->validate(['action' => ['required', 'in:clear,uncheck']])['action'];
         $done = ShoppingListEntry::where('shopping_list_id', $this->find($list)->id)->where('checked', true)->get();
 
-        foreach ($done as $entry) {
-            $action === 'clear' ? $entry->delete() : $entry->update(['checked' => false]);
-        }
+        ShoppingTrip::refill(function () use ($done, $action): void {
+            foreach ($done as $entry) {
+                $action === 'clear' ? $entry->delete() : $entry->update(['checked' => false]);
+            }
+        });
 
         return $this->ok(['count' => $done->count()]);
     }
 
     public function barcode(string $code, ProductLookup $lookup): JsonResponse
     {
-        return $this->ok($lookup->byBarcode($code) ?? abort(404, __('This product is not known yet – please type its name.')));
+        return $this->ok($lookup->byBarcode($code, $this->household()->id) ?? abort(404, __('This product is not known yet – please type its name.')));
+    }
+
+    /**
+     * One scanned product onto the list ("unknown": the app asks for its name, then sends it along).
+     */
+    public function scan(Request $request, int $list): JsonResponse
+    {
+        $model = $this->find($list);
+        $data = $request->validate(['code' => ['required', 'string', 'max:500'], 'name' => ['nullable', 'string', 'max:255']]);
+        $code = ProductLookup::barcodeFrom($data['code']);
+
+        if ($code !== null && filled($data['name'] ?? null)) {
+            $result = ['status' => ShoppingScan::ADDED, 'code' => $code, 'entry' => ShoppingScan::name($this->user(), $model, $code, $data['name'])];
+        } else {
+            $result = ShoppingScan::add($this->user(), $model, $data['code']);
+        }
+
+        return $this->ok(['entry' => $result['entry'] ? $this->entryData($result['entry']->refresh()) : null] + $result);
+    }
+
+    /**
+     * One piece less or more of a scanned entry; null when it left the list.
+     */
+    public function pieces(Request $request, int $entry): JsonResponse
+    {
+        $by = $request->validate(['by' => ['required', 'integer', 'in:-1,1']])['by'];
+        $model = $this->findEntry($entry);
+        $changed = (int) $by === 1 ? ShoppingScan::more($model) : ShoppingScan::less($model);
+
+        return $this->ok(['entry' => $changed ? $this->entryData($changed) : null]);
+    }
+
+    /**
+     * Puts going shopping with this list on a day (a task that ticks itself off).
+     */
+    public function plan(Request $request, int $list): JsonResponse
+    {
+        $model = $this->find($list);
+        $date = $request->validate(['date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before:+2 years']])['date'];
+        ShoppingTrip::plan($this->user(), $model, $date);
+
+        return $this->ok(['trip' => $this->tripData($model)]);
+    }
+
+    public function ask(Request $request): JsonResponse
+    {
+        ShoppingTrip::saveThreshold($this->user(), (int) $request->validate(['from' => ['required', 'integer', Rule::in(ShoppingTrip::CHOICES)]])['from']);
+
+        return $this->ok(['from' => ShoppingTrip::threshold($this->user())]);
+    }
+
+    /**
+     * @return array{task_id: int, date: ?string}|null
+     */
+    private function tripData(ShoppingList $list): ?array
+    {
+        $trip = ShoppingTrip::for($list);
+
+        return $trip ? ['task_id' => $trip->id, 'date' => $trip->dueDate()] : null;
     }
 
     public function share(Request $request, int $list): JsonResponse

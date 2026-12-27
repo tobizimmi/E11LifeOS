@@ -295,6 +295,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('business/report/download', BusinessReportController::class)->name('business.report.download')->middleware('addon:business');
     Volt::route('business/settings', 'business.settings')->name('business.settings')->middleware('addon:business');
     Volt::route('shopping-list', 'shopping-list.index')->name('shopping-list.index');
+    Volt::route('shopping-list/scan', 'shopping-list.scan')->name('shopping-list.scan');
     Volt::route('shopping-list/offers', 'shopping-list.offers')->name('shopping-list.offers');
 });
 

@@ -9,6 +9,7 @@ use App\Models\Item;
 use App\Models\KidChoreCompletion;
 use App\Models\MailMessage;
 use App\Models\MailWait;
+use App\Models\ShoppingList;
 use App\Models\User;
 use App\Support\Addons;
 use App\Support\Banking\BankStatus;
@@ -17,6 +18,7 @@ use App\Support\Life\PocketMoney;
 use App\Support\Life\WeekSync;
 use App\Support\Navigation;
 use App\Support\Security\Vault;
+use App\Support\Shopping\ShoppingTrip;
 use App\Support\SmartHome\DeviceHealth;
 use App\Support\TaskContext;
 use Illuminate\Support\Facades\Cache;
@@ -25,7 +27,7 @@ use Illuminate\Support\Facades\Cache;
  * "This needs you today": only what wants a decision, each with a ready-made action. Everything
  * else stays in its area. Entries can be put off until tomorrow.
  *
- * @phpstan-type Decision array{key: string, icon: string, title: string, hint: ?string, url: string, task_id: ?int, actions: list<array{do: string, label: string, url?: string}>}
+ * @phpstan-type Decision array{key: string, icon: string, title: string, hint: ?string, url: string, task_id: ?int, list_id?: int, actions: list<array{do: string, label: string, url?: string}>}
  */
 class Decisions
 {
@@ -70,13 +72,25 @@ class Decisions
             ];
         }
 
+        $toBuy = ShoppingTrip::counts($today->pluck('shopping_list_id'));
+
         foreach ($today->reject(fn (Item $task): bool => $given->contains($task))->take(self::TASKS) as $task) {
+            if ($task->shopping_list_id !== null) {
+                $entries[] = self::trip($task, $toBuy[$task->shopping_list_id] ?? 0);
+
+                continue;
+            }
+
             $often = $task->postponed() >= Replan::ASK_AT;
             $entries[] = [
                 'key' => 'task:'.$task->id, 'icon' => 'check-circle', 'title' => $task->title, 'url' => route('tasks.index', ['task' => $task->id]), 'task_id' => $task->id,
                 'hint' => implode(' · ', array_filter([$task->start_time ?? $task->due_time, $task->estimateLabel(), $often ? trans_choice('postponed :count time|postponed :count times', $task->postponed()) : null])) ?: null,
                 'actions' => [['do' => 'done', 'label' => __('Done')], $often ? ['do' => 'rethink', 'label' => __('What now?')] : ['do' => 'tomorrow', 'label' => __('Tomorrow')]],
             ];
+        }
+
+        if (isset($modules['shopping']) && $shopping = ShoppingTrip::suggestion($user, $householdId)) {
+            $entries[] = self::shopping($shopping['list'], $shopping['count']);
         }
 
         if (isset($modules['finance']) && $user->canUseAddon(Addons::FINANCE)) {
@@ -136,6 +150,42 @@ class Decisions
     }
 
     /**
+     * Going shopping today: leads to the list and knows how much is on it.
+     *
+     * @return Decision
+     */
+    private static function trip(Item $task, int $items): array
+    {
+        $url = route('shopping-list.index', ['list' => $task->shopping_list_id]);
+
+        return [
+            'key' => 'task:'.$task->id, 'icon' => 'shopping-cart', 'title' => $task->title, 'url' => $url, 'task_id' => $task->id, 'list_id' => (int) $task->shopping_list_id,
+            'hint' => implode(' · ', array_filter([trans_choice(':count item on the list|:count items on the list', $items), $task->start_time ?? $task->due_time, $task->estimateLabel()])),
+            'actions' => [['do' => 'open', 'label' => __('To the list'), 'url' => $url], ['do' => 'tomorrow', 'label' => __('Tomorrow')]],
+        ];
+    }
+
+    /**
+     * A full list nobody has planned yet.
+     *
+     * @return Decision
+     */
+    private static function shopping(ShoppingList $list, int $items): array
+    {
+        $actions = [];
+
+        foreach (ShoppingTrip::days() as $do => $day) {
+            $actions[] = ['do' => $do, 'label' => $day['label']];
+        }
+
+        return [
+            'key' => 'shopping:'.$list->id, 'icon' => 'shopping-cart', 'title' => __('Plan the shopping?'), 'url' => route('shopping-list.index', ['list' => $list->id]), 'task_id' => null, 'list_id' => $list->id,
+            'hint' => trans_choice(':count item on the list|:count items on the list', $items).': '.self::titles($list->entries()->where('checked', false)->latest()->limit(3)->pluck('label')->all()),
+            'actions' => [...$actions, ['do' => 'later', 'label' => __('Not today')]],
+        ];
+    }
+
+    /**
      * Carries out an action; returns what to tell the member and, for tasks, how to take it back.
      *
      * @return array{message: string, undo: ?array{id: int, due: ?string, time: ?string, postponed: int}}|null
@@ -164,6 +214,19 @@ class Decisions
             $task->update(['done' => true]);
 
             return ['message' => __('Done: :title', ['title' => mb_strimwidth($task->title, 0, 40, '…')]), 'undo' => null];
+        }
+
+        if ($kind === 'shopping' && isset(ShoppingTrip::days()[$action])) {
+            $list = isset(Navigation::modules($user)['shopping']) ? ShoppingList::where('household_id', $householdId)->find((int) $id) : null;
+
+            if (! $list) {
+                return null;
+            }
+
+            $day = ShoppingTrip::days()[$action];
+            ShoppingTrip::plan($user, $list, $day['date']);
+
+            return ['message' => __('Shopping is planned: :day', ['day' => $day['label']]), 'undo' => null];
         }
 
         if ($kind === 'given' && in_array($action, ['accept', 'back'], true)) {

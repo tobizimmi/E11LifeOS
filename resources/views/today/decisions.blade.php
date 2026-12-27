@@ -15,7 +15,7 @@
             @foreach ($decisions['entries'] as $entry)
                 <li wire:key="decision-{{ $entry['key'] }}" class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
                     <x-icon :name="$entry['icon']" class="h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-300" />
-                    <a href="{{ $entry['url'] }}" @if ($entry['task_id']) data-open-task="{{ $entry['task_id'] }}" @elseif ($entry['key'] === 'replan') x-on:click.prevent="$dispatch('open-replan')" @else wire:navigate @endif class="min-w-0 flex-1 basis-40 hover:underline">
+                    <a href="{{ $entry['url'] }}" @if ($entry['task_id'] && ! isset($entry['list_id'])) data-open-task="{{ $entry['task_id'] }}" @elseif ($entry['key'] === 'replan') x-on:click.prevent="$dispatch('open-replan')" @else wire:navigate @endif class="min-w-0 flex-1 basis-40 hover:underline">
                         <span class="block break-words text-sm font-medium text-gray-900 dark:text-gray-100">{{ $entry['title'] }}</span>
                         @if ($entry['hint'])<span class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ $entry['hint'] }}</span>@endif
                     </a>

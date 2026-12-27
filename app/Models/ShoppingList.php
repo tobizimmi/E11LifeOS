@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * One of the household's shopping lists (weekly shop, drugstore, party …), optionally tied to
  * a store whose section order it uses, shareable by link.
  */
-#[Fillable(['share_expires_at', 'household_id', 'name', 'icon', 'store_id', 'share_token', 'position', 'created_by'])]
+#[Fillable(['share_expires_at', 'household_id', 'name', 'icon', 'store_id', 'share_token', 'position', 'created_by', 'to_pantry'])]
 #[Hidden(['share_token', 'share_token_encrypted'])]
 class ShoppingList extends Model
 {
@@ -72,7 +72,7 @@ class ShoppingList extends Model
 
     protected function casts(): array
     {
-        return ['share_expires_at' => 'datetime'];
+        return ['to_pantry' => 'boolean', 'share_expires_at' => 'datetime'];
     }
 
     /**

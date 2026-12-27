@@ -6,6 +6,7 @@ use App\Models\PushAction;
 use App\Models\User;
 use App\Support\Automation\AutomationEngine;
 use App\Support\NotificationTopics;
+use App\Support\Shopping\ShoppingReminder;
 use App\Support\Today\TaskHandover;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -46,6 +47,14 @@ class PushActionController extends Controller
     public function task(User $user, int $task, string $action): JsonResponse
     {
         return response()->json(['message' => TaskHandover::answer($user, $task, $action) ?? __('This task is no longer with you.')]);
+    }
+
+    /**
+     * "Today", "Tomorrow" or "Saturday" on a full shopping list.
+     */
+    public function shopping(User $user, int $list, string $action): JsonResponse
+    {
+        return response()->json(['message' => ShoppingReminder::answer($user, $list, $action)]);
     }
 
     public function answer(Request $request, string $token, AutomationEngine $engine): JsonResponse|RedirectResponse

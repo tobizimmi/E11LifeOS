@@ -3,6 +3,18 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.286.0] – 2026-12-28
+
+### Neu
+- **Familien-Tag**: Die Tage aller im Haushalt nebeneinander, mit der freien Zeit von jedem. Aufgaben ohne Zuständigen vergibst du mit einem Tipp, deine eigenen gibst du genauso ab. Der andere kann annehmen oder zurückgeben. Zu finden in „Mein Tag“ oben rechts.
+- **Privates bleibt privat**: Private Termine und Aufgaben der anderen siehst du dort nicht. Wer möchte, zeigt sie als „belegt“, nur mit Uhrzeit und Dauer. Das ist zu Beginn ausgeschaltet und gilt für jeden selbst.
+- **Vorrat füllt sich selbst**: Beim Bearbeiten einer Liste schaltest du „Gekauftes in den Vorrat legen“ ein. Dann erhöht jeder Haken im Laden den Vorrat. Haken wieder weg, und der Vorrat stimmt wie vorher.
+
+## [1.285.0] – 2026-12-28
+
+### Neu
+- **Nachmittags-Hinweis zum Einkauf**: Ist die Liste voll und noch kein Einkauf geplant, fragt die App um 16 Uhr per Mitteilung, wann du gehst. In der iPhone-App tippst du direkt auf „Heute“, „Morgen“ oder „Samstag“. Dieselbe Liste kommt frühestens nach drei Tagen wieder, sonntags und in deinen Ruhezeiten nie. Die Uhrzeit änderst du beim Bearbeiten der Liste, dort schaltest du den Hinweis auch aus.
+
 ## [1.284.0] – 2026-12-28
 
 ### Neu (Einkauf & Alltag)

@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Events\HouseholdItemsChanged;
 use App\Models\ShoppingListEntry;
+use App\Support\Shopping\PantryRefill;
 use App\Support\Shopping\ShoppingTrip;
 use App\Support\Shopping\StoreRoute;
 use App\Support\ShoppingLists;
@@ -30,6 +31,11 @@ class ShoppingListEntryObserver
         }
 
         if ($entry->wasChanged('checked') && $entry->list) {
+            rescue(fn () => match (true) {
+                $entry->checked => PantryRefill::put($entry),
+                ShoppingTrip::isRefilling() => PantryRefill::forget($entry),
+                default => PantryRefill::takeBack($entry),
+            });
             rescue(fn () => $entry->checked ? ShoppingTrip::finishIfEmpty($entry->list) : ShoppingTrip::goOn($entry->list));
         }
 

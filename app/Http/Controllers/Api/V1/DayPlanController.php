@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\FocusEntry;
 use App\Support\Today\DayPlan;
+use App\Support\Today\FamilyDay;
 use App\Support\Today\Replan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -118,6 +119,40 @@ class DayPlanController extends ApiController
         return $this->ok($this->on($entry->date)->show());
     }
 
+    /**
+     * Everybody's day side by side.
+     */
+    public function family(Request $request): JsonResponse
+    {
+        return $this->ok($this->familyOn($request)->show() + ['busy' => FamilyDay::showsBusy($this->user())]);
+    }
+
+    /**
+     * Gives a shared task to a member (null: open for everybody); answers who had it before.
+     */
+    public function give(Request $request): JsonResponse
+    {
+        $data = $request->validate(['task' => ['required', 'integer'], 'member' => ['present', 'nullable', 'integer']]);
+        $before = $this->familyOn($request)->give((int) $data['task'], $data['member'] !== null ? (int) $data['member'] : null);
+
+        return $this->ok(['before' => $before]);
+    }
+
+    /**
+     * Whether the others see private times as "busy".
+     */
+    public function busy(Request $request): JsonResponse
+    {
+        FamilyDay::saveBusy($this->user(), (bool) $request->validate(['on' => ['required', 'boolean']])['on']);
+
+        return $this->ok();
+    }
+
+    private function familyOn(Request $request): FamilyDay
+    {
+        return new FamilyDay($this->user(), $this->householdId(), $this->day($request));
+    }
+
     private function block(int $id): FocusEntry
     {
         return FocusEntry::where('user_id', $this->user()->id)->where('household_id', $this->householdId())->whereNotNull('kind')->findOrFail($id);
@@ -125,10 +160,15 @@ class DayPlanController extends ApiController
 
     private function forDay(Request $request): DayPlan
     {
+        return $this->on($this->day($request));
+    }
+
+    private function day(Request $request): Carbon
+    {
         $date = (string) ($request->validate(['date' => ['sometimes', 'date_format:Y-m-d']])['date'] ?? today()->toDateString());
         abort_unless(Replan::isDay($date), 422);
 
-        return $this->on(Carbon::parse($date));
+        return Carbon::parse($date);
     }
 
     private function on(Carbon $date): DayPlan

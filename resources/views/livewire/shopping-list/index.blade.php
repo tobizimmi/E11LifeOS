@@ -7,6 +7,7 @@ use App\Models\ShoppingListEntry;
 use App\Models\ShoppingListReminder;
 use App\Models\ShoppingStore;
 use App\Support\Shopping\ShoppingNeeds;
+use App\Support\Shopping\ShoppingReminder;
 use App\Support\Shopping\ShoppingTrip;
 use App\Support\Shopping\StoreRoute;
 use App\Support\ShoppingAisles;
@@ -62,9 +63,9 @@ new #[Layout('layouts.app')] class extends Component
     public ?int $editingListId = null;
 
     /**
-     * @var array{name: string, icon: string, store_id: string}
+     * @var array{name: string, icon: string, store_id: string, to_pantry: bool}
      */
-    public array $listForm = ['name' => '', 'icon' => '🛒', 'store_id' => ''];
+    public array $listForm = ['name' => '', 'icon' => '🛒', 'store_id' => '', 'to_pantry' => false];
 
     public bool $storesOpen = false;
 
@@ -203,6 +204,12 @@ new #[Layout('layouts.app')] class extends Component
         $this->dispatch('toast', message: __('Saved'));
     }
 
+    public function remindAt(string $hour): void
+    {
+        ShoppingReminder::saveHour(Auth::user() ?? abort(401), (int) $hour);
+        $this->dispatch('toast', message: __('Saved'));
+    }
+
     public function toggle(int $id): void
     {
         $entry = $this->findEntry($id);
@@ -322,7 +329,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $this->resetValidation();
         $this->editingListId = null;
-        $this->listForm = ['name' => '', 'icon' => '🛒', 'store_id' => ''];
+        $this->listForm = ['name' => '', 'icon' => '🛒', 'store_id' => '', 'to_pantry' => false];
         $this->listFormOpen = true;
     }
 
@@ -331,7 +338,7 @@ new #[Layout('layouts.app')] class extends Component
         $list = $this->currentList();
         $this->resetValidation();
         $this->editingListId = $list->id;
-        $this->listForm = ['name' => $list->name, 'icon' => $list->icon, 'store_id' => (string) $list->store_id];
+        $this->listForm = ['name' => $list->name, 'icon' => $list->icon, 'store_id' => (string) $list->store_id, 'to_pantry' => (bool) $list->to_pantry];
         $this->listFormOpen = true;
     }
 
@@ -341,6 +348,7 @@ new #[Layout('layouts.app')] class extends Component
             'listForm.name' => ['required', 'string', 'max:60'],
             'listForm.icon' => ['required', Rule::in(ShoppingList::ICONS)],
             'listForm.store_id' => ['nullable', 'integer'],
+            'listForm.to_pantry' => ['boolean'],
         ], attributes: ['listForm.name' => __('Name')])['listForm'];
 
         $data['store_id'] = $data['store_id'] ? $this->findStore((int) $data['store_id'])->id : null;
@@ -509,6 +517,7 @@ new #[Layout('layouts.app')] class extends Component
             'done' => $entries->where('checked', true)->values(),
             'total' => round((float) $open->sum('price'), 2),
             'trip' => ShoppingTrip::for($list),
+            'remindHour' => ShoppingReminder::hour(Auth::user()),
             'askFrom' => ShoppingTrip::threshold(Auth::user()),
             'aisles' => $aisles,
             'stores' => ShoppingStore::where('household_id', $this->householdId)->orderBy('position')->orderBy('id')->get(),
@@ -886,6 +895,10 @@ new #[Layout('layouts.app')] class extends Component
                         @endforeach
                     </select>
                 </div>
+                <label class="flex min-h-11 items-start gap-3 text-sm text-gray-700 dark:text-gray-300">
+                    <input type="checkbox" wire:model="listForm.to_pantry" class="mt-0.5 size-5 rounded border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900">
+                    <span><span class="font-medium">{{ __('Bought items go to the pantry') }}</span><span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('Ticked off by mistake? Take the tick away and the pantry is as before.') }}</span></span>
+                </label>
                 <div>
                     <label for="shopping-ask" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Suggest going shopping (for you, all lists)') }}</label>
                     <select id="shopping-ask" wire:change="askFrom($event.target.value)" class="{{ $input }} mt-1">
@@ -894,6 +907,16 @@ new #[Layout('layouts.app')] class extends Component
                         @endforeach
                     </select>
                 </div>
+                @if ($askFrom > 0)
+                    <div>
+                        <label for="shopping-remind" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Then also ask with a notification') }}</label>
+                        <select id="shopping-remind" wire:change="remindAt($event.target.value)" class="{{ $input }} mt-1">
+                            @foreach (\App\Support\Shopping\ShoppingReminder::HOURS as $hour)
+                                <option value="{{ $hour }}" @selected($remindHour === $hour)>{{ $hour === 0 ? __('Never') : __('At :time', ['time' => $hour.':00']) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
             </form>
             <x-slot name="footer">
                 <x-primary-button form="list-form">{{ __('Save') }}</x-primary-button>

@@ -63,7 +63,6 @@ class DayLoad
      */
     public static function days(OpenTasks $tasks, int $days): array
     {
-        $minutes = self::minutes($tasks->user);
         $sources = array_values(array_diff(array_keys(CalendarEvents::sources($tasks->user)), [CalendarEvents::TASKS, CalendarEvents::MEALS, CalendarEvents::PORTFOLIO]));
         $events = collect(CalendarEvents::between($tasks->user, $tasks->householdId, today(), today()->addDays($days - 1), $sources))->whereNotNull('time')->groupBy('date');
         // Blocks of the day plan (cooking, a way) take their time as well.
@@ -73,18 +72,35 @@ class DayLoad
         for ($offset = 0; $offset < $days; $offset++) {
             $day = today()->addDays($offset);
             $date = $day->toDateString();
-            $weekend = $day->isWeekend();
-            $appointments = $events->get($date, collect())->filter(fn (array $event): bool => $weekend || $event['time'] >= self::EVENING)->count();
+            $times = array_map(strval(...), array_column($events->get($date, collect())->all(), 'time'));
             $onDay = $tasks->on($date);
             $load[$date] = [
                 'planned' => (int) $onDay->sum(self::of(...)) + ($blocks[$date] ?? 0),
-                'free' => max(0, $minutes[$weekend ? 'weekend' : 'weekday'] - $appointments * self::APPOINTMENT),
+                'free' => self::free($tasks->user, $day, $times),
                 'tasks' => $onDay->count(),
-                'appointments' => $appointments,
+                'appointments' => self::appointments($day, $times),
             ];
         }
 
         return $load;
+    }
+
+    /**
+     * The time a member has for tasks on a day with appointments at these times.
+     *
+     * @param  list<string>  $times
+     */
+    public static function free(User $user, Carbon $day, array $times): int
+    {
+        return max(0, self::minutes($user)[$day->isWeekend() ? 'weekend' : 'weekday'] - self::appointments($day, $times) * self::APPOINTMENT);
+    }
+
+    /**
+     * @param  list<string>  $times
+     */
+    private static function appointments(Carbon $day, array $times): int
+    {
+        return count(array_filter($times, fn (string $time): bool => $day->isWeekend() || $time >= self::EVENING));
     }
 
     /**

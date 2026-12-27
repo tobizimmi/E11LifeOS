@@ -456,6 +456,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('today/minutes', [TodayController::class, 'dayMinutes'])->name('today.minutes');
         Route::get('day', [DayPlanController::class, 'show'])->name('day');
         Route::get('day/suggestion', [DayPlanController::class, 'suggestion'])->name('day.suggestion');
+        Route::get('day/family', [DayPlanController::class, 'family'])->name('day.family');
+        Route::post('day/family', [DayPlanController::class, 'give'])->middleware('throttle:api-60')->name('day.family.give');
+        Route::put('day/family/busy', [DayPlanController::class, 'busy'])->name('day.family.busy');
         Route::post('day/plan', [DayPlanController::class, 'plan'])->middleware('throttle:api-60')->name('day.plan');
         Route::post('day/top', [DayPlanController::class, 'top'])->middleware('throttle:api-60')->name('day.top');
         Route::post('day/errands', [DayPlanController::class, 'errands'])->middleware('throttle:api-60')->name('day.errands');

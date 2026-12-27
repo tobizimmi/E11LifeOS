@@ -11097,5 +11097,20 @@
     ":title is not needed": ":title wird nicht gebraucht",
     "Add all": "Alle hinzufügen",
     "The shopping is already planned: :day": "Der Einkauf ist schon eingeplant: :day",
-    "Then also ask with a notification": "Dann auch per Mitteilung fragen"
+    "Then also ask with a notification": "Dann auch per Mitteilung fragen",
+    "Family day": "Familien-Tag",
+    "You take it.": "Du übernimmst das.",
+    ":name gets it and can accept or hand it back.": ":name bekommt die Aufgabe und kann sie annehmen oder zurückgeben.",
+    "Who has time": "Wer hat Zeit?",
+    "Private things are not counted.": "Privates ist nicht mitgezählt.",
+    "Who takes this?": "Wer übernimmt das?",
+    "The day of :name": "Der Tag von :name",
+    "Give :title to :name": ":title an :name geben",
+    "Give :title to …": ":title abgeben an …",
+    "Give to …": "Abgeben an …",
+    "Busy": "Belegt",
+    "Show my private times to the family as “busy”": "Meine privaten Zeiten der Familie als „belegt“ zeigen",
+    "Only time and duration, never what it is.": "Nur Uhrzeit und Dauer, nie, worum es geht.",
+    "Bought items go to the pantry": "Gekauftes in den Vorrat legen",
+    "Ticked off by mistake? Take the tick away and the pantry is as before.": "Aus Versehen abgehakt? Nimm den Haken weg, dann stimmt der Vorrat wieder."
 }

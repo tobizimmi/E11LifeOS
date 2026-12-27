@@ -42,6 +42,9 @@ new #[Layout('layouts.app')] class extends Component
 <div>
     <x-slot name="header">
         <x-page-header :title="__('My day')">
+            @if (\App\Support\Today\FamilyDay::isPossible((int) $householdId))
+                <x-header-link :href="route('tasks.family', $date !== '' ? ['date' => $date] : [])" icon="user-group" :label="__('Family day')" />
+            @endif
             <x-header-link :href="route('tasks.index')" icon="list-bullet" :label="__('All tasks')" />
         </x-page-header>
     </x-slot>

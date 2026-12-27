@@ -174,6 +174,11 @@ class ShoppingTrip
         }
     }
 
+    public static function isRefilling(): bool
+    {
+        return self::$refilling;
+    }
+
     /**
      * @return Collection<int, Item>
      */

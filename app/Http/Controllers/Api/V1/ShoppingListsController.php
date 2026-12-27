@@ -264,6 +264,7 @@ class ShoppingListsController extends ApiController
             'name' => [$creating ? 'required' : 'sometimes', 'string', 'max:60'],
             'icon' => ['sometimes', 'required', Rule::in(ShoppingList::ICONS)],
             'store_id' => ['sometimes', 'nullable', 'integer'],
+            'to_pantry' => ['sometimes', 'boolean'],
         ]);
 
         if (isset($data['store_id'])) {
@@ -298,6 +299,7 @@ class ShoppingListsController extends ApiController
             'name' => $list->name,
             'icon' => $list->icon ?: ShoppingList::ICONS[0],
             'store_id' => $list->store_id,
+            'to_pantry' => (bool) $list->to_pantry,
             'open_count' => (int) ($list->getAttribute('open_count') ?? $list->entries()->where('checked', false)->count()),
             'share_url' => $list->share_token ? route('shopping-list.shared', $list->share_token) : null,
             'share_expires_at' => $this->moment($list->getAttribute('share_expires_at')),

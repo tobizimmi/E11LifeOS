@@ -1,5 +1,6 @@
 import sort from '@alpinejs/sort';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
+import { unlockMethod } from './unlock-method';
 
 import './echo';
 import 'leaflet/dist/leaflet.css';
@@ -2121,6 +2122,7 @@ document.addEventListener('alpine:init', () => {
     /* Face ID or password, then the approval of a new device (component x-vault-lock). */
     window.Alpine.data('vaultLock', (config) => ({
         ...config,
+        method: unlockMethod(window.navigator, window.screen),
         supported: browserSupportsWebAuthn(),
         typing: false,
         busy: false,

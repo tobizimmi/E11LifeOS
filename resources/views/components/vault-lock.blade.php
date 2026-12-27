@@ -16,7 +16,8 @@
         'hasPasskey' => $hasPasskey,
         'code' => $trusted ? null : \App\Support\Security\Vault::device($user)?->code,
         'urls' => ['state' => route('vault.state'), 'options' => route('vault.options'), 'confirm' => route('vault.confirm'), 'device' => route('vault.device'), 'code' => route('vault.code')],
-        'texts' => ['cancelled' => __('Cancelled.'), 'failed' => __('That did not work. Please try again.')],
+        'texts' => ['cancelled' => __('Cancelled.'), 'failed' => __('That did not work. Please try again.'),
+            'face' => __('Open with Face ID'), 'touch' => __('Open with Touch ID'), 'hello' => __('Open with Windows Hello'), 'passkey' => __('Open with a passkey')],
     ]))" data-vault-lock {{ $attributes->merge(['class' => 'text-start']) }}>
 
     <div class="flex flex-col items-center text-center">
@@ -27,7 +28,7 @@
     {{-- 1. It is you --}}
     <div x-show="! confirmed" class="mt-3 space-y-4">
         <p class="text-center text-sm text-gray-600 dark:text-gray-400">{{ __('Please confirm that it is you. Then it stays open for 15 minutes.') }}</p>
-            <button type="button" x-show="supported && hasPasskey" @unless ($hasPasskey) x-cloak @endunless x-on:click="passkey()" x-bind:disabled="busy" class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{{ __('Open with Face ID') }}</button>
+            <button type="button" x-show="supported && hasPasskey" @unless ($hasPasskey) x-cloak @endunless x-on:click="passkey()" x-bind:disabled="busy" class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60" x-text="texts[method]">{{ __('Open with a passkey') }}</button>
             <button type="button" x-show="supported && hasPasskey && ! typing" @unless ($hasPasskey) x-cloak @endunless x-on:click="typing = true; $nextTick(() => $refs.password.focus())" class="block min-h-11 w-full text-center text-sm text-gray-600 underline dark:text-gray-400">{{ __('Use the password instead') }}</button>
         <form x-show="typing || ! supported || ! hasPasskey" @if ($hasPasskey) x-cloak @endif x-on:submit.prevent="password()" class="space-y-3">
             <input type="text" name="username" value="{{ $user->email }}" autocomplete="username" class="hidden" tabindex="-1" aria-hidden="true">

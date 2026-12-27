@@ -10882,5 +10882,8 @@
     "Reset the protection of :name? All their devices and codes stop working.": "Schutz von :name zurücksetzen? Alle Geräte und Codes gelten dann nicht mehr.",
     "Reset the protection": "Schutz zurücksetzen",
     "This address is not public or cannot be found. Only the household of an administrator may use addresses in the home network.": "Diese Adresse ist nicht öffentlich oder nicht auffindbar. Adressen im Heimnetz darf nur der Haushalt eines Administrators nutzen.",
-    "Too many wrong codes. Please try again in :minutes minutes.": "Zu viele falsche Codes. Bitte versuch es in :minutes Minuten noch einmal."
+    "Too many wrong codes. Please try again in :minutes minutes.": "Zu viele falsche Codes. Bitte versuch es in :minutes Minuten noch einmal.",
+    "Open with Touch ID": "Mit Touch ID öffnen",
+    "Open with Windows Hello": "Mit Windows Hello öffnen",
+    "Open with a passkey": "Mit Passkey öffnen"
 }

@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.275.1] – 2026-12-27
+
+### Verbessert
+- **Geschützter Bereich**: Der Knopf zum Öffnen heißt jetzt je nach Gerät „Mit Face ID öffnen“, „Mit Touch ID öffnen“, „Mit Windows Hello öffnen“ oder „Mit Passkey öffnen“.
+
 ## [1.275.0] – 2026-12-27
 
 ### Sicherheit

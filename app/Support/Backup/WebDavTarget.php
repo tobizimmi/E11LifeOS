@@ -3,6 +3,7 @@
 namespace App\Support\Backup;
 
 use App\Support\Vpn;
+use App\Support\VpnProbe;
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -69,7 +70,7 @@ class WebDavTarget
             return [
                 'ok' => false,
                 'message' => __('The folder cannot be reached: :message', ['message' => Str::limit($exception->getMessage(), 200)]),
-                'hints' => Vpn::routes($this->url) ? Vpn::diagnose($this->url, Vpn::tunnelState()) : [],
+                'hints' => Vpn::routes($this->url) ? array_values(array_filter([VpnProbe::explain($this->url), ...Vpn::diagnose($this->url, Vpn::tunnelState())])) : [],
             ];
         }
 

@@ -3,9 +3,11 @@
 namespace App\Support;
 
 use App\Support\Operations\AdminAlert;
+use App\Support\Paperless\PaperlessException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
@@ -31,6 +33,13 @@ class ErrorReporter
         }
 
         try {
+            // No connection to paperless (VPN or home network down): one entry an hour is enough, every
+            // page and preview would report it again.
+            if ($exception instanceof PaperlessException && $exception->getPrevious() instanceof ConnectionException
+                && ! Cache::add('errors:paperless-unreachable', true, now()->addHour())) {
+                return;
+            }
+
             $fingerprint = md5($exception::class.$exception->getFile().$exception->getLine());
             $entry = [
                 'at' => now()->toIso8601String(),

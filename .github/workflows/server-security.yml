@@ -63,6 +63,7 @@ jobs:
           h "Plesk"; $S plesk version 2>/dev/null | head -4 || echo "not readable"; $S plesk bin extension --list 2>/dev/null | cut -c1-80 | head -40
           h "Versions"; php -v | head -1; (nginx -v; $S apache2 -v | head -1; mysql --version; node -v; openssl version) 2>&1
           h "Programs of the app run as"; ps -eo user,args | grep -iE 'E11LifeOS|e11lifeos|artisan|127.0.0.1:30(12|20)|pm2' | grep -v grep | cut -c1-130 | sort | uniq -c
+          echo "cron jobs that run the schedule: $(cat /var/spool/cron/crontabs/* /etc/cron.d/* 2>/dev/null | grep -v '^#' | grep -c 'schedule:run')"
           echo "PM2 starts after a reboot: $(systemctl is-enabled pm2-root 2>&1), saved list: $(ls -l --time-style=long-iso ~/.pm2/dump.pm2 2>/dev/null | cut -c20-80)"
           h "Rights of files"
           for a in "$HTTPDOCS"/E11LifeOS*; do [ -d "$a" ] || continue; echo "$(basename "$a")"; for f in .env .git storage storage/logs storage/backups storage/app/vpn database; do [ -e "$a/$f" ] && stat -c '  %A %U:%G %n' "$a/$f" | sed "s#$a/##"; done; echo "  writable by everybody: $(find "$a" -path '*/node_modules' -prune -o -path '*/vendor' -prune -o -perm -o+w ! -type l -print 2>/dev/null | wc -l)"; done

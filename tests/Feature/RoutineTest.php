@@ -69,6 +69,9 @@ class RoutineTest extends TestCase
             ->assertSee(__('How the day went'))
             ->call('next')
             ->call('next')
+            ->assertSee(__('Plan tomorrow'))
+            ->assertSee(now()->addDay()->translatedFormat('l, j. F'))
+            ->call('next')
             ->assertSee(__('Your habits'));
     }
 }

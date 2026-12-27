@@ -617,6 +617,9 @@ new #[Layout('layouts.app')] class extends Component
                                 <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">✓ {{ trans_choice(':count done today|:count done today', $today['done']) }}</span>
                             @endif
                         </div>
+                        @if ($today['mode'] === 'evening')
+                            <a href="{{ route('tasks.day', ['date' => today()->addDay()->toDateString(), 'plan' => 1]) }}" wire:navigate class="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-50 px-4 text-sm font-medium text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-200 dark:hover:bg-indigo-900/50"><x-icon name="calendar-days" class="size-5" />{{ __('Plan tomorrow') }}</a>
+                        @endif
                         {{-- What is to be decided stands above; here are the appointments and what has a time. --}}
                         @php($today['events'] = array_values(array_filter($today['events'], fn (array $event): bool => $event['time'] !== null || ! in_array($event['task_id'], array_filter(array_column($decisions['entries'], 'task_id')), true))))
                         @if ($today['events'] === [])

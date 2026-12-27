@@ -7,6 +7,7 @@
             @php($full = $decisions['load']['planned'] > $decisions['load']['free'])
             <span @class(['text-sm', 'font-medium text-amber-700 dark:text-amber-300' => $full, 'text-gray-500 dark:text-gray-400' => ! $full])>{{ __(':planned planned, about :free available', ['planned' => DayLoad::label($decisions['load']['planned']), 'free' => DayLoad::label($decisions['load']['free'])]) }}</span>
         @endif
+        <a href="{{ route('tasks.day') }}" wire:navigate class="inline-flex min-h-9 items-center text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">{{ __('My day') }} →</a>
     </div>
     @if ($decisions['entries'] === [])
         <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">{{ __('Nothing needs a decision. The day is yours.') }}</p>

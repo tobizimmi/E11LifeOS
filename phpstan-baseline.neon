@@ -1231,12 +1231,6 @@ parameters:
 			path: app/Support/CalendarEvents.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$title\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/CalendarEvents.php
-
-		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:remindDays\(\)\.$#'
 			identifier: method.notFound
 			count: 1
@@ -1735,12 +1729,6 @@ parameters:
 			path: app/Support/Life/VehicleStats.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$title\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/Life/YearReview.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
 			identifier: property.notFound
 			count: 1
@@ -1790,12 +1778,6 @@ parameters:
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/MorningBriefing.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$title\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Support/MorningBriefing.php
@@ -2159,12 +2141,6 @@ parameters:
 			identifier: arrayValues.empty
 			count: 1
 			path: app/Support/TwoFactor.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$title\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Support/WeeklyDigest.php
 
 		-
 			message: '#^Cannot call method gte\(\) on string\.$#'

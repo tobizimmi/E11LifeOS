@@ -53,7 +53,7 @@ class Navigation
         $modules = [
             'dashboard' => ['start', __('Dashboard'), 'home', 'dashboard', ['dashboard']],
             'inbox' => ['start', __('Inbox'), 'inbox', 'inbox.index', ['inbox.index']],
-            'tasks' => ['everyday', __('To-Do'), 'check-circle', 'tasks.index', ['tasks.index']],
+            'tasks' => ['everyday', __('To-Do'), 'check-circle', 'tasks.index', ['tasks.index', 'tasks.day']],
             'calendar' => ['everyday', __('Calendar'), 'calendar-days', 'calendar.index', ['calendar.*']],
             'mail' => ['everyday', __('Mail'), 'envelope', 'mail.index', ['mail.*']],
             'shopping' => ['everyday', __('Shopping List'), 'shopping-cart', 'shopping-list.index', ['shopping-list.*']],

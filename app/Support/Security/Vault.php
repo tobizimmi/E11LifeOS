@@ -446,7 +446,7 @@ class Vault
             SecurityLog::alert($user, __('A device wants to open your protected areas'), [
                 __('Name: :name', ['name' => $device->name]),
                 __('Allow it in your profile under “Login & security” if this was you. Otherwise change your password.'),
-            ]);
+            ], urgent: true, anchor: '#vault');
         }
 
         return $device;

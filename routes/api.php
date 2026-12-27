@@ -138,6 +138,7 @@ use App\Http\Controllers\Api\V1\TripDiscoverController;
 use App\Http\Controllers\Api\V1\TripExtrasController;
 use App\Http\Controllers\Api\V1\TripGroupController;
 use App\Http\Controllers\Api\V1\UndoController;
+use App\Http\Controllers\Api\V1\VaultDeviceController;
 use App\Http\Controllers\Api\V1\VehicleController;
 use App\Http\Controllers\Api\V1\WatchlistController;
 use App\Http\Controllers\Api\V1\WealthItemsController;
@@ -178,6 +179,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('auth/unlock', [AuthController::class, 'unlock'])->middleware('throttle:api-20')->name('unlock');
         Route::post('auth/unlock-key', [AuthController::class, 'createUnlockKey'])->middleware('throttle:api-20')->name('unlock-key');
         Route::delete('auth/unlock-key', [AuthController::class, 'forgetUnlockKey'])->name('unlock-key.destroy');
+
+        // Browsers asking for the protected areas, allowed in the app.
+        Route::get('vault/devices', [VaultDeviceController::class, 'index'])->middleware('throttle:api-60')->name('vault-devices.index');
+        Route::post('vault/devices/{device}/approve', [VaultDeviceController::class, 'approve'])->whereNumber('device')->middleware('throttle:api-20')->name('vault-devices.approve');
+        Route::delete('vault/devices/{device}', [VaultDeviceController::class, 'reject'])->whereNumber('device')->middleware('throttle:api-20')->name('vault-devices.destroy');
 
         // Account & settings (the web profile page) and the start page cards.
         Route::get('account', [AccountController::class, 'show'])->name('account.show');

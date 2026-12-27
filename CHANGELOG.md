@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.281.0] – 2026-12-27
+
+### Neu (Sicherheit)
+- **Browser mit der iPhone-App freigeben**: Ab App-Version 1.7 erlaubst du einen neuen Browser direkt in der App: Nummer vergleichen, mit Face ID bestätigen, fertig. So kommst du auch wieder hinein, wenn Safari seinen Schlüssel verloren hat. Zu finden unter Einstellungen, „Konto & Sicherheit“.
+- Fragt ein Gerät nach einer Freigabe, kommt die Mitteilung sofort, auch in den Ruhezeiten.
+
 ## [1.280.0] – 2026-12-27
 
 ### Neu (Sicherheit)

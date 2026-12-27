@@ -87,7 +87,7 @@
             <x-primary-button type="button" x-show="! renewable" x-on:click="ask()" x-bind:disabled="busy" class="w-full justify-center">{{ __('Ask for approval') }}</x-primary-button>
         </div>
         <div x-show="code" class="space-y-2 text-center" role="status">
-            <p class="text-sm text-gray-600 dark:text-gray-400">{{ __('Open on your approved device: Profile, “Login & security”. Allow the device with this number:') }}</p>
+            <p class="text-sm text-gray-600 dark:text-gray-400">{{ __('Open on your approved device: Profile, “Login & security”, or in the iPhone app: Settings, “Account & security”, “Approve browsers”. Allow the device with this number:') }}</p>
             <p class="text-3xl font-semibold tracking-widest tabular-nums text-gray-900 dark:text-gray-100" x-text="code"></p>
             <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('This page opens by itself as soon as you allow it.') }}</p>
         </div>

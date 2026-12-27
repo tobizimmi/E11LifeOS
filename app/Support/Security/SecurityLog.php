@@ -159,11 +159,13 @@ class SecurityLog
 
     /**
      * @param  list<string>  $lines
+     * @param  bool  $urgent  the member has to answer within minutes: not held back by quiet hours
+     * @param  string  $anchor  the part of the profile it leads to
      */
-    public static function alert(User $user, string $subject, array $lines): void
+    public static function alert(User $user, string $subject, array $lines, bool $urgent = false, string $anchor = '#security'): void
     {
         try {
-            app(WebPush::class)->send($user, '🔐 '.$subject, implode(' · ', $lines), route('profile').'#security');
+            app(WebPush::class)->send($user, '🔐 '.$subject, implode(' · ', $lines), route('profile').$anchor, urgent: $urgent);
             $user->notify(new SecurityAlert($subject, $lines));
         } catch (Throwable $exception) {
             report($exception);

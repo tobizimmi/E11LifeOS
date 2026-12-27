@@ -10762,7 +10762,6 @@
     "This device is not approved yet. Allow it once on a device you already use.": "Dieses Gerät ist noch nicht freigegeben. Erlaube es einmalig auf einem Gerät, das du schon benutzt.",
     "Name of this device": "Name dieses Geräts",
     "Ask for approval": "Freigabe anfragen",
-    "Open on your approved device: Profile, “Login & security”. Allow the device with this number:": "Öffne auf deinem freigegebenen Gerät: Profil, „Anmeldung & Sicherheit“. Erlaube dort das Gerät mit dieser Nummer:",
     "This page opens by itself as soon as you allow it.": "Diese Seite geht von selbst weiter, sobald du es erlaubst.",
     "No other device at hand?": "Kein anderes Gerät zur Hand?",
     "Emergency code": "Notfall-Code",
@@ -11022,5 +11021,7 @@
     "Approvals are now tied to the device with a key of its own. Please approve this device once more; you then allow your other devices from here.": "Freigaben hängen jetzt an einem eigenen Schlüssel des Geräts. Bitte gib dieses Gerät einmal neu frei. Deine anderen Geräte erlaubst du danach von hier aus.",
     "Send me a code by e-mail": "Code per E-Mail senden",
     "Approve this device": "Dieses Gerät freigeben",
-    "This device has to be approved again. Please use your passkey for that.": "Dieses Gerät muss neu freigegeben werden. Bitte nimm dafür deinen Passkey."
+    "This device has to be approved again. Please use your passkey for that.": "Dieses Gerät muss neu freigegeben werden. Bitte nimm dafür deinen Passkey.",
+    "Open on your approved device: Profile, “Login & security”, or in the iPhone app: Settings, “Account & security”, “Approve browsers”. Allow the device with this number:": "Öffne auf deinem freigegebenen Gerät: Profil, „Anmeldung & Sicherheit“, oder in der iPhone-App: Einstellungen, „Konto & Sicherheit“, „Browser freigeben“. Erlaube dort das Gerät mit dieser Nummer:",
+    "Please set up Face ID in the app first: open a protected area once.": "Bitte richte zuerst Face ID in der App ein: Öffne dort einmal einen geschützten Bereich."
 }

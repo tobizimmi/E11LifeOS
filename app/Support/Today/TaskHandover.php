@@ -7,6 +7,7 @@ use App\Models\Collection as TaskCollection;
 use App\Models\CollectionProperty;
 use App\Models\Item;
 use App\Models\User;
+use App\Support\Shopping\ShoppingReminder;
 use App\Support\WebPush;
 use Illuminate\Support\Facades\URL;
 
@@ -47,7 +48,7 @@ class TaskHandover
         foreach ($buttons as $button) {
             $path = (string) parse_url($button['url'], PHP_URL_PATH);
 
-            if (str_contains($path, '/push-task/') && in_array(basename($path), self::ACTIONS, true)) {
+            if ((str_contains($path, '/push-task/') && in_array(basename($path), self::ACTIONS, true)) || (str_contains($path, '/push-shopping/') && in_array(basename($path), ShoppingReminder::ACTIONS, true))) {
                 $answers[basename($path)] = $button['url'];
             }
         }

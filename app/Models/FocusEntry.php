@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
 /**
  * A single entry of the personal daily "Focus" plan: a brain-dumped task, sorted into an Eisenhower
  * quadrant, optionally one of the day's most important tasks (MIT) and placed into a time box. May
- * mirror a real to-do (item_id).
+ * mirror a real to-do (item_id). With a kind it is a block of the day plan (cooking, a habit, a way).
  *
  * @property int $id
  * @property int $household_id
@@ -27,8 +27,10 @@ use Illuminate\Support\Carbon;
  * @property int $duration_minutes
  * @property bool $done
  * @property int $position
+ * @property ?string $kind
+ * @property ?int $ref_id
  */
-#[Fillable(['household_id', 'user_id', 'item_id', 'date', 'title', 'quadrant', 'is_mit', 'start_minute', 'duration_minutes', 'done', 'position'])]
+#[Fillable(['household_id', 'user_id', 'item_id', 'date', 'title', 'quadrant', 'is_mit', 'start_minute', 'duration_minutes', 'done', 'position', 'kind', 'ref_id'])]
 class FocusEntry extends Model
 {
     /** @use HasFactory<FocusEntryFactory> */

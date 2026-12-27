@@ -85,6 +85,9 @@ class Item extends Model
      * Tasks always live in the household's tasks collection, whose "status"
      * property mirrors the done flag (whichever of the two changed wins).
      */
+    /** Minutes a task of this name took the last time (see Today\Durations); not stored. */
+    public ?int $learnedMinutes = null;
+
     protected static function booted(): void
     {
         static::saving(function (Item $item) {

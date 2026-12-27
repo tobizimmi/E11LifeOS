@@ -39,7 +39,7 @@ class IcsCalendar
     /**
      * Events of a subscription between two days (inclusive).
      *
-     * @return list<array{date: string, time: ?string, end: ?string, title: string}>
+     * @return list<array{date: string, time: ?string, end: ?string, title: string, location: ?string}>
      */
     public static function eventsBetween(CalendarSubscription $subscription, Carbon $from, Carbon $until): array
     {
@@ -53,7 +53,7 @@ class IcsCalendar
                 $date = $start->toDateString();
 
                 if ($date >= $fromDate && $date <= $untilDate) {
-                    $result[] = ['date' => $date, 'time' => $event['all_day'] ? null : $start->format('H:i'), 'end' => null, 'title' => $event['title']];
+                    $result[] = ['date' => $date, 'time' => $event['all_day'] ? null : $start->format('H:i'), 'end' => null, 'title' => $event['title'], 'location' => $event['location'] ?? null];
                 }
             }
         }
@@ -81,7 +81,7 @@ class IcsCalendar
     /**
      * Downloads and parses the calendar; remembers errors on the subscription.
      *
-     * @return list<array{start: string, all_day: bool, title: string, rrule: ?array<string, string>, exdates: list<string>}>
+     * @return list<array{start: string, all_day: bool, title: string, location?: ?string, rrule: ?array<string, string>, exdates: list<string>}>
      */
     public static function fetch(CalendarSubscription $subscription): array
     {
@@ -107,7 +107,7 @@ class IcsCalendar
     }
 
     /**
-     * @return list<array{start: string, all_day: bool, title: string, rrule: ?array<string, string>, exdates: list<string>}>
+     * @return list<array{start: string, all_day: bool, title: string, location?: ?string, rrule: ?array<string, string>, exdates: list<string>}>
      */
     public static function parse(string $ics): array
     {
@@ -118,7 +118,7 @@ class IcsCalendar
 
         foreach ($lines as $line) {
             if ($line === 'BEGIN:VEVENT') {
-                $current = ['start' => null, 'all_day' => false, 'title' => '', 'rrule' => null, 'exdates' => [], 'cancelled' => false];
+                $current = ['start' => null, 'all_day' => false, 'title' => '', 'location' => null, 'rrule' => null, 'exdates' => [], 'cancelled' => false];
 
                 continue;
             }
@@ -150,7 +150,8 @@ class IcsCalendar
 
             match ($name) {
                 'DTSTART' => [$current['start'], $current['all_day']] = self::parseDate($value, $paramMap),
-                'SUMMARY' => $current['title'] = mb_substr(str_replace(['\\,', '\\;', '\\n', '\\N', '\\\\'], [',', ';', ' ', ' ', '\\'], $value), 0, 255),
+                'SUMMARY' => $current['title'] = self::text($value),
+                'LOCATION' => $current['location'] = self::text($value) ?: null,
                 'RRULE' => $current['rrule'] = collect(explode(';', $value))->mapWithKeys(fn (string $part) => [strtoupper(strtok($part, '=')) => (string) substr($part, strpos($part, '=') + 1)])->all(),
                 'EXDATE' => $current['exdates'] = [...$current['exdates'], ...array_map(fn (string $date) => substr(self::parseDate($date, $paramMap)[0] ?? '', 0, 10), explode(',', $value))],
                 'STATUS' => $current['cancelled'] = strtoupper($value) === 'CANCELLED',
@@ -159,6 +160,11 @@ class IcsCalendar
         }
 
         return $events;
+    }
+
+    private static function text(string $value): string
+    {
+        return mb_substr(str_replace(['\\,', '\\;', '\\n', '\\N', '\\\\'], [',', ';', ' ', ' ', '\\'], $value), 0, 255);
     }
 
     /**

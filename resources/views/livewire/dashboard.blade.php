@@ -276,7 +276,7 @@ new #[Layout('layouts.app')] class extends Component
      */
     public function decide(string $key, string $action): void
     {
-        $result = Decisions::decide($this->currentUser(), (int) $this->householdId, $key, $action);
+        $result = Decisions::decide($this->currentUser(), (int) $this->householdId, $key, $action, TaskContext::active());
 
         if ($result === null) {
             return;
@@ -284,6 +284,7 @@ new #[Layout('layouts.app')] class extends Component
 
         $taskId = $action === 'done' && str_starts_with($key, 'task:') ? (int) substr($key, 5) : null;
         $this->dispatch('toast', message: $result['message'], action: match (true) {
+            isset($result['undos']) => ['label' => __('Undo'), 'event' => 'task-moves-undo', 'params' => ['undos' => $result['undos']]],
             $result['undo'] !== null => ['label' => __('Undo'), 'event' => 'task-move-undo', 'params' => ['undo' => $result['undo']]],
             $taskId !== null => ['label' => __('Undo'), 'event' => 'dashboard-task-undo', 'params' => ['taskId' => $taskId]],
             default => null,
@@ -617,6 +618,9 @@ new #[Layout('layouts.app')] class extends Component
                                 <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">✓ {{ trans_choice(':count done today|:count done today', $today['done']) }}</span>
                             @endif
                         </div>
+                        @if ($today['mode'] === 'evening')
+                            <a href="{{ route('tasks.day', ['date' => today()->addDay()->toDateString(), 'plan' => 1]) }}" wire:navigate class="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-indigo-50 px-4 text-sm font-medium text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-200 dark:hover:bg-indigo-900/50"><x-icon name="calendar-days" class="size-5" />{{ __('Plan tomorrow') }}</a>
+                        @endif
                         {{-- What is to be decided stands above; here are the appointments and what has a time. --}}
                         @php($today['events'] = array_values(array_filter($today['events'], fn (array $event): bool => $event['time'] !== null || ! in_array($event['task_id'], array_filter(array_column($decisions['entries'], 'task_id')), true))))
                         @if ($today['events'] === [])

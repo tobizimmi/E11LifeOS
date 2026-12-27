@@ -6,6 +6,8 @@ use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Models\ShoppingListReminder;
 use App\Models\ShoppingStore;
+use App\Support\Shopping\ShoppingNeeds;
+use App\Support\Shopping\ShoppingReminder;
 use App\Support\Shopping\ShoppingTrip;
 use App\Support\Shopping\StoreRoute;
 use App\Support\ShoppingAisles;
@@ -61,9 +63,9 @@ new #[Layout('layouts.app')] class extends Component
     public ?int $editingListId = null;
 
     /**
-     * @var array{name: string, icon: string, store_id: string}
+     * @var array{name: string, icon: string, store_id: string, to_pantry: bool}
      */
-    public array $listForm = ['name' => '', 'icon' => '🛒', 'store_id' => ''];
+    public array $listForm = ['name' => '', 'icon' => '🛒', 'store_id' => '', 'to_pantry' => false];
 
     public bool $storesOpen = false;
 
@@ -167,6 +169,25 @@ new #[Layout('layouts.app')] class extends Component
     /**
      * Puts going shopping with this list on a day: a task that ticks itself off when the list is empty.
      */
+    /**
+     * Puts suggestions on the list (null: all of them).
+     */
+    public function addNeed(?string $label = null): void
+    {
+        $list = $this->currentList();
+
+        foreach (ShoppingNeeds::for($this->currentUser(), $list) as $need) {
+            if ($label === null || $need['label'] === $label) {
+                ShoppingLists::add($list, $need['label'], $need['quantity'], Auth::id());
+            }
+        }
+    }
+
+    public function dismissNeed(string $label): void
+    {
+        ShoppingNeeds::dismiss($this->currentUser(), (int) $this->householdId, mb_substr($label, 0, 255));
+    }
+
     public function planTrip(string $date): void
     {
         if (! Replan::isDay($date)) {
@@ -180,6 +201,12 @@ new #[Layout('layouts.app')] class extends Component
     public function askFrom(string $items): void
     {
         ShoppingTrip::saveThreshold(Auth::user() ?? abort(401), (int) $items);
+        $this->dispatch('toast', message: __('Saved'));
+    }
+
+    public function remindAt(string $hour): void
+    {
+        ShoppingReminder::saveHour(Auth::user() ?? abort(401), (int) $hour);
         $this->dispatch('toast', message: __('Saved'));
     }
 
@@ -302,7 +329,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $this->resetValidation();
         $this->editingListId = null;
-        $this->listForm = ['name' => '', 'icon' => '🛒', 'store_id' => ''];
+        $this->listForm = ['name' => '', 'icon' => '🛒', 'store_id' => '', 'to_pantry' => false];
         $this->listFormOpen = true;
     }
 
@@ -311,7 +338,7 @@ new #[Layout('layouts.app')] class extends Component
         $list = $this->currentList();
         $this->resetValidation();
         $this->editingListId = $list->id;
-        $this->listForm = ['name' => $list->name, 'icon' => $list->icon, 'store_id' => (string) $list->store_id];
+        $this->listForm = ['name' => $list->name, 'icon' => $list->icon, 'store_id' => (string) $list->store_id, 'to_pantry' => (bool) $list->to_pantry];
         $this->listFormOpen = true;
     }
 
@@ -321,6 +348,7 @@ new #[Layout('layouts.app')] class extends Component
             'listForm.name' => ['required', 'string', 'max:60'],
             'listForm.icon' => ['required', Rule::in(ShoppingList::ICONS)],
             'listForm.store_id' => ['nullable', 'integer'],
+            'listForm.to_pantry' => ['boolean'],
         ], attributes: ['listForm.name' => __('Name')])['listForm'];
 
         $data['store_id'] = $data['store_id'] ? $this->findStore((int) $data['store_id'])->id : null;
@@ -476,6 +504,8 @@ new #[Layout('layouts.app')] class extends Component
                 ])
             : collect(['all' => ['key' => null, 'label' => null, 'icon' => null, 'entries' => $open->values()]]);
 
+        $needs = $this->shoppingMode ? [] : ShoppingNeeds::for($this->currentUser(), $list);
+
         return [
             'list' => $list->load('shareGroups'),
             'reminders' => $list->reminders()->get(),
@@ -487,11 +517,14 @@ new #[Layout('layouts.app')] class extends Component
             'done' => $entries->where('checked', true)->values(),
             'total' => round((float) $open->sum('price'), 2),
             'trip' => ShoppingTrip::for($list),
+            'remindHour' => ShoppingReminder::hour(Auth::user()),
             'askFrom' => ShoppingTrip::threshold(Auth::user()),
             'aisles' => $aisles,
             'stores' => ShoppingStore::where('household_id', $this->householdId)->orderBy('position')->orderBy('id')->get(),
             'chains' => ShoppingStore::CHAINS,
-            'frequent' => $this->shoppingMode ? [] : ShoppingLists::frequent((int) $this->householdId, $list->id, 12),
+            // What is suggested as missing does not need a second place.
+            'frequent' => $this->shoppingMode ? [] : array_values(array_filter(ShoppingLists::frequent((int) $this->householdId, $list->id, 12), fn (array $item): bool => ! in_array($item['label'], array_column($needs, 'label'), true))),
+            'needs' => $needs,
             'suggestions' => ShoppingLists::suggestions((int) $this->householdId),
             'shareUrl' => $list->share_token ? route('shopping-list.shared', $list->share_token) : null,
             'icons' => ShoppingList::ICONS,
@@ -622,6 +655,23 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
                 @endif
             </section>
+
+            {{-- What is probably missing --}}
+            @if ($needs !== [])
+                <details class="rounded-2xl bg-white shadow-xs dark:bg-gray-800" wire:key="needs" wire:ignore.self>
+                    <summary class="flex min-h-12 cursor-pointer items-center gap-2 px-4 text-sm font-medium text-gray-900 dark:text-gray-100"><x-icon name="sparkles" class="size-5 shrink-0 text-indigo-600 dark:text-indigo-400" /><span class="min-w-0 flex-1">{{ __('Anything missing?') }} <span class="font-normal text-gray-500 dark:text-gray-400">{{ trans_choice(':count suggestion|:count suggestions', count($needs)) }}</span></span><x-icon name="chevron-down" class="size-4 text-gray-400" /></summary>
+                    <ul class="divide-y divide-gray-100 px-4 dark:divide-gray-700">
+                        @foreach ($needs as $need)
+                            <li wire:key="need-{{ md5($need['label']) }}" class="flex items-center gap-1 py-1.5">
+                                <span class="min-w-0 flex-1"><span class="block break-words text-sm text-gray-900 dark:text-gray-100">{{ $need['label'] }}@if ($need['quantity']) <span class="text-gray-500 dark:text-gray-400">{{ $need['quantity'] }}</span>@endif</span><span class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ $need['reason'] }}</span></span>
+                                <button type="button" wire:click="addNeed({{ \Illuminate\Support\Js::from($need['label']) }})" class="flex size-11 shrink-0 items-center justify-center rounded-full text-indigo-600 hover:bg-gray-100 dark:text-indigo-400 dark:hover:bg-gray-700" aria-label="{{ __('Add :title', ['title' => $need['label']]) }}"><x-icon name="plus" class="size-5" /></button>
+                                <button type="button" wire:click="dismissNeed({{ \Illuminate\Support\Js::from($need['label']) }})" class="flex size-11 shrink-0 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700" aria-label="{{ __(':title is not needed', ['title' => $need['label']]) }}" title="{{ __('Not needed') }}"><x-icon name="x-mark" class="size-5" /></button>
+                            </li>
+                        @endforeach
+                    </ul>
+                    @if (count($needs) > 1)<div class="p-4 pt-2"><x-secondary-button type="button" wire:click="addNeed">{{ __('Add all') }}</x-secondary-button></div>@endif
+                </details>
+            @endif
 
             {{-- Going shopping as a part of the day --}}
             @if (! $shoppingMode && ($openCount > 0 || $trip))
@@ -845,6 +895,10 @@ new #[Layout('layouts.app')] class extends Component
                         @endforeach
                     </select>
                 </div>
+                <label class="flex min-h-11 items-start gap-3 text-sm text-gray-700 dark:text-gray-300">
+                    <input type="checkbox" wire:model="listForm.to_pantry" class="mt-0.5 size-5 rounded border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900">
+                    <span><span class="font-medium">{{ __('Bought items go to the pantry') }}</span><span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('Ticked off by mistake? Take the tick away and the pantry is as before.') }}</span></span>
+                </label>
                 <div>
                     <label for="shopping-ask" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Suggest going shopping (for you, all lists)') }}</label>
                     <select id="shopping-ask" wire:change="askFrom($event.target.value)" class="{{ $input }} mt-1">
@@ -853,6 +907,16 @@ new #[Layout('layouts.app')] class extends Component
                         @endforeach
                     </select>
                 </div>
+                @if ($askFrom > 0)
+                    <div>
+                        <label for="shopping-remind" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Then also ask with a notification') }}</label>
+                        <select id="shopping-remind" wire:change="remindAt($event.target.value)" class="{{ $input }} mt-1">
+                            @foreach (\App\Support\Shopping\ShoppingReminder::HOURS as $hour)
+                                <option value="{{ $hour }}" @selected($remindHour === $hour)>{{ $hour === 0 ? __('Never') : __('At :time', ['time' => $hour.':00']) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
             </form>
             <x-slot name="footer">
                 <x-primary-button form="list-form">{{ __('Save') }}</x-primary-button>

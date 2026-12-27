@@ -90,11 +90,20 @@ class ShoppingTrip
 
         $trip->forceFill([
             'title' => ShoppingList::where('household_id', $list->household_id)->count() > 1 ? __('Shopping: :list', ['list' => $list->name]) : __('Go shopping'),
-            'estimate_minutes' => self::MINUTES,
+            'estimate_minutes' => self::usualMinutes($list),
             'shopping_list_id' => $list->id,
         ])->save();
 
         return $trip;
+    }
+
+    /**
+     * As long as the last trip with this list took.
+     */
+    private static function usualMinutes(ShoppingList $list): int
+    {
+        return (int) (Item::query()->forHousehold($list->household_id)->ofType(Item::TYPE_TODO)->where('shopping_list_id', $list->id)
+            ->where('done', true)->whereNotNull('estimate_minutes')->latest('completed_at')->value('estimate_minutes') ?? self::MINUTES);
     }
 
     /**
@@ -163,6 +172,11 @@ class ShoppingTrip
         } finally {
             self::$refilling = false;
         }
+    }
+
+    public static function isRefilling(): bool
+    {
+        return self::$refilling;
     }
 
     /**

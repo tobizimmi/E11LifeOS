@@ -53,7 +53,7 @@ class DayLoad
             return max(5, (int) Carbon::parse($task->start_time)->diffInMinutes(Carbon::parse($task->end_time)));
         }
 
-        return self::DEFAULT_TASK;
+        return $task->learnedMinutes ?? self::DEFAULT_TASK;
     }
 
     /**
@@ -63,26 +63,56 @@ class DayLoad
      */
     public static function days(OpenTasks $tasks, int $days): array
     {
-        $minutes = self::minutes($tasks->user);
         $sources = array_values(array_diff(array_keys(CalendarEvents::sources($tasks->user)), [CalendarEvents::TASKS, CalendarEvents::MEALS, CalendarEvents::PORTFOLIO]));
         $events = collect(CalendarEvents::between($tasks->user, $tasks->householdId, today(), today()->addDays($days - 1), $sources))->whereNotNull('time')->groupBy('date');
+        // Blocks of the day plan (cooking, a way) take their time as well.
+        $blocks = DayPlan::blockMinutes($tasks->user, $tasks->householdId, today(), today()->addDays($days - 1));
+        // Ways to appointments that count: there and back.
+        $ways = TravelTimes::between($tasks->user, $tasks->householdId, today(), today()->addDays($days - 1));
         $load = [];
 
         for ($offset = 0; $offset < $days; $offset++) {
             $day = today()->addDays($offset);
             $date = $day->toDateString();
-            $weekend = $day->isWeekend();
-            $appointments = $events->get($date, collect())->filter(fn (array $event): bool => $weekend || $event['time'] >= self::EVENING)->count();
+            $times = array_map(strval(...), array_column($events->get($date, collect())->all(), 'time'));
             $onDay = $tasks->on($date);
             $load[$date] = [
-                'planned' => (int) $onDay->sum(self::of(...)),
-                'free' => max(0, $minutes[$weekend ? 'weekend' : 'weekday'] - $appointments * self::APPOINTMENT),
+                'planned' => (int) $onDay->sum(self::of(...)) + ($blocks[$date] ?? 0) + self::travel($day, $ways[$date] ?? []),
+                'free' => self::free($tasks->user, $day, $times),
                 'tasks' => $onDay->count(),
-                'appointments' => $appointments,
+                'appointments' => self::appointments($day, $times),
             ];
         }
 
         return $load;
+    }
+
+    /**
+     * The time a member has for tasks on a day with appointments at these times.
+     *
+     * @param  list<string>  $times
+     */
+    public static function free(User $user, Carbon $day, array $times): int
+    {
+        return max(0, self::minutes($user)[$day->isWeekend() ? 'weekend' : 'weekday'] - self::appointments($day, $times) * self::APPOINTMENT);
+    }
+
+    /**
+     * Minutes on the way, there and back, for the appointments that take from the time for tasks.
+     *
+     * @param  list<array{time: string, leave: string, minutes: int, title: string, location: string}>  $ways
+     */
+    public static function travel(Carbon $day, array $ways): int
+    {
+        return array_sum(array_map(fn (array $way): int => self::appointments($day, [$way['time']]) * $way['minutes'] * 2, $ways));
+    }
+
+    /**
+     * @param  list<string>  $times
+     */
+    private static function appointments(Carbon $day, array $times): int
+    {
+        return count(array_filter($times, fn (string $time): bool => $day->isWeekend() || $time >= self::EVENING));
     }
 
     /**

@@ -231,6 +231,9 @@ Route::middleware(['auth'])->group(function () {
             : redirect()->route('tasks.index', $request->filled('entry') ? ['task' => $request->query('entry')] : []);
     })->name('todos.index');
     Volt::route('tasks', 'tasks.index')->name('tasks.index');
+    Volt::route('tasks/day', 'tasks.day')->name('tasks.day');
+    Volt::route('tasks/family', 'tasks.family')->name('tasks.family');
+    Volt::route('tasks/week', 'tasks.week')->name('tasks.week');
     Volt::route('finance', 'finance.index')->name('finance.index')->middleware('addon:finance');
     Volt::route('finance/net-pay', 'finance.net-pay')->name('finance.net-pay')->middleware('addon:finance');
     Volt::route('finance/closing', 'finance.closing')->name('finance.closing')->middleware('addon:finance');
@@ -385,6 +388,7 @@ Route::middleware('throttle:60,1')->group(function () {
 // Buttons in push notifications: the secret link is the authorisation (works once, for a few hours).
 Route::post('push-less/{user}/{topic}', [PushActionController::class, 'less'])->middleware(['signed', 'throttle:30,1'])->name('push.less');
 Route::post('push-task/{user}/{task}/{action}', [PushActionController::class, 'task'])->whereNumber('task')->whereIn('action', ['accept', 'back', 'done', 'tomorrow'])->middleware(['signed', 'throttle:30,1'])->name('push.task');
+Route::post('push-shopping/{user}/{list}/{action}', [PushActionController::class, 'shopping'])->whereNumber('list')->whereIn('action', ['today', 'tomorrow', 'saturday'])->middleware(['signed', 'throttle:30,1'])->name('push.shopping');
 Route::get('push-actions/{token}', [PushActionController::class, 'show'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:30,1')->name('push-actions.show');
 Route::post('push-actions/{token}', [PushActionController::class, 'answer'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:30,1')->name('push-actions.answer');
 Volt::route('admin/overview', 'admin.overview')->middleware(['auth', 'can:admin'])->name('admin.overview');

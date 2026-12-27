@@ -36,6 +36,8 @@ class ShoppingListEntry extends Model
             'checked' => 'boolean',
             'position' => 'integer',
             'price' => 'float',
+            'pantry_added' => 'float',
+            'pantry_new' => 'boolean',
         ];
     }
 

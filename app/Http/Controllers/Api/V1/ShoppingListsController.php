@@ -7,6 +7,8 @@ use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Models\ShoppingStore;
 use App\Support\ProductLookup;
+use App\Support\Shopping\ShoppingNeeds;
+use App\Support\Shopping\ShoppingReminder;
 use App\Support\Shopping\ShoppingScan;
 use App\Support\Shopping\ShoppingTrip;
 use App\Support\ShoppingAisles;
@@ -32,7 +34,7 @@ class ShoppingListsController extends ApiController
             'lists' => ShoppingList::where('household_id', $household->id)->withCount(['entries as open_count' => fn ($query) => $query->where('checked', false)])
                 ->orderBy('position')->orderBy('id')->get()->map(fn (ShoppingList $list): array => $this->listData($list))->all(),
             'icons' => ShoppingList::ICONS,
-            'ask' => ['from' => ShoppingTrip::threshold($this->user()), 'choices' => ShoppingTrip::CHOICES],
+            'ask' => ['from' => ShoppingTrip::threshold($this->user()), 'choices' => ShoppingTrip::CHOICES, 'hour' => ShoppingReminder::hour($this->user()), 'hours' => ShoppingReminder::HOURS],
             'stores' => ShoppingStore::where('household_id', $household->id)->orderBy('position')->orderBy('id')->get(['id', 'name'])
                 ->map(fn (ShoppingStore $store): array => ['id' => $store->id, 'name' => $store->name])->all(),
             'aisles' => collect(ShoppingAisles::all())->map(fn (array $aisle, string $key): array => ['key' => $key, 'label' => $aisle['label']])->values()->all(),
@@ -48,7 +50,18 @@ class ShoppingListsController extends ApiController
                 ->map(fn (ShoppingListEntry $entry): array => $this->entryData($entry))->all(),
             'frequent' => ShoppingLists::frequent($model->household_id, $model->id, 12),
             'trip' => $this->tripData($model),
+            'needs' => ShoppingNeeds::for($this->user(), $model),
         ]);
+    }
+
+    /**
+     * A suggestion the member does not need; it stays away for a week.
+     */
+    public function dismissNeed(Request $request): JsonResponse
+    {
+        ShoppingNeeds::dismiss($this->user(), $this->household()->id, $request->validate(['label' => ['required', 'string', 'max:255']])['label']);
+
+        return $this->ok();
     }
 
     public function store(Request $request): JsonResponse
@@ -194,9 +207,20 @@ class ShoppingListsController extends ApiController
 
     public function ask(Request $request): JsonResponse
     {
-        ShoppingTrip::saveThreshold($this->user(), (int) $request->validate(['from' => ['required', 'integer', Rule::in(ShoppingTrip::CHOICES)]])['from']);
+        $data = $request->validate([
+            'from' => ['required_without:hour', 'integer', Rule::in(ShoppingTrip::CHOICES)],
+            'hour' => ['required_without:from', 'integer', Rule::in(ShoppingReminder::HOURS)],
+        ]);
 
-        return $this->ok(['from' => ShoppingTrip::threshold($this->user())]);
+        if (isset($data['from'])) {
+            ShoppingTrip::saveThreshold($this->user(), (int) $data['from']);
+        }
+
+        if (isset($data['hour'])) {
+            ShoppingReminder::saveHour($this->user(), (int) $data['hour']);
+        }
+
+        return $this->ok(['from' => ShoppingTrip::threshold($this->user()), 'hour' => ShoppingReminder::hour($this->user())]);
     }
 
     /**
@@ -240,6 +264,7 @@ class ShoppingListsController extends ApiController
             'name' => [$creating ? 'required' : 'sometimes', 'string', 'max:60'],
             'icon' => ['sometimes', 'required', Rule::in(ShoppingList::ICONS)],
             'store_id' => ['sometimes', 'nullable', 'integer'],
+            'to_pantry' => ['sometimes', 'boolean'],
         ]);
 
         if (isset($data['store_id'])) {
@@ -274,6 +299,7 @@ class ShoppingListsController extends ApiController
             'name' => $list->name,
             'icon' => $list->icon ?: ShoppingList::ICONS[0],
             'store_id' => $list->store_id,
+            'to_pantry' => (bool) $list->to_pantry,
             'open_count' => (int) ($list->getAttribute('open_count') ?? $list->entries()->where('checked', false)->count()),
             'share_url' => $list->share_token ? route('shopping-list.shared', $list->share_token) : null,
             'share_expires_at' => $this->moment($list->getAttribute('share_expires_at')),

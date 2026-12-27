@@ -3,6 +3,46 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.287.0] – 2026-12-28
+
+### Neu
+- **Wochenrückblick**: Sonntags zeigt die App, was du geschafft hast und was du immer wieder verschiebst. Dazu schlägt sie einen Plan für die neue Woche vor: Liegengebliebenes und Wichtiges ohne Datum, verteilt auf Tage mit freier Zeit. Du änderst einzelne Tage oder lässt etwas, wie es ist. „Rückgängig“ nimmt alles zurück. Sonntags um 18 Uhr kommt eine Erinnerung, abschaltbar auf der Seite.
+- **Wegzeiten zu Terminen**: „Mein Tag“ zeigt bei Kalenderterminen mit Adresse, wann du losmusst, und rechnet Hin- und Rückweg mit ein. Das ist zu Beginn aus. Schaltest du es ein, gehen deine Startadresse und die Adressen der Termine an die Kartendienste von OpenStreetMap, nie Titel oder Namen. Beim Ausschalten wird deine Adresse gelöscht.
+
+## [1.286.0] – 2026-12-28
+
+### Neu
+- **Familien-Tag**: Die Tage aller im Haushalt nebeneinander, mit der freien Zeit von jedem. Aufgaben ohne Zuständigen vergibst du mit einem Tipp, deine eigenen gibst du genauso ab. Der andere kann annehmen oder zurückgeben. Zu finden in „Mein Tag“ oben rechts.
+- **Privates bleibt privat**: Private Termine und Aufgaben der anderen siehst du dort nicht. Wer möchte, zeigt sie als „belegt“, nur mit Uhrzeit und Dauer. Das ist zu Beginn ausgeschaltet und gilt für jeden selbst.
+- **Vorrat füllt sich selbst**: Beim Bearbeiten einer Liste schaltest du „Gekauftes in den Vorrat legen“ ein. Dann erhöht jeder Haken im Laden den Vorrat. Haken wieder weg, und der Vorrat stimmt wie vorher.
+
+## [1.285.0] – 2026-12-28
+
+### Neu
+- **Nachmittags-Hinweis zum Einkauf**: Ist die Liste voll und noch kein Einkauf geplant, fragt die App um 16 Uhr per Mitteilung, wann du gehst. In der iPhone-App tippst du direkt auf „Heute“, „Morgen“ oder „Samstag“. Dieselbe Liste kommt frühestens nach drei Tagen wieder, sonntags und in deinen Ruhezeiten nie. Die Uhrzeit änderst du beim Bearbeiten der Liste, dort schaltest du den Hinweis auch aus.
+
+## [1.284.0] – 2026-12-28
+
+### Neu (Einkauf & Alltag)
+- **Fehlt noch etwas?** Die Einkaufsseite schlägt vor, was fehlen könnte: Zutaten für die Gerichte der nächsten sieben Tage, Vorräte unter dem Mindestbestand und was ihr regelmäßig kauft. Einzeln oder alles zusammen übernehmen. „Nicht nötig“ blendet einen Vorschlag für eine Woche aus.
+- **Besorgungen mitnehmen**: Steht ein Einkauf im Tag, bietet die App Aufgaben wie „Paket abgeben“ oder „Geschenk besorgen“ an, die auf dem Weg liegen. Ein Tipp plant sie für denselben Tag ein, „Rückgängig“ nimmt es zurück.
+- **Gelernte Dauer**: Bei erledigten Aufgaben in „Mein Tag“ stellst du ein, wie lange es wirklich gedauert hat. Die nächste Aufgabe mit demselben Namen rechnet damit, genauso der nächste Einkauf.
+
+### Verbessert
+- **Kompakte Startseite am Handy**: „Das braucht dich heute“ zeigt eine Zeile pro Eintrag, die Knöpfe öffnen sich beim Antippen. Aufgaben hakst du direkt vorne ab.
+
+### Behoben
+- „Mein Tag“ nennt beim Vorschlag „Kochen“ keine Rezepte mehr, die ein anderes Mitglied als privat markiert hat.
+
+## [1.283.0] – 2026-12-28
+
+### Neu (Mein Tag)
+- **Mein Tag**: Termine, Aufgaben, Einkauf und Pläne eines Tages an einem Ort, mit der Zeit, die verplant und noch frei ist. Zu finden auf der Startseite und unter Aufgaben, für heute und die nächsten sechs Tage.
+- **Tag planen mit einem Tipp**: Die App schlägt bis zu drei wichtige Aufgaben und passende kleine vor, nie mehr, als in den Tag passt. Du tauschst oder streichst, was nicht passt, und übernimmst. „Rückgängig“ nimmt die Verschiebungen zurück.
+- **Mehr als Aufgaben**: Kochen aus dem Wochenplan, Gewohnheiten wie Sport, Wege und Eigenes planst du mit einem Tipp ein, auf Wunsch mit Uhrzeit. Eine abgehakte Gewohnheit zählt auch dort.
+- **Drei Wichtige**: Mit dem Stern markierst du höchstens drei Aufgaben am Tag. Es sind dieselben wie unter „Fokus & Time Boxing“.
+- **Tagesroutine**: Morgens planst du darin den Tag, abends den nächsten.
+
 ## [1.282.0] – 2026-12-28
 
 ### Neu (Einkauf & Tagesplan)

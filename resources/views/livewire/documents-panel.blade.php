@@ -228,7 +228,7 @@ new class extends Component
     {
         $this->assertVisible();
         $this->validate([
-            'upload' => ['required', 'file', 'max:30720', 'mimes:pdf,eml,msg,jpg,jpeg,png,webp,txt,doc,docx,odt'],
+            'upload' => ['required', 'file', 'max:51200', 'mimes:pdf,eml,msg,jpg,jpeg,png,webp,txt,doc,docx,odt'],
             'uploadTitle' => ['nullable', 'string', 'max:255'],
         ]);
 

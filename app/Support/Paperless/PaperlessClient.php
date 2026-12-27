@@ -294,7 +294,9 @@ class PaperlessClient
             $data['tags['.$index.']'] = $tagId;
         }
 
-        $response = $this->send(fn (PendingRequest $request) => $request->timeout(60)
+        // Large files over a slow home connection: the scheduler has time, a waiting page does not (the
+        // document is then queued).
+        $response = $this->send(fn (PendingRequest $request) => $request->timeout(app()->runningInConsole() ? 300 : 50)
             ->attach('document', $contents, $filename)
             ->post($this->baseUrl.'/api/documents/post_document/', $data));
 

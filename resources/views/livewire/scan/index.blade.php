@@ -26,7 +26,10 @@ new #[Layout('layouts.app')] class extends Component
 
     private const MAX_FILES = 10;
 
-    private const MAX_KILOBYTES = 20480;
+    private const MAX_KILOBYTES = 51200;
+
+    /** After this time the remaining files are queued: the web server ends requests that take too long. */
+    private const SEND_SECONDS = 25;
 
     public string $title = '';
 
@@ -104,6 +107,12 @@ new #[Layout('layouts.app')] class extends Component
             : [...$this->selectedTagIds, $tagId];
     }
 
+    public function clearProblems(): void
+    {
+        $this->message = null;
+        $this->resetValidation();
+    }
+
     /**
      * Checks the chosen PDF files and puts them on the list; several rounds add up.
      */
@@ -112,7 +121,6 @@ new #[Layout('layouts.app')] class extends Component
         $this->message = null;
         $files = $this->incoming;
         $this->incoming = [];
-        $this->resetValidation();
 
         if (count($this->documents) + count($files) > self::MAX_FILES) {
             $this->addError('documents', __('At most :max PDF files at once.', ['max' => self::MAX_FILES]));
@@ -123,7 +131,7 @@ new #[Layout('layouts.app')] class extends Component
         foreach ($files as $file) {
             $valid = $file instanceof TemporaryUploadedFile
                 && validator(['file' => $file], ['file' => ['file', 'mimes:pdf', 'max:'.self::MAX_KILOBYTES]])->passes()
-                && str_contains(substr((string) $file->get(), 0, 1024), '%PDF-');
+                && str_contains((string) file_get_contents($file->getRealPath(), length: 1024), '%PDF-');
 
             if ($valid) {
                 $this->documents[] = $file;
@@ -196,14 +204,22 @@ new #[Layout('layouts.app')] class extends Component
         $documentTypeId = $this->documentTypeId !== null && isset($this->documentTypes[$this->documentTypeId]) ? (int) $this->documentTypeId : null;
 
         $waiting = 0;
+        $started = now();
 
         foreach ($outgoing as $document) {
-            $waiting += (int) app(PaperlessUploader::class)->store($instance, $user, (int) $this->householdId, $document['contents'], (Str::slug($document['title']) ?: 'scan').'.pdf', $document['title'], $tagIds, $correspondentId, $documentTypeId);
+            $arguments = [$instance, $user, (int) $this->householdId, $document['contents'], (Str::slug($document['title']) ?: 'scan').'.pdf', $document['title'], $tagIds, $correspondentId, $documentTypeId];
+
+            if ($started->diffInSeconds(now()) >= self::SEND_SECONDS) {
+                app(PaperlessUploader::class)->queue(...$arguments);
+                $waiting++;
+            } else {
+                $waiting += (int) app(PaperlessUploader::class)->store(...$arguments);
+            }
         }
 
         $this->queued = $waiting > 0;
         $this->message = $this->queued
-            ? trans_choice('paperless was not reachable – the document is saved and will be uploaded automatically as soon as the connection is back.|paperless was not reachable – :count documents are saved and will be uploaded automatically as soon as the connection is back.', $waiting)
+            ? trans_choice('paperless did not take it right away – the document is saved and will be uploaded automatically within a few minutes.|paperless did not take all of them right away – :count documents are saved and will be uploaded automatically within a few minutes.', $waiting)
             : trans_choice('Document sent to paperless. It appears in the inbox for filing.|:count documents sent to paperless. They appear in the inbox for filing.', count($outgoing));
 
         $this->discardDocuments();
@@ -445,15 +461,19 @@ new #[Layout('layouts.app')] class extends Component
                 img.src = URL.createObjectURL(file);
             });
         },
-        uploadPdfs(files) {
+        // One after another: together they could be more than the server takes in one request.
+        async uploadPdfs(files) {
             if (!files.length) { return; }
             if (this.uploading) { this.error = @js(__('Please wait until the upload is finished.')); return; }
             this.uploading = true;
             this.progress = 0;
-            this.$wire.uploadMultiple('incoming', files,
-                () => { this.uploading = false; },
-                () => { this.uploading = false; this.error = @js(__('The upload failed. A PDF file may have up to 20 MB.')); },
-                (event) => { this.progress = event.detail.progress; });
+            await this.$wire.clearProblems();
+            for (const [index, file] of files.entries()) {
+                await new Promise(resolve => this.$wire.uploadMultiple('incoming', [file], resolve,
+                    () => { this.error = @js(__('The upload failed. A PDF file may have up to 50 MB.')); resolve(); },
+                    (event) => { this.progress = Math.round((index * 100 + event.detail.progress) / files.length); }));
+            }
+            this.uploading = false;
         },
         addPage(source, w, h) {
             if (this.pages.length >= max) { this.error = @js(__('The maximum number of pages is reached.')); return; }

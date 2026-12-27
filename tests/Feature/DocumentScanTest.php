@@ -126,6 +126,7 @@ class DocumentScanTest extends TestCase
         $page = Volt::test('scan.index')
             ->set('incoming', [$pdf('Rechnung Mai.pdf'), UploadedFile::fake()->createWithContent('getarnt.pdf', '<html>kein PDF</html>')])
             ->assertHasErrors('documents')->assertSee('getarnt.pdf ist keine PDF-Datei')
+            ->call('clearProblems')
             ->set('incoming', [$pdf('Vertrag.pdf'), $pdf('Weg.pdf')])
             ->assertHasNoErrors()->assertCount('documents', 3)
             ->call('removeDocument', 2)

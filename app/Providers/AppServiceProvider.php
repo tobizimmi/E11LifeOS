@@ -52,8 +52,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Livewire refuses uploads above 12 MB before the form's own rule is even asked: allow what the
-        // web server accepts (upload_max_filesize=25M in deploy.yml).
-        config(['livewire.temporary_file_upload.rules' => ['required', 'file', 'max:25600']]);
+        // web server accepts (upload_max_filesize=50M in deploy.yml).
+        config(['livewire.temporary_file_upload.rules' => ['required', 'file', 'max:51200']]);
 
         // Keys and mail settings entered on the admin page override .env.
         AppSettings::apply();

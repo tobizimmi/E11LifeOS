@@ -619,4 +619,32 @@ class VaultTest extends TestCase
 
         $this->assertSame(0, TrustedDevice::count());
     }
+
+    public function test_the_approved_app_allows_a_browser_only_with_face_id(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $user->forceFill(['vault_enabled_at' => now()])->save();
+        $device = Vault::register($user, 'Safari', approved: false, publicKey: $this->newDeviceKey());
+        $this->withToken(ApiToken::issue($user, 'iPhone'));
+        $token = ApiToken::where('user_id', $user->id)->sole();
+        $approve = fn (string $key) => $this->postJson('/api/v1/vault/devices/'.$device->id.'/approve', ['key' => $key]);
+
+        $token->forceFill(['unlock_hash' => hash('sha256', 'face')])->save();
+        $this->getJson('/api/v1/vault/devices')->assertStatus(403);
+        $approve('face')->assertStatus(403);
+
+        $token->forceFill(['trusted_at' => now()])->save();
+        $this->getJson('/api/v1/vault/devices')->assertOk()->assertJsonPath('data.requests.0.code', $device->code);
+        // An area opened with the password a moment ago is not enough.
+        $this->postJson('/api/v1/auth/confirm-password', ['password' => 'password'])->assertOk();
+        $approve('wrong')->assertStatus(422);
+        $this->assertNull($device->fresh()?->approved_at);
+
+        $approve('face')->assertOk();
+        $this->assertNotNull($device->fresh()?->approved_at);
+        $this->deleteJson('/api/v1/vault/devices/'.$device->id)->assertNotFound();
+
+        $foreign = TrustedDevice::create(['user_id' => User::factory()->create()->id, 'name' => 'Fremd', 'token' => 'z', 'code' => '1234']);
+        $this->postJson('/api/v1/vault/devices/'.$foreign->id.'/approve', ['key' => 'face'])->assertNotFound();
+    }
 }

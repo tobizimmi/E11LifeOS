@@ -4,8 +4,11 @@ namespace App\Support\Backup;
 
 use App\Support\Vpn;
 use GuzzleHttp\Psr7\Utils;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * Uploads backups to a WebDAV folder (Hetzner Storage Box, Nextcloud, many NAS) and removes
@@ -24,10 +27,13 @@ class WebDavTarget
 
     public function upload(string $path, string $name): void
     {
-        $this->request()->timeout(900)
+        $response = $this->request()->timeout(900)
             ->withBody(Utils::streamFor(fopen($path, 'rb')), 'application/octet-stream')
             ->put($this->url.rawurlencode($name))
             ->throw();
+
+        // A redirect (e.g. to a sign-in page) is no error for the client, but nothing was stored.
+        throw_unless($response->successful(), RuntimeException::class, 'HTTP '.$response->status());
     }
 
     /**
@@ -47,9 +53,51 @@ class WebDavTarget
         return $old->count();
     }
 
+    /**
+     * Writes a tiny file into the folder and removes it again, so that a wrong address, login or
+     * right shows at once and not only with the next backup.
+     *
+     * @return array{ok: bool, message: string, hints: list<string>}
+     */
+    public function test(): array
+    {
+        $file = $this->url.'e11lifeos-test.txt';
+
+        try {
+            $response = $this->request()->withBody('E11LifeOS', 'text/plain')->put($file);
+        } catch (ConnectionException $exception) {
+            return [
+                'ok' => false,
+                'message' => __('The folder cannot be reached: :message', ['message' => Str::limit($exception->getMessage(), 200)]),
+                'hints' => Vpn::routes($this->url) ? Vpn::diagnose($this->url, Vpn::tunnelState()) : [],
+            ];
+        }
+
+        $status = $response->status();
+
+        if ($response->successful()) {
+            $this->request()->delete($file);
+
+            return ['ok' => true, 'message' => __('The folder works: a test file was written and removed again.'), 'hints' => []];
+        }
+
+        return ['ok' => false, 'message' => match (true) {
+            $status === 401 => __('User name or password is wrong (HTTP 401).'),
+            $status === 403 => __('This user may not write into the folder (HTTP 403).'),
+            in_array($status, [404, 409], true) => __('The folder does not exist there (HTTP :status). Check the name, upper and lower case count.', ['status' => $status]),
+            $status === 507 => __('No space left in the folder (HTTP 507).'),
+            default => __('There is an answer, but not from a WebDAV folder (HTTP :status). Check the port and the path.', ['status' => $status]),
+        }, 'hints' => []];
+    }
+
+    /**
+     * Devices at home have a certificate no server can check. Through the VPN the address is certain
+     * and the way encrypted, so it is accepted there – never for an address on the internet.
+     */
     private function request(): PendingRequest
     {
-        $request = Http::timeout(60)->withOptions(Vpn::httpOptions($this->url));
+        $request = Http::timeout(60)->connectTimeout(20)->withoutRedirecting()
+            ->withOptions(Vpn::httpOptions($this->url) + (Vpn::routes($this->url) ? ['verify' => false] : []));
 
         return filled($this->username) ? $request->withBasicAuth((string) $this->username, (string) $this->password) : $request;
     }

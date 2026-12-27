@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Backup\WebDavTarget;
 use App\Jobs\RunAdminCommand;
 use App\Models\User;
 use App\Support\AppSettings;
@@ -52,6 +53,9 @@ new #[Layout('layouts.app')] class extends Component
      * @var array{ok: bool, message: string}|null
      */
     public ?array $vpnTestResult = null;
+
+    /** @var array{ok: bool, message: string, hints: list<string>}|null */
+    public ?array $backupTestResult = null;
 
     /**
      * @var array{ok: bool, message: string}|null
@@ -317,6 +321,20 @@ new #[Layout('layouts.app')] class extends Component
         $this->authorize('admin');
         $this->validate(['vpnTestUrl' => ['required', 'url:http,https', 'max:500']], attributes: ['vpnTestUrl' => __('Address')]);
         $this->vpnTestResult = Vpn::test($this->vpnTestUrl);
+    }
+
+    /**
+     * Tries the saved WebDAV folder for the backup copies.
+     */
+    public function testBackupFolder(): void
+    {
+        $this->authorize('admin');
+        $target = WebDavTarget::fromConfig();
+        $this->backupTestResult = $target?->test() ?? ['ok' => false, 'message' => __('Enter the WebDAV folder and save first.'), 'hints' => []];
+
+        if ($target && blank(config('backup.encryption_password'))) {
+            $this->backupTestResult['hints'][] = __('The encryption password is still missing. Without it no copy is made.');
+        }
     }
 
     /**
@@ -649,6 +667,21 @@ new #[Layout('layouts.app')] class extends Component
                                     @endif
                                 @endif
                                 <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Save first, then test. paperless instances and the WebDAV backup with an address inside these networks use the VPN automatically.') }}</p>
+                            </div>
+                        @elseif ($group === 'backup')
+                            <div class="mt-4 space-y-2 border-t border-gray-100 pt-4 dark:border-gray-700">
+                                <x-secondary-button type="button" wire:click="testBackupFolder" wire:loading.attr="disabled" wire:target="testBackupFolder">{{ __('Test the folder') }}</x-secondary-button>
+                                @if ($backupTestResult)
+                                    <p @class(['text-sm', 'text-emerald-700 dark:text-emerald-300' => $backupTestResult['ok'], 'text-red-700 dark:text-red-300' => ! $backupTestResult['ok']]) role="status">{{ $backupTestResult['message'] }}</p>
+                                    @if ($backupTestResult['hints'] !== [])
+                                        <ul class="list-disc space-y-1 ps-5 text-xs text-gray-600 dark:text-gray-400">
+                                            @foreach ($backupTestResult['hints'] as $hint)
+                                                <li>{{ $hint }}</li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
+                                @endif
+                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Save first, then test. A backup itself is started under Admin, System.') }}</p>
                             </div>
                         @elseif ($group === 'push' && blank(config('services.webpush.public_key')))
                             <div class="mt-4 border-t border-gray-100 pt-4 dark:border-gray-700">

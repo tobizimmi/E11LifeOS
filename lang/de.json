@@ -10906,5 +10906,16 @@
     "Backup created, but only on this server: enter the WebDAV folder and the encryption password in the server settings under “Backups”.": "Backup erstellt, aber nur auf diesem Server: Trag in den Servereinstellungen unter „Backups“ den WebDAV-Ordner und das Backup-Passwort ein.",
     "Backup created, but the copy off the server failed.": "Backup erstellt, aber die Kopie außer Haus ist fehlgeschlagen.",
     "The backup failed.": "Das Backup ist fehlgeschlagen.",
-    "Use an https address. Only an address in the networks through the VPN may start with http://.": "Bitte eine https-Adresse eintragen. Nur eine Adresse aus den Netzen durch das VPN darf mit http:// beginnen."
+    "Use an https address. Only an address in the networks through the VPN may start with http://.": "Bitte eine https-Adresse eintragen. Nur eine Adresse aus den Netzen durch das VPN darf mit http:// beginnen.",
+    "The folder cannot be reached: :message": "Der Ordner ist nicht erreichbar: :message",
+    "The folder works: a test file was written and removed again.": "Der Ordner funktioniert: Eine Testdatei wurde geschrieben und wieder gelöscht.",
+    "User name or password is wrong (HTTP 401).": "Benutzername oder Passwort stimmt nicht (HTTP 401).",
+    "This user may not write into the folder (HTTP 403).": "Dieser Benutzer darf in dem Ordner nicht schreiben (HTTP 403).",
+    "The folder does not exist there (HTTP :status). Check the name, upper and lower case count.": "Den Ordner gibt es dort nicht (HTTP :status). Prüfe den Namen, auch Groß- und Kleinschreibung.",
+    "No space left in the folder (HTTP 507).": "In dem Ordner ist kein Platz mehr (HTTP 507).",
+    "There is an answer, but not from a WebDAV folder (HTTP :status). Check the port and the path.": "Es kommt eine Antwort, aber nicht von einem WebDAV-Ordner (HTTP :status). Prüfe Port und Pfad.",
+    "Enter the WebDAV folder and save first.": "Trage zuerst den WebDAV-Ordner ein und speichere.",
+    "The encryption password is still missing. Without it no copy is made.": "Das Verschlüsselungs-Passwort fehlt noch. Ohne es wird keine Kopie erstellt.",
+    "Test the folder": "Ordner testen",
+    "Save first, then test. A backup itself is started under Admin, System.": "Erst speichern, dann testen. Ein Backup selbst startest du unter Admin, System."
 }

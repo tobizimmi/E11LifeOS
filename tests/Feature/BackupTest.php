@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\RunAdminCommand;
 use App\Models\Item;
+use App\Support\Backup\BackupLock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Livewire\Volt\Volt;
@@ -78,5 +81,24 @@ class BackupTest extends TestCase
 
         $this->actingAs($this->addMemberTo($admin->currentHousehold()));
         Volt::test('admin.system')->assertForbidden();
+    }
+
+    public function test_a_backup_cut_off_by_a_restart_does_not_look_as_if_it_still_ran(): void
+    {
+        [$admin] = $this->memberWithHousehold();
+        $admin->forceFill(['is_admin' => true])->save();
+        $this->actingAs($admin);
+        Cache::forever(RunAdminCommand::cacheKey('backup'), ['status' => 'running', 'at' => now()->subMinutes(5)->toIso8601String(), 'output' => '']);
+
+        $this->assertTrue(BackupLock::acquire());
+        Volt::test('admin.system')->assertSee('Das Backup wird erstellt');
+        $this->artisan('backup:run')->assertFailed();
+        BackupLock::release();
+        Volt::test('admin.system')->assertSee('Das letzte Backup wurde unterbrochen');
+
+        File::ensureDirectoryExists($this->directory);
+        File::put($this->directory.'/e11lifeos-2026-01-01-000000.zip.enc', 'halb');
+        Volt::test('admin.system')->call('backUpNow')->assertSee('nur auf diesem Server');
+        $this->assertSame([], File::glob($this->directory.'/*.enc'));
     }
 }

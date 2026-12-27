@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Backup\BackupLock;
 use App\Jobs\RunAdminCommand;
 use App\Support\Portfolio\InstagramAi;
 use App\Support\Security\VirusScanner;
@@ -61,8 +62,24 @@ new #[Layout('layouts.app')] class extends Component
     private function backupRuns(): bool
     {
         $run = Cache::get(RunAdminCommand::cacheKey('backup'));
+        $since = isset($run['at']) ? Carbon::parse($run['at']) : null;
 
-        return in_array($run['status'] ?? null, ['queued', 'running'], true) && Carbon::parse($run['at'])->gt(now()->subHour());
+        return match ($run['status'] ?? null) {
+            'queued' => $since?->gt(now()->subMinutes(10)) ?? false,
+            // The status alone would stay "running" after a restart of the server; the lock does not.
+            'running' => BackupLock::isHeld() || $since?->gt(now()->subSeconds(20)),
+            default => false,
+        };
+    }
+
+    /**
+     * Empties the list once the errors are dealt with; the log files stay as they are.
+     */
+    public function clearErrors(): void
+    {
+        $this->authorize('admin');
+        Cache::store('monitoring')->forget(\App\Support\ErrorReporter::CACHE_KEY);
+        $this->dispatch('toast', message: __('The list of errors is empty again.'));
     }
 
     public function deleteFailedJobs(): void
@@ -139,7 +156,9 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
                 @if ($backupRuns)
                     <p wire:poll.5s role="status" class="mt-2 rounded-lg bg-gray-50 p-3 text-sm text-gray-700 dark:bg-gray-900/40 dark:text-gray-300">{{ __('The backup is being created. This can take a few minutes; you can leave the page.') }}</p>
-                @elseif (is_array($backupRun) && in_array($backupRun['status'], ['done', 'failed'], true))
+                @elseif (in_array($backupRun['status'] ?? null, ['queued', 'running'], true))
+                    <p role="status" class="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{{ __('The last backup was interrupted, for example by a restart of the server. Please start it again.') }}</p>
+                @elseif (is_array($backupRun))
                     @php
                         $copied = str_contains((string) $backupRun['output'], 'Encrypted copy uploaded');
                         $created = str_contains((string) $backupRun['output'], ' created (');
@@ -151,7 +170,7 @@ new #[Layout('layouts.app')] class extends Component
                             $created => __('Backup created, but the copy off the server failed.'),
                             default => __('The backup failed.'),
                         } }} <span class="text-xs opacity-75">{{ Carbon::parse($backupRun['at'])->diffForHumans() }}</span></p>
-                        <details class="mt-1 text-xs"><summary class="cursor-pointer">{{ __('Details') }}</summary><pre class="mt-1 whitespace-pre-wrap break-words">{{ $backupRun['output'] }}</pre></details>
+                        <details wire:ignore.self wire:key="backup-output" class="mt-1 text-xs"><summary class="cursor-pointer">{{ __('Details') }}</summary><pre class="mt-1 whitespace-pre-wrap break-words">{{ $backupRun['output'] }}</pre></details>
                     </div>
                 @endif
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Checked every ten minutes – admins get a push when something turns red and when it is fine again.') }}</p>
@@ -171,7 +190,7 @@ new #[Layout('layouts.app')] class extends Component
                     </ul>
                 @endif
                 @if ($slowRoutes !== [] || $slowRequests !== [])
-                    <details class="mt-3 text-xs">
+                    <details wire:ignore.self wire:key="slow-pages" class="mt-3 text-xs">
                         <summary class="cursor-pointer text-gray-700 dark:text-gray-300">{{ __('Slow pages (this week)') }}</summary>
                         @if ($slowRoutes !== [])
                             <table class="mt-2 w-full text-start">
@@ -213,17 +232,18 @@ new #[Layout('layouts.app')] class extends Component
                     <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">{{ __('Last copy off the server: :date', ['date' => \Illuminate\Support\Carbon::parse($remoteBackup)->diffForHumans()]) }}</p>
                 @endif
                 @if ($recentErrors !== [])
-                    <details class="mt-3 text-xs">
+                    <details wire:ignore.self wire:key="recent-errors" class="mt-3 text-xs">
                         <summary class="cursor-pointer text-orange-700 dark:text-orange-400">{{ trans_choice(':count recent error|:count recent errors', count($recentErrors)) }}</summary>
                         <ul class="mt-2 space-y-1.5">
                             @foreach ($recentErrors as $error)
                                 <li class="rounded-sm bg-gray-50 p-2 dark:bg-gray-900"><span class="text-gray-500">{{ \Illuminate\Support\Carbon::parse($error['at'])->format('d.m. H:i') }}</span> <strong>{{ $error['type'] }}</strong>: {{ $error['message'] }}<br><span class="text-gray-500">{{ $error['where'] }} · {{ $error['url'] }}</span></li>
                             @endforeach
                         </ul>
+                        <x-secondary-button type="button" wire:click="clearErrors" class="mt-2">🗑 {{ __('Clear the list') }}</x-secondary-button>
                     </details>
                 @endif
                 @if ($failedJobs > 0)
-                    <details class="mt-3 text-xs">
+                    <details wire:ignore.self wire:key="failed-jobs" class="mt-3 text-xs">
                         <summary class="cursor-pointer text-orange-700 dark:text-orange-400">{{ trans_choice(':count background job failed.|:count background jobs failed.', $failedJobs) }}</summary>
                         <ul class="mt-2 space-y-1.5">
                             @foreach ($recentFailedJobs as $job)

@@ -203,7 +203,8 @@ class HelperTimeTest extends TestCase
         $this->entry($helper, ['note' => '=1+1']);
         [$stranger] = $this->memberWithHousehold();
 
-        $this->actingAs($user)->get(route('real-estate.show', ['realEstate' => $realEstate, 'tab' => 'time']))->assertOk()->assertSee('Alex')->assertDontSee('4711');
+        $this->actingAs($user)->get(route('real-estate.show', ['realEstate' => $realEstate, 'tab' => 'time']))->assertOk()->assertSee('Alex')
+            ->assertDontSeeText('4711'); // Only the text: random keys in the markup may contain the digits.
         $this->get(route('real-estate.clock-poster', $realEstate))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $csv = $this->get(route('real-estate.times-csv', $realEstate))->assertOk()->getContent();
         $this->assertStringContainsString('14.09.2026;Alex;08:00;12:00;0;4,00;18,00;72,00', (string) $csv);

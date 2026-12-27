@@ -3,6 +3,19 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.277.6] – 2026-12-27
+
+### Verbessert (Administration)
+- **Fehlerliste leeren**: Unter Admin, System räumst du erledigte Fehler mit einem Klick weg. Die Log-Dateien auf dem Server bleiben erhalten.
+
+### Behoben
+- Aufgeklappte Listen auf der Seite „System“ klappten nach wenigen Sekunden von selbst wieder zu, solange ein Backup lief.
+
+## [1.277.5] – 2026-12-27
+
+### Behoben
+- **Unterbrochenes Backup**: Nach einem Neustart des Servers blieb „Das Backup wird erstellt“ bis zu eine Stunde stehen. Jetzt steht dort sofort, dass es unterbrochen wurde, und du kannst es neu starten. Halb fertige Dateien werden beim nächsten Backup gelöscht.
+
 ## [1.277.4] – 2026-12-27
 
 ### Neu (Administration)

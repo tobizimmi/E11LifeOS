@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\RunAdminCommand;
 use App\Support\Portfolio\InstagramAi;
 use App\Support\Security\VirusScanner;
 use App\Support\StructuredAi;
@@ -42,6 +43,28 @@ new #[Layout('layouts.app')] class extends Component
         $this->dispatch('toast', message: $passed ? __('Restore test passed.') : __('Restore test failed – see the details below.'));
     }
 
+    /**
+     * Creates a backup right away, with its copy off the server; the result appears on the page.
+     */
+    public function backUpNow(): void
+    {
+        $this->authorize('admin');
+
+        if ($this->backupRuns()) {
+            return;
+        }
+
+        Cache::forever(RunAdminCommand::cacheKey('backup'), ['status' => 'queued', 'at' => now()->toIso8601String(), 'output' => '']);
+        RunAdminCommand::dispatch('backup', 'backup:run');
+    }
+
+    private function backupRuns(): bool
+    {
+        $run = Cache::get(RunAdminCommand::cacheKey('backup'));
+
+        return in_array($run['status'] ?? null, ['queued', 'running'], true) && Carbon::parse($run['at'])->gt(now()->subHour());
+    }
+
     public function deleteFailedJobs(): void
     {
         $this->authorize('admin');
@@ -73,6 +96,8 @@ new #[Layout('layouts.app')] class extends Component
             'heartbeat' => $heartbeat ? Carbon::parse($heartbeat) : null,
             'failedJobs' => rescue(fn () => DB::table('failed_jobs')->count(), 0, false),
             'recentFailedJobs' => $this->recentFailedJobs(),
+            'backupRun' => Cache::get(RunAdminCommand::cacheKey('backup')),
+            'backupRuns' => $this->backupRuns(),
             'recentErrors' => Cache::store('monitoring')->get(\App\Support\ErrorReporter::CACHE_KEY, []),
             'health' => \App\Support\Operations\SystemHealth::checks(),
             'restoreTest' => Cache::store('monitoring')->get(\App\Support\Operations\SystemHealth::VERIFY_KEY),
@@ -107,8 +132,28 @@ new #[Layout('layouts.app')] class extends Component
             <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
                     <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ __('System health') }}</h3>
-                    <button type="button" wire:click="verifyBackup" wire:loading.attr="disabled" class="text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Run restore test now') }}</button>
+                    <div class="flex flex-wrap gap-x-4">
+                        <button type="button" wire:click="backUpNow" wire:loading.attr="disabled" @disabled($backupRuns) class="min-h-11 text-sm text-indigo-600 hover:underline disabled:opacity-50 dark:text-indigo-400">{{ __('Create a backup now') }}</button>
+                        <button type="button" wire:click="verifyBackup" wire:loading.attr="disabled" class="min-h-11 text-sm text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Run restore test now') }}</button>
+                    </div>
                 </div>
+                @if ($backupRuns)
+                    <p wire:poll.5s role="status" class="mt-2 rounded-lg bg-gray-50 p-3 text-sm text-gray-700 dark:bg-gray-900/40 dark:text-gray-300">{{ __('The backup is being created. This can take a few minutes; you can leave the page.') }}</p>
+                @elseif (is_array($backupRun) && in_array($backupRun['status'], ['done', 'failed'], true))
+                    @php
+                        $copied = str_contains((string) $backupRun['output'], 'Encrypted copy uploaded');
+                        $created = str_contains((string) $backupRun['output'], ' created (');
+                    @endphp
+                    <div role="status" @class(['mt-2 rounded-lg p-3 text-sm', 'bg-green-50 text-green-800 dark:bg-green-900/30 dark:text-green-200' => $created && $copied, 'bg-amber-50 text-amber-900 dark:bg-amber-900/30 dark:text-amber-100' => $created && ! $copied, 'bg-red-50 text-red-800 dark:bg-red-900/30 dark:text-red-200' => ! $created])>
+                        <p>{{ match (true) {
+                            $created && $copied => __('Backup created and copied off the server.'),
+                            $created && $backupRun['status'] === 'done' => __('Backup created, but only on this server: enter the WebDAV folder and the encryption password in the server settings under “Backups”.'),
+                            $created => __('Backup created, but the copy off the server failed.'),
+                            default => __('The backup failed.'),
+                        } }} <span class="text-xs opacity-75">{{ Carbon::parse($backupRun['at'])->diffForHumans() }}</span></p>
+                        <details class="mt-1 text-xs"><summary class="cursor-pointer">{{ __('Details') }}</summary><pre class="mt-1 whitespace-pre-wrap break-words">{{ $backupRun['output'] }}</pre></details>
+                    </div>
+                @endif
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Checked every ten minutes – admins get a push when something turns red and when it is fine again.') }}</p>
                 <ul class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                     @foreach ($health as $key => $check)

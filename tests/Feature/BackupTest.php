@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Item;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
 use ZipArchive;
@@ -54,5 +56,27 @@ class BackupTest extends TestCase
         $this->assertMatchesRegularExpression("/'Omas Rezept, mit (''|\\\\')Apostroph(''|\\\\')'/", $sql);
         $this->assertSame('Anhang', $zip->getFromName('files/private/backup-test.txt'));
         $zip->close();
+    }
+
+    public function test_an_admin_starts_a_backup_and_sees_whether_the_copy_off_the_server_worked(): void
+    {
+        [$admin] = $this->memberWithHousehold();
+        $admin->forceFill(['is_admin' => true])->save();
+        $this->actingAs($admin);
+        Http::fake(['dav.example.com/*' => Http::sequence()->push('', 201)->push('<d:multistatus xmlns:d="DAV:"/>', 207)->push('voll', 507)]);
+
+        // Nothing set up: the page says what is missing. (Jobs run at once in the tests.)
+        Volt::test('admin.system')->call('backUpNow')->assertSee('nur auf diesem Server');
+
+        config(['backup.remote_url' => 'https://dav.example.com/e11/', 'backup.encryption_password' => 'sehr-geheim']);
+        Volt::test('admin.system')->call('backUpNow')->assertSee('außer Haus kopiert');
+        Volt::test('admin.system')->call('backUpNow')->assertSee('Kopie außer Haus ist fehlgeschlagen');
+
+        $sent = count(Http::recorded());
+        $this->artisan('backup:run', ['--local' => true])->assertSuccessful();
+        $this->assertCount($sent, Http::recorded());
+
+        $this->actingAs($this->addMemberTo($admin->currentHousehold()));
+        Volt::test('admin.system')->assertNotFound();
     }
 }

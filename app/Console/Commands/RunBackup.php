@@ -17,7 +17,7 @@ use RuntimeException;
 use Throwable;
 use ZipArchive;
 
-#[Signature('backup:run')]
+#[Signature('backup:run {--local : Only on this server, without the copy elsewhere (before an update)}')]
 #[Description('Back up the database and uploaded files into one ZIP (daily via the scheduler; older backups are removed)')]
 class RunBackup extends Command
 {
@@ -69,7 +69,7 @@ class RunBackup extends Command
         $removed = $this->removeOldBackups($directory, $keep);
         $this->info("Backup {$name} created ({$files} files, ".round(filesize($zipPath) / 1048576, 1)." MB); {$removed} old backup(s) removed.");
 
-        return $this->copyOffServer($zipPath, $name) ? self::SUCCESS : self::FAILURE;
+        return $this->option('local') || $this->copyOffServer($zipPath, $name) ? self::SUCCESS : self::FAILURE;
     }
 
     /**
@@ -80,6 +80,8 @@ class RunBackup extends Command
         $target = WebDavTarget::fromConfig();
 
         if (! $target) {
+            $this->info('No copy off the server: no WebDAV folder is set up.');
+
             return true;
         }
 

@@ -6,6 +6,7 @@ use App\Models\PaperlessInstance;
 use App\Models\User;
 use App\Support\Security\PrivateNetwork;
 use App\Support\Security\UrlGuard;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\UploadedFile;
@@ -23,6 +24,12 @@ class PaperlessClient
      * API version the app is written for; older instances are asked without a version.
      */
     private const API_VERSION = 5;
+
+    /** After waiting in vain nobody asks for this long, so an outage slows down one page and not all. */
+    public const PAUSE_SECONDS = 60;
+
+    /** A failure that came faster than this held nobody up. */
+    private const LONG_WAIT_SECONDS = 3;
 
     public function __construct(private string $baseUrl, private string $token, private ?int $householdId = null) {}
 
@@ -63,10 +70,12 @@ class PaperlessClient
     }
 
     /**
-     * Total number of documents – used to test the connection.
+     * Total number of documents – used to test the connection, so it asks in any case.
      */
     public function count(): int
     {
+        Cache::forget($this->pauseKey());
+
         return (int) $this->get('/api/documents/', ['page_size' => 1])->json('count');
     }
 
@@ -262,7 +271,7 @@ class PaperlessClient
     {
         abort_unless(in_array($variant, ['thumb', 'preview', 'download'], true), 404);
 
-        return $this->send(fn (PendingRequest $request) => $request->timeout(30)->get($this->baseUrl.'/api/documents/'.$id.'/'.$variant.'/'));
+        return $this->unlessPaused(fn () => $this->send(fn (PendingRequest $request) => $request->timeout(30)->get($this->baseUrl.'/api/documents/'.$id.'/'.$variant.'/')));
     }
 
     /**
@@ -352,7 +361,7 @@ class PaperlessClient
     {
         $accept = Cache::get($this->versionCacheKey()) === 'none' ? 'application/json' : 'application/json; version='.self::API_VERSION;
 
-        return Http::withHeaders(['Authorization' => 'Token '.$this->token, 'Accept' => $accept])->timeout(10)->withoutRedirecting()
+        return Http::withHeaders(['Authorization' => 'Token '.$this->token, 'Accept' => $accept])->connectTimeout(5)->timeout(10)->withoutRedirecting()
             ->withOptions(PrivateNetwork::httpOptions($this->baseUrl, $this->householdId));
     }
 
@@ -375,6 +384,35 @@ class PaperlessClient
         return $response->throw();
     }
 
+    /**
+     * For what a page only reads: uploads and changes always try.
+     *
+     * @param  \Closure(): Response  $read
+     */
+    private function unlessPaused(\Closure $read): Response
+    {
+        if (Cache::has($this->pauseKey())) {
+            throw PaperlessException::paused();
+        }
+
+        $start = now();
+
+        try {
+            return $read();
+        } catch (ConnectionException $exception) {
+            if ($start->diffInSeconds(now()) >= self::LONG_WAIT_SECONDS) {
+                Cache::put($this->pauseKey(), true, self::PAUSE_SECONDS);
+            }
+
+            throw $exception;
+        }
+    }
+
+    private function pauseKey(): string
+    {
+        return 'paperless-pause:'.md5($this->baseUrl);
+    }
+
     private function versionCacheKey(): string
     {
         return 'paperless-api-version:'.md5($this->baseUrl);
@@ -386,7 +424,9 @@ class PaperlessClient
     private function get(string $path, array $query = []): Response
     {
         try {
-            return $this->send(fn (PendingRequest $request) => $request->get($this->baseUrl.$path, $query));
+            return $this->unlessPaused(fn () => $this->send(fn (PendingRequest $request) => $request->get($this->baseUrl.$path, $query)));
+        } catch (PaperlessException $exception) {
+            throw $exception;
         } catch (Throwable $exception) {
             throw new PaperlessException(__('paperless is not reachable: :message', ['message' => class_basename($exception).' '.str($exception->getMessage())->limit(120)]), 0, $exception);
         }

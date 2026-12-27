@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
@@ -172,7 +173,7 @@ class VaultTest extends TestCase
         // The waiting device cannot allow itself.
         $this->withCredentials()->withCookie(Vault::COOKIE, (string) $new);
         $this->get(route('profile'))->assertOk();
-        request()->cookies->set(Vault::COOKIE, (string) $new);
+        Livewire::withCookie(Vault::COOKIE, (string) $new);
         Volt::test('profile.vault-form')->call('approve', $device->id);
         $this->assertNull($device->fresh()?->approved_at);
 
@@ -260,10 +261,13 @@ class VaultTest extends TestCase
         config(['security.require_vault' => true]);
         $user = $this->member();
         TrustedDevice::create(['user_id' => $user->id, 'name' => 'Mac', 'token' => hash('sha256', 'secret'), 'approved_at' => now()]);
-        request()->cookies->set(Vault::COOKIE, 'secret');
+        Livewire::withCookie(Vault::COOKIE, 'secret');
         session(['auth.password_confirmed_at' => now()->getTimestamp()]);
 
-        Volt::test('profile.vault-form')->assertDontSee('Ausschalten')->call('switchOff');
+        // New codes prove that this device may change things; only the duty stands in the way.
+        $form = Volt::test('profile.vault-form')->assertDontSee('Ausschalten')->call('renewCodes');
+        $this->assertCount(Vault::CODES, $form->get('codes'));
+        $form->call('switchOff');
         $this->assertTrue(Vault::isSetUp($user->fresh() ?? $user));
     }
 
@@ -293,6 +297,32 @@ class VaultTest extends TestCase
         $this->assertCount(Vault::CODES, $form->get('codes'));
         $form->set('saved', true)->call('activate')->assertHasNoErrors();
         $this->assertTrue(Vault::isSetUp($user->fresh() ?? $user));
+    }
+
+    public function test_an_administrator_hands_out_a_code_only_from_an_open_device(): void
+    {
+        config(['mail.default' => 'smtp', 'security.require_vault' => true]);
+        Notification::fake();
+        [$member] = $this->memberWithHousehold();
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_admin' => true])->save();
+        $this->actingAs($admin);
+
+        // Own protection not set up, then set up but not confirmed here.
+        Volt::test('admin.users')->call('createSetupCode', $member->id)->assertSet('setupCode', null);
+        $admin->forceFill(['vault_enabled_at' => now()])->save();
+        TrustedDevice::create(['user_id' => $admin->id, 'name' => 'Mac', 'token' => hash('sha256', 'secret'), 'approved_at' => now()]);
+        Livewire::withCookie(Vault::COOKIE, 'secret');
+        Volt::test('admin.users')->call('createSetupCode', $member->id)->assertSet('setupCode', null);
+
+        session(['auth.password_confirmed_at' => now()->getTimestamp()]);
+        $code = (string) Volt::test('admin.users')->call('createSetupCode', $member->id)->get('setupCode');
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $code);
+
+        // Asking for a mail meanwhile does not make it worthless, and it works only once.
+        $this->actingAs($member);
+        Volt::test('profile.vault-form')->call('setUp')->set('mailCode', $code)->call('checkMailCode')->assertHasNoErrors()->assertCount('codes', Vault::CODES);
+        $this->assertFalse(Vault::checkMailCode($member, $code));
     }
 
     public function test_the_code_goes_to_the_old_address_when_it_was_just_changed(): void

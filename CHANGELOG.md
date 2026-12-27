@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.273.0] – 2026-12-27
+
+### Neu (Administration)
+- **Code für die geschützten Bereiche erzeugen**: Kommt die E-Mail mit dem Code bei jemandem nicht an, erzeugst du ihn unter Admin, Nutzer. Er gilt einmal und eine Stunde lang.
+- Das geht nur mit deinem eigenen freigegebenen Gerät und Face ID oder Passwort. Der Nutzer bekommt eine Meldung darüber.
+
 ## [1.272.1] – 2026-12-27
 
 ### Behoben

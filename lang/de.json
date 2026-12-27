@@ -10827,5 +10827,14 @@
     "Code from the e-mail to :address": "Code aus der E-Mail an :address",
     "So a stolen password alone is not enough to set this up. The code is valid for 15 minutes.": "So reicht ein gestohlenes Passwort allein nicht zum Einrichten. Der Code gilt 15 Minuten.",
     "Continue": "Weiter",
-    "Send again": "Noch einmal senden"
+    "Send again": "Noch einmal senden",
+    "No mail? Your administrator can create a code for you.": "Keine E-Mail? Dein Administrator kann dir einen Code erzeugen.",
+    "Administrator created a setup code for protected areas": "Administrator hat einen Code für die geschützten Bereiche erzeugt",
+    "An administrator created a code for your protected areas": "Ein Administrator hat einen Code für deine geschützten Bereiche erzeugt",
+    ":name gives you the code so you can set up the protection. If you did not ask for it, change your password.": ":name gibt dir den Code, damit du den Schutz einrichten kannst. Hast du nicht darum gebeten, ändere dein Passwort.",
+    "Tell :name this code in person or by phone. It works once within an hour:": "Sag :name diesen Code persönlich oder am Telefon. Er gilt einmal und eine Stunde lang:",
+    "It goes into the field for the code under Profile, “Login & security”, “Protected areas”, “Set up”.": "Er gehört in das Feld für den Code unter Profil, „Anmeldung & Sicherheit“, „Geschützte Bereiche“, „Einrichten“.",
+    "Not set up yet. If the e-mail with the code does not arrive, you can create one here.": "Noch nicht eingerichtet. Kommt die E-Mail mit dem Code nicht an, kannst du hier einen erzeugen.",
+    "New code": "Neuer Code",
+    "Create a setup code": "Code erzeugen"
 }

@@ -82,6 +82,10 @@ new class extends Component
             return;
         }
 
+        // The field shows in any case: an administrator can hand out a code as well.
+        $this->mailedTo = preg_replace('/(?<=.).(?=[^@]*?.@)/u', '•', Vault::mailAddress($user));
+        $this->mailCode = '';
+
         if (! RateLimiter::attempt('vault-mail:'.$user->id, 5, fn (): bool => true, 3600)) {
             $this->addError('mailCode', __('Too many attempts. Please wait a moment.'));
 
@@ -94,11 +98,7 @@ new class extends Component
             report($exception);
             $this->addError('mailCode', __('The mail could not be sent. Please try again later or ask your administrator.'));
 
-            return;
         }
-
-        $this->mailedTo = preg_replace('/(?<=.).(?=[^@]*?.@)/u', '•', Vault::mailAddress($user));
-        $this->mailCode = '';
     }
 
     public function checkMailCode(): void
@@ -257,7 +257,7 @@ new class extends Component
                 <x-input-label for="vault-mail-code" :value="__('Code from the e-mail to :address', ['address' => $mailedTo])" />
                 <x-text-input id="vault-mail-code" wire:model="mailCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" class="mt-1 block w-full text-lg tracking-widest" required />
                 <x-input-error :messages="$errors->get('mailCode')" class="mt-1" />
-                <p class="mt-2 text-xs text-gray-600 dark:text-gray-400">{{ __('So a stolen password alone is not enough to set this up. The code is valid for 15 minutes.') }}</p>
+                <p class="mt-2 text-xs text-gray-600 dark:text-gray-400">{{ __('So a stolen password alone is not enough to set this up. The code is valid for 15 minutes.') }} {{ __('No mail? Your administrator can create a code for you.') }}</p>
                 <div class="mt-3 flex flex-wrap items-center gap-3">
                     <x-primary-button>{{ __('Continue') }}</x-primary-button>
                     <button type="button" wire:click="sendMailCode" class="min-h-11 text-sm text-indigo-700 underline dark:text-indigo-300">{{ __('Send again') }}</button>

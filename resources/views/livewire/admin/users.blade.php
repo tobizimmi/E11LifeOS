@@ -3,11 +3,13 @@
 use App\Models\SecurityEvent;
 use App\Models\User;
 use App\Support\Security\SecurityLog;
+use App\Support\Security\Vault;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 
@@ -30,6 +32,10 @@ new #[Layout('layouts.app')] class extends Component
 
     public string $adminPassword = '';
 
+    /** The setup code just created, shown once below the open account. */
+    #[Locked]
+    public ?string $setupCode = null;
+
     public function mount(): void
     {
         $this->authorize('admin');
@@ -39,7 +45,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $this->authorize('admin');
         $this->openId = $this->openId === $id ? null : $id;
-        $this->reset('adminChangeId', 'adminPassword');
+        $this->reset('adminChangeId', 'adminPassword', 'setupCode');
         $this->resetValidation();
     }
 
@@ -83,6 +89,39 @@ new #[Layout('layouts.app')] class extends Component
         SecurityLog::record($user, 'admin_action', details: $user->is_admin ? 'admin_granted_by #'.Auth::id() : 'admin_revoked_by #'.Auth::id());
         $this->reset('adminChangeId', 'adminPassword');
         $this->dispatch('toast', message: $user->is_admin ? __(':name is now an administrator.', ['name' => $user->name]) : __(':name is no longer an administrator.', ['name' => $user->name]));
+    }
+
+    /**
+     * A code for a member whose mail with the setup code does not arrive. Together with a stolen
+     * password it opens the areas, so it takes the administrator's own approved device and Face ID.
+     */
+    public function createSetupCode(int $id): void
+    {
+        $this->authorize('admin');
+        $admin = Auth::user();
+        $user = User::findOrFail($id);
+        abort_if(Vault::isSetUp($user), 422);
+        $this->setupCode = null;
+
+        if (! Vault::isSetUp($admin)) {
+            $this->dispatch('toast', message: __('Please set up your own protection first: Profile, “Login & security”.'));
+
+            return;
+        }
+
+        if (! Vault::isOpen($admin)) {
+            $this->js("window.dispatchEvent(new CustomEvent('vault-needed'))");
+
+            return;
+        }
+
+        $this->openId = $user->id;
+        $this->setupCode = Vault::newHandCode($user);
+        SecurityLog::record($admin, 'admin_action', details: 'vault_code user #'.$user->id);
+        SecurityLog::record($user, 'vault_code_by_admin', details: '#'.$admin->id);
+        SecurityLog::alert($user, __('An administrator created a code for your protected areas'), [
+            __(':name gives you the code so you can set up the protection. If you did not ask for it, change your password.', ['name' => $admin->name]),
+        ]);
     }
 
     public function with(): array
@@ -160,6 +199,20 @@ new #[Layout('layouts.app')] class extends Component
                                         <x-secondary-button type="button" wire:click="startAdminChange({{ $user->id }})">{{ $user->is_admin ? '🛡 '.__('Remove administrator right') : '🛡 '.__('Make administrator') }}</x-secondary-button>
                                     @endunless
                                 </div>
+
+                                @if ($user->vault_enabled_at === null)
+                                    <div class="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+                                        <p class="font-medium text-gray-900 dark:text-gray-100">{{ __('Protected areas') }}</p>
+                                        @if ($setupCode)
+                                            <p class="text-xs text-gray-600 dark:text-gray-400">{{ __('Tell :name this code in person or by phone. It works once within an hour:', ['name' => $user->name]) }}</p>
+                                            <p class="text-3xl font-semibold tracking-widest tabular-nums text-gray-900 dark:text-gray-100">{{ $setupCode }}</p>
+                                            <p class="text-xs text-gray-600 dark:text-gray-400">{{ __('It goes into the field for the code under Profile, “Login & security”, “Protected areas”, “Set up”.') }}</p>
+                                        @else
+                                            <p class="text-xs text-gray-600 dark:text-gray-400">{{ __('Not set up yet. If the e-mail with the code does not arrive, you can create one here.') }}</p>
+                                        @endif
+                                        <x-secondary-button type="button" wire:click="createSetupCode({{ $user->id }})">{{ $setupCode ? __('New code') : __('Create a setup code') }}</x-secondary-button>
+                                    </div>
+                                @endif
 
                                 @if ($adminChangeId === $user->id)
                                     <form wire:submit="changeAdmin" class="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">

@@ -10885,5 +10885,19 @@
     "Too many wrong codes. Please try again in :minutes minutes.": "Zu viele falsche Codes. Bitte versuch es in :minutes Minuten noch einmal.",
     "Open with Touch ID": "Mit Touch ID öffnen",
     "Open with Windows Hello": "Mit Windows Hello öffnen",
-    "Open with a passkey": "Mit Passkey öffnen"
+    "Open with a passkey": "Mit Passkey öffnen",
+    "At most :max PDF files at once.": "Höchstens :max PDF-Dateien auf einmal.",
+    ":name is not a PDF file or larger than :mb MB.": ":name ist keine PDF-Datei oder größer als :mb MB.",
+    "paperless was not reachable – the document is saved and will be uploaded automatically as soon as the connection is back.|paperless was not reachable – :count documents are saved and will be uploaded automatically as soon as the connection is back.": "Paperless war nicht erreichbar. Das Dokument ist gespeichert und wird automatisch hochgeladen, sobald die Verbindung wieder steht.|Paperless war nicht erreichbar. :count Dokumente sind gespeichert und werden automatisch hochgeladen, sobald die Verbindung wieder steht.",
+    "Document sent to paperless. It appears in the inbox for filing.|:count documents sent to paperless. They appear in the inbox for filing.": "Dokument an Paperless gesendet. Es erscheint zum Ablegen im Posteingang.|:count Dokumente an Paperless gesendet. Sie erscheinen zum Ablegen im Posteingang.",
+    "Photos or PDF files": "Fotos oder PDF-Dateien",
+    "On the computer you can also drop PDF files and pictures here.": "Am Computer kannst du PDF-Dateien und Bilder auch hierher ziehen.",
+    ":count PDF file|:count PDF files": ":count PDF-Datei|:count PDF-Dateien",
+    "Remove :name": ":name entfernen",
+    "Every PDF becomes a document of its own, named after its file. Tags, correspondent and type apply to all.": "Jede PDF wird ein eigenes Dokument mit ihrem Dateinamen als Titel. Tags, Korrespondent und Typ gelten für alle.",
+    "Only pictures and PDF files can be added.": "Es gehen nur Bilder und PDF-Dateien.",
+    "Please wait until the upload is finished.": "Bitte warte, bis das Hochladen fertig ist.",
+    "The upload failed. A PDF file may have up to 20 MB.": "Das Hochladen hat nicht geklappt. Eine PDF-Datei darf bis zu 20 MB groß sein.",
+    "The camera could not be opened. Use “Photos or PDF files” instead.": "Die Kamera konnte nicht geöffnet werden. Nutze stattdessen „Fotos oder PDF-Dateien“.",
+    "Scan or upload a document": "Dokument scannen oder hochladen"
 }

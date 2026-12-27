@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.276.0] – 2026-12-27
+
+### Neu
+- **PDF-Dateien hochladen**: Unter „Dokument scannen oder hochladen“ wählst du jetzt auch PDF-Dateien aus oder ziehst sie am Computer hinein, bis zu zehn auf einmal. Jede wird ein eigenes Dokument in Paperless.
+
+### Behoben
+- **Fotos auswählen am Handy**: Der Knopf öffnet jetzt auch deine Fotos und Dateien, nicht nur die Kamera.
+- **Große Dateien**: In der ganzen App brach das Hochladen über 12 MB ab. Jetzt gehen bis zu 25 MB, wo das Formular es erlaubt.
+
 ## [1.275.2] – 2026-12-27
 
 ### Sicherheit

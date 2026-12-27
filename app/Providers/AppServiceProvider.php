@@ -15,6 +15,7 @@ use App\Support\ResponseCompression;
 use App\Support\Security\EncryptedFilesystemAdapter;
 use App\Support\Symbols;
 use Facades\Livewire\Features\SupportFileUploads\GenerateSignedUploadUrl;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -87,6 +88,9 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(10)->by('login|'.mb_strtolower((string) $request->input('email', $request->input('username', '')))),
             Limit::perMinute(120)->by('login-ip|'.$request->ip()),
         ]);
+
+        // Laravel builds this link from the bare path and would add the path of APP_URL twice.
+        ResetPassword::createUrlUsing(fn (User $user, string $token): string => route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()]));
 
         Gate::define('admin', fn (User $user) => $user->isAdmin());
 

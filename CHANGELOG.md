@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.272.1] – 2026-12-27
+
+### Behoben
+- **Passwort zurücksetzen**: Der Link in der E-Mail führte zu „Nicht gefunden“. Er öffnet jetzt die richtige Seite.
+- **E-Mail-Adresse bestätigen** und die Knöpfe in Mitteilungen wie „Erledigt“ oder „Weniger davon“ wurden aus demselben Grund abgelehnt und funktionieren wieder.
+
 ## [1.272.0] – 2026-12-27
 
 ### Neu (Sicherheit)

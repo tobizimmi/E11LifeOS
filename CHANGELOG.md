@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.283.0] – 2026-12-28
+
+### Neu (Mein Tag)
+- **Mein Tag**: Termine, Aufgaben, Einkauf und Pläne eines Tages an einem Ort, mit der Zeit, die verplant und noch frei ist. Zu finden auf der Startseite und unter Aufgaben, für heute und die nächsten sechs Tage.
+- **Tag planen mit einem Tipp**: Die App schlägt bis zu drei wichtige Aufgaben und passende kleine vor, nie mehr, als in den Tag passt. Du tauschst oder streichst, was nicht passt, und übernimmst. „Rückgängig“ nimmt die Verschiebungen zurück.
+- **Mehr als Aufgaben**: Kochen aus dem Wochenplan, Gewohnheiten wie Sport, Wege und Eigenes planst du mit einem Tipp ein, auf Wunsch mit Uhrzeit. Eine abgehakte Gewohnheit zählt auch dort.
+- **Drei Wichtige**: Mit dem Stern markierst du höchstens drei Aufgaben am Tag. Es sind dieselben wie unter „Fokus & Time Boxing“.
+- **Tagesroutine**: Morgens planst du darin den Tag, abends den nächsten.
+
 ## [1.282.0] – 2026-12-28
 
 ### Neu (Einkauf & Tagesplan)

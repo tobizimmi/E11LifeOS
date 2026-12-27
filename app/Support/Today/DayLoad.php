@@ -66,6 +66,8 @@ class DayLoad
         $minutes = self::minutes($tasks->user);
         $sources = array_values(array_diff(array_keys(CalendarEvents::sources($tasks->user)), [CalendarEvents::TASKS, CalendarEvents::MEALS, CalendarEvents::PORTFOLIO]));
         $events = collect(CalendarEvents::between($tasks->user, $tasks->householdId, today(), today()->addDays($days - 1), $sources))->whereNotNull('time')->groupBy('date');
+        // Blocks of the day plan (cooking, a way) take their time as well.
+        $blocks = DayPlan::blockMinutes($tasks->user, $tasks->householdId, today(), today()->addDays($days - 1));
         $load = [];
 
         for ($offset = 0; $offset < $days; $offset++) {
@@ -75,7 +77,7 @@ class DayLoad
             $appointments = $events->get($date, collect())->filter(fn (array $event): bool => $weekend || $event['time'] >= self::EVENING)->count();
             $onDay = $tasks->on($date);
             $load[$date] = [
-                'planned' => (int) $onDay->sum(self::of(...)),
+                'planned' => (int) $onDay->sum(self::of(...)) + ($blocks[$date] ?? 0),
                 'free' => max(0, $minutes[$weekend ? 'weekend' : 'weekday'] - $appointments * self::APPOINTMENT),
                 'tasks' => $onDay->count(),
                 'appointments' => $appointments,

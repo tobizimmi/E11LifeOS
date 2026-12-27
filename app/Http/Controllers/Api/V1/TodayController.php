@@ -104,7 +104,7 @@ class TodayController extends ApiController
     public function undoMoves(Request $request): JsonResponse
     {
         $moves = $request->validate([
-            'tasks' => ['required', 'array', 'max:50'],
+            'tasks' => ['required', 'array', 'max:200'],
             'tasks.*.id' => ['required', 'integer'],
             'tasks.*.due' => ['nullable', 'date_format:Y-m-d'],
             'tasks.*.time' => ['nullable', 'date_format:H:i'],

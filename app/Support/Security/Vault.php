@@ -45,6 +45,8 @@ class Vault
 
     public const CODES = 8;
 
+    public const HAND_CODE_MINUTES = 60;
+
     /**
      * Names of routes (web, and the app's without "api.v1.") and Livewire components.
      */
@@ -388,15 +390,29 @@ class Vault
         return $code;
     }
 
+    /**
+     * A code an administrator (or the server) hands to the member when the mail does not arrive. Kept
+     * apart from the one in the mail, so asking for a mail does not make it worthless.
+     */
+    public static function newHandCode(User $user): string
+    {
+        $code = (string) random_int(100000, 999999);
+        Cache::put(self::mailKey($user).':hand', hash('sha256', $code), now()->addMinutes(self::HAND_CODE_MINUTES));
+
+        return $code;
+    }
+
     public static function checkMailCode(User $user, string $code): bool
     {
-        $expected = Cache::get(self::mailKey($user));
+        $hash = hash('sha256', (string) preg_replace('/\D/', '', $code));
+        $valid = collect([Cache::get(self::mailKey($user)), Cache::get(self::mailKey($user).':hand')])->contains(fn (mixed $expected): bool => is_string($expected) && hash_equals($expected, $hash));
 
-        if (! is_string($expected) || ! hash_equals($expected, hash('sha256', (string) preg_replace('/\D/', '', $code)))) {
+        if (! $valid) {
             return false;
         }
 
         Cache::forget(self::mailKey($user));
+        Cache::forget(self::mailKey($user).':hand');
 
         return true;
     }

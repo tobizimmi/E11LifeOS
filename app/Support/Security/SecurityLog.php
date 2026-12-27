@@ -49,6 +49,7 @@ class SecurityLog
             'smart_home_connection' => ['label' => __('Smart home connection changed'), 'icon' => '🔌', 'level' => 'warning'],
             'trusted_access' => ['label' => __('Trusted person opened the emergency folder'), 'icon' => '🆘', 'level' => 'critical'],
             'vault_enabled' => ['label' => __('Protection of sensitive areas switched on'), 'icon' => '🛡️', 'level' => 'info'],
+            'vault_code_by_admin' => ['label' => __('Administrator created a setup code for protected areas'), 'icon' => '🔐', 'level' => 'warning'],
             'vault_disabled' => ['label' => __('Protection of sensitive areas switched off'), 'icon' => '⚠️', 'level' => 'critical'],
             'vault_device_asked' => ['label' => __('A device asked for access to protected areas'), 'icon' => '📱', 'level' => 'warning'],
             'vault_device_added' => ['label' => __('Device approved for protected areas'), 'icon' => '📱', 'level' => 'warning'],

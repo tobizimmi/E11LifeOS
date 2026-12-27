@@ -10,6 +10,7 @@ use App\Support\AppSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
@@ -236,6 +237,38 @@ class AdminSettingsTest extends TestCase
         $this->assertSame(3013, config('broadcasting.connections.reverb.options.port'));
         $this->assertSame('127.0.0.1', config('broadcasting.connections.reverb.options.host'));
         $this->assertSame('http', config('broadcasting.connections.reverb.options.scheme'));
+    }
+
+    public function test_the_backup_folder_may_use_http_only_through_the_vpn(): void
+    {
+        $this->admin();
+        config(['vpn.enabled' => true, 'vpn.networks' => '192.168.10.250/32', 'vpn.wireguard_config' => "[Interface]\nPrivateKey = a\nAddress = 10.8.0.2/32\n\n[Peer]\nPublicKey = b\nAllowedIPs = 192.168.10.0/24\nEndpoint = vpn.example.com:51820\n"]);
+
+        Volt::test('admin.settings')
+            ->set('form.backup_remote_url', 'http://dav.example.com/e11/')->call('save')->assertHasErrors('form.backup_remote_url')
+            ->set('form.backup_remote_url', 'http://192.168.10.250:5005/e11/')->call('save')->assertHasNoErrors();
+    }
+
+    public function test_the_backup_folder_can_be_tried_out(): void
+    {
+        $this->admin();
+        Volt::test('admin.settings')->call('testBackupFolder')->assertSee('Trage zuerst den WebDAV-Ordner ein');
+
+        config(['backup.remote_url' => 'https://dav.example.com/E11']);
+        $verify = [];
+        Http::fake(function ($request, array $options) use (&$verify) {
+            $verify[] = $options['verify'] ?? null;
+
+            return Http::response('', count($verify) === 1 ? 201 : (count($verify) === 2 ? 204 : 401));
+        });
+        Volt::test('admin.settings')->call('testBackupFolder')->assertSee('Der Ordner funktioniert')->assertSee('Verschlüsselungs-Passwort fehlt noch')
+            ->call('testBackupFolder')->assertSee('Benutzername oder Passwort stimmt nicht');
+        $this->assertNotContains(false, $verify);
+
+        // At home, through the VPN, the certificate of the NAS is accepted.
+        config(['backup.remote_url' => 'https://192.168.10.250:5001/E11', 'vpn.enabled' => true, 'vpn.networks' => '192.168.10.250/32', 'vpn.wireguard_config' => "[Interface]\nPrivateKey = a\nAddress = 10.8.0.2/32\n\n[Peer]\nPublicKey = b\nAllowedIPs = 192.168.10.0/24\nEndpoint = vpn.example.com:51820\n"]);
+        Volt::test('admin.settings')->call('testBackupFolder');
+        $this->assertFalse(end($verify));
     }
 
     public function test_live_updates_are_sent_to_the_local_reverb_port_and_can_be_tested(): void

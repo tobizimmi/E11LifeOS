@@ -3,6 +3,20 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.277.2] – 2026-12-27
+
+### Neu (Administration)
+- **Backup-Ordner testen**: In den Servereinstellungen unter „Backups“ prüft ein Knopf sofort, ob sich in den WebDAV-Ordner schreiben lässt, und sagt sonst, woran es liegt.
+
+### Verbessert
+- **NAS zu Hause mit eigenem Zertifikat**: Durch das VPN wird es für die Backup-Kopie jetzt angenommen. Adressen im Internet brauchen weiterhin ein gültiges Zertifikat.
+
+## [1.277.1] – 2026-12-27
+
+### Behoben
+- **Lange Aufgaben im Hintergrund**, etwa „Backup jetzt erstellen“ oder Importe, wurden nach 90 Sekunden als fehlgeschlagen gemeldet, obwohl sie noch liefen.
+- **Backup auf ein NAS zu Hause**: Der WebDAV-Ordner darf mit `http://` beginnen, wenn die Adresse durch das VPN geht. Damit braucht das NAS kein eigenes Zertifikat. Das Backup selbst ist immer verschlüsselt.
+
 ## [1.277.0] – 2026-12-27
 
 ### Neu (Administration)

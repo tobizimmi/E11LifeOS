@@ -27,11 +27,12 @@ use Mockery\MockInterface;
 use Spatie\LaravelPasskeys\Actions\FindPasskeyToAuthenticateAction;
 use Spatie\LaravelPasskeys\Models\Passkey;
 use Tests\Concerns\CreatesHouseholdMembers;
+use Tests\Concerns\SignsAsDevice;
 use Tests\TestCase;
 
 class VaultTest extends TestCase
 {
-    use CreatesHouseholdMembers, RefreshDatabase;
+    use CreatesHouseholdMembers, RefreshDatabase, SignsAsDevice;
 
     /**
      * A member with protected areas; signed in, but on a device nobody approved.
@@ -47,8 +48,9 @@ class VaultTest extends TestCase
 
     private function approveThisDevice(User $user): TrustedDevice
     {
-        $device = TrustedDevice::create(['user_id' => $user->id, 'name' => 'iPhone', 'token' => hash('sha256', 'secret'), 'approved_at' => now(), 'last_used_at' => now()]);
+        $device = TrustedDevice::create(['user_id' => $user->id, 'name' => 'iPhone', 'token' => hash('sha256', 'secret'), 'public_key' => $this->newDeviceKey(), 'approved_at' => now(), 'last_used_at' => now()]);
         $this->withCredentials()->withCookie(Vault::cookieName(), 'secret');
+        $this->provenAs($device);
 
         return $device;
     }
@@ -98,7 +100,7 @@ class VaultTest extends TestCase
         $this->get(route('finance.index'))->assertRedirect(route('vault.unlock'));
 
         $this->postJson(route('vault.confirm'), ['password' => 'wrong'])->assertStatus(422);
-        $this->postJson(route('vault.confirm'), ['password' => 'password'])->assertOk()->assertJson(['confirmed' => true, 'trusted' => true]);
+        $this->postJson(route('vault.confirm'), ['password' => 'password'] + $this->proof())->assertOk()->assertJson(['confirmed' => true, 'trusted' => true]);
         $this->assertStringContainsString('no-store', (string) $this->get(route('finance.index'))->assertOk()->headers->get('Cache-Control'));
         $this->get(route('health.index'))->assertOk();
 
@@ -165,9 +167,10 @@ class VaultTest extends TestCase
     public function test_a_new_device_waits_until_an_approved_one_allows_it(): void
     {
         $user = $this->member();
-        $this->postJson(route('vault.device'), ['name' => 'iPad'])->assertStatus(423);
+        $this->postJson(route('vault.device'), ['name' => 'iPad', 'key' => $this->newDeviceKey()])->assertStatus(423);
+        $key = $this->newDeviceKey();
         $this->confirmed();
-        $response = $this->postJson(route('vault.device'), ['name' => 'iPad'])->assertOk()->assertJson(['trusted' => false]);
+        $response = $this->postJson(route('vault.device'), ['name' => 'iPad', 'key' => $key])->assertOk()->assertJson(['trusted' => false]);
         $device = TrustedDevice::where('user_id', $user->id)->sole();
         $this->assertSame([$device->code, 4], [$response->json('code'), strlen((string) $device->code)]);
         $new = $response->getCookie(Vault::cookieName())?->getValue();
@@ -181,14 +184,15 @@ class VaultTest extends TestCase
         $this->assertNull($device->fresh()?->approved_at);
 
         Vault::approve($user, $device);
-        $this->getJson(route('vault.state'))->assertJson(['trusted' => true, 'code' => null]);
+        $this->getJson(route('vault.state'))->assertJson(['trusted' => false, 'provable' => true, 'code' => null]);
+        $this->postJson(route('vault.prove'), $this->proof())->assertOk()->assertJson(['trusted' => true]);
         $this->get(route('finance.index'))->assertOk();
     }
 
     public function test_a_request_nobody_answers_is_void_after_15_minutes(): void
     {
         $user = $this->member();
-        $device = Vault::register($user, 'iPad', approved: false);
+        $device = Vault::register($user, 'iPad', approved: false, publicKey: $this->newDeviceKey());
         $this->travel(16)->minutes();
 
         $this->assertThrows(fn () => Vault::approve($user, $device->fresh() ?? $device));
@@ -202,8 +206,9 @@ class VaultTest extends TestCase
         $this->assertCount(Vault::CODES, $codes);
         $this->confirmed();
 
-        $this->postJson(route('vault.code'), ['code' => 'AAAAA-AAAAA-AAAAA'])->assertStatus(422);
-        $this->postJson(route('vault.code'), ['code' => mb_strtolower($codes[0])])->assertOk()->assertJson(['trusted' => true]);
+        $this->postJson(route('vault.code'), ['code' => 'AAAAA-AAAAA-AAAAA', 'key' => $this->newDeviceKey()])->assertStatus(422);
+        $this->postJson(route('vault.code'), ['code' => $codes[0]])->assertStatus(422);
+        $this->postJson(route('vault.code'), ['code' => mb_strtolower($codes[0]), 'key' => $this->newDeviceKey()])->assertOk()->assertJson(['trusted' => true]);
         $this->assertCount(Vault::CODES - 1, $user->fresh()?->vault_codes ?? []);
         $this->assertFalse(Vault::useCode($user, $codes[0]));
     }
@@ -217,7 +222,7 @@ class VaultTest extends TestCase
             RateLimiter::hit('vault-code:'.$user->id, 900);
         }
 
-        $this->postJson(route('vault.code'), ['code' => $codes[0]])->assertStatus(429);
+        $this->postJson(route('vault.code'), ['code' => $codes[0], 'key' => $this->newDeviceKey()])->assertStatus(429);
     }
 
     public function test_switching_on_needs_the_password_and_stored_codes(): void
@@ -231,10 +236,10 @@ class VaultTest extends TestCase
         session(['auth.password_confirmed_at' => now()->getTimestamp()]);
         $form = Volt::test('profile.vault-form')->call('setUp');
         $this->assertCount(Vault::CODES, $form->get('codes'));
-        $form->call('activate')->assertHasErrors('saved');
+        $form->call('activate', $this->newDeviceKey())->assertHasErrors('saved');
         $this->assertFalse(Vault::on($user->fresh()));
 
-        $form->set('saved', true)->call('activate')->assertHasNoErrors();
+        $form->set('saved', true)->call('activate', $this->newDeviceKey())->assertHasNoErrors();
         $this->assertTrue(Vault::on($user->fresh()));
         $this->assertSame(1, TrustedDevice::where('user_id', $user->id)->approved()->count());
     }
@@ -252,7 +257,7 @@ class VaultTest extends TestCase
 
         $this->get(route('vault.unlock'))->assertOk()->assertSee('Jetzt einrichten');
         $this->get(route('tasks.index'))->assertOk();
-        $this->postJson(route('vault.device'))->assertStatus(423);
+        $this->postJson(route('vault.device'), ['key' => $this->newDeviceKey()])->assertStatus(423);
 
         $plain = ApiToken::issue($user, 'iPhone');
         ApiToken::where('user_id', $user->id)->update(['trusted_at' => now()]);
@@ -263,7 +268,8 @@ class VaultTest extends TestCase
     {
         config(['security.require_vault' => true]);
         $user = $this->member();
-        TrustedDevice::create(['user_id' => $user->id, 'name' => 'Mac', 'token' => hash('sha256', 'secret'), 'approved_at' => now()]);
+        TrustedDevice::create(['user_id' => $user->id, 'name' => 'Mac', 'token' => hash('sha256', 'secret'), 'public_key' => $this->newDeviceKey(), 'approved_at' => now()]);
+        session(['vault.proven_device' => TrustedDevice::sole()->id]);
         Livewire::withCookie(Vault::cookieName(), 'secret');
         session(['auth.password_confirmed_at' => now()->getTimestamp()]);
 
@@ -292,13 +298,13 @@ class VaultTest extends TestCase
 
         // Not without the code, even when the codes were made some other way.
         Vault::newCodes($user);
-        $form->set('saved', true)->call('activate');
+        $form->set('saved', true)->call('activate', $this->newDeviceKey());
         $this->assertFalse(Vault::isSetUp($user->fresh() ?? $user));
 
         $form->set('mailCode', '000000x')->call('checkMailCode')->assertHasErrors('mailCode')->assertSet('codes', []);
         $form->set('mailCode', (string) $sent)->call('checkMailCode')->assertHasNoErrors();
         $this->assertCount(Vault::CODES, $form->get('codes'));
-        $form->set('saved', true)->call('activate')->assertHasNoErrors();
+        $form->set('saved', true)->call('activate', $this->newDeviceKey())->assertHasNoErrors();
         $this->assertTrue(Vault::isSetUp($user->fresh() ?? $user));
     }
 
@@ -434,7 +440,7 @@ class VaultTest extends TestCase
     private function openWithPasskey(User $user): void
     {
         $this->mock(FindPasskeyToAuthenticateAction::class, fn (MockInterface $mock) => $mock->shouldReceive('execute')->andReturn($user->passkeys()->first()));
-        $this->withSession(['passkey-authentication-options' => '{}'])->postJson(route('vault.confirm'), ['credential' => '{}'])->assertOk()->assertJson(['confirmed' => true]);
+        $this->withSession(['passkey-authentication-options' => '{}'])->postJson(route('vault.confirm'), ['credential' => '{}'] + $this->proof())->assertOk()->assertJson(['confirmed' => true]);
     }
 
     public function test_with_passkeys_only_the_password_opens_nothing(): void
@@ -442,7 +448,7 @@ class VaultTest extends TestCase
         $user = $this->memberWithPasskeyOnly();
 
         $this->postJson(route('vault.confirm'), ['password' => 'password'])->assertStatus(422);
-        $this->postJson(route('vault.device'))->assertStatus(423);
+        $this->postJson(route('vault.device'), ['key' => 'any'])->assertStatus(423);
         // The page that asks for the password elsewhere is no way around it either.
         Volt::test('pages.auth.confirm-password')->set('password', 'password')->call('confirmPassword')->assertHasNoErrors();
         $this->confirmed()->get(route('finance.index'))->assertRedirect(route('vault.unlock'));
@@ -535,5 +541,82 @@ class VaultTest extends TestCase
         $this->getJson('/api/v1/net-worth')->assertStatus(423);
         $this->postJson('/api/v1/auth/unlock', ['key' => $key])->assertOk();
         $this->getJson('/api/v1/net-worth')->assertOk();
+    }
+
+    public function test_a_copied_cookie_opens_nothing_without_the_key_of_the_browser(): void
+    {
+        $user = $this->member();
+        $this->approveThisDevice($user);
+        $this->withSession(['vault.proven_device' => null]);
+        $confirm = fn (array $proof = []) => $this->postJson(route('vault.confirm'), ['password' => 'password'] + $proof)->assertOk()->json('trusted');
+
+        $this->get(route('smart-home.index'))->assertRedirect(route('vault.unlock'));
+        $this->assertFalse($confirm());
+        $this->get(route('finance.index'))->assertRedirect(route('vault.unlock'));
+
+        $proof = $this->proof();
+        $this->assertTrue($confirm($proof));
+        $this->get(route('finance.index'))->assertOk();
+        // A signature seen once is worth nothing, and every opening needs a new one.
+        $this->assertFalse($confirm($proof));
+        $this->get(route('finance.index'))->assertRedirect(route('vault.unlock'));
+
+        // Another key, a challenge nobody gave out, one that is too old.
+        $right = $this->deviceKey;
+        $this->newDeviceKey();
+        $this->assertFalse($confirm($this->proof()));
+        $this->deviceKey = $right;
+        $this->assertFalse($confirm(['challenge' => 'made-up', 'signature' => $this->signature('made-up')]));
+        $old = $this->proof();
+        $this->travel(3)->minutes();
+        $this->assertFalse($confirm($old));
+        $this->assertTrue($confirm($this->proof()));
+    }
+
+    public function test_an_approval_without_a_key_is_renewed_by_mail_only_for_the_first_device(): void
+    {
+        Notification::fake();
+        config(['mail.default' => 'smtp']);
+        $user = $this->member();
+        $this->approveThisDevice($user)->update(['public_key' => null]);
+        $other = TrustedDevice::create(['user_id' => $user->id, 'name' => 'Altes iPad', 'token' => hash('sha256', 'other'), 'approved_at' => now()]);
+        Passkey::factory()->create(['authenticatable_id' => $user->id]);
+        $key = $this->newDeviceKey();
+        $renew = fn (?string $code) => $this->postJson(route('vault.renew'), ['code' => $code, 'key' => $key]);
+
+        $this->confirmed()->get(route('finance.index'))->assertRedirect(route('vault.unlock'));
+        $renew(null)->assertStatus(423);
+        $this->getJson(route('vault.state'))->assertJson(['confirmed' => false, 'renewable' => true]);
+        $this->postJson(route('vault.confirm'), ['password' => 'password'])->assertStatus(422);
+
+        $this->openWithPasskey($user);
+        $renew(null)->assertOk()->assertJson(['mailed' => true]);
+        $code = '';
+        Notification::assertSentOnDemand(VaultSetupCode::class, function (VaultSetupCode $mail) use (&$code): bool {
+            $code = $mail->code;
+
+            return true;
+        });
+        $renew('000000')->assertStatus(422);
+        $new = $renew($code)->assertOk()->assertJson(['trusted' => true])->getCookie(Vault::cookieName())?->getValue();
+        $this->withCookie(Vault::cookieName(), (string) $new)->get(route('finance.index'))->assertOk();
+
+        // The other old approval is gone, and with it the way by mail.
+        $this->assertNull($other->fresh());
+        $this->withCookie(Vault::cookieName(), 'other');
+        $renew(null)->assertStatus(423);
+        $this->assertSame(1, TrustedDevice::where('user_id', $user->id)->count());
+    }
+
+    public function test_only_a_real_key_is_taken(): void
+    {
+        $this->member();
+        $this->confirmed();
+
+        foreach (['', 'nonsense', base64_encode(random_bytes(91))] as $key) {
+            $this->postJson(route('vault.device'), ['key' => $key])->assertStatus(422);
+        }
+
+        $this->assertSame(0, TrustedDevice::count());
     }
 }

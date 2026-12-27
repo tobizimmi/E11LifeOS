@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.280.0] – 2026-12-27
+
+### Neu (Sicherheit)
+- **Freigaben hängen fest am Browser**: Jedes freigegebene Gerät hat jetzt einen eigenen Schlüssel, den keine Seite auslesen kann, und beweist ihn bei jedem Öffnen neu. Ein kopiertes Cookie allein öffnet nichts mehr.
+- **Einmal neu freigeben**: Das erste Gerät verknüpfst du mit deinem Passkey und einem Code per E-Mail. Das geht nur dieses eine Mal. Alle weiteren Browser erlaubst du von dort mit der vierstelligen Nummer oder mit einem Notfallcode. Die iPhone-App ist davon nicht betroffen.
+
 ## [1.279.0] – 2026-12-27
 
 ### Neu (Sicherheit)

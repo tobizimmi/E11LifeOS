@@ -33,7 +33,8 @@ class AdminSealTest extends TestCase
         Notification::fake();
         $this->admin = User::factory()->create();
         $this->admin->forceFill(['is_admin' => true, 'vault_enabled_at' => now()])->save();
-        TrustedDevice::create(['user_id' => $this->admin->id, 'name' => 'Mac', 'token' => hash('sha256', 'secret'), 'approved_at' => now()]);
+        TrustedDevice::create(['user_id' => $this->admin->id, 'name' => 'Mac', 'token' => hash('sha256', 'secret'), 'public_key' => 'key', 'approved_at' => now()]);
+        session(['vault.proven_device' => TrustedDevice::sole()->id]);
         Livewire::withCookie(Vault::cookieName(), 'secret');
         $this->actingAs($this->admin);
         session(['auth.password_confirmed_at' => now()->getTimestamp()]);

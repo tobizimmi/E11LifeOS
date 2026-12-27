@@ -113,6 +113,14 @@ class OperationsWatchTest extends TestCase
         Volt::test('admin.system')->assertSee(__('System health'))->assertSee(__('Daily backup'))->assertSee('admin.system');
     }
 
+    public function test_an_admin_clears_the_list_of_errors(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        ErrorReporter::handle(new RuntimeException('Alter Fehler'));
+
+        Volt::test('admin.system')->assertSee('Alter Fehler')->call('clearErrors')->assertDontSee('Alter Fehler');
+    }
+
     public function test_scheduled_callbacks_never_count_as_failed_because_of_a_return_value(): void
     {
         // A database cache write that changes no row returns false – the task must still succeed.

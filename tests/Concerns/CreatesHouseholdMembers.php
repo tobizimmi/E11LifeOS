@@ -10,7 +10,7 @@ trait CreatesHouseholdMembers
 {
     private function memberWithHousehold(string $role = 'owner'): array
     {
-        $household = Household::create(['name' => 'Familie Muster']);
+        $household = Household::create(['name' => 'Familie Muster', 'approved_at' => now()]);
         $user = User::factory()->create();
 
         HouseholdMember::create([

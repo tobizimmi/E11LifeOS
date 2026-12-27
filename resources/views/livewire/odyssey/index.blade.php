@@ -10,6 +10,7 @@ use App\Support\Life\OdysseyAssistant;
 use App\Support\QuickCapture;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 
@@ -28,6 +29,7 @@ new #[Layout('layouts.app')] class extends Component
     public string $tab = 'overview';
 
     /** The user whose plans are shown (own id, or an owner who shared with the member). */
+    #[Locked]
     public int $viewing = 0;
 
     /**

@@ -26,6 +26,29 @@ class Automation extends Model
     /** @use HasFactory<AutomationFactory> */
     use HasFactory;
 
+    /**
+     * Saves the editor's changes. An automation runs with the rights of the member it belongs to
+     * (their calendar, their balances). Whoever changes what it does becomes that member, so nobody
+     * reads another member's private entries through an automation.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function change(array $attributes, User $editor): void
+    {
+        $changed = fn (string $part): bool => array_key_exists($part, $attributes) && $this->getAttribute($part) != $attributes[$part];
+
+        if ($changed('trigger') || $changed('conditions') || $changed('actions')) {
+            $attributes['user_id'] = $editor->id;
+        }
+
+        // A changed trigger starts from scratch, so a state that already holds fires again.
+        if ($changed('trigger')) {
+            $attributes['trigger_state'] = false;
+        }
+
+        $this->update($attributes);
+    }
+
     protected function casts(): array
     {
         return [

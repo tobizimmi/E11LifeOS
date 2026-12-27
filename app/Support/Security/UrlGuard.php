@@ -37,6 +37,26 @@ class UrlGuard
     ];
 
     /**
+     * Carrier-grade NAT, also used by overlay networks such as Tailscale: not public.
+     *
+     * @var list<string>
+     */
+    private const SHARED_RANGES = ['100.64.0.0/10'];
+
+    /** @var (Closure(string): list<string>)|null */
+    private static ?Closure $resolver = null;
+
+    /**
+     * Replaces the name lookup (tests run without DNS); null restores it.
+     *
+     * @param  (Closure(string): list<string>)|null  $resolver
+     */
+    public static function resolveUsing(?Closure $resolver): void
+    {
+        self::$resolver = $resolver;
+    }
+
+    /**
      * The URL's shape: http(s) scheme, a host, and no inline user name or password. Does not
      * check the host itself – combine with isPublicHost() or isNotLocalHost() for that.
      */
@@ -55,11 +75,23 @@ class UrlGuard
      */
     public static function isPublicHost(string $host): bool
     {
-        $ips = self::resolve($host);
+        return self::publicAddress($host) !== null;
+    }
 
-        return $ips !== [] && collect($ips)->every(
+    /**
+     * An IP address of a host that resolves only to public addresses, else null. Connecting to
+     * this address instead of the name closes the DNS rebinding gap described above.
+     */
+    public static function publicAddress(string $host): ?string
+    {
+        $ips = self::resolve($host);
+        $public = $ips !== [] && collect($ips)->every(
             fn (string $ip) => filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false
+                && ! IpUtils::checkIp($ip, [...self::LOCAL_RANGES, ...self::SHARED_RANGES])
         );
+
+        // IPv4 first: not every server has a working IPv6 connection.
+        return $public ? collect($ips)->sortBy(fn (string $ip) => str_contains($ip, ':'))->first() : null;
     }
 
     /**
@@ -116,6 +148,10 @@ class UrlGuard
 
         if (filter_var($host, FILTER_VALIDATE_IP)) {
             return [$host];
+        }
+
+        if (self::$resolver !== null) {
+            return (self::$resolver)($host);
         }
 
         $records = @dns_get_record($host, DNS_A | DNS_AAAA) ?: [];

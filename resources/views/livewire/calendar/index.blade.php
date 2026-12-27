@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Security\PrivateNetwork;
 use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\CalendarSubscription;
@@ -154,7 +155,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $this->validate([
             'subscriptionName' => ['required', 'string', 'max:100'],
-            'subscriptionUrl' => ['required', 'string', 'max:2000', fn ($attribute, $value, $fail) => IcsCalendar::validUrl((string) $value) ? null : $fail(__('Enter the calendar address (ICS link, starts with https:// or webcal://).'))],
+            'subscriptionUrl' => ['required', 'string', 'max:2000', fn ($attribute, $value, $fail) => IcsCalendar::validUrl((string) $value) ? null : $fail(__('Enter the calendar address (ICS link, starts with https:// or webcal://).')), PrivateNetwork::rule((int) $this->householdId)],
         ], attributes: ['subscriptionName' => __('Name'), 'subscriptionUrl' => __('Calendar address')]);
 
         $subscription = CalendarSubscription::create([

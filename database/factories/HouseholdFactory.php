@@ -19,6 +19,7 @@ class HouseholdFactory extends Factory
     {
         return [
             'name' => 'Familie '.fake()->lastName(),
+            'approved_at' => now(),
         ];
     }
 }

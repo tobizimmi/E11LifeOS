@@ -41,7 +41,7 @@ class Vault
     /** How long the areas stay open after Face ID or the password; the same as Security::SENSITIVE. */
     public const SECONDS = ApiConfirmation::SECONDS;
 
-    public const COOKIE = 'e11_device';
+    private const OLD_COOKIE = 'e11_device';
 
     public const CODES = 8;
 
@@ -293,9 +293,9 @@ class Vault
      */
     public static function device(User $user): ?TrustedDevice
     {
-        $plain = request()->cookie(self::COOKIE);
+        $plain = self::deviceKey();
 
-        if (! is_string($plain) || $plain === '') {
+        if ($plain === '') {
             return null;
         }
 
@@ -310,7 +310,7 @@ class Vault
     public static function register(User $user, string $name, bool $approved): TrustedDevice
     {
         TrustedDevice::where('user_id', $user->id)->whereNull('approved_at')
-            ->where(fn ($query) => $query->where('created_at', '<', now()->subMinutes(TrustedDevice::PENDING_MINUTES))->orWhere('token', hash('sha256', (string) request()->cookie(self::COOKIE))))->delete();
+            ->where(fn ($query) => $query->where('created_at', '<', now()->subMinutes(TrustedDevice::PENDING_MINUTES))->orWhere('token', hash('sha256', self::deviceKey())))->delete();
         abort_if(! $approved && TrustedDevice::where('user_id', $user->id)->pending()->count() >= 3, 429, __('Too many attempts. Please wait a moment.'));
 
         $plain = Str::random(64);
@@ -352,17 +352,36 @@ class Vault
     {
         $device = self::token() ? null : self::device($user);
 
-        if ($device?->approved_at !== null && ($device->last_used_at === null || $device->last_used_at->lt(now()->subDay()))) {
+        if ($device?->approved_at !== null && ($device->last_used_at === null || $device->last_used_at->lt(now()->subDay()) || request()->cookie(self::cookieName()) === null)) {
             $device->update(['last_used_at' => now()]);
-            self::remember((string) request()->cookie(self::COOKIE));
+            self::remember(self::deviceKey());
         }
+    }
+
+    /**
+     * Every installation has its own cookie: live and staging on one domain would otherwise overwrite
+     * each other's approval.
+     */
+    public static function cookieName(): string
+    {
+        return self::OLD_COOKIE.'_'.substr(hash('sha256', 'device-cookie|'.config('app.key')), 0, 8);
+    }
+
+    /**
+     * The key of this browser; devices approved before 1.275 still carry it under the shared name.
+     */
+    private static function deviceKey(): string
+    {
+        $key = request()->cookie(self::cookieName()) ?? request()->cookie(self::OLD_COOKIE);
+
+        return is_string($key) ? $key : '';
     }
 
     private static function remember(string $plain): void
     {
-        Cookie::queue(Cookie::make(self::COOKIE, $plain, 60 * 24 * 395, httpOnly: true, sameSite: 'lax'));
+        Cookie::queue(Cookie::make(self::cookieName(), $plain, 60 * 24 * 395, httpOnly: true, sameSite: 'lax'));
         // The rest of this request already belongs to the device.
-        request()->cookies->set(self::COOKIE, $plain);
+        request()->cookies->set(self::cookieName(), $plain);
     }
 
     // ── First setup ─────────────────────────────────────────────────────

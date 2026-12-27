@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Security\PrivateNetwork;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\HouseholdMember;
 use App\Models\SmartHomeConnection;
@@ -111,8 +112,8 @@ new #[Layout('layouts.app')] class extends Component
         $data = $this->validate([
             'form.type' => ['required', 'in:'.implode(',', array_keys(SmartHomeConnection::types()))],
             'form.name' => ['required', 'string', 'max:100'],
-            'form.url' => ['nullable', 'url:http,https', 'max:500', $allowed, 'required_without:form.external_url'],
-            'form.external_url' => ['nullable', 'url:https', 'max:500', $allowed],
+            'form.url' => ['nullable', 'url:http,https', 'max:500', $allowed, PrivateNetwork::rule((int) $this->householdId), 'required_without:form.external_url'],
+            'form.external_url' => ['nullable', 'url:https', 'max:500', $allowed, PrivateNetwork::rule((int) $this->householdId)],
             'form.token' => [$this->editingId || $this->form['type'] === SmartHomeConnection::EVCC ? 'nullable' : 'required', 'string', 'max:1000'],
         ], attributes: ['form.url' => __('Address in the home network'), 'form.external_url' => __('External address'), 'form.token' => __('Access token')])['form'];
 

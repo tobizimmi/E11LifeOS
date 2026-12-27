@@ -32,6 +32,11 @@ class SecurityHeaders
         $nonce = Vite::useCspNonce();
         $response = $next($request);
 
+        // Nobody needs to know the PHP version.
+        if (! headers_sent()) {
+            header_remove('X-Powered-By');
+        }
+
         if (! $response->headers->has('Content-Security-Policy')) {
             $response->headers->set('Content-Security-Policy', self::contentSecurityPolicy($nonce));
         }

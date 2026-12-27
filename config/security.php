@@ -19,6 +19,10 @@ return [
     // the protected areas (approved devices and Face ID, App\Support\Security\Vault).
     'require_vault' => (bool) env('SECURITY_REQUIRE_VAULT', true),
 
+    // Who may use addresses behind the VPN and in the server's own network (paperless, network drives,
+    // smart home, mail server, webhooks): "admins" = households with an administrator, "all" = everyone.
+    'private_network' => env('SECURITY_PRIVATE_NETWORK', 'admins'),
+
     'error_report_email' => env('ERROR_REPORT_EMAIL'),
 
     // Signed-in browsers without activity for this many minutes are signed out (0 = never).

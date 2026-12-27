@@ -3,6 +3,20 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.275.0] – 2026-12-27
+
+### Sicherheit
+Ergebnis eines Angriffstests an einer Kopie mit Testdaten:
+- **Heimnetz nur noch für den Haushalt eines Administrators**: Andere Haushalte konnten über Laufwerke, Paperless, Smart Home, Webhooks, Kalender-Links und Mailkonten Adressen im Heimnetz oder auf dem Server erreichen. Sie erreichen jetzt nur noch öffentliche Adressen.
+- **Nicht freigegebene Haushalte bleiben draußen**: Wer sich selbst registriert hat, kam über die App und mit Passkey schon vor der Freigabe hinein. Das ist jetzt überall gesperrt.
+- **Automationen**: Wer ändert, was eine Automation tut, wird die Person, für die sie läuft. So lassen sich darüber keine privaten Termine oder Kontostände anderer lesen.
+- **Codes der Zwei-Faktor-Anmeldung**: Nach zehn falschen Codes ist die Anmeldung 15 Minuten gesperrt, auf der Webseite und in der App zusammen.
+- Strengere Prüfung von Rezept-Links, Einladungscodes und der Anmeldung in der App. Die Odyssey-Seite zeigt keine Namen fremder Nutzer mehr.
+
+### Behoben
+- **Live und Staging im selben Browser**: Sie haben sich gegenseitig die Freigabe des Geräts überschrieben. Einmal kann eine neue Freigabe nötig sein.
+- Haushalte, die ein Administrator anlegt, sind gleich freigegeben.
+
 ## [1.274.0] – 2026-12-27
 
 ### Neu (Administration)

@@ -714,7 +714,7 @@ return [
             ['Verbinde ein Laufwerk über WebDAV oder deine Google-Anmeldung.'],
             ['Entscheide, ob auch in Dokumenten gesucht werden soll.'],
         ],
-        'tips' => ['Für ein NAS zu Hause muss das VPN eingerichtet sein. Das macht die Person, die den Server verwaltet.', 'Ein Laufwerk zu entfernen löscht keine Dateien darauf.'],
+        'tips' => ['Für ein NAS zu Hause muss das VPN eingerichtet sein. Das macht die Person, die den Server verwaltet.', 'Geräte im Heimnetz erreicht nur der Haushalt eines Administrators. Andere nutzen eine öffentliche Adresse.', 'Ein Laufwerk zu entfernen löscht keine Dateien darauf.'],
         'with' => ['documents'],
         'faq' => [],
         'words' => 'nas nextcloud synology google drive webdav dateien',

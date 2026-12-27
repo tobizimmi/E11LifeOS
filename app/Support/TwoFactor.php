@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Support\Security\SecurityLog;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 /**
@@ -12,6 +14,10 @@ use Illuminate\Support\Str;
 class TwoFactor
 {
     private const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+    private const MAX_WRONG_CODES = 10;
+
+    private const LOCK_MINUTES = 15;
 
     public static function generateSecret(): string
     {
@@ -62,6 +68,40 @@ class TwoFactor
         }
 
         return null;
+    }
+
+    /**
+     * Whether too many wrong codes were entered lately. Counted per member over the website and the
+     * app together and whatever the address, so nobody can work through the million codes.
+     */
+    public static function isLocked(User $user): bool
+    {
+        return RateLimiter::tooManyAttempts(self::limiterKey($user), self::MAX_WRONG_CODES);
+    }
+
+    public static function lockedMinutes(User $user): int
+    {
+        return max(1, (int) ceil(RateLimiter::availableIn(self::limiterKey($user)) / 60));
+    }
+
+    /**
+     * Counts a wrong code of the second sign-in step; the one that locks it is reported.
+     */
+    public static function countWrongCode(User $user): void
+    {
+        if (RateLimiter::hit(self::limiterKey($user), self::LOCK_MINUTES * 60) === self::MAX_WRONG_CODES) {
+            SecurityLog::lockout($user);
+        }
+    }
+
+    public static function forgetWrongCodes(User $user): void
+    {
+        RateLimiter::clear(self::limiterKey($user));
+    }
+
+    private static function limiterKey(User $user): string
+    {
+        return 'two-factor-codes:'.$user->id;
     }
 
     /**

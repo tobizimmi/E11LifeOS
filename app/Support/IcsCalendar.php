@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\CalendarSubscription;
+use App\Support\Security\PrivateNetwork;
 use App\Support\Security\UrlGuard;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -74,7 +75,8 @@ class IcsCalendar
                 throw new RuntimeException(__('Enter the calendar address (ICS link, starts with https:// or webcal://).'));
             }
 
-            $response = Http::timeout(15)->withOptions(Vpn::httpOptions($url) + UrlGuard::redirects(self::validUrl(...)))->get($url)->throw();
+            $response = Http::timeout(15)->withOptions(PrivateNetwork::httpOptions($url, $subscription->household_id) + UrlGuard::redirects(
+                fn (string $target): bool => self::validUrl($target) && PrivateNetwork::refusal($target, $subscription->household_id) === null))->get($url)->throw();
             $body = substr($response->body(), 0, self::MAX_BYTES);
             $events = self::parse($body);
             $subscription->forceFill(['fetched_at' => now(), 'error' => null])->saveQuietly();

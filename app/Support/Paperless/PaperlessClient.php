@@ -4,8 +4,8 @@ namespace App\Support\Paperless;
 
 use App\Models\PaperlessInstance;
 use App\Models\User;
+use App\Support\Security\PrivateNetwork;
 use App\Support\Security\UrlGuard;
-use App\Support\Vpn;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\UploadedFile;
@@ -24,7 +24,7 @@ class PaperlessClient
      */
     private const API_VERSION = 5;
 
-    public function __construct(private string $baseUrl, private string $token) {}
+    public function __construct(private string $baseUrl, private string $token, private ?int $householdId = null) {}
 
     /**
      * Client for an instance the user may use (own or shared with the household).
@@ -33,7 +33,7 @@ class PaperlessClient
     {
         abort_unless($instance->isAvailableTo($user), 404);
 
-        return new self($instance->baseUrl(), (string) $instance->token);
+        return new self($instance->baseUrl(), (string) $instance->token, $instance->household_id);
     }
 
     /**
@@ -351,7 +351,7 @@ class PaperlessClient
         $accept = Cache::get($this->versionCacheKey()) === 'none' ? 'application/json' : 'application/json; version='.self::API_VERSION;
 
         return Http::withHeaders(['Authorization' => 'Token '.$this->token, 'Accept' => $accept])->timeout(10)->withoutRedirecting()
-            ->withOptions(Vpn::httpOptions($this->baseUrl));
+            ->withOptions(PrivateNetwork::httpOptions($this->baseUrl, $this->householdId));
     }
 
     /**

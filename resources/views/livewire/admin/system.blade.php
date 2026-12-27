@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Backup\BackupLock;
 use App\Jobs\RunAdminCommand;
 use App\Support\Portfolio\InstagramAi;
 use App\Support\Security\VirusScanner;
@@ -61,8 +62,14 @@ new #[Layout('layouts.app')] class extends Component
     private function backupRuns(): bool
     {
         $run = Cache::get(RunAdminCommand::cacheKey('backup'));
+        $since = isset($run['at']) ? Carbon::parse($run['at']) : null;
 
-        return in_array($run['status'] ?? null, ['queued', 'running'], true) && Carbon::parse($run['at'])->gt(now()->subHour());
+        return match ($run['status'] ?? null) {
+            'queued' => $since?->gt(now()->subMinutes(10)) ?? false,
+            // The status alone would stay "running" after a restart of the server; the lock does not.
+            'running' => BackupLock::isHeld() || $since?->gt(now()->subSeconds(20)),
+            default => false,
+        };
     }
 
     public function deleteFailedJobs(): void
@@ -139,7 +146,9 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
                 @if ($backupRuns)
                     <p wire:poll.5s role="status" class="mt-2 rounded-lg bg-gray-50 p-3 text-sm text-gray-700 dark:bg-gray-900/40 dark:text-gray-300">{{ __('The backup is being created. This can take a few minutes; you can leave the page.') }}</p>
-                @elseif (is_array($backupRun) && in_array($backupRun['status'], ['done', 'failed'], true))
+                @elseif (in_array($backupRun['status'] ?? null, ['queued', 'running'], true))
+                    <p role="status" class="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">{{ __('The last backup was interrupted, for example by a restart of the server. Please start it again.') }}</p>
+                @elseif (is_array($backupRun))
                     @php
                         $copied = str_contains((string) $backupRun['output'], 'Encrypted copy uploaded');
                         $created = str_contains((string) $backupRun['output'], ' created (');

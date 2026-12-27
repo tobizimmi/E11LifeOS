@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Support\Backup\BackupEncryption;
+use App\Support\Backup\BackupLock;
 use App\Support\Backup\WebDavTarget;
 use App\Support\DatabaseDump;
 use Illuminate\Console\Attributes\Description;
@@ -23,6 +24,21 @@ class RunBackup extends Command
 {
     public function handle(): int
     {
+        if (! BackupLock::acquire()) {
+            $this->warn('Another backup is running already.');
+
+            return self::FAILURE;
+        }
+
+        try {
+            return $this->backUp();
+        } finally {
+            BackupLock::release();
+        }
+    }
+
+    private function backUp(): int
+    {
         // The scheduled run uses the server's default PHP (128 MB memory_limit); the database dump
         // needs more as the database grows. Lift the limit for this batch job, mirroring the
         // deploy-time invocation (php -d memory_limit=-1 artisan backup:run).
@@ -31,6 +47,8 @@ class RunBackup extends Command
         $directory = (string) config('backup.path');
         $keep = max(1, (int) config('backup.keep'));
         File::ensureDirectoryExists($directory);
+        // Unfinished files of a backup that was cut off (e.g. by a restart of the server).
+        File::delete(File::glob($directory.DIRECTORY_SEPARATOR.'e11lifeos-*.zip.*'));
 
         $name = 'e11lifeos-'.now()->format('Y-m-d-His').'.zip';
         $zipPath = $directory.DIRECTORY_SEPARATOR.$name;

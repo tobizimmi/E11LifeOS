@@ -205,6 +205,10 @@ new class extends Component
                     class="w-full resize-none border-0 bg-transparent p-0 text-lg font-semibold text-gray-900 focus:ring-0 dark:text-gray-100"
                     aria-label="{{ __('Title') }}">{{ $task->title }}</textarea>
 
+                @if ($task->shopping_list_id)
+                    <a href="{{ route('shopping-list.index', ['list' => $task->shopping_list_id]) }}" wire:navigate class="flex min-h-11 items-center gap-2 rounded-xl bg-indigo-50 px-3 text-sm font-medium text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">🛒 {{ __('To the list') }} · {{ trans_choice(':count shopping item|:count shopping items', \App\Support\Shopping\ShoppingTrip::counts([$task->shopping_list_id])[$task->shopping_list_id] ?? 0) }}</a>
+                @endif
+
                 <div>
                     <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">📅 {{ __('Due') }}@if ($due !== '') · <span class="normal-case text-gray-600 dark:text-gray-300">{{ Carbon::parse($due)->translatedFormat('l, j. F') }}@if ($task->due_time), {{ $task->due_time }}@endif</span>@endif</h4>
                     <div class="flex flex-wrap gap-1.5">

@@ -481,117 +481,87 @@ document.addEventListener('alpine:init', () => {
     }));
 
     /**
-     * Barcode scanner for the shopping list: reads EAN/UPC codes from the rear camera with the
-     * browser's BarcodeDetector, or with the ZXing library where it is missing (e.g. Safari on
-     * iPhone – loaded only then). The number can always be typed instead.
+     * Scans one product after the other onto the shopping list (shopping-list/scan): the camera stays on.
+     * The same code counts again only after it was out of sight for a moment. Uses the browser's
+     * BarcodeDetector, or the ZXing library where it is missing (Safari on iPhone – loaded only then).
      */
-    window.Alpine.data('barcodeScanner', () => {
+    window.Alpine.data('productScanner', () => {
+        const GONE_AFTER = 1500;
+        const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code', 'data_matrix'];
+        const seen = new Map();
         let stream = null;
         let timer = null;
         let controls = null;
+        let gone = false;
 
         return {
-            visible: false,
-            supported: !!navigator.mediaDevices?.getUserMedia,
-            failed: false,
-            manualCode: '',
+            state: 'starting',
+            flash: false,
 
-            async open() {
-                this.visible = true;
-                this.failed = false;
-                this.manualCode = '';
+            async init() {
+                if (!navigator.mediaDevices?.getUserMedia) {
+                    this.state = 'missing';
 
-                if (!this.supported) {
-                    return;
-                }
-
-                // Wait until Alpine has shown the dialog, so the <video> is laid out before we
-                // attach the camera. On iOS Safari, starting playback while the element is still
-                // display:none leaves a frozen black frame even after it becomes visible.
-                await this.$nextTick();
-
-                if (!this.visible) {
                     return;
                 }
 
                 try {
-                    if ('BarcodeDetector' in window) {
-                        await this.scanWithDetector();
-                    } else {
-                        await this.scanWithZxing();
-                    }
-                } catch (error) {
-                    this.failed = true;
+                    await ('BarcodeDetector' in window ? this.detect() : this.zxing());
+                    this.state = gone ? 'off' : 'on';
+                } catch {
+                    this.state = 'failed';
                     this.stop();
                 }
             },
 
-            async scanWithDetector() {
-                const detector = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+            async detect() {
+                const known = await window.BarcodeDetector.getSupportedFormats();
+                const detector = new window.BarcodeDetector({ formats: FORMATS.filter((format) => known.includes(format)) });
                 stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
 
-                if (!this.visible) {
-                    stream.getTracks().forEach((track) => track.stop());
-                    stream = null;
-
-                    return;
+                if (gone) {
+                    return this.stop();
                 }
 
                 this.$refs.video.srcObject = stream;
                 await this.$refs.video.play();
-
-                timer = setInterval(async () => {
-                    const codes = await detector.detect(this.$refs.video).catch(() => []);
-                    if (codes.length > 0) {
-                        this.found(codes[0].rawValue);
-                    }
-                }, 300);
+                timer = setInterval(async () => (await detector.detect(this.$refs.video).catch(() => [])).forEach((code) => this.found(code.rawValue)), 250);
             },
 
-            async scanWithZxing() {
+            async zxing() {
                 const { BrowserMultiFormatReader } = await import('@zxing/browser');
+                controls = await new BrowserMultiFormatReader().decodeFromConstraints({ video: { facingMode: 'environment' } }, this.$refs.video, (result) => result && this.found(result.getText()));
 
-                if (!this.visible) {
-                    return;
+                if (gone) {
+                    this.stop();
                 }
-
-                controls = await new BrowserMultiFormatReader().decodeFromConstraints(
-                    { video: { facingMode: 'environment' } },
-                    this.$refs.video,
-                    (result) => result && this.found(result.getText()),
-                );
             },
 
             found(code) {
-                if (!this.visible) {
+                const now = Date.now();
+                const last = seen.get(code) ?? 0;
+                seen.set(code, now);
+
+                // Still in view, or the name of an unknown product is being typed.
+                if (now - last < GONE_AFTER || this.$wire.unknownCode) {
                     return;
                 }
 
-                navigator.vibrate?.(100);
-                this.close();
-                this.$wire.lookupBarcode(code);
-            },
-
-            submitManual() {
-                if (this.manualCode.trim() !== '') {
-                    this.found(this.manualCode.trim());
-                }
+                navigator.vibrate?.(80);
+                this.flash = true;
+                setTimeout(() => (this.flash = false), 250);
+                this.$wire.scan(code);
             },
 
             stop() {
                 clearInterval(timer);
                 controls?.stop();
-                controls = null;
                 stream?.getTracks().forEach((track) => track.stop());
-                stream = null;
-            },
-
-            close() {
-                this.stop();
-                this.visible = false;
+                timer = controls = stream = null;
             },
 
             destroy() {
+                gone = true;
                 this.stop();
             },
         };

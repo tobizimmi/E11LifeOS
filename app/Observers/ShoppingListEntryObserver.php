@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Events\HouseholdItemsChanged;
 use App\Models\ShoppingListEntry;
+use App\Support\Shopping\ShoppingTrip;
 use App\Support\Shopping\StoreRoute;
 use App\Support\ShoppingLists;
 use Throwable;
@@ -28,11 +29,19 @@ class ShoppingListEntryObserver
             }
         }
 
+        if ($entry->wasChanged('checked') && $entry->list) {
+            rescue(fn () => $entry->checked ? ShoppingTrip::finishIfEmpty($entry->list) : ShoppingTrip::goOn($entry->list));
+        }
+
         $this->broadcast($entry);
     }
 
     public function deleted(ShoppingListEntry $entry): void
     {
+        if (! $entry->checked && $entry->list) {
+            rescue(fn () => ShoppingTrip::finishIfEmpty($entry->list));
+        }
+
         $this->broadcast($entry);
     }
 

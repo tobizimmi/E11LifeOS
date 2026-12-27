@@ -374,6 +374,7 @@ new class extends Component
                                 ['tasks.index', '✅', __('New task')],
                                 ['bookmarks.index', '🔖', __('Save a link')],
                                 ['shopping-list.index', '🛒', __('Shopping List')],
+                                ['shopping-list.scan', '📷', __('Scan items')],
                                 ['calendar.index', '📅', __('New appointment')],
                             ];
                             if (auth()->user()?->hasPaperless()) {

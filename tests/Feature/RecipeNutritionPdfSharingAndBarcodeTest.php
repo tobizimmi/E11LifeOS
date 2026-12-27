@@ -125,7 +125,7 @@ class RecipeNutritionPdfSharingAndBarcodeTest extends TestCase
         $this->get($url)->assertNotFound();
     }
 
-    public function test_a_scanned_barcode_fills_the_shopping_list_form(): void
+    public function test_a_scanned_barcode_lands_on_the_shopping_list(): void
     {
         [$user] = $this->memberWithHousehold();
         Http::fake([
@@ -134,18 +134,11 @@ class RecipeNutritionPdfSharingAndBarcodeTest extends TestCase
         ]);
         $this->actingAs($user);
 
-        Volt::test('shopping-list.index')
-            ->call('lookupBarcode', '4000417025005')
-            ->assertSet('label', 'Ritter Sport Vollmilch Schokolade')
-            ->assertSet('quantity', '100 g')
-            ->call('add');
+        $page = Volt::test('shopping-list.scan')->call('scan', '4000417025005')->assertSee('Ritter Sport Vollmilch Schokolade');
         $this->assertDatabaseHas('shopping_list_entries', ['label' => 'Ritter Sport Vollmilch Schokolade', 'quantity' => '100 g']);
 
-        Volt::test('shopping-list.index')->call('lookupBarcode', '12345678')
-            ->assertSet('label', '')
-            ->assertDispatched('toast', message: 'Produkt 12345678 nicht gefunden – bitte selbst eintragen.');
-
-        Volt::test('shopping-list.index')->call('lookupBarcode', '12ab')->assertDispatched('toast', message: 'Das ist kein gültiger Barcode.');
+        $page->call('scan', '12345678')->assertSet('unknownCode', '12345678');
+        Volt::test('shopping-list.scan')->call('scan', '12ab')->assertDispatched('toast', message: 'In diesem Code steckt keine Artikelnummer.');
         Http::assertSentCount(2);
     }
 }

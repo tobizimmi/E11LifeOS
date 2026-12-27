@@ -21,7 +21,7 @@ use Illuminate\Support\Str;
 /**
  * @property ?array<string, mixed> $content
  */
-#[Fillable(['household_id', 'parent_id', 'collection_id', 'space_id', 'type', 'visibility', 'title', 'icon', 'content', 'properties', 'created_by', 'done', 'completed_at', 'due_time', 'estimate_minutes', 'start_time', 'end_time', 'reminded_at', 'position'])]
+#[Fillable(['household_id', 'parent_id', 'collection_id', 'space_id', 'type', 'visibility', 'title', 'icon', 'content', 'properties', 'created_by', 'done', 'completed_at', 'due_time', 'estimate_minutes', 'shopping_list_id', 'start_time', 'end_time', 'reminded_at', 'position'])]
 #[ObservedBy(ItemObserver::class)]
 class Item extends Model
 {

@@ -877,6 +877,7 @@ new #[Layout('layouts.app')] class extends Component
             'members' => $members,
             'preview' => trim($this->draft) !== '' ? TaskInput::parse($this->draft, $members, Auth::id(), $this->ignoredPhrases) : null,
             'openTask' => $openTask,
+            'toBuy' => \App\Support\Shopping\ShoppingTrip::counts(\App\Models\ShoppingList::where('household_id', $this->householdId)->pluck('id')),
             'insertableLists' => $openTask ? \App\Support\InsertableLists::options($this->currentUser(), (int) $this->householdId) : [],
             'tags' => Tag::usedOnItemsVisibleTo($this->currentUser(), $this->householdId, Item::TYPE_TODO)->orderBy('name')->pluck('name'),
             'repeatRules' => [Recurrence::DAILY, Recurrence::WEEKLY, Recurrence::MONTHLY, Recurrence::YEARLY],
@@ -1255,6 +1256,9 @@ new #[Layout('layouts.app')] class extends Component
                                                 @if ($task->space_id && ($taskSpace = $spaces->get($task->space_id)))
                                                     <span>{{ $taskSpace->icon }} {{ $taskSpace->name }}</span>
                                                 @endif
+                                                @if ($task->shopping_list_id)
+                                                    <span>🛒 {{ trans_choice(':count shopping item|:count shopping items', $toBuy[$task->shopping_list_id] ?? 0) }}</span>
+                                                @endif
                                                 @if ($subtasks !== [])
                                                     <span>☑ {{ $subtasksDone }}/{{ count($subtasks) }}</span>
                                                 @endif
@@ -1365,6 +1369,10 @@ new #[Layout('layouts.app')] class extends Component
                         class="w-full resize-none border-0 bg-transparent p-0 text-lg font-semibold text-gray-900 dark:text-gray-100 focus:ring-0"
                         aria-label="{{ __('Title') }}"
                     >{{ $openTask->title }}</textarea>
+
+                    @if ($openTask->shopping_list_id)
+                        <a href="{{ route('shopping-list.index', ['list' => $openTask->shopping_list_id]) }}" wire:navigate class="flex min-h-11 items-center gap-2 rounded-xl bg-indigo-50 px-3 text-sm font-medium text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">🛒 {{ __('To the list') }} · {{ trans_choice(':count shopping item|:count shopping items', $toBuy[$openTask->shopping_list_id] ?? 0) }}</a>
+                    @endif
 
                     {{-- Date --}}
                     <div>

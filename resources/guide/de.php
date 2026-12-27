@@ -77,14 +77,14 @@ return [
         'why' => 'Die gemeinsame Einkaufsliste, sortiert nach dem Weg durch deinen Laden.',
         'example' => 'Einer steht im Supermarkt, der andere ergänzt zu Hause noch Milch. Sie erscheint sofort auf der Liste.',
         'steps' => [
-            ['Tippe Artikel ein oder übernimm sie aus „Oft gekauft“ und aus Rezepten.'],
+            ['Tippe Artikel ein, übernimm sie aus „Oft gekauft“ und aus Rezepten oder scanne die Packungen mit der Kamera.'],
             ['Starte im Laden „Einkaufen gehen“. Der Bildschirm bleibt an, die Knöpfe sind groß.'],
             ['Wähle unter „Läden & Laufweg“ deinen Markt. Nach zwei bis drei Einkäufen passt die Reihenfolge zu deinem Weg.'],
         ],
-        'tips' => ['Wische einen Artikel nach links, um ihn zu löschen.', 'Du kannst Artikel über den Barcode der Verpackung hinzufügen.', 'Per Link können auch Leute ohne Konto mitmachen, etwa für eine Party.', 'Unter „Angebote“ (Preisschild) siehst du, was von deiner Liste gerade reduziert ist.'],
+        'tips' => ['Wische einen Artikel nach links, um ihn zu löschen.', 'Beim Scannen bleibt die Kamera offen: Halte einen Artikel nach dem anderen davor. Was die App nicht kennt, benennst du einmal.', 'Plane den Einkauf für einen Tag ein. Er steht dann bei deinen Aufgaben und hakt sich ab, sobald die Liste leer ist.', 'Per Link können auch Leute ohne Konto mitmachen, etwa für eine Party.', 'Unter „Angebote“ (Preisschild) siehst du, was von deiner Liste gerade reduziert ist.'],
         'with' => ['meal_plan', 'pantry', 'recipes'],
         'faq' => ['Wie teile ich eine Liste?' => 'Im Haushalt sind Listen automatisch gemeinsam. Für andere öffnest du die Liste und erstellst einen Link.', 'Geht die Liste ohne Netz?' => 'Die zuletzt geöffnete Liste bleibt lesbar. Zum Abhaken brauchst du wieder eine Verbindung.'],
-        'words' => 'einkaufen einkaufsliste supermarkt liste teilen angebote prospekt barcode',
+        'words' => 'einkaufen scannen qr einplanen einkaufsliste supermarkt liste teilen angebote prospekt barcode',
     ],
     'meal_plan' => [
         'why' => 'Was essen wir diese Woche? Hier planst du es, und die Zutaten landen auf der Einkaufsliste.',

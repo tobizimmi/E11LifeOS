@@ -342,6 +342,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('shopping/lists/{list}/finish', [ShoppingListsController::class, 'finish'])->whereNumber('list')->name('shopping.lists.finish');
         Route::post('shopping/lists/{list}/share', [ShoppingListsController::class, 'share'])->whereNumber('list')->name('shopping.lists.share');
         Route::delete('shopping/lists/{list}/share', [ShoppingListsController::class, 'unshare'])->whereNumber('list')->name('shopping.lists.unshare');
+        Route::post('shopping/lists/{list}/scan', [ShoppingListsController::class, 'scan'])->whereNumber('list')->middleware('throttle:api-60')->name('shopping.lists.scan');
+        Route::post('shopping/lists/{list}/plan', [ShoppingListsController::class, 'plan'])->whereNumber('list')->name('shopping.lists.plan');
+        Route::put('shopping/ask', [ShoppingListsController::class, 'ask'])->name('shopping.ask');
+        Route::post('shopping/entries/{entry}/pieces', [ShoppingListsController::class, 'pieces'])->whereNumber('entry')->name('shopping.entries.pieces');
         Route::put('shopping/entries/{entry}', [ShoppingListsController::class, 'updateEntry'])->whereNumber('entry')->name('shopping.entries.update');
         Route::delete('shopping/entries/{entry}', [ShoppingListsController::class, 'destroyEntry'])->whereNumber('entry')->name('shopping.entries.destroy');
         Route::get('shopping/barcode/{code}', [ShoppingListsController::class, 'barcode'])->where('code', '[0-9]{8,14}')->middleware('throttle:api-30')->name('shopping.barcode');

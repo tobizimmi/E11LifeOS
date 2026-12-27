@@ -63,7 +63,7 @@ class WebSocketClient
         stream_set_timeout($stream, $timeout);
 
         if ($proxy) {
-            self::socksConnect($stream, $host, $port);
+            self::socksConnect($stream, Vpn::fixedAddress($host) ?? $host, $port);
         }
 
         if ($secure && ! @stream_socket_enable_crypto($stream, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {

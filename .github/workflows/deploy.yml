@@ -191,6 +191,12 @@ jobs:
             export PATH="/opt/plesk/php/8.4/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
             APP_PATH="$1"; PM2_APP_NAME="$2"; PM2_REVERB_NAME="$3"; PM2_SCHEDULER_NAME="$4"; PM2_QUEUE_NAME="$5"; PM2_VPN_NAME="$6"; APP_PORT="$7"; REVERB_PORT="$8"; DEPLOY_ENV="$9"; PM2_HOMEASSISTANT_NAME="${10}"; APP_USER="${11}"
             [ "$APP_USER" != none ] || APP_USER=""
+            # setfacl lets the app user pass through the folders above. Only this package, no service restarts.
+            if [ -n "$APP_USER" ] && ! command -v setfacl > /dev/null; then
+              export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
+              apt-get install -y -q --no-install-recommends acl < /dev/null \
+                || { apt-get update -q < /dev/null && apt-get install -y -q --no-install-recommends acl < /dev/null; } || true
+            fi
             if [ -n "$APP_USER" ] && ! command -v setfacl > /dev/null; then
               echo "::warning::The package \"acl\" is missing on the server – the app keeps running as root."
               APP_USER=""

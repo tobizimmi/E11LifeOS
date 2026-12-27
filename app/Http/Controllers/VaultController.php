@@ -32,6 +32,11 @@ class VaultController extends Controller
             return redirect()->intended(route('dashboard'));
         }
 
+        // Nothing to open yet: the page explains the setup and leads to it.
+        if (Vault::on($user) && ! Vault::isSetUp($user)) {
+            return view('vault.setup');
+        }
+
         // The page has no Livewire component, but the lock needs Alpine, which comes with Livewire.
         Livewire::forceAssetInjection();
 
@@ -88,7 +93,7 @@ class VaultController extends Controller
     {
         $data = $request->validate(['name' => ['nullable', 'string', 'max:100']]);
         $user = $this->user($request);
-        abort_unless(Vault::on($user) && Vault::confirmed(), 423);
+        abort_unless(Vault::isSetUp($user) && Vault::confirmed(), 423);
 
         if (! Vault::trusted($user) && ! Vault::device($user)) {
             Vault::register($user, (string) ($data['name'] ?? ''), approved: false);
@@ -104,7 +109,7 @@ class VaultController extends Controller
     {
         $data = $request->validate(['code' => ['required', 'string', 'max:40'], 'name' => ['nullable', 'string', 'max:100']]);
         $user = $this->user($request);
-        abort_unless(Vault::on($user) && Vault::confirmed(), 423);
+        abort_unless(Vault::isSetUp($user) && Vault::confirmed(), 423);
         $this->guard($user, 'vault-code:'.$user->id);
 
         if (! Vault::useCode($user, $data['code'])) {
@@ -136,7 +141,8 @@ class VaultController extends Controller
 
     private function answer(User $user): JsonResponse
     {
-        $trusted = ! Vault::on($user) || Vault::trusted($user);
+        // During the setup there is no approved device yet; being the member is enough.
+        $trusted = ! Vault::isSetUp($user) || Vault::trusted($user);
 
         return response()->json([
             'confirmed' => Vault::confirmed(),

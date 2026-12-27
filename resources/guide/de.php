@@ -247,7 +247,7 @@ return [
             ['Mach einmal im Monat den Monatsabschluss: Unklare Buchungen zuordnen, Ergebnis ansehen, fertig.', 'finance.closing', 'Monat abschließen'],
             ['Setze für ein bis zwei Kategorien ein Budget.'],
         ],
-        'tips' => ['Im Profil unter „Anmeldung & Sicherheit“ kannst du Finanzen und Gesundheit wie in einer Banking-App schützen: nur auf freigegebenen Geräten und mit Face ID.', 'Unter „Prognose“ steht, was bis zum nächsten Gehalt wirklich frei ist.', 'Umbuchungen zwischen eigenen Konten zählen nicht als Ausgabe. Markiere sie, falls die App eine übersieht.', 'Barausgaben und Belege kannst du per Foto erfassen.', 'Perfekte Kategorien braucht niemand: Die fünf größten genügen.'],
+        'tips' => ['Finanzen öffnen sich wie in einer Banking-App nur auf freigegebenen Geräten und mit Face ID. Einrichten: Profil, „Anmeldung & Sicherheit“.', 'Unter „Prognose“ steht, was bis zum nächsten Gehalt wirklich frei ist.', 'Umbuchungen zwischen eigenen Konten zählen nicht als Ausgabe. Markiere sie, falls die App eine übersieht.', 'Barausgaben und Belege kannst du per Foto erfassen.', 'Perfekte Kategorien braucht niemand: Die fünf größten genügen.'],
         'with' => ['contracts', 'cashflow', 'tax_return'],
         'faq' => ['Wer sieht meine Buchungen?' => 'Nur du, auch nicht dein Haushalt.', 'Warum muss ich die Bank immer wieder bestätigen?' => 'Das schreibt das Gesetz vor. Banken verlangen spätestens nach einigen Monaten eine neue Freigabe. Die App erinnert dich eine Woche vorher.'],
         'words' => 'konto bank umsätze ausgaben budget kategorien haushaltsbuch monatsabschluss gehalt frei',

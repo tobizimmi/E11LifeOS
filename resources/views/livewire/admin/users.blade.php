@@ -137,6 +137,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <span class="font-medium text-gray-900 dark:text-gray-100">{{ $user->name }}</span>
                                 <span class="text-xs text-gray-500 dark:text-gray-400">{{ $user->email }}</span>
                                 @if ($user->is_admin)<span class="ms-1 whitespace-nowrap rounded-sm bg-indigo-50 px-1.5 py-0.5 text-[0.6875rem] text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200">{{ __('Admin') }}</span>@endif
+                                @if (config('security.require_vault') && $user->vault_enabled_at === null)<span class="ms-1 whitespace-nowrap rounded-sm bg-amber-50 px-1.5 py-0.5 text-[0.6875rem] text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">{{ __('Protection not set up') }}</span>@endif
                                 <span @class(['ms-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-[0.6875rem]', 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200' => $secured, 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200' => ! $secured])>{{ $secured ? '🔐 '.__('2nd factor') : __('No 2nd factor') }}</span>
                                 <span class="mt-0.5 block text-xs text-gray-600 dark:text-gray-300">
                                     @forelse ($user->householdMemberships as $membership)

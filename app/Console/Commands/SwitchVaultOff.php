@@ -20,7 +20,7 @@ class SwitchVaultOff extends Command
     {
         $user = User::where('email', (string) $this->argument('email'))->first();
 
-        if (! $user || ! Vault::on($user)) {
+        if (! $user || ! Vault::isSetUp($user)) {
             $this->error('No member with switched on protection found.');
 
             return self::FAILURE;

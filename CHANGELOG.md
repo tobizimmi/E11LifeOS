@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.272.0] – 2026-12-27
+
+### Neu (Sicherheit)
+- **Geschützte Bereiche sind jetzt Pflicht für alle**: Finanzen, Portfolio, Gesundheit, Notfallordner, Paperless, Laufwerke und Smart Home bleiben für jeden zu, bis der Schutz im Profil eingerichtet ist. Aufgaben, Einkauf, Rezepte und Kalender gehen ohne.
+- **Einrichten mit Code per E-Mail**: So reicht ein gestohlenes Passwort nicht, um sich selbst als erstes Gerät freizugeben. Wurde die E-Mail-Adresse gerade erst geändert, geht der Code an die alte.
+- Administratoren sehen in der Nutzerliste, wer den Schutz noch nicht eingerichtet hat, und können die Pflicht in den Einstellungen aufheben. Das geht nur mit einem eigenen freigegebenen Gerät.
+
 ## [1.271.0] – 2026-12-27
 
 ### Neu (Sicherheit)

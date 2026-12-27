@@ -6,6 +6,7 @@ use App\Models\Concerns\HasShareTokens;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Support\Addons;
 use App\Support\RequestMemo;
+use App\Support\Security\SecurityLog;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -40,6 +41,13 @@ class User extends Authenticatable implements HasPasskeys
      */
     protected static function booted(): void
     {
+        // Keeps the address before: the setup of the protected areas must not trust a fresh one (Vault::mailAddress()).
+        static::updating(function (User $user): void {
+            if ($user->isDirty('email')) {
+                SecurityLog::record($user, 'email_changed', details: (string) $user->getOriginal('email'));
+            }
+        });
+
         static::deleting(function (User $user) {
             // Files of private pages and unsaved uploads first (the query delete below skips model events).
             Attachment::where('created_by', $user->id)

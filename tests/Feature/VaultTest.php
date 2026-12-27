@@ -7,6 +7,8 @@ use App\Models\SmartHomeEntity;
 use App\Models\Transaction;
 use App\Models\TrustedDevice;
 use App\Models\User;
+use App\Notifications\VaultSetupCode;
+use App\Support\AppSettings;
 use App\Support\InAppNotifications;
 use App\Support\Search\EntrySearch;
 use App\Support\Search\SearchTerm;
@@ -15,6 +17,7 @@ use App\Support\SmartHome\EntityControl;
 use App\Support\WebPush;
 use App\Support\WeeklyDigest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -232,6 +235,93 @@ class VaultTest extends TestCase
         $this->assertSame(1, TrustedDevice::where('user_id', $user->id)->approved()->count());
     }
 
+    public function test_when_required_nobody_gets_in_before_setting_it_up(): void
+    {
+        config(['security.require_vault' => true]);
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        $this->confirmed();
+
+        foreach (['finance.index', 'health.index', 'smart-home.index', 'documents.index'] as $route) {
+            $this->get(route($route))->assertRedirect(route('vault.unlock'));
+        }
+
+        $this->get(route('vault.unlock'))->assertOk()->assertSee('Jetzt einrichten');
+        $this->get(route('tasks.index'))->assertOk();
+        $this->postJson(route('vault.device'))->assertStatus(423);
+
+        $plain = ApiToken::issue($user, 'iPhone');
+        ApiToken::where('user_id', $user->id)->update(['trusted_at' => now()]);
+        $this->withToken($plain)->getJson('/api/v1/net-worth')->assertStatus(403)->assertJson(['device_not_trusted' => true]);
+    }
+
+    public function test_when_required_it_cannot_be_switched_off(): void
+    {
+        config(['security.require_vault' => true]);
+        $user = $this->member();
+        TrustedDevice::create(['user_id' => $user->id, 'name' => 'Mac', 'token' => hash('sha256', 'secret'), 'approved_at' => now()]);
+        request()->cookies->set(Vault::COOKIE, 'secret');
+        session(['auth.password_confirmed_at' => now()->getTimestamp()]);
+
+        Volt::test('profile.vault-form')->assertDontSee('Ausschalten')->call('switchOff');
+        $this->assertTrue(Vault::isSetUp($user->fresh() ?? $user));
+    }
+
+    public function test_the_first_setup_needs_the_code_from_the_mail(): void
+    {
+        config(['mail.default' => 'smtp']);
+        Notification::fake();
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        session(['auth.password_confirmed_at' => now()->getTimestamp()]);
+
+        $form = Volt::test('profile.vault-form')->call('setUp')->assertSet('codes', []);
+        $sent = null;
+        Notification::assertSentOnDemand(VaultSetupCode::class, function (VaultSetupCode $notification, array $channels, object $to) use (&$sent, $user): bool {
+            $sent = $notification->code;
+
+            return $to->routes['mail'] === $user->email;
+        });
+
+        // Not without the code, even when the codes were made some other way.
+        Vault::newCodes($user);
+        $form->set('saved', true)->call('activate');
+        $this->assertFalse(Vault::isSetUp($user->fresh() ?? $user));
+
+        $form->set('mailCode', '000000x')->call('checkMailCode')->assertHasErrors('mailCode')->assertSet('codes', []);
+        $form->set('mailCode', (string) $sent)->call('checkMailCode')->assertHasNoErrors();
+        $this->assertCount(Vault::CODES, $form->get('codes'));
+        $form->set('saved', true)->call('activate')->assertHasNoErrors();
+        $this->assertTrue(Vault::isSetUp($user->fresh() ?? $user));
+    }
+
+    public function test_the_code_goes_to_the_old_address_when_it_was_just_changed(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $before = $user->email;
+        $user->update(['email' => 'thief@example.com']);
+        $user->update(['email' => 'thief2@example.com']);
+
+        $this->assertSame($before, Vault::mailAddress($user));
+        $this->travel(31)->days();
+        $this->assertSame('thief2@example.com', Vault::mailAddress($user));
+    }
+
+    public function test_an_administrator_cannot_lift_the_duty_with_the_password_alone(): void
+    {
+        config(['security.require_vault' => true, 'mail.default' => 'smtp']);
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_admin' => true])->save();
+        $this->actingAs($admin);
+
+        Volt::test('admin.settings')->set('form.require_vault', '0')->call('save')->assertHasNoErrors();
+        $this->assertArrayNotHasKey('require_vault', array_filter(AppSettings::stored()));
+        Volt::test('admin.settings')->set('form.mail_host', 'evil.example.com')->call('save');
+        $this->assertArrayNotHasKey('mail_host', array_filter(AppSettings::stored()));
+        Volt::test('admin.settings')->set('form.log_days', '200')->call('save');
+        $this->assertSame('200', AppSettings::stored()['log_days'] ?? null);
+    }
+
     public function test_the_protection_cannot_be_switched_off_from_an_unknown_device(): void
     {
         $user = $this->member();
@@ -290,7 +380,7 @@ class VaultTest extends TestCase
         $token = ApiToken::where('user_id', $user->id)->sole();
         $this->withToken($plain);
 
-        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.user.vault', ['on' => true, 'trusted' => false]);
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.user.vault', ['on' => true, 'trusted' => false, 'set_up' => true]);
         $this->postJson('/api/v1/auth/confirm-password', ['password' => 'password'])->assertOk();
         $this->getJson('/api/v1/net-worth')->assertStatus(403)->assertJson(['device_not_trusted' => true]);
         $this->getJson('/api/v1/smart-home')->assertStatus(403);

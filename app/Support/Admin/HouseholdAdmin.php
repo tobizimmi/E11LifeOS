@@ -53,7 +53,7 @@ class HouseholdAdmin
     public static function create(User $admin, string $name, ?string $ownerEmail): array
     {
         return DB::transaction(function () use ($admin, $name, $ownerEmail) {
-            $household = Household::create(['name' => $name]);
+            $household = Household::create(['name' => $name, 'approved_at' => now()]);
             $owner = filled($ownerEmail) ? User::where('email', mb_strtolower(trim((string) $ownerEmail)))->first() : null;
             $invite = null;
 

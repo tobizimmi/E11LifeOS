@@ -6,6 +6,7 @@ use App\Models\Recipe;
 use App\Support\RecipeAi;
 use App\Support\RecipeAiException;
 use App\Support\RecipeImporter;
+use App\Support\Security\UrlGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -23,9 +24,18 @@ class RecipeImportFromSourcesTest extends TestCase
     {
         parent::setUp();
 
+        UrlGuard::resolveUsing(fn (string $host): array => in_array($host, ['localhost', 'router.local'], true) ? ['127.0.0.1'] : ['93.184.216.34']); // Tests run without DNS.
+
         Storage::fake('local');
         Http::preventStrayRequests();
         config(['services.anthropic.key' => 'test-key']);
+    }
+
+    protected function tearDown(): void
+    {
+        UrlGuard::resolveUsing(null);
+
+        parent::tearDown();
     }
 
     private function jpeg(): string

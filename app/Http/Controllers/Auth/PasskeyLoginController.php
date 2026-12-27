@@ -50,6 +50,11 @@ class PasskeyLoginController extends Controller
         }
 
         RateLimiter::clear($key);
+
+        if ($user->awaitsHouseholdApproval()) {
+            return response()->json(['message' => __('Your account is waiting for an administrator to approve it.')], 422);
+        }
+
         $remember = $pending ? (bool) session('login.remember') : $request->boolean('remember');
         Auth::login($user, $remember);
         session()->forget(['login.id', 'login.remember', 'login.expires']);

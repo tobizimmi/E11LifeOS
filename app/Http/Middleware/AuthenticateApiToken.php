@@ -28,6 +28,10 @@ class AuthenticateApiToken
             return response()->json(['success' => false, 'error' => __('Please sign in again.')], 401);
         }
 
+        if ($token->user->awaitsHouseholdApproval()) {
+            return response()->json(['success' => false, 'error' => __('Your account is waiting for an administrator to approve it.')], 401);
+        }
+
         if (! $token->allowsRoute($request->route()?->getName())) {
             return response()->json(['success' => false, 'error' => __('This shortcut can only add things.')], 403);
         }

@@ -3,6 +3,7 @@
 namespace App\Support\Mail;
 
 use App\Models\MailAccount;
+use App\Support\Security\PrivateNetwork;
 use RuntimeException;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
@@ -72,7 +73,8 @@ class MailSender
     {
         // "ssl" = implicit TLS (SMTPS); "tls"/"none" connect plain and STARTTLS is negotiated
         // automatically when the server offers it (the Bridge does on port 1025).
-        $transport = new EsmtpTransport((string) $account->smtp_host, (int) ($account->smtp_port ?: 587), $account->smtp_encryption === 'ssl');
+        $host = (string) $account->smtp_host;
+        $transport = new EsmtpTransport(PrivateNetwork::address($host, $account->household_id), (int) ($account->smtp_port ?: 587), $account->smtp_encryption === 'ssl');
         $transport->setUsername($account->username);
         $transport->setPassword($account->password);
 
@@ -80,12 +82,12 @@ class MailSender
             $transport->setAutoTls(false);
         }
 
-        if (! $account->validate_cert) {
-            $stream = $transport->getStream();
+        $stream = $transport->getStream();
 
-            if ($stream instanceof SocketStream) {
-                $stream->setStreamOptions(['ssl' => ['verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true]]);
-            }
+        // The certificate is checked against the name, even when connecting to the checked IP address.
+        if ($stream instanceof SocketStream) {
+            $stream->setStreamOptions(['ssl' => ['peer_name' => $host]
+                + ($account->validate_cert ? [] : ['verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true])]);
         }
 
         return $transport;

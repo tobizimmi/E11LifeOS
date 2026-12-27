@@ -2,6 +2,7 @@
 
 namespace App\Support\Drives;
 
+use App\Support\Security\PrivateNetwork;
 use App\Support\Security\UrlGuard;
 use App\Support\Vpn;
 use DOMDocument;
@@ -23,7 +24,7 @@ class WebDavClient implements DriveClient
 {
     private string $baseUrl;
 
-    public function __construct(string $url, private ?string $username = null, private ?string $password = null)
+    public function __construct(string $url, private ?string $username = null, private ?string $password = null, private ?int $householdId = null)
     {
         $this->baseUrl = rtrim($url, '/').'/';
     }
@@ -131,7 +132,7 @@ class WebDavClient implements DriveClient
             throw new RuntimeException(__('This address is not allowed. Use an address in the home network that goes through the VPN, or a public address.'));
         }
 
-        $request = Http::timeout(30)->withOptions(['allow_redirects' => false] + Vpn::httpOptions($this->baseUrl));
+        $request = Http::timeout(30)->withOptions(['allow_redirects' => false] + PrivateNetwork::httpOptions($this->baseUrl, $this->householdId));
 
         return filled($this->username) ? $request->withBasicAuth((string) $this->username, (string) $this->password) : $request;
     }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Security\PrivateNetwork;
 use App\Models\PaperlessInstance;
 use App\Support\Paperless\PaperlessClient;
 use App\Support\Vpn;
@@ -66,6 +67,12 @@ new class extends Component
             return;
         }
 
+        if ($refusal = PrivateNetwork::refusal($url, $household->id)) {
+            $this->addError('url', $refusal);
+
+            return;
+        }
+
         // Tokens never contain spaces; a copied "Token abc…" header or stray line breaks are cleaned up.
         $entered = preg_replace('/\s+/', '', preg_replace('/^\s*(token|bearer)\s+/i', '', $this->token));
         $token = $entered !== '' ? $entered : (string) $instance?->token;
@@ -77,7 +84,7 @@ new class extends Component
         }
 
         try {
-            $count = (new PaperlessClient($url, $token))->count();
+            $count = (new PaperlessClient($url, $token, $household->id))->count();
         } catch (Throwable $exception) {
             $this->ok = false;
             $previous = $exception->getPrevious();

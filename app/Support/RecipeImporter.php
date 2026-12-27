@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Support\Security\UrlGuard;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Http\Client\Response;
@@ -228,23 +229,7 @@ class RecipeImporter
      */
     private function assertPublicUrl(string $url): void
     {
-        $parts = parse_url($url);
-        $host = strtolower(trim((string) ($parts['host'] ?? ''), '[]'));
-
-        $invalid = ! in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)
-            || $host === ''
-            || $host === 'localhost'
-            || str_ends_with($host, '.localhost')
-            || str_ends_with($host, '.local')
-            || str_ends_with($host, '.internal');
-
-        $addresses = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
-
-        foreach ($addresses as $address) {
-            $invalid = $invalid || ! filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
-        }
-
-        if ($invalid) {
+        if (! UrlGuard::hasValidShape($url) || ! UrlGuard::isPublicHost((string) parse_url($url, PHP_URL_HOST))) {
             throw new RecipeAiException(__('This address cannot be imported.'));
         }
     }

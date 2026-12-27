@@ -176,7 +176,7 @@ class MailAccount extends Model
     /**
      * The IMAP connection settings in the shape the Mailbox client expects.
      *
-     * @return array{host: string, port: int, encryption: string, validate_cert: bool, username: string, password: string}
+     * @return array{host: string, port: int, encryption: string, validate_cert: bool, username: string, password: string, household_id: int}
      */
     public function imapConfig(): array
     {
@@ -187,6 +187,7 @@ class MailAccount extends Model
             'validate_cert' => $this->validate_cert,
             'username' => $this->username,
             'password' => $this->password,
+            'household_id' => $this->household_id,
         ];
     }
 

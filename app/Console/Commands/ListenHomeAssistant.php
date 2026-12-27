@@ -89,7 +89,7 @@ class ListenHomeAssistant extends Command
 
         foreach (array_filter(['vpn' => $connection->url, 'external' => $connection->external_url]) as $route => $base) {
             try {
-                $client = WebSocketClient::connect((string) $base);
+                $client = WebSocketClient::connect((string) $base, $connection->household_id);
                 $stream = new HomeAssistantStream($connection, fn (array $message) => $client->sendJson($message), $engine);
 
                 // Sign in right away (auth_required → auth → auth_ok → subscribe).

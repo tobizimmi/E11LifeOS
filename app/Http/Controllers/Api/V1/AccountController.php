@@ -15,6 +15,7 @@ use App\Support\CalendarEvents;
 use App\Support\CalendarFeed;
 use App\Support\MorningBriefing;
 use App\Support\Paperless\PaperlessClient;
+use App\Support\Security\PrivateNetwork;
 use App\Support\Security\SecurityLog;
 use App\Support\TwoFactor;
 use App\Support\Weather;
@@ -310,6 +311,8 @@ class AccountController extends ApiController
         $model = $instance !== null ? $this->ownPaperless($instance) : null;
         $url = PaperlessClient::normaliseUrl($data['url']) ?? '';
         abort_if($url === '', 422, __('Enter the web address of your paperless-ngx, e.g. https://paperless.example.com.'));
+        $refusal = PrivateNetwork::refusal($url, $household->id);
+        abort_if($refusal !== null, 422, (string) $refusal);
 
         $entered = (string) preg_replace('/\s+/', '', (string) preg_replace('/^\s*(token|bearer)\s+/i', '', (string) ($data['token'] ?? '')));
         // A saved token is never sent to a different address.
@@ -318,7 +321,7 @@ class AccountController extends ApiController
         abort_if($token === '', 422, __('Create a token in paperless under your profile ("API Auth Token").'));
 
         try {
-            $count = (new PaperlessClient($url, $token))->count();
+            $count = (new PaperlessClient($url, $token, $household->id))->count();
         } catch (Throwable $exception) {
             abort(422, __('Connection failed – check address and token. (:message)', ['message' => Str::limit($exception->getMessage(), 120)]));
         }

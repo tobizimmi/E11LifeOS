@@ -31,10 +31,24 @@ class AuthController extends ApiController
 
         $user = User::where('email', $data['email'])->first();
 
+        // Without an account a password is hashed all the same: a faster answer would tell that the
+        // address is unknown.
+        if (! $user) {
+            Hash::make($data['password']);
+        }
+
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             SecurityLog::record($user, 'login_failed');
 
             return response()->json(['success' => false, 'error' => __('auth.failed')], 422);
+        }
+
+        if ($user->awaitsHouseholdApproval()) {
+            return response()->json(['success' => false, 'error' => __('Your account is waiting for an administrator to approve it.')], 403);
+        }
+
+        if ($user->hasTwoFactor() && filled($data['code'] ?? null) && TwoFactor::isLocked($user)) {
+            return response()->json(['success' => false, 'two_factor_required' => true, 'error' => __('Too many wrong codes. Please try again in :minutes minutes.', ['minutes' => TwoFactor::lockedMinutes($user)])], 429);
         }
 
         $needsSecondFactor = $user->hasSecondFactor() || config('security.require_two_factor');
@@ -47,11 +61,13 @@ class AuthController extends ApiController
         if ($user->hasTwoFactor() && ! TwoFactor::verify($user, (string) ($data['code'] ?? ''))) {
             if (filled($data['code'] ?? null)) {
                 SecurityLog::record($user, 'two_factor_failed');
+                TwoFactor::countWrongCode($user);
             }
 
             return response()->json(['success' => false, 'two_factor_required' => true, 'error' => blank($data['code'] ?? null) ? __('Enter the 6-digit code from your authenticator app.') : __('The code is not valid.')], 422);
         }
 
+        TwoFactor::forgetWrongCodes($user);
         $token = ApiToken::issue($user, $data['device_name'] ?? 'App');
         SecurityLog::login($user, $request, 'api_login');
 

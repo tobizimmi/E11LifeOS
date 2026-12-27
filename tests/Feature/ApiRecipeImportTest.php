@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Recipe;
 use App\Models\User;
 use App\Support\RecipeAi;
+use App\Support\Security\UrlGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Mockery\MockInterface;
@@ -17,6 +18,20 @@ use Tests\TestCase;
 class ApiRecipeImportTest extends TestCase
 {
     use CreatesHouseholdMembers, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        UrlGuard::resolveUsing(fn (string $host): array => in_array($host, ['localhost', 'router.local'], true) ? ['127.0.0.1'] : ['93.184.216.34']); // Tests run without DNS.
+    }
+
+    protected function tearDown(): void
+    {
+        UrlGuard::resolveUsing(null);
+
+        parent::tearDown();
+    }
 
     /**
      * @return array<string, string>

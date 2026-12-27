@@ -370,7 +370,7 @@ class MailIntake
                     file_put_contents($path, $attachment['content']);
 
                     try {
-                        $taskId = (new PaperlessClient($instance->baseUrl(), (string) $instance->token))
+                        $taskId = (new PaperlessClient($instance->baseUrl(), (string) $instance->token, $instance->household_id))
                             ->upload(new UploadedFile($path, $attachment['name'], $attachment['mime'], null, true), pathinfo($attachment['name'], PATHINFO_FILENAME));
                     } finally {
                         @unlink($path);

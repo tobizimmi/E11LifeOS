@@ -96,6 +96,6 @@ class NetworkDrive extends Model
 
     public function client(): DriveClient
     {
-        return $this->isGoogle() ? new GoogleDriveClient($this) : new WebDavClient($this->url, $this->username, $this->password);
+        return $this->isGoogle() ? new GoogleDriveClient($this) : new WebDavClient($this->url, $this->username, $this->password, $this->user->currentHousehold()?->id);
     }
 }

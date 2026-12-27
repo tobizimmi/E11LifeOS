@@ -10,6 +10,7 @@ use App\Support\Automation\AutomationCatalog;
 use App\Support\Automation\AutomationEngine;
 use App\Support\Automation\Placeholders;
 use App\Support\Drives\WebDavClient;
+use App\Support\Security\PrivateNetwork;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -53,9 +54,7 @@ class AutomationEditorController extends ApiController
     public function update(Request $request, int $automation): JsonResponse
     {
         $model = $this->find($automation);
-        $attributes = $this->form($request);
-        // A changed trigger starts from scratch, so a state that already holds fires again.
-        $model->update($attributes + ($model->trigger != $attributes['trigger'] ? ['trigger_state' => false] : []));
+        $model->change($this->form($request), $this->user());
 
         return $this->ok($this->definition($model));
     }
@@ -97,7 +96,7 @@ class AutomationEditorController extends ApiController
             'actions.*.until' => $time,
             'actions.*.time' => $time,
             'actions.*.minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
-            'actions.*.url' => ['nullable', 'string', 'max:500', fn ($attribute, $value, $fail) => blank($value) || WebDavClient::isAllowedUrl((string) $value) ? null : $fail(__('This address is not allowed. Use an address in the home network that goes through the VPN, or a public address.'))],
+            'actions.*.url' => ['nullable', 'string', 'max:500', fn ($attribute, $value, $fail) => blank($value) || WebDavClient::isAllowedUrl((string) $value) ? null : $fail(__('This address is not allowed. Use an address in the home network that goes through the VPN, or a public address.')), PrivateNetwork::rule($this->household()->id)],
             'actions.*.data' => ['nullable', 'string', 'max:2000', fn ($attribute, $value, $fail) => blank($value) || is_array(json_decode((string) $value, true)) ? null : $fail(__('Enter valid JSON, e.g. {"brightness_pct": 40}.'))],
             'cooldown_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
         ]);

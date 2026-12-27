@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureModuleAllowed;
 use App\Http\Middleware\LogSensitiveAccess;
 use App\Http\Middleware\RecordSlowRequests;
 use App\Http\Middleware\RequireApiConfirmation;
+use App\Http\Middleware\RequireApproval;
 use App\Http\Middleware\RequireTwoFactor;
 use App\Http\Middleware\RequireVault;
 use App\Http\Middleware\ScanUploads;
@@ -50,7 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Uploads are checked for viruses after the session started, so errors reach the form.
         // Answers from push notifications come from the service worker without a form token.
         $middleware->validateCsrfTokens(except: ['push-actions/*', 'push-less/*', 'push-task/*']);
-        $middleware->web(append: [RequireTwoFactor::class, EnsureModuleAllowed::class, RequireVault::class, ScanUploads::class, ApplyUrlPrefix::class, RecordSlowRequests::class]);
+        $middleware->web(append: [RequireApproval::class, RequireTwoFactor::class, EnsureModuleAllowed::class, RequireVault::class, ScanUploads::class, ApplyUrlPrefix::class, RecordSlowRequests::class]);
         $middleware->api(append: [ScanUploads::class]);
         $middleware->append(SecurityHeaders::class);
 

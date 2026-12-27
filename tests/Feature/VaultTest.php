@@ -45,7 +45,7 @@ class VaultTest extends TestCase
     private function approveThisDevice(User $user): TrustedDevice
     {
         $device = TrustedDevice::create(['user_id' => $user->id, 'name' => 'iPhone', 'token' => hash('sha256', 'secret'), 'approved_at' => now(), 'last_used_at' => now()]);
-        $this->withCredentials()->withCookie(Vault::COOKIE, 'secret');
+        $this->withCredentials()->withCookie(Vault::cookieName(), 'secret');
 
         return $device;
     }
@@ -167,13 +167,13 @@ class VaultTest extends TestCase
         $response = $this->postJson(route('vault.device'), ['name' => 'iPad'])->assertOk()->assertJson(['trusted' => false]);
         $device = TrustedDevice::where('user_id', $user->id)->sole();
         $this->assertSame([$device->code, 4], [$response->json('code'), strlen((string) $device->code)]);
-        $new = $response->getCookie(Vault::COOKIE)?->getValue();
+        $new = $response->getCookie(Vault::cookieName())?->getValue();
         $this->assertSame(hash('sha256', (string) $new), $device->token);
 
         // The waiting device cannot allow itself.
-        $this->withCredentials()->withCookie(Vault::COOKIE, (string) $new);
+        $this->withCredentials()->withCookie(Vault::cookieName(), (string) $new);
         $this->get(route('profile'))->assertOk();
-        Livewire::withCookie(Vault::COOKIE, (string) $new);
+        Livewire::withCookie(Vault::cookieName(), (string) $new);
         Volt::test('profile.vault-form')->call('approve', $device->id);
         $this->assertNull($device->fresh()?->approved_at);
 
@@ -261,7 +261,7 @@ class VaultTest extends TestCase
         config(['security.require_vault' => true]);
         $user = $this->member();
         TrustedDevice::create(['user_id' => $user->id, 'name' => 'Mac', 'token' => hash('sha256', 'secret'), 'approved_at' => now()]);
-        Livewire::withCookie(Vault::COOKIE, 'secret');
+        Livewire::withCookie(Vault::cookieName(), 'secret');
         session(['auth.password_confirmed_at' => now()->getTimestamp()]);
 
         // New codes prove that this device may change things; only the duty stands in the way.

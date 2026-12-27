@@ -10,6 +10,7 @@ use App\Support\Addons;
 use App\Support\Finance\Budgets;
 use App\Support\QuickCapture;
 use App\Support\Security\ApiTaskLens;
+use App\Support\Security\Vault;
 use App\Support\SmartCapture;
 use App\Support\SmartHome\EnergyRecorder;
 use App\Support\Today\DayLoad;
@@ -183,7 +184,7 @@ class TodayController extends ApiController
         $user = $this->user();
         $household = $this->household();
         $today = TodayView::for($user, $household->id, hiddenTaskIds: ApiTaskLens::workTaskIds($household->id));
-        $energy = $user->canUseAddon(Addons::SMART_HOME) ? EnergyRecorder::latest($household->id) : [];
+        $energy = $user->canUseAddon(Addons::SMART_HOME) && ! Vault::hidesArea($user, Vault::SMART_HOME) ? EnergyRecorder::latest($household->id) : [];
 
         return $this->ok([
             'next' => $today['next'] ? $this->event($today['next']) : null,
@@ -228,7 +229,7 @@ class TodayController extends ApiController
      */
     private function tightBudgets(): array
     {
-        if (! $this->user()->canUseAddon(Addons::FINANCE)) {
+        if (! $this->user()->canUseAddon(Addons::FINANCE) || Vault::hidesArea($this->user(), Vault::FINANCE)) {
             return [];
         }
 

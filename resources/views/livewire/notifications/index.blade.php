@@ -155,12 +155,13 @@ new #[Layout('layouts.app')] class extends Component
                     <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $label }}</h3>
                     <ul class="divide-y divide-gray-100 overflow-hidden rounded-2xl bg-white shadow-xs dark:divide-gray-700 dark:bg-gray-800">
                         @foreach ($notifications as $notification)
+                            @php($shown = \App\Support\InAppNotifications::shown(auth()->user(), $notification))
                             <li wire:key="notification-{{ $notification->id }}" @class(['flex items-start gap-3 px-4 py-3', 'bg-indigo-50/60 dark:bg-indigo-900/20' => $notification->unread()])>
                                 <span @class(['mt-2 h-2 w-2 shrink-0 rounded-full', 'bg-indigo-500' => $notification->unread(), 'bg-transparent' => $notification->read()]) aria-hidden="true"></span>
                                 <button type="button" wire:click="open('{{ $notification->id }}')" class="min-w-0 flex-1 text-start">
-                                    <span @class(['block text-sm text-gray-900 dark:text-gray-100', 'font-semibold' => $notification->unread()])>{!! \App\Support\Symbols::leading($notification->data['title'] ?? '') !!}</span>
-                                    @if (filled($notification->data['body'] ?? null))
-                                        <span class="mt-0.5 block whitespace-pre-line text-sm text-gray-600 dark:text-gray-300">{{ \Illuminate\Support\Str::limit($notification->data['body'], 300) }}</span>
+                                    <span @class(['block text-sm text-gray-900 dark:text-gray-100', 'font-semibold' => $notification->unread()])>{!! \App\Support\Symbols::leading($shown['title']) !!}</span>
+                                    @if ($shown['body'] !== '')
+                                        <span class="mt-0.5 block whitespace-pre-line text-sm text-gray-600 dark:text-gray-300">{{ \Illuminate\Support\Str::limit($shown['body'], 300) }}</span>
                                     @endif
                                     @php($lane = \App\Enums\NotificationCategory::fromValue($notification->data['category'] ?? null))
                                     <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400" title="{{ $notification->created_at->format('d.m.Y H:i') }}">

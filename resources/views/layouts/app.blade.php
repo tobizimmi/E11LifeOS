@@ -112,6 +112,13 @@
                 <button type="button" x-on:click="later()" class="flex h-10 w-10 items-center justify-center rounded-full" aria-label="{{ __('Later') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
             </div>
 
+            {{-- Covers the page when the protected areas closed while it was open, or a tap needs Face ID (app.js, vaultSheet). --}}
+            @auth
+                @if (\App\Support\Security\Vault::on(auth()->user()) || request()->routeIs('profile'))
+                    <x-vault-sheet />
+                @endif
+            @endauth
+
             {{-- Keyboard shortcuts: "/" search, "g" + letter to jump, "?" for this overview --}}
             <div
                 x-data="{

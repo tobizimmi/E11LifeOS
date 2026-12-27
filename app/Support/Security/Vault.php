@@ -1,0 +1,421 @@
+<?php
+
+namespace App\Support\Security;
+
+use App\Models\ApiToken;
+use App\Models\TrustedDevice;
+use App\Models\User;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+/**
+ * Protected areas, like in a banking app: finances, health, documents and the smart home open only on
+ * devices the member approved, the sensitive ones additionally only for 15 minutes after Face ID (a
+ * passkey) or the password. Off until the member switches it on in the profile.
+ *
+ * One place decides for pages, Livewire requests, downloads and the app (RequireVault), and for what
+ * other places show of these areas: hides()/mask() for the search, start page and calendar of a
+ * request, withholds() for everything that leaves the app (push, e-mail, calendar feed).
+ */
+class Vault
+{
+    public const FINANCE = 'finance';
+
+    public const HEALTH = 'health';
+
+    public const DOCUMENTS = 'documents';
+
+    public const SMART_HOME = 'smart_home';
+
+    public const EXPORT = 'export';
+
+    /** How long the areas stay open after Face ID or the password; the same as Security::SENSITIVE. */
+    public const SECONDS = ApiConfirmation::SECONDS;
+
+    public const COOKIE = 'e11_device';
+
+    public const CODES = 8;
+
+    /**
+     * Names of routes (web, and the app's without "api.v1.") and Livewire components.
+     */
+    private const AREAS = [
+        self::FINANCE => [
+            'finance.*', 'finances', 'finance-overview.*', 'finance-reports.*', 'financing.*', 'insurance.*', 'net-worth', 'net-worth.*', 'contracts.*', 'cashflow.*',
+            'wealth-plan.*', 'retirement.*', 'tax-return.*', 'provision.*', 'budgets.*', 'transactions.*', 'banking.*',
+            'portfolio.*', 'portfolios.*', 'positions.*', 'watchlist.*', 'recommendations', 'recommendations.*', 'strategy', 'quote', 'quotes',
+            'real-estate.bank', 'real-estate.bank.*', 'real-estate.bank-*',
+        ],
+        self::HEALTH => ['health.*', 'emergency.*'],
+        self::DOCUMENTS => ['documents.*', 'documents-panel', 'paperless.*', 'paperless-inbox', 'external-links.file', 'drives.*'],
+        self::SMART_HOME => ['smart-home.*', 'automations.*'],
+        self::EXPORT => ['profile.export', 'profile.export.*'],
+    ];
+
+    /**
+     * Public links, answers of other sites and the links an entry shows itself (their files stay protected).
+     */
+    private const OPEN = [
+        'documents.public', 'documents.public.*', 'drives.google.callback', 'portfolio.banking.link.callback', 'smart-home.webhook',
+        'documents.links.index', 'documents.links.store', 'documents.links.destroy', 'documents.links.paid', 'documents.links.upload', 'documents.links.booking-receipt',
+        'emergency.access', 'emergency.shared-pdf',
+    ];
+
+    /** Asks for Face ID although its area only needs an approved device. */
+    private const CAMERAS = ['smart-home.camera', 'smart-home.camera.api'];
+
+    /** Set while something is worked out that is not shown in this request (unmasked()). */
+    private static bool $working = false;
+
+    public static function on(?User $user): bool
+    {
+        return $user !== null && $user->vault_enabled_at !== null;
+    }
+
+    /**
+     * The protected area a route or component belongs to, null for everything else.
+     */
+    public static function areaOf(?string $name): ?string
+    {
+        $name = Str::after((string) $name, 'api.v1.');
+
+        if ($name === '' || Str::is(self::OPEN, $name)) {
+            return null;
+        }
+
+        foreach (self::AREAS as $area => $patterns) {
+            if (Str::is($patterns, $name)) {
+                return $area;
+            }
+        }
+
+        return null;
+    }
+
+    public static function areaOfUrl(?string $url): ?string
+    {
+        $base = rtrim((string) config('app.url'), '/');
+
+        if (blank($url) || (! str_starts_with($url, '/') && ($base === '' || ! str_starts_with($url, $base)))) {
+            return null;
+        }
+
+        // Behind the proxy the app lives under a path the routes do not know.
+        $path = str_starts_with($url, '/') ? $url : '/'.ltrim(Str::after($url, $base), '/');
+
+        try {
+            return self::areaOf(app('router')->getRoutes()->match(Request::create($path))->getName());
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Whether an area needs Face ID or the password; the smart home only an approved device.
+     */
+    public static function isSecret(?string $area): bool
+    {
+        return $area !== null && $area !== self::SMART_HOME;
+    }
+
+    public static function needsConfirmation(string $name): bool
+    {
+        return in_array(Str::after($name, 'api.v1.'), self::CAMERAS, true) || self::isSecret(self::areaOf($name));
+    }
+
+    /**
+     * Whether this browser or app installation may open the protected areas of the member.
+     */
+    public static function trusted(User $user): bool
+    {
+        if (self::token() instanceof ApiToken) {
+            return self::token()->user_id === $user->id && self::token()->trusted_at !== null;
+        }
+
+        return self::device($user)?->approved_at !== null;
+    }
+
+    /**
+     * Whether Face ID or the password was given here within the last 15 minutes.
+     */
+    public static function confirmed(): bool
+    {
+        return self::secondsLeft() > 0;
+    }
+
+    public static function secondsLeft(): int
+    {
+        if ($token = self::token()) {
+            return ApiConfirmation::isConfirmed($token) ? self::SECONDS : 0;
+        }
+
+        return max(0, self::SECONDS - (now()->getTimestamp() - (int) session('auth.password_confirmed_at', 0)));
+    }
+
+    public static function isOpen(User $user): bool
+    {
+        return ! self::on($user) || (self::trusted($user) && self::confirmed());
+    }
+
+    public static function allows(User $user, ?string $area): bool
+    {
+        return $area === null || ! self::on($user) || (self::trusted($user) && (! self::isSecret($area) || self::confirmed()));
+    }
+
+    /**
+     * Stops an action until the member confirmed (423: the page or the app asks and the member taps again).
+     */
+    public static function demand(User $user): void
+    {
+        if (self::shownTo($user) && ! self::isOpen($user)) {
+            throw new HttpException(423, __('Please confirm that it is you.'));
+        }
+    }
+
+    /**
+     * Whether an entry leading into a protected area must not be shown in this request.
+     */
+    public static function hides(User $user, ?string $url): bool
+    {
+        return self::closed($user) && ! self::allows($user, self::areaOfUrl($url));
+    }
+
+    public static function hidesArea(User $user, string $area): bool
+    {
+        return self::closed($user) && ! self::allows($user, $area);
+    }
+
+    /**
+     * Whether a text about this place must not leave the app (push, e-mail, calendar feed). The smart
+     * home may: an alarm about water or a door has to be readable at once.
+     */
+    public static function withholds(User $user, ?string $url): bool
+    {
+        return self::on($user) && self::isSecret(self::areaOfUrl($url));
+    }
+
+    /**
+     * The neutral text for entries of a protected area.
+     */
+    public static function cover(?string $url): string
+    {
+        return '🔒 '.match (self::areaOfUrl($url)) {
+            self::FINANCE => __('Something in your finances'),
+            self::HEALTH => __('Something in health or the emergency folder'),
+            self::DOCUMENTS => __('Something in your documents'),
+            default => __('Something in a protected area'),
+        };
+    }
+
+    /**
+     * Entries with "title" and "url": those of closed areas keep date and link, not the text.
+     *
+     * @template T of array
+     *
+     * @param  array<int, T>  $entries
+     * @return array<int, T>
+     */
+    public static function mask(User $user, array $entries): array
+    {
+        if (! self::closed($user)) {
+            return $entries;
+        }
+
+        return array_map(fn (array $entry): array => self::hides($user, $entry['url'] ?? null) ? ['title' => self::cover($entry['url'])] + $entry : $entry, $entries);
+    }
+
+    /**
+     * The same for entries that leave the app.
+     *
+     * @template T of array
+     *
+     * @param  array<int, T>  $entries
+     * @return array<int, T>
+     */
+    public static function outgoing(User $user, array $entries): array
+    {
+        return array_map(fn (array $entry): array => self::withholds($user, $entry['url'] ?? null) ? ['title' => self::cover($entry['url'])] + $entry : $entry, $entries);
+    }
+
+    /**
+     * Runs something whose result is not shown in this request (the export to Google).
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @return T
+     */
+    public static function unmasked(Closure $work): mixed
+    {
+        $before = self::$working;
+        self::$working = true;
+
+        try {
+            return $work();
+        } finally {
+            self::$working = $before;
+        }
+    }
+
+    // ── Devices ─────────────────────────────────────────────────────────
+
+    /**
+     * This browser's entry, approved or waiting.
+     */
+    public static function device(User $user): ?TrustedDevice
+    {
+        $plain = request()->cookie(self::COOKIE);
+
+        if (! is_string($plain) || $plain === '') {
+            return null;
+        }
+
+        $device = TrustedDevice::where('user_id', $user->id)->where('token', hash('sha256', $plain))->first();
+
+        return $device && ($device->approved_at !== null || $device->isPending()) ? $device : null;
+    }
+
+    /**
+     * Registers this browser; without $approved another device has to allow it first.
+     */
+    public static function register(User $user, string $name, bool $approved): TrustedDevice
+    {
+        TrustedDevice::where('user_id', $user->id)->whereNull('approved_at')
+            ->where(fn ($query) => $query->where('created_at', '<', now()->subMinutes(TrustedDevice::PENDING_MINUTES))->orWhere('token', hash('sha256', (string) request()->cookie(self::COOKIE))))->delete();
+        abort_if(! $approved && TrustedDevice::where('user_id', $user->id)->pending()->count() >= 3, 429, __('Too many attempts. Please wait a moment.'));
+
+        $plain = Str::random(64);
+        $device = TrustedDevice::create([
+            'user_id' => $user->id,
+            'name' => mb_substr(trim($name) ?: SecurityLog::device((string) request()->userAgent()), 0, 100),
+            'token' => hash('sha256', $plain),
+            'code' => $approved ? null : (string) random_int(1000, 9999),
+            'ip_address' => request()->ip(),
+            'approved_at' => $approved ? now() : null,
+            'last_used_at' => $approved ? now() : null,
+        ]);
+        self::remember($plain);
+
+        if ($approved) {
+            SecurityLog::record($user, 'vault_device_added', details: $device->name);
+        } else {
+            SecurityLog::record($user, 'vault_device_asked', details: $device->name);
+            SecurityLog::alert($user, __('A device wants to open your protected areas'), [
+                __('Name: :name', ['name' => $device->name]),
+                __('Allow it in your profile under “Login & security” if this was you. Otherwise change your password.'),
+            ]);
+        }
+
+        return $device;
+    }
+
+    public static function approve(User $user, TrustedDevice $device): void
+    {
+        abort_unless($device->user_id === $user->id && $device->isPending(), 404);
+        $device->update(['approved_at' => now(), 'code' => null]);
+        SecurityLog::record($user, 'vault_device_added', details: $device->name);
+    }
+
+    /**
+     * Keeps the cookie alive (browsers drop them after 400 days) and notes the last use once a day.
+     */
+    public static function touch(User $user): void
+    {
+        $device = self::token() ? null : self::device($user);
+
+        if ($device?->approved_at !== null && ($device->last_used_at === null || $device->last_used_at->lt(now()->subDay()))) {
+            $device->update(['last_used_at' => now()]);
+            self::remember((string) request()->cookie(self::COOKIE));
+        }
+    }
+
+    private static function remember(string $plain): void
+    {
+        Cookie::queue(Cookie::make(self::COOKIE, $plain, 60 * 24 * 395, httpOnly: true, sameSite: 'lax'));
+        // The rest of this request already belongs to the device.
+        request()->cookies->set(self::COOKIE, $plain);
+    }
+
+    // ── One-time codes ──────────────────────────────────────────────────
+
+    /**
+     * New codes for a lost phone, readable only now; earlier ones stop working.
+     *
+     * @return list<string>
+     */
+    public static function newCodes(User $user): array
+    {
+        $codes = array_map(fn (): string => implode('-', str_split(self::randomCode(), 5)), range(1, self::CODES));
+        $user->forceFill(['vault_codes' => array_map(self::codeHash(...), $codes)])->save();
+
+        return $codes;
+    }
+
+    public static function useCode(User $user, string $code): bool
+    {
+        return DB::transaction(function () use ($user, $code): bool {
+            $fresh = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $left = $fresh->vault_codes ?? [];
+            $hash = self::codeHash($code);
+
+            if (! in_array($hash, $left, true)) {
+                return false;
+            }
+
+            $fresh->forceFill(['vault_codes' => array_values(array_diff($left, [$hash]))])->save();
+            $user->setRawAttributes($fresh->getAttributes(), true);
+
+            return true;
+        });
+    }
+
+    /**
+     * Switches the protection off and forgets all devices and codes.
+     */
+    public static function off(User $user): void
+    {
+        $user->forceFill(['vault_enabled_at' => null, 'vault_codes' => null])->save();
+        TrustedDevice::where('user_id', $user->id)->delete();
+        ApiToken::where('user_id', $user->id)->update(['trusted_at' => null]);
+        SecurityLog::record($user, 'vault_disabled');
+        SecurityLog::alert($user, __('The protection of sensitive areas was switched off'), [__('If this was not you, change your password.')]);
+    }
+
+    /** Fifteen characters without look-alikes: about 73 bits, so a plain hash is enough. */
+    private static function randomCode(): string
+    {
+        $letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+        return implode('', array_map(fn (): string => $letters[random_int(0, strlen($letters) - 1)], range(1, 15)));
+    }
+
+    private static function codeHash(string $code): string
+    {
+        return hash('sha256', (string) preg_replace('/[^A-Z0-9]/', '', mb_strtoupper($code)));
+    }
+
+    private static function token(): ?ApiToken
+    {
+        $token = request()->attributes->get('api_token');
+
+        return $token instanceof ApiToken ? $token : null;
+    }
+
+    /**
+     * Whether the current request shows something to this member (not a job, a command or a public link).
+     */
+    private static function shownTo(User $user): bool
+    {
+        return ! self::$working && request()->route() !== null && Auth::id() === $user->id;
+    }
+
+    private static function closed(User $user): bool
+    {
+        return self::on($user) && self::shownTo($user) && ! self::isOpen($user);
+    }
+}

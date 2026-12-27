@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\Life\LifeDates;
 use App\Support\Portfolio\PortfolioLink;
 use App\Support\RealEstate\RealEstateLink;
+use App\Support\Security\Vault;
 use Illuminate\Support\Carbon;
 
 /**
@@ -88,6 +89,11 @@ class CalendarFeed
 
             if ($has('life') || $has('health')) {
                 foreach (LifeDates::between($user, Carbon::parse($from), Carbon::parse($until)) as $event) {
+                    // The address of the feed is all it takes to read it.
+                    if (Vault::withholds($user, $event['url'])) {
+                        $event['title'] = Vault::cover($event['url']);
+                    }
+
                     if ($has($event['kind'] === 'health' ? 'health' : 'life')) {
                         array_push($lines, ...self::lifeEvent($event, $options['details']));
                     }
@@ -100,7 +106,7 @@ class CalendarFeed
                 }
             }
 
-            if ($has('portfolio') && $user->canUseAddon(Addons::PORTFOLIO)) {
+            if ($has('portfolio') && $user->canUseAddon(Addons::PORTFOLIO) && ! Vault::on($user)) {
                 foreach (PortfolioLink::events($user, Carbon::parse($from), Carbon::parse($until)) as $event) {
                     array_push($lines, ...self::portfolioEvent($event, $options['details']));
                 }

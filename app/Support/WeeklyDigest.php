@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\Finance\Budgets;
 use App\Support\Life\HabitTracker;
 use App\Support\Portfolio\PortfolioLink;
+use App\Support\Security\Vault;
 use App\Support\SmartHome\EnergySummary;
 use Illuminate\Support\Carbon;
 
@@ -67,7 +68,7 @@ class WeeklyDigest
             $sections[] = self::business($household->id);
         }
 
-        return ['week' => self::weekLabel(), 'sections' => array_values(array_filter($sections, fn (?array $section) => $section && $section['lines'] !== []))];
+        return ['week' => self::weekLabel(), 'sections' => array_values(array_filter($sections, fn (?array $section) => $section && $section['lines'] !== [] && ! Vault::withholds($user, $section['url'])))];
     }
 
     private static function weekLabel(): string

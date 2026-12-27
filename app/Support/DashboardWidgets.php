@@ -7,6 +7,7 @@ use App\Models\CollectionProperty;
 use App\Models\Item;
 use App\Models\User;
 use App\Support\Modules\ModuleAccess;
+use App\Support\Security\Vault;
 use Illuminate\Support\Carbon;
 
 /**
@@ -77,8 +78,33 @@ class DashboardWidgets
         'smart_home_board' => Addons::SMART_HOME,
     ];
 
+    /**
+     * Cards of the protected areas (App\Support\Security\Vault).
+     */
+    private const PROTECTED = [
+        'portfolio' => Vault::FINANCE,
+        'tax' => Vault::FINANCE,
+        'freedom' => Vault::FINANCE,
+        'costs' => Vault::FINANCE,
+        'energy' => Vault::SMART_HOME,
+        'smart_home' => Vault::SMART_HOME,
+        'smart_home_board' => Vault::SMART_HOME,
+    ];
+
+    /**
+     * Whether the card is left out only until the member opens the protected areas.
+     */
+    public static function isClosed(User $user, string $widget): bool
+    {
+        return isset(self::PROTECTED[$widget]) && Vault::hidesArea($user, self::PROTECTED[$widget]);
+    }
+
     public static function allowedFor(User $user, string $widget): bool
     {
+        if (self::isClosed($user, $widget)) {
+            return false;
+        }
+
         $module = self::MODULES[$widget] ?? null;
 
         return match (true) {

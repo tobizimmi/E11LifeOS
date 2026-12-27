@@ -8,6 +8,7 @@ use App\Models\Recipe;
 use App\Models\User;
 use App\Support\Portfolio\PortfolioLink;
 use App\Support\RealEstate\RealEstateLink;
+use App\Support\Security\Vault;
 use Illuminate\Support\Str;
 
 /**
@@ -91,7 +92,7 @@ class BrainSearch
             ->all();
 
         // Portfolios are personal: only the asking member's own depot is added.
-        $portfolio = $viewer->canUseAddon(Addons::PORTFOLIO) ? PortfolioLink::brainDocument($viewer, $question) : null;
+        $portfolio = $viewer->canUseAddon(Addons::PORTFOLIO) && ! Vault::hidesArea($viewer, Vault::FINANCE) ? PortfolioLink::brainDocument($viewer, $question) : null;
 
         $realEstate = RealEstateLink::brainDocument($viewer, $householdId, $question);
         $extra = array_values(array_filter([$portfolio, $realEstate]));

@@ -3,6 +3,16 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.271.0] – 2026-12-27
+
+### Neu (Sicherheit)
+- **Geschützte Bereiche wie in einer Banking-App**: Finanzen, Portfolio, Gesundheit, Notfallordner, Paperless und Laufwerke öffnen sich nur auf Geräten, die du freigegeben hast, und bleiben nach Face ID oder Passwort 15 Minuten offen. Einschalten kannst du das im Profil unter „Anmeldung & Sicherheit“.
+- **Smart Home**: Licht und Heizung gehen auf freigegebenen Geräten sofort. Türschlösser, Garagentor, Alarm und Kameras fragen nach Face ID.
+- **Neues Gerät**: Du erlaubst es auf einem Gerät, das du schon benutzt, und vergleichst dabei eine Nummer.
+- **Handy verloren**: Acht Notfall-Codes geben ein neues Gerät frei. Jeder gilt einmal.
+- **Keine Umwege**: Suche, Startseite, Kalender, Mitteilungen, Zusammenfassungen und die App verraten nichts aus geschützten Bereichen.
+- Geht die Zeit zu Ende, während du etwas eintippst, bleibt deine Eingabe erhalten.
+
 ## [1.270.1] – 2026-12-26
 
 ### Behoben (PDFs)

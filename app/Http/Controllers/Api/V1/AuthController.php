@@ -6,11 +6,13 @@ use App\Models\ApiToken;
 use App\Models\User;
 use App\Support\Security\ApiConfirmation;
 use App\Support\Security\SecurityLog;
+use App\Support\Security\Vault;
 use App\Support\TwoFactor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 class AuthController extends ApiController
 {
@@ -88,6 +90,53 @@ class AuthController extends ApiController
     }
 
     /**
+     * A key the app keeps in the device's keychain behind Face ID, so the password is not needed
+     * every time. Only right after the password; a new key replaces the old one.
+     */
+    public function createUnlockKey(Request $request): JsonResponse
+    {
+        $token = $request->attributes->get('api_token');
+        abort_unless($token instanceof ApiToken, 401);
+        abort_unless(ApiConfirmation::isConfirmed($token), 423, __('Please confirm your password to open this area.'));
+
+        $key = Str::random(64);
+        $token->forceFill(['unlock_hash' => hash('sha256', $key)])->save();
+
+        return $this->ok(['key' => $key], 201);
+    }
+
+    public function forgetUnlockKey(Request $request): JsonResponse
+    {
+        $token = $request->attributes->get('api_token');
+
+        if ($token instanceof ApiToken) {
+            $token->forceFill(['unlock_hash' => null])->save();
+        }
+
+        return $this->ok();
+    }
+
+    /**
+     * Opens the protected areas for 15 minutes with the key from the keychain (Face ID).
+     */
+    public function unlock(Request $request): JsonResponse
+    {
+        $data = $request->validate(['key' => ['required', 'string', 'max:100']]);
+        $token = $request->attributes->get('api_token');
+        abort_unless($token instanceof ApiToken, 401);
+
+        if ($token->unlock_hash === null || ! hash_equals((string) $token->unlock_hash, hash('sha256', $data['key']))) {
+            SecurityLog::record($this->user(), 'password_confirmation_failed', details: 'app');
+
+            return response()->json(['success' => false, 'error' => __('Please confirm with your password once.')], 422);
+        }
+
+        ApiConfirmation::confirm($token);
+
+        return $this->ok(['expires_in' => ApiConfirmation::SECONDS]);
+    }
+
+    /**
      * Ends the confirmation early (the app calls this when it leaves a sensitive area).
      */
     public function forgetConfirmation(Request $request): JsonResponse
@@ -114,7 +163,7 @@ class AuthController extends ApiController
     }
 
     /**
-     * @return array{id: int, username: string, name: string, email: string, role: string, portfolio_enabled: bool}
+     * @return array{id: int, username: string, name: string, email: string, role: string, portfolio_enabled: bool, vault: array{on: bool, trusted: bool}}
      */
     private function present(User $user): array
     {
@@ -125,6 +174,7 @@ class AuthController extends ApiController
             'email' => $user->email,
             'role' => 'user',
             'portfolio_enabled' => $user->canUseAddon('portfolio'),
+            'vault' => ['on' => Vault::on($user), 'trusted' => ! Vault::on($user) || Vault::trusted($user)],
         ];
     }
 }

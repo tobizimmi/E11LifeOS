@@ -112,6 +112,7 @@ use App\Http\Controllers\Api\V1\RecommendationController;
 use App\Http\Controllers\Api\V1\ReflectionController;
 use App\Http\Controllers\Api\V1\RetirementController;
 use App\Http\Controllers\Api\V1\ReviewController;
+use App\Http\Controllers\Api\V1\SalaryPlanController;
 use App\Http\Controllers\Api\V1\SearchController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\SharedContentController;
@@ -382,6 +383,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('finance-reports/{report}/pause', [FinanceReportsController::class, 'pause'])->whereNumber('report')->name('finance-reports.pause');
         Route::post('finance-reports/{report}/run', [FinanceReportsController::class, 'run'])->whereNumber('report')->middleware('throttle:api-20')->name('finance-reports.run');
         Route::get('finances', [LifeController::class, 'finances'])->name('finances');
+        Route::get('finance/net-pay', [SalaryPlanController::class, 'show'])->name('finance.net-pay.show');
+        Route::put('finance/net-pay', [SalaryPlanController::class, 'update'])->name('finance.net-pay.update');
         Route::get('finance/closing', [FinanceClosingController::class, 'show'])->name('finance.closing.api');
         Route::post('finance/closing/assign', [FinanceClosingController::class, 'assign'])->name('finance.closing.assign');
         Route::post('finance/closing/undo', [FinanceClosingController::class, 'undo'])->name('finance.closing.undo');

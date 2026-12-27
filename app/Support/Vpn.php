@@ -284,7 +284,7 @@ class Vpn
 
             return ['ok' => true, 'message' => __('Reached through the VPN (HTTP :status).', ['status' => $response->status()])];
         } catch (Throwable $exception) {
-            return ['ok' => false, 'message' => __('Not reachable through the VPN: :message', ['message' => str($exception->getMessage())->limit(160)]), 'hints' => self::diagnose($url, self::tunnelState())];
+            return ['ok' => false, 'message' => __('Not reachable through the VPN: :message', ['message' => str($exception->getMessage())->limit(160)]), 'hints' => array_values(array_filter([VpnProbe::explain($url), ...self::diagnose($url, self::tunnelState())]))];
         }
     }
 

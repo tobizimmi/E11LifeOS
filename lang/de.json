@@ -10917,5 +10917,10 @@
     "Enter the WebDAV folder and save first.": "Trage zuerst den WebDAV-Ordner ein und speichere.",
     "The encryption password is still missing. Without it no copy is made.": "Das Verschlüsselungs-Passwort fehlt noch. Ohne es wird keine Kopie erstellt.",
     "Test the folder": "Ordner testen",
-    "Save first, then test. A backup itself is started under Admin, System.": "Erst speichern, dann testen. Ein Backup selbst startest du unter Admin, System."
+    "Save first, then test. A backup itself is started under Admin, System.": "Erst speichern, dann testen. Ein Backup selbst startest du unter Admin, System.",
+    "Checked step by step: :host does not answer on port :port at all (waited :seconds seconds).": "Schritt für Schritt geprüft: :host antwortet auf Port :port gar nicht (:seconds Sekunden gewartet).",
+    "Checked step by step: :host is reachable, but refuses port :port.": "Schritt für Schritt geprüft: :host ist erreichbar, lehnt aber Port :port ab.",
+    "Checked step by step: :host answers on port :port after :seconds seconds, but the encryption gets stuck. Usually large packets do not fit through the tunnel: add the line “MTU = 1280” under [Interface] in the WireGuard configuration.": "Schritt für Schritt geprüft: :host antwortet auf Port :port nach :seconds Sekunden, bei der Verschlüsselung bleibt es aber hängen. Meist passen dann große Pakete nicht durch den Tunnel: Ergänze in der WireGuard-Konfiguration unter [Interface] die Zeile „MTU = 1280“.",
+    "Checked step by step: :host answers, but only after :seconds seconds. Perhaps its disks were asleep – try again right away.": "Schritt für Schritt geprüft: :host antwortet, aber erst nach :seconds Sekunden. Vielleicht haben die Festplatten geschlafen. Versuch es gleich noch einmal.",
+    "Checked step by step: :host answers on port :port after :seconds seconds. The way through the VPN works.": "Schritt für Schritt geprüft: :host antwortet auf Port :port nach :seconds Sekunden. Der Weg durch das VPN funktioniert."
 }

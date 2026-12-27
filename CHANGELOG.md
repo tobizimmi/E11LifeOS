@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.277.3] – 2026-12-27
+
+### Verbessert (Administration)
+- **VPN-Test und „Ordner testen“** sagen bei einer Zeitüberschreitung genauer, woran es hängt: Das Gerät antwortet gar nicht, nur langsam, oder die Verschlüsselung bleibt stecken.
+
 ## [1.277.2] – 2026-12-27
 
 ### Neu (Administration)

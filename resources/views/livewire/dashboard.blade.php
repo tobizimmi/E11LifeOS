@@ -579,6 +579,13 @@ new #[Layout('layouts.app')] class extends Component
                     </section>
                 @endif
 
+                @if (isset(\App\Support\Navigation::modules(auth()->user())['shopping']))
+                    <div class="flex gap-2">
+                        <a href="{{ route('shopping-list.scan') }}" wire:navigate class="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-3 text-sm font-medium text-gray-900 shadow-xs hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"><x-icon name="camera" class="size-5 shrink-0 text-indigo-600 dark:text-indigo-400" />{{ __('Scan items') }}</a>
+                        <a href="{{ route('shopping-list.index') }}" wire:navigate class="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-3 text-sm font-medium text-gray-900 shadow-xs hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"><x-icon name="shopping-cart" class="size-5 shrink-0 text-indigo-600 dark:text-indigo-400" />{{ $openShoppingCount > 0 ? trans_choice(':count shopping item|:count shopping items', $openShoppingCount) : __('Shopping List') }}</a>
+                    </div>
+                @endif
+
                 @if ($decisions)
                     @include('today.decisions')
                 @endif

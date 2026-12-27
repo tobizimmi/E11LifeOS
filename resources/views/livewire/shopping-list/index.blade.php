@@ -6,10 +6,12 @@ use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Models\ShoppingListReminder;
 use App\Models\ShoppingStore;
-use App\Support\ProductLookup;
+use App\Support\Shopping\ShoppingTrip;
 use App\Support\Shopping\StoreRoute;
 use App\Support\ShoppingAisles;
 use App\Support\ShoppingLists;
+use App\Support\TaskInput;
+use App\Support\Today\Replan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -163,24 +165,22 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
-     * Fills the add form with the scanned product (the user still confirms with "Add").
+     * Puts going shopping with this list on a day: a task that ticks itself off when the list is empty.
      */
-    public function lookupBarcode(string $code, ProductLookup $lookup): void
+    public function planTrip(string $date): void
     {
-        $code = preg_replace('/\D/', '', $code);
-        $product = $lookup->byBarcode($code);
-
-        if (! $product) {
-            $this->dispatch('toast', message: ProductLookup::isValidBarcode($code)
-                ? __('Product :code not found – please enter it yourself.', ['code' => $code])
-                : __('That is not a valid barcode.'));
-
+        if (! Replan::isDay($date)) {
             return;
         }
 
-        $this->label = $product['name'];
-        $this->quantity = $product['quantity'];
-        $this->dispatch('toast', message: __(':name found.', ['name' => $product['name']]));
+        ShoppingTrip::plan(Auth::user() ?? abort(401), $this->currentList(), $date);
+        $this->dispatch('toast', message: __('Shopping is planned: :day', ['day' => TaskInput::dueLabel($date)]));
+    }
+
+    public function askFrom(string $items): void
+    {
+        ShoppingTrip::saveThreshold(Auth::user() ?? abort(401), (int) $items);
+        $this->dispatch('toast', message: __('Saved'));
     }
 
     public function toggle(int $id): void
@@ -249,7 +249,9 @@ new #[Layout('layouts.app')] class extends Component
 
     public function uncheckAll(): void
     {
-        ShoppingListEntry::where('shopping_list_id', $this->currentList()->id)->where('checked', true)->get()->each->update(['checked' => false]);
+        ShoppingTrip::refill(function (): void {
+            ShoppingListEntry::where('shopping_list_id', $this->currentList()->id)->where('checked', true)->get()->each->update(['checked' => false]);
+        });
     }
 
     public function startEdit(int $id): void
@@ -484,6 +486,8 @@ new #[Layout('layouts.app')] class extends Component
             'groups' => $groups->filter(fn (array $group) => $group['entries']->isNotEmpty()),
             'done' => $entries->where('checked', true)->values(),
             'total' => round((float) $open->sum('price'), 2),
+            'trip' => ShoppingTrip::for($list),
+            'askFrom' => ShoppingTrip::threshold(Auth::user()),
             'aisles' => $aisles,
             'stores' => ShoppingStore::where('household_id', $this->householdId)->orderBy('position')->orderBy('id')->get(),
             'chains' => ShoppingStore::CHAINS,
@@ -602,7 +606,7 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
                     <x-text-input wire:model="quantity" class="block w-24 flex-1 sm:flex-none" type="text" placeholder="{{ __('Qty') }}" aria-label="{{ __('Quantity') }}" />
                     <x-voice-button for="shopping-label" />
-                    <button data-level="normal" type="button" x-data x-on:click="$dispatch('open-barcode-scanner')" class="shrink-0 rounded-md border border-gray-300 dark:border-gray-600 px-3 text-lg" aria-label="{{ __('Scan barcode') }}" title="{{ __('Scan barcode') }}"><x-icon name="camera" class="h-5 w-5" /></button>
+                    <a href="{{ route('shopping-list.scan', ['list' => $list->id]) }}" wire:navigate class="inline-flex shrink-0 items-center rounded-md border border-gray-300 px-3 dark:border-gray-600" aria-label="{{ __('Scan items') }}" title="{{ __('Scan items') }}"><x-icon name="camera" class="h-5 w-5" /></a>
                     <x-primary-button type="submit">{{ __('Add') }}</x-primary-button>
                 </form>
                 <x-input-error :messages="$errors->get('label')" class="mt-2" />
@@ -617,36 +621,21 @@ new #[Layout('layouts.app')] class extends Component
                         </div>
                     </div>
                 @endif
-
-                {{-- Barcode scanner: camera via the browser's BarcodeDetector, typing the number as fallback --}}
-                <div
-                    x-data="barcodeScanner"
-                    x-on:open-barcode-scanner.window="open()"
-                    x-on:keydown.escape.window="close()"
-                    x-show="visible"
-                    x-cloak
-                    class="fixed inset-0 z-[60] flex flex-col bg-black text-white"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label="{{ __('Scan barcode') }}"
-                >
-                    <div class="flex items-center justify-between px-4 py-3">
-                        <p class="font-medium">{{ __('Scan barcode') }}</p>
-                        <button type="button" x-on:click="close()" class="text-2xl" aria-label="{{ __('Close') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
-                    </div>
-                    <div class="relative flex-1 overflow-hidden">
-                        <video x-ref="video" x-show="supported && ! failed" playsinline webkit-playsinline muted autoplay class="h-full w-full object-cover"></video>
-                        <div x-show="supported && ! failed" class="pointer-events-none absolute inset-0 flex items-center justify-center">
-                            <div class="h-28 w-64 rounded-lg border-4 border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"></div>
-                        </div>
-                        <p x-show="! supported || failed" class="p-6 text-center text-gray-300" x-text="failed ? @js(__('The camera could not be started. Please allow camera access or type the number.')) : @js(__('This browser cannot open the camera here. Type the number below the barcode instead.'))"></p>
-                    </div>
-                    <form x-on:submit.prevent="submitManual()" class="flex gap-2 bg-gray-900 p-4">
-                        <input x-model="manualCode" inputmode="numeric" pattern="[0-9]*" class="block flex-1 rounded-md border-gray-700 bg-gray-800 text-white" placeholder="{{ __('Barcode number, e.g. 4000417025005') }}" aria-label="{{ __('Barcode number') }}" />
-                        <button type="submit" class="rounded-md bg-indigo-600 px-4 font-medium">{{ __('Find product') }}</button>
-                    </form>
-                </div>
             </section>
+
+            {{-- Going shopping as a part of the day --}}
+            @if (! $shoppingMode && ($openCount > 0 || $trip))
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-sm" x-data="{ choose: false }">
+                    <span class="text-gray-600 dark:text-gray-400">🗓️ {{ $trip ? __('Planned: :day', ['day' => $trip->dueDate() ? \App\Support\TaskInput::dueLabel($trip->dueDate()) : __('No date')]) : __('Plan the shopping?') }}</span>
+                    @if ($trip)<button type="button" x-show="! choose" x-on:click="choose = true" class="min-h-10 text-indigo-600 underline dark:text-indigo-400">{{ __('Change') }}</button>@endif
+                    <span class="flex flex-wrap items-center gap-2" @if ($trip) x-show="choose" x-cloak @endif>
+                        @foreach (\App\Support\Shopping\ShoppingTrip::days() as $day)
+                            <button type="button" wire:click="planTrip('{{ $day['date'] }}')" x-on:click="choose = false" class="min-h-10 rounded-full bg-white px-3 text-gray-700 ring-1 ring-gray-200 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-700">{{ $day['label'] }}</button>
+                        @endforeach
+                        <input type="date" min="{{ today()->toDateString() }}" x-on:change="if ($event.target.value) { $wire.planTrip($event.target.value); choose = false }" class="min-h-10 rounded-full border-gray-200 py-1 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200" aria-label="{{ __('Another day') }}">
+                    </span>
+                </div>
+            @endif
 
             {{-- Pinned reminders: free-text notes that stay visible while scrolling the list --}}
             <div x-data="{ pin: @js($reminders->isNotEmpty()) }" wire:key="reminders-{{ $reminders->isEmpty() ? 'none' : 'some' }}" @class(['sticky top-[4.5rem] z-20 lg:top-4' => $reminders->isNotEmpty()])>
@@ -853,6 +842,14 @@ new #[Layout('layouts.app')] class extends Component
                         <option value="">{{ __('Any store') }}</option>
                         @foreach ($stores as $store)
                             <option value="{{ $store->id }}">{{ $store->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="shopping-ask" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Suggest going shopping (for you, all lists)') }}</label>
+                    <select id="shopping-ask" wire:change="askFrom($event.target.value)" class="{{ $input }} mt-1">
+                        @foreach (\App\Support\Shopping\ShoppingTrip::CHOICES as $choice)
+                            <option value="{{ $choice }}" @selected($askFrom === $choice)>{{ $choice === 0 ? __('Never') : __('From :count items on', ['count' => $choice]) }}</option>
                         @endforeach
                     </select>
                 </div>

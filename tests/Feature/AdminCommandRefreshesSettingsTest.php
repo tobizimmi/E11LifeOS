@@ -31,4 +31,9 @@ class AdminCommandRefreshesSettingsTest extends TestCase
         $this->assertSame('rezepteapp', config('database.connections.rezepteapp.username'));
         $this->assertSame('geheim', config('database.connections.rezepteapp.password'));
     }
+
+    public function test_no_second_worker_takes_a_long_job_that_is_still_running(): void
+    {
+        $this->assertGreaterThan((new RunAdminCommand('backup', 'backup:run'))->timeout, config('queue.connections.database.retry_after'));
+    }
 }

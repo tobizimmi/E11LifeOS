@@ -2,6 +2,7 @@
 
 use App\Models\ApiToken;
 use App\Support\Helpdesk\Tickets;
+use App\Support\Operations\UpdatePause;
 use App\Support\Security\SecurityLog;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -83,3 +84,8 @@ Schedule::command('mail:tidy --report')->weeklyOn(7, '18:10');
 Schedule::command('mail:sync')->everyTwoMinutes()->withoutOverlapping(10);
 Schedule::command('paperless:flush-uploads')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('drives:index')->everyTenMinutes()->withoutOverlapping(30)->runInBackground();
+
+// Nothing starts while a deploy replaces the files (whether a cron job or "schedule:work" runs the schedule).
+foreach (Schedule::events() as $event) {
+    $event->skip(fn (): bool => UpdatePause::active());
+}

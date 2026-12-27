@@ -9,9 +9,14 @@ use App\Models\RealEstate;
 use App\Models\User;
 use App\Support\Backup\BackupEncryption;
 use App\Support\ErrorReporter;
+use App\Support\Operations\UpdatePause;
+use App\Support\Paperless\PaperlessException;
 use App\Support\QrCode;
 use App\Support\TwoFactor;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -144,6 +149,37 @@ class SecurityAndOperationsTest extends TestCase
 
         $this->assertCount(2, Cache::store('monitoring')->get(ErrorReporter::CACHE_KEY));
         $this->assertSame('Datenbank weg', Cache::store('monitoring')->get(ErrorReporter::CACHE_KEY)[0]['message']);
+    }
+
+    public function test_an_unreachable_paperless_is_listed_once_an_hour(): void
+    {
+        Cache::store('monitoring')->forget(ErrorReporter::CACHE_KEY);
+        $unreachable = new PaperlessException('paperless is not reachable', 0, new ConnectionException('timed out'));
+
+        ErrorReporter::handle($unreachable);
+        ErrorReporter::handle($unreachable);
+        $this->assertCount(1, Cache::store('monitoring')->get(ErrorReporter::CACHE_KEY));
+
+        $this->travel(61)->minutes();
+        ErrorReporter::handle($unreachable);
+        $this->assertCount(2, Cache::store('monitoring')->get(ErrorReporter::CACHE_KEY));
+    }
+
+    public function test_no_scheduled_job_starts_while_an_update_replaces_the_files(): void
+    {
+        $due = fn (): int => app(Schedule::class)->dueEvents($this->app)->filter(fn (Event $event) => $event->filtersPass($this->app))->count();
+        $this->artisan('schedule:list')->assertSuccessful(); // Loads routes/console.php.
+        $this->assertGreaterThan(0, $due());
+
+        touch(UpdatePause::path());
+
+        try {
+            $this->assertSame(0, $due());
+            touch(UpdatePause::path(), now()->subMinutes(16)->getTimestamp()); // Left behind by a deploy that broke off.
+            $this->assertGreaterThan(0, $due());
+        } finally {
+            unlink(UpdatePause::path());
+        }
     }
 
     public function test_server_errors_never_record_the_query_string(): void

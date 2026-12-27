@@ -9,6 +9,10 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 - **Staging läuft ohne Administratorrechte**: Die App hat auf dem Server einen eigenen Benutzer. Sie darf ihren Programmcode nur lesen und nur in ihrem Datenordner schreiben. Live folgt nach dem Test.
 - **Live-Aktualisierungen auf Staging**: Der Dienst dafür ist nur noch auf dem Server selbst erreichbar.
 
+### Behoben
+- **Fehler „Scheduled command … failed“**: Sie entstanden, wenn eine Aufgabe genau in den Sekunden startete, in denen eine neue Version aufgespielt wurde. Solche Aufgaben warten jetzt bis zum nächsten Mal.
+- **Paperless nicht erreichbar**: Das steht nur noch einmal pro Stunde in der Fehlerliste, nicht bei jedem Aufruf.
+
 ## [1.275.1] – 2026-12-27
 
 ### Verbessert

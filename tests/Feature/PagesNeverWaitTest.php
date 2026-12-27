@@ -64,6 +64,40 @@ class PagesNeverWaitTest extends TestCase
         $this->assertSame(['Training'], array_column(IcsCalendar::eventsBetween($calendar->refresh(), today(), today()), 'title'));
     }
 
+    public function test_a_page_never_asks_the_calendar_service_itself_not_even_after_an_update(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        CalendarSubscription::create(['household_id' => $household->id, 'user_id' => $user->id, 'name' => 'Proton', 'url' => 'https://example.com/a.ics', 'visibility' => 'private']);
+        Http::fake(['example.com/*' => Http::response("BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:".today()->format('Ymd')."\nSUMMARY:Training\nEND:VEVENT\nEND:VCALENDAR")]);
+        $this->artisan('pages:warm');
+        Http::assertSentCount(1);
+
+        foreach (range(1, 3) as $visit) {
+            // Every update empties the usual cache.
+            Cache::store()->flush();
+            $this->travel(3)->hours();
+            $this->get(route('dashboard'))->assertOk();
+            $this->get(route('tasks.day', ['date' => today()->toDateString()]))->assertOk();
+        }
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_a_calendar_nobody_fetched_yet_is_left_to_the_background(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $calendar = CalendarSubscription::create(['household_id' => $household->id, 'user_id' => $user->id, 'name' => 'Neu', 'url' => 'https://example.com/a.ics']);
+        Queue::fake();
+        Http::fake();
+
+        $this->assertSame([], IcsCalendar::eventsBetween($calendar, today(), today()));
+        $this->assertSame([], IcsCalendar::eventsBetween($calendar->refresh(), today(), today()));
+
+        Http::assertNothingSent();
+        Queue::assertCount(1);
+    }
+
     public function test_a_slow_request_names_its_component_and_the_service_it_waited_for(): void
     {
         Http::fake(function () {

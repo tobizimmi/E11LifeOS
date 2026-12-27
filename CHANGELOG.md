@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.287.1] – 2026-12-28
+
+### Behoben
+- **Seiten warten nicht mehr auf abonnierte Kalender**: Antwortete ein Kalender langsam, luden Startseite und Menü jedes Mal mehrere Sekunden, besonders nach einem Update. Jetzt holt die App Kalender nur noch im Hintergrund, und der letzte Stand übersteht auch Updates.
+- **Strichcodes scannen im Browser**: Die Erkennung kommt jetzt mit leicht unscharfen Bildern zurecht, wie sie aus der Hand entstehen, und nutzt die volle Auflösung der Kamera. Wird nichts erkannt, sagt ein Hinweis, was hilft.
+- Nachts zwischen 0 und 5 Uhr steht auf der Startseite „Gute Nacht“ statt „Guten Morgen“.
+
 ## [1.287.0] – 2026-12-28
 
 ### Neu

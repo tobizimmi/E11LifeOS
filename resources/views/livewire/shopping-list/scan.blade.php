@@ -154,6 +154,7 @@ new #[Layout('layouts.app')] class extends Component
                     <div x-show="state === 'on'" class="pointer-events-none absolute inset-0 flex items-center justify-center">
                         <div class="h-28 w-64 rounded-xl border-4 transition-colors" :class="flash ? 'border-emerald-400' : 'border-white/90'"></div>
                     </div>
+                    <p x-show="hint && state === 'on'" x-cloak role="status" class="pointer-events-none absolute inset-x-0 bottom-0 bg-gray-950/70 px-4 py-2 text-center text-sm">{{ __('Nothing recognised yet? Hold the barcode level, about two hand widths away, in good light.') }}</p>
                     <p x-show="state === 'starting'" class="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-gray-300">{{ __('Starting the camera …') }}</p>
                     <p x-show="state === 'missing' || state === 'failed'" x-cloak class="flex h-full items-center justify-center p-6 text-center text-sm text-gray-300" x-text="state === 'failed' ? @js(__('The camera could not be started. Please allow camera access or type the number.')) : @js(__('This browser cannot open the camera here. Type the number below the barcode instead.'))"></p>
                 </div>

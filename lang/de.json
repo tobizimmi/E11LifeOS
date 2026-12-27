@@ -10905,5 +10905,6 @@
     "Backup created and copied off the server.": "Backup erstellt und außer Haus kopiert.",
     "Backup created, but only on this server: enter the WebDAV folder and the encryption password in the server settings under “Backups”.": "Backup erstellt, aber nur auf diesem Server: Trag in den Servereinstellungen unter „Backups“ den WebDAV-Ordner und das Backup-Passwort ein.",
     "Backup created, but the copy off the server failed.": "Backup erstellt, aber die Kopie außer Haus ist fehlgeschlagen.",
-    "The backup failed.": "Das Backup ist fehlgeschlagen."
+    "The backup failed.": "Das Backup ist fehlgeschlagen.",
+    "Use an https address. Only an address in the networks through the VPN may start with http://.": "Bitte eine https-Adresse eintragen. Nur eine Adresse aus den Netzen durch das VPN darf mit http:// beginnen."
 }

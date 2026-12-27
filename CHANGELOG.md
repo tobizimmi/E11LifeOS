@@ -7,6 +7,7 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
 ### Behoben
 - **Lange Aufgaben im Hintergrund**, etwa „Backup jetzt erstellen“ oder Importe, wurden nach 90 Sekunden als fehlgeschlagen gemeldet, obwohl sie noch liefen.
+- **Backup auf ein NAS zu Hause**: Der WebDAV-Ordner darf mit `http://` beginnen, wenn die Adresse durch das VPN geht. Damit braucht das NAS kein eigenes Zertifikat. Das Backup selbst ist immer verschlüsselt.
 
 ## [1.277.0] – 2026-12-27
 

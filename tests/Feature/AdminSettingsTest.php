@@ -238,6 +238,16 @@ class AdminSettingsTest extends TestCase
         $this->assertSame('http', config('broadcasting.connections.reverb.options.scheme'));
     }
 
+    public function test_the_backup_folder_may_use_http_only_through_the_vpn(): void
+    {
+        $this->admin();
+        config(['vpn.enabled' => true, 'vpn.networks' => '192.168.10.250/32', 'vpn.wireguard_config' => "[Interface]\nPrivateKey = a\nAddress = 10.8.0.2/32\n\n[Peer]\nPublicKey = b\nAllowedIPs = 192.168.10.0/24\nEndpoint = vpn.example.com:51820\n"]);
+
+        Volt::test('admin.settings')
+            ->set('form.backup_remote_url', 'http://dav.example.com/e11/')->call('save')->assertHasErrors('form.backup_remote_url')
+            ->set('form.backup_remote_url', 'http://192.168.10.250:5005/e11/')->call('save')->assertHasNoErrors();
+    }
+
     public function test_live_updates_are_sent_to_the_local_reverb_port_and_can_be_tested(): void
     {
         $this->admin();

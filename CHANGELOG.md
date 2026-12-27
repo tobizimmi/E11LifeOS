@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.275.2] – 2026-12-27
+
+### Sicherheit
+- **Staging läuft ohne Administratorrechte**: Die App hat auf dem Server einen eigenen Benutzer. Sie darf ihren Programmcode nur lesen und nur in ihrem Datenordner schreiben. Live folgt nach dem Test.
+- **Live-Aktualisierungen auf Staging**: Der Dienst dafür ist nur noch auf dem Server selbst erreichbar.
+
 ## [1.275.1] – 2026-12-27
 
 ### Verbessert

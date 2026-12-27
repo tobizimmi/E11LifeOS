@@ -74,6 +74,8 @@ jobs:
       PM2_QUEUE_NAME: ${{ github.ref == 'refs/heads/main' && 'e11lifeos-queue' || 'e11lifeos-queue-staging' }}
       # Keeps the WireGuard connection (wireproxy, no root) as configured under Server settings → VPN.
       PM2_VPN_NAME: ${{ github.ref == 'refs/heads/main' && 'e11lifeos-vpn' || 'e11lifeos-vpn-staging' }}
+      # The app's processes run as this system user without root rights (created on demand). Empty: as root.
+      APP_USER: ${{ github.ref == 'refs/heads/main' && 'none' || 'e11staging' }}
       PM2_HOMEASSISTANT_NAME: ${{ github.ref == 'refs/heads/main' && 'e11lifeos-homeassistant' || 'e11lifeos-homeassistant-staging' }}
       # Baked into the built JS by Vite — these are the PUBLIC Reverb app key/host/etc.
       # (never the secret), so plain repo Variables are fine, no need for Secrets.
@@ -181,13 +183,19 @@ jobs:
       - name: Run server-side deployment tasks
         run: |
           ssh -i ~/.ssh/id_rsa ${{ secrets.SSH_USER }}@${{ env.SSH_HOST_DEPLOY }} bash -s -- \
-            "${{ env.APP_PATH_DEPLOY }}" "${{ env.PM2_APP_NAME }}" "${{ env.PM2_REVERB_NAME }}" "${{ env.PM2_SCHEDULER_NAME }}" "${{ env.PM2_QUEUE_NAME }}" "${{ env.PM2_VPN_NAME }}" "${{ env.APP_PORT }}" "${{ env.REVERB_PORT }}" "${{ env.DEPLOY_ENV }}" "${{ env.PM2_HOMEASSISTANT_NAME }}" << 'EOF'
+            "${{ env.APP_PATH_DEPLOY }}" "${{ env.PM2_APP_NAME }}" "${{ env.PM2_REVERB_NAME }}" "${{ env.PM2_SCHEDULER_NAME }}" "${{ env.PM2_QUEUE_NAME }}" "${{ env.PM2_VPN_NAME }}" "${{ env.APP_PORT }}" "${{ env.REVERB_PORT }}" "${{ env.DEPLOY_ENV }}" "${{ env.PM2_HOMEASSISTANT_NAME }}" "${{ env.APP_USER }}" << 'EOF'
             set -e
             # Server default `php`/composer resolve to the OS-packaged PHP 8.2 (via
             # /usr/bin/php), but this app needs PHP >=8.3 (Laravel 13) — Plesk also has
             # PHP 8.4 installed under /opt/plesk/php/8.4, just not on the default PATH.
             export PATH="/opt/plesk/php/8.4/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
-            APP_PATH="$1"; PM2_APP_NAME="$2"; PM2_REVERB_NAME="$3"; PM2_SCHEDULER_NAME="$4"; PM2_QUEUE_NAME="$5"; PM2_VPN_NAME="$6"; APP_PORT="$7"; REVERB_PORT="$8"; DEPLOY_ENV="$9"; PM2_HOMEASSISTANT_NAME="${10}"
+            APP_PATH="$1"; PM2_APP_NAME="$2"; PM2_REVERB_NAME="$3"; PM2_SCHEDULER_NAME="$4"; PM2_QUEUE_NAME="$5"; PM2_VPN_NAME="$6"; APP_PORT="$7"; REVERB_PORT="$8"; DEPLOY_ENV="$9"; PM2_HOMEASSISTANT_NAME="${10}"; APP_USER="${11}"
+            [ "$APP_USER" != none ] || APP_USER=""
+            if [ -n "$APP_USER" ] && ! command -v setfacl > /dev/null; then
+              echo "::warning::The package \"acl\" is missing on the server – the app keeps running as root."
+              APP_USER=""
+            fi
+            PHP_BIN=/opt/plesk/php/8.4/bin/php
 
             cd "$APP_PATH"
 
@@ -213,18 +221,43 @@ jobs:
                 || echo "nemiah/php-fints HKWPD v6 patch already applied or not applicable"
             fi
 
-            php artisan package:discover --ansi
+            # Without root rights: the app may read its code, but write only to storage/ and bootstrap/cache.
+            # Root owns the rest, and nobody else on the server can look into the folder.
+            hand_over() {
+              [ -n "$APP_USER" ] || return 0
+              if ! id "$APP_USER" > /dev/null 2>&1; then
+                useradd --system --user-group --no-create-home --home-dir "$APP_PATH/storage/app" --shell /usr/sbin/nologin "$APP_USER"
+              fi
+              # The folders above belong to Plesk: only permission to pass through, not to look inside.
+              folder=$(dirname "$APP_PATH")
+              while [ "$folder" != / ]; do
+                runuser -u "$APP_USER" -- test -x "$folder" || setfacl -m "u:$APP_USER:x" "$folder"
+                folder=$(dirname "$folder")
+              done
+              find "$APP_PATH" -path "$APP_PATH/storage" -prune -o -path "$APP_PATH/bootstrap/cache" -prune -o \( ! -user root -o ! -group "$APP_USER" \) -exec chown -h "root:$APP_USER" {} +
+              find "$APP_PATH" -path "$APP_PATH/storage" -prune -o -path "$APP_PATH/bootstrap/cache" -prune -o ! -type l -perm /022 -exec chmod go-w {} +
+              find "$APP_PATH/storage" "$APP_PATH/bootstrap/cache" \( ! -user "$APP_USER" -o ! -group "$APP_USER" \) -exec chown -h "$APP_USER:$APP_USER" {} +
+              chmod 750 "$APP_PATH"
+              chmod 640 "$APP_PATH/.env"
+            }
+            as_app() {
+              if [ -n "$APP_USER" ]; then runuser -u "$APP_USER" -- "$PHP_BIN" "$@"; else "$PHP_BIN" "$@"; fi
+            }
+
+            hand_over
+
+            as_app artisan package:discover --ansi
 
             # Live: back up database and files before migrating (stops the deploy if the backup fails)
             # (skipped on a fresh installation without tables yet).
             # The backup/migrate commands run under the server's default PHP (128 MB memory_limit),
             # which the growing database dump exhausts – so lift the limit for these commands only.
-            if [ "$DEPLOY_ENV" = live ] && php artisan migrate:status > /dev/null 2>&1; then
-              php -d memory_limit=-1 artisan backup:run
+            if [ "$DEPLOY_ENV" = live ] && as_app artisan migrate:status > /dev/null 2>&1; then
+              as_app -d memory_limit=-1 artisan backup:run
             fi
 
             # Migrations, push keys and – on a fresh installation – the invite code for the first account
-            php -d memory_limit=-1 artisan app:install --no-interaction
+            as_app -d memory_limit=-1 artisan app:install --no-interaction
 
             # The app sends live updates to the local Reverb process: tell it the port Reverb runs on.
             if grep -q '^REVERB_LOCAL_PORT=' .env; then
@@ -233,44 +266,78 @@ jobs:
               printf '\nREVERB_LOCAL_PORT=%s\n' "$REVERB_PORT" >> .env
             fi
 
+            # Editing .env gives it back to root alone.
+            hand_over
+
             # Clear stale caches (do NOT config:cache — keep reading the live .env)
-            php artisan config:clear
-            php artisan route:clear
-            php artisan view:clear
-            php artisan cache:clear
-            php artisan maps:warm || true
+            as_app artisan config:clear
+            as_app artisan route:clear
+            as_app artisan view:clear
+            as_app artisan cache:clear
+            as_app artisan maps:warm || true
 
             # App, Reverb, scheduler, queue worker and VPN: restart (new code) or start once.
             # A process running in another folder (app folder moved) or with other arguments (port) is started anew.
-            PHP_BIN=/opt/plesk/php/8.4/bin/php
             ensure_process() {
               name="$1"; shift
               current_cwd=$(pm2 jlist 2>/dev/null | php -r '$n=$argv[1];foreach(json_decode(stream_get_contents(STDIN),true)?:[] as $p){if(($p["name"]??"")===$n){echo $p["pm2_env"]["pm_cwd"]??"";}}' "$name")
               current_args=$(pm2 jlist 2>/dev/null | php -r '$n=$argv[1];foreach(json_decode(stream_get_contents(STDIN),true)?:[] as $p){if(($p["name"]??"")===$n){echo implode(" ",(array)($p["pm2_env"]["args"]??[]));}}' "$name")
-              if [ -n "$current_cwd" ] && { [ "$(realpath "$current_cwd" 2>/dev/null)" != "$(realpath "$APP_PATH")" ] || [ "$current_args" != "$*" ]; }; then
-                echo "PM2 process $name ran in another folder or with other arguments – starting it anew."
+              current_uid=$(pm2 jlist 2>/dev/null | php -r '$n=$argv[1];foreach(json_decode(stream_get_contents(STDIN),true)?:[] as $p){if(($p["name"]??"")===$n){echo $p["pm2_env"]["uid"]??"";}}' "$name")
+              wanted_uid=""; [ -z "$APP_USER" ] || wanted_uid=$(id -u "$APP_USER")
+              if [ -n "$current_cwd" ] && { [ "$current_uid" != "$wanted_uid" ] || [ "$(realpath "$current_cwd" 2>/dev/null)" != "$(realpath "$APP_PATH")" ] || [ "$current_args" != "$*" ]; }; then
+                echo "PM2 process $name ran in another folder, as another user or with other arguments – starting it anew."
                 pm2 delete "$name"
               fi
               if pm2 describe "$name" > /dev/null 2>&1; then
                 pm2 restart "$name" --update-env
               else
-                pm2 start "$PHP_BIN" --name "$name" --cwd "$APP_PATH" -- "$@"
+                pm2 start "$PHP_BIN" --name "$name" --cwd "$APP_PATH" ${APP_USER:+--uid "$APP_USER" --gid "$APP_USER"} -- "$@"
               fi
             }
 
-            # The built-in server uses the CLI php.ini (uploads max. 2 MB): allow photos and documents up to 20 MB.
-            # Several workers: with only one, a single slow request (mail server, AI, PDF) made everybody wait.
-            PHP_CLI_SERVER_WORKERS=4 ensure_process "$PM2_APP_NAME" -d upload_max_filesize=25M -d post_max_size=30M -d memory_limit=512M -S "127.0.0.1:$APP_PORT" -t public/
-            ensure_process "$PM2_REVERB_NAME" artisan reverb:start "--port=$REVERB_PORT"
-            ensure_process "$PM2_SCHEDULER_NAME" artisan schedule:work
-            ensure_process "$PM2_QUEUE_NAME" artisan queue:work --queue=admin,default --tries=1 --sleep=3
+            # wireproxy (VPN) is downloaded once; a failed download must not stop the deploy.
+            as_app artisan vpn:install --if-missing || echo "wireproxy could not be installed – VPN stays off."
 
-            # VPN: wireproxy is downloaded once (a failed download must not stop the deploy);
-            # the process idles until a WireGuard configuration is saved on the admin page.
-            php artisan vpn:install --if-missing || echo "wireproxy could not be installed – VPN stays off."
-            ensure_process "$PM2_VPN_NAME" artisan vpn:run
-            # Live connection to Home Assistant (idles while no connection is set up).
-            ensure_process "$PM2_HOMEASSISTANT_NAME" artisan smart-home:listen
+            start_all() {
+              # The built-in server uses the CLI php.ini (uploads max. 2 MB): allow photos and documents up to 20 MB.
+              # Several workers: with only one, a single slow request (mail server, AI, PDF) made everybody wait.
+              PHP_CLI_SERVER_WORKERS=4 ensure_process "$PM2_APP_NAME" -d upload_max_filesize=25M -d post_max_size=30M -d memory_limit=512M -S "127.0.0.1:$APP_PORT" -t public/
+              ensure_process "$PM2_REVERB_NAME" artisan reverb:start ${APP_USER:+--host=127.0.0.1} "--port=$REVERB_PORT"
+              ensure_process "$PM2_SCHEDULER_NAME" artisan schedule:work
+              ensure_process "$PM2_QUEUE_NAME" artisan queue:work --queue=admin,default --tries=1 --sleep=3
+
+              # The VPN process idles until a WireGuard configuration is saved on the admin page.
+              ensure_process "$PM2_VPN_NAME" artisan vpn:run
+              # Live connection to Home Assistant (idles while no connection is set up).
+              ensure_process "$PM2_HOMEASSISTANT_NAME" artisan smart-home:listen
+            }
+
+            # Whether the app answers and all of its processes stay up.
+            app_is_well() {
+              for attempt in 1 2 3 4 5 6; do
+                sleep 5
+                [ "$(curl -s -o /dev/null -m 10 -w '%{http_code}' "http://127.0.0.1:$APP_PORT/login")" = 200 ] || continue
+                pm2 jlist 2>/dev/null | php -r '
+                  $online = array_column(array_filter(json_decode(stream_get_contents(STDIN), true) ?: [], fn ($p) => ($p["pm2_env"]["status"] ?? "") === "online"), "name");
+                  exit(array_diff(array_slice($argv, 1), $online) === [] ? 0 : 1);' "$PM2_APP_NAME" "$PM2_REVERB_NAME" "$PM2_SCHEDULER_NAME" "$PM2_QUEUE_NAME" "$PM2_VPN_NAME" "$PM2_HOMEASSISTANT_NAME" && return 0
+              done
+              return 1
+            }
+
+            start_all
+            # The former processes may have written a last file as another user.
+            hand_over
+
+            # Should the app not run without root rights, it goes back to how it was, and the deploy reports it.
+            if [ -n "$APP_USER" ] && ! app_is_well; then
+              echo "::error::The app does not run as $APP_USER – starting it with the former rights again."
+              APP_USER=""
+              start_all
+              pm2 save
+              exit 1
+            fi
+            [ -z "$APP_USER" ] || echo "The app runs as $APP_USER (without root rights)."
+            systemctl is-enabled pm2-root > /dev/null 2>&1 && echo "Starts by itself after a reboot of the server." || echo "::warning::PM2 does not start by itself after a reboot of the server."
 
             pm2 save
 

@@ -77,6 +77,16 @@
                 </div>
             </div>
 
+            @if (auth()->user()->canUseAddon(\App\Support\Addons::FINANCE))
+                <div class="p-4 sm:p-6 bg-white dark:bg-gray-800 shadow-xs rounded-2xl">
+                    <div class="max-w-xl">
+                        <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">{{ __('My financial goals') }}</h2>
+                        <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ __('How much of your net pay everyday life, fun and saving may take, plus goals of your own. Only you can see them.') }}</p>
+                        <a href="{{ route('finance.net-pay', ['edit' => 1]) }}" wire:navigate class="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-indigo-700 underline dark:text-indigo-300">{{ __('Change goals') }}</a>
+                    </div>
+                </div>
+            @endif
+
             <div class="p-4 sm:p-6 bg-white dark:bg-gray-800 shadow-xs rounded-2xl">
                 <div class="max-w-xl">
                     <livewire:profile.update-profile-information-form />

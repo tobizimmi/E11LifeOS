@@ -37,6 +37,8 @@ UI: `resources/views/livewire/finance/index.blade.php` (Tabs) + `resources/views
   `assign()` lernt je `payeeKey` (alle offenen Buchungen + `FinanceRule`) und liefert Undo-Daten. Abgeschlossener Monat steht in
   `nav_preferences['finance_closed']` (`Y-m`).
 - `BankStatus::for($user)` fasst `BankLink` (Zugang 90 Tage) und `BankConnection` (FinTS) zusammen; Erinnerung 7 Tage vorher in `banking:sync-links`.
+- `SalaryPlan` („Mein Netto“, Seite `finance.net-pay`, API `finance/net-pay`, Karte `net_pay`): Ziele in % vom Netto (`users.salary_plan`, verschlüsselt). Übliches Netto = Median der letzten sechs
+  Gehaltsmonate; jeder Monat wird an seinem eigenen Gehalt gemessen (fehlt es, am üblichen). Wohnen ist Teil des Alltags.
 - `UntilSalary` baut auf `BalanceForecast` auf und zählt nur Konten mit regelmäßigen Abbuchungen bzw. Gehaltseingang.
 - `WageCertificateAi` liest nur aus; gespeichert wird erst nach Bestätigung über `TaxReturnInput::setEntry`.
 

@@ -30,6 +30,7 @@ class DashboardCards
             'coach' => $card('🧑‍💼', __('Finance manager'), __('What stands out and what to do now'), 'full'),
             'month' => $card('🎯', __('This month'), __('What is left to spend until the end of the month'), 'half', Addons::FINANCE),
             'until_salary' => $card('🗓️', __('Free until the next salary'), __('Balance minus all debits that come before it'), 'half', Addons::FINANCE),
+            'net_pay' => $card('🎚️', __('My net pay'), __('Goals from your salary and whether you reach them'), 'half', Addons::FINANCE),
             'cashflow' => $card('💶', __('Income and expenses'), __('Average and the last months'), 'half', Addons::FINANCE),
             'categories' => $card('🍰', __('Expenses by category'), __('This month compared to usual'), 'half', Addons::FINANCE),
             'payees' => $card('🏪', __('Largest payees'), __('Where the money went this month'), 'half', Addons::FINANCE),

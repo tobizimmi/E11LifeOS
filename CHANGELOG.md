@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.278.0] – 2026-12-27
+
+### Neu (Finanzen)
+- **Mein Netto**: Was dein Gehalt für Alltag, Wohnen, Spaß und später hergeben sollte, was es wirklich war, und für die letzten zwölf Monate ein Haken oder Kreuz je Ziel. Dein übliches Netto kommt aus den Buchungen, eine Sonderzahlung verzerrt es nicht.
+- **Eigene Ziele**: Starte mit 50/30/20 oder der strengeren Vorlage 50/5/20 und passe die Prozente an, auch über dein Profil. Ergänze bis zu acht eigene Ziele, zum Beispiel „Urlaub höchstens 10 %“ oder „Geschenke höchstens 50 €“. Notgroschen und die 300-fache Summe der 4-%-Regel stehen gleich dabei.
+- Zu finden unter Finanzen oben neben „Monatsabschluss“, auf Wunsch auch als Karte im Finanz-Überblick.
+
 ## [1.277.6] – 2026-12-27
 
 ### Verbessert (Administration)

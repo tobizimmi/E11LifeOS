@@ -929,7 +929,7 @@ new #[Layout('layouts.app')] class extends Component
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('Finances') }}</h2>
-            <span class="flex flex-wrap items-center gap-x-4 text-xs text-gray-500 dark:text-gray-400"><a href="{{ route('finance.closing') }}" wire:navigate class="inline-flex min-h-9 items-center text-sm font-medium text-indigo-700 underline dark:text-indigo-300">{{ __('Month closing') }}</a> 🔒 {{ __('Only you can see your bank data.') }}</span>
+            <span class="flex flex-wrap items-center gap-x-4 text-xs text-gray-500 dark:text-gray-400"><a href="{{ route('finance.net-pay') }}" wire:navigate class="inline-flex min-h-9 items-center text-sm font-medium text-indigo-700 underline dark:text-indigo-300">{{ __('My net pay') }}</a> <a href="{{ route('finance.closing') }}" wire:navigate class="inline-flex min-h-9 items-center text-sm font-medium text-indigo-700 underline dark:text-indigo-300">{{ __('Month closing') }}</a> 🔒 {{ __('Only you can see your bank data.') }}</span>
         </div>
     </x-slot>
 

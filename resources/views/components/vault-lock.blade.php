@@ -1,4 +1,4 @@
-@props(['next' => null])
+@props(['next' => null, 'deviceOnly' => false])
 
 {{--
     Opens the protected areas (Alpine component vaultLock in app.js): Face ID or password, then, on a new
@@ -9,15 +9,20 @@
     $hasPasskey = $user->passkeys()->exists();
     $passkeyOnly = \App\Support\Security\Vault::passkeyOnly($user);
     $trusted = ! \App\Support\Security\Vault::isSetUp($user) || \App\Support\Security\Vault::trusted($user);
+    $device = $trusted ? null : \App\Support\Security\Vault::device($user);
 @endphp
 <div x-data="vaultLock(@js([
         'next' => $next,
-        'confirmed' => \App\Support\Security\Vault::confirmed(),
+        'confirmed' => \App\Support\Security\Vault::confirmed() && ! \App\Support\Security\Vault::renewsWithPasskey($user),
         'trusted' => $trusted,
         'hasPasskey' => $hasPasskey,
-        'code' => $trusted ? null : \App\Support\Security\Vault::device($user)?->code,
-        'urls' => ['state' => route('vault.state'), 'options' => route('vault.options'), 'confirm' => route('vault.confirm'), 'device' => route('vault.device'), 'code' => route('vault.code')],
-        'texts' => ['cancelled' => __('Cancelled.'), 'failed' => __('That did not work. Please try again.'),
+        'code' => $device?->code,
+        'provable' => \App\Support\Security\Vault::isBound($device),
+        'renewable' => ! $trusted && \App\Support\Security\Vault::canRenew($user),
+        'deviceOnly' => $deviceOnly,
+        'slot' => \App\Support\Security\Vault::keySlot($user),
+        'urls' => ['state' => route('vault.state'), 'options' => route('vault.options'), 'confirm' => route('vault.confirm'), 'device' => route('vault.device'), 'code' => route('vault.code'), 'challenge' => route('vault.challenge'), 'prove' => route('vault.prove'), 'renew' => route('vault.renew')],
+        'texts' => ['cancelled' => __('Cancelled.'), 'failed' => __('That did not work. Please try again.'), 'noKey' => __('This browser could not create its key. Please try again or use another browser.'),
             'face' => __('Open with Face ID'), 'touch' => __('Open with Touch ID'), 'hello' => __('Open with Windows Hello'), 'passkey' => __('Open with a passkey')],
     ]))" data-vault-lock {{ $attributes->merge(['class' => 'text-start']) }}>
 
@@ -65,12 +70,21 @@
     {{-- 2. This device --}}
     <div x-show="confirmed && ! trusted" x-cloak class="mt-3 space-y-4">
         <div x-show="! code" class="space-y-3">
-            <p class="text-center text-sm text-gray-600 dark:text-gray-400">{{ __('This device is not approved yet. Allow it once on a device you already use.') }}</p>
-            <div>
+            <p x-show="! renewable" class="text-center text-sm text-gray-600 dark:text-gray-400">{{ __('This device is not approved yet. Allow it once on a device you already use.') }}</p>
+            <div x-show="renewable" x-cloak class="space-y-3 rounded-xl bg-indigo-50 p-4 text-sm dark:bg-indigo-900/30">
+                <p class="text-gray-800 dark:text-gray-200">{{ __('Approvals are now tied to the device with a key of its own. Please approve this device once more; you then allow your other devices from here.') }}</p>
+                <x-primary-button type="button" x-show="! mailed" x-on:click="sendCode()" x-bind:disabled="busy" class="w-full justify-center">{{ __('Send me a code by e-mail') }}</x-primary-button>
+                <form x-show="mailed" x-cloak x-on:submit.prevent="renew()" class="space-y-3">
+                    <x-input-label for="vault-renew-code" :value="__('Code from the e-mail')" />
+                    <x-text-input id="vault-renew-code" x-ref="renewCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" class="block w-full text-lg tracking-widest" required />
+                    <x-primary-button x-bind:disabled="busy" class="w-full justify-center">{{ __('Approve this device') }}</x-primary-button>
+                </form>
+            </div>
+            <div x-show="! renewable">
                 <x-input-label for="vault-name" :value="__('Name of this device')" />
                 <x-text-input id="vault-name" x-model="name" class="mt-1 block w-full" maxlength="100" :placeholder="\App\Support\Security\SecurityLog::device((string) request()->userAgent())" />
             </div>
-            <x-primary-button type="button" x-on:click="ask()" x-bind:disabled="busy" class="w-full justify-center">{{ __('Ask for approval') }}</x-primary-button>
+            <x-primary-button type="button" x-show="! renewable" x-on:click="ask()" x-bind:disabled="busy" class="w-full justify-center">{{ __('Ask for approval') }}</x-primary-button>
         </div>
         <div x-show="code" class="space-y-2 text-center" role="status">
             <p class="text-sm text-gray-600 dark:text-gray-400">{{ __('Open on your approved device: Profile, “Login & security”. Allow the device with this number:') }}</p>

@@ -11016,5 +11016,11 @@
     "After :count wrong passwords an account is blocked for 15 minutes, then for 30 and 60. Passkeys and approved browsers are not affected.": "Nach :count falschen Passwörtern ist ein Konto 15 Minuten gesperrt, danach 30 und 60. Passkeys und freigegebene Browser sind nicht betroffen.",
     "blocked for :minutes more minutes": "noch :minutes Minuten gesperrt",
     "Unlock now": "Jetzt entsperren",
-    "Kept for :days days (Server settings › Security). Attempts with an address that has no account are blocked too, but not listed.": "Wird :days Tage aufbewahrt (Servereinstellungen › Sicherheit). Versuche mit einer Adresse ohne Konto werden auch gesperrt, stehen aber nicht in der Liste."
+    "Kept for :days days (Server settings › Security). Attempts with an address that has no account are blocked too, but not listed.": "Wird :days Tage aufbewahrt (Servereinstellungen › Sicherheit). Versuche mit einer Adresse ohne Konto werden auch gesperrt, stehen aber nicht in der Liste.",
+    "This browser could not create its key. Please try again or use another browser.": "Dieser Browser konnte seinen Schlüssel nicht anlegen. Bitte noch einmal versuchen oder einen anderen Browser nehmen.",
+    "has to be approved again": "muss neu freigegeben werden",
+    "Approvals are now tied to the device with a key of its own. Please approve this device once more; you then allow your other devices from here.": "Freigaben hängen jetzt an einem eigenen Schlüssel des Geräts. Bitte gib dieses Gerät einmal neu frei. Deine anderen Geräte erlaubst du danach von hier aus.",
+    "Send me a code by e-mail": "Code per E-Mail senden",
+    "Approve this device": "Dieses Gerät freigeben",
+    "This device has to be approved again. Please use your passkey for that.": "Dieses Gerät muss neu freigegeben werden. Bitte nimm dafür deinen Passkey."
 }

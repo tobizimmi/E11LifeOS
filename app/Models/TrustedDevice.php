@@ -11,12 +11,12 @@ use Illuminate\Support\Carbon;
 
 /**
  * A browser that may open the protected areas of its member (App\Support\Security\Vault). Only the
- * hash of the cookie is stored. Without approved_at it is a request waiting for another device.
+ * hash of the cookie and the public half of the browser's key are stored. Without approved_at it is a request waiting for another device.
  *
  * @property ?Carbon $approved_at
  * @property ?Carbon $last_used_at
  */
-#[Fillable(['user_id', 'name', 'token', 'code', 'ip_address', 'approved_at', 'last_used_at'])]
+#[Fillable(['user_id', 'name', 'token', 'public_key', 'code', 'ip_address', 'approved_at', 'last_used_at'])]
 #[Hidden(['token'])]
 class TrustedDevice extends Model
 {
@@ -34,6 +34,14 @@ class TrustedDevice extends Model
     public function scopeApproved(Builder $query): void
     {
         $query->whereNotNull('approved_at');
+    }
+
+    /**
+     * Approved before browsers had a key of their own (1.280): opens nothing until approved again.
+     */
+    public function isOutdated(): bool
+    {
+        return $this->approved_at !== null && $this->public_key === null;
     }
 
     /**

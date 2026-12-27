@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\FocusEntry;
+use App\Support\Life\TripRoutes;
 use App\Support\Today\DayPlan;
 use App\Support\Today\FamilyDay;
 use App\Support\Today\Replan;
+use App\Support\Today\TravelTimes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -146,6 +148,35 @@ class DayPlanController extends ApiController
         FamilyDay::saveBusy($this->user(), (bool) $request->validate(['on' => ['required', 'boolean']])['on']);
 
         return $this->ok();
+    }
+
+    /**
+     * Whether the app looks up when to leave for appointments with an address.
+     */
+    public function travel(): JsonResponse
+    {
+        $settings = TravelTimes::settings($this->user());
+
+        return $this->ok(['on' => $settings['on'], 'mode' => $settings['mode'], 'address' => $settings['home']['address'] ?? '', 'modes' => array_map(fn (array $mode): string => $mode['icon'].' '.$mode['label'], TripRoutes::modes())]);
+    }
+
+    public function saveTravel(Request $request): JsonResponse
+    {
+        $data = $request->validate(['on' => ['required', 'boolean'], 'mode' => ['required', Rule::in(array_keys(TripRoutes::modes()))], 'address' => ['nullable', 'required_if_accepted:on', 'string', 'max:150']]);
+        abort_unless(TravelTimes::save($this->user(), (bool) $data['on'], $data['mode'], (string) ($data['address'] ?? '')), 422, __('This address was not found. Try it with street, number and town.'));
+        $this->warmLater();
+
+        return $this->travel();
+    }
+
+    /**
+     * Not while the app waits for the answer.
+     */
+    private function warmLater(): void
+    {
+        $user = $this->user();
+        $householdId = $this->householdId();
+        defer(fn () => TravelTimes::warm($user, $householdId));
     }
 
     private function familyOn(Request $request): FamilyDay

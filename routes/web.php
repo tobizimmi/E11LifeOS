@@ -233,6 +233,7 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('tasks', 'tasks.index')->name('tasks.index');
     Volt::route('tasks/day', 'tasks.day')->name('tasks.day');
     Volt::route('tasks/family', 'tasks.family')->name('tasks.family');
+    Volt::route('tasks/week', 'tasks.week')->name('tasks.week');
     Volt::route('finance', 'finance.index')->name('finance.index')->middleware('addon:finance');
     Volt::route('finance/net-pay', 'finance.net-pay')->name('finance.net-pay')->middleware('addon:finance');
     Volt::route('finance/closing', 'finance.closing')->name('finance.closing')->middleware('addon:finance');

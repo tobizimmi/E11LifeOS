@@ -48,6 +48,7 @@ Schedule::command('smart-home:energy --close')->dailyAt('00:10')->withoutOverlap
 Schedule::command('smart-home:devices')->hourlyAt(25)->withoutOverlapping();
 Schedule::command('digest:weekly')->hourlyAt(2)->withoutOverlapping();
 Schedule::command('shopping:remind')->hourlyAt(1)->withoutOverlapping();
+Schedule::command('week:remind')->weeklyOn(0, '18:04')->withoutOverlapping();
 Schedule::command('briefing:morning')->hourlyAt(0)->withoutOverlapping();
 Schedule::command('finance:run-reports')->everyFiveMinutes()->withoutOverlapping(30);
 Schedule::command('finance:coach')->dailyAt('18:20')->withoutOverlapping();

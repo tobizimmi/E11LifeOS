@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
  * A connected external calendar (currently Google) for two-way sync. The OAuth tokens are stored
  * encrypted; cached_events holds the last pulled events for the calendar display until the next sync.
  *
- * @property array<int, array{date: string, time: ?string, title: string}>|null $cached_events
+ * @property array<int, array{date: string, time: ?string, title: string, location?: ?string}>|null $cached_events
  * @property list<string>|null $export_sources what is written to the calendar (keys of CalendarEvents::sources())
  * @property Carbon|null $token_expires_at
  * @property Carbon|null $last_synced_at

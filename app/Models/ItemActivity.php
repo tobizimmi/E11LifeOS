@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * One line of an entry's history ("Anna changed Status: Open → Done").
+ *
+ * @property array<string, mixed>|null $details
  */
 #[Fillable(['item_id', 'user_id', 'action', 'details', 'created_at'])]
 class ItemActivity extends Model
@@ -21,6 +23,9 @@ class ItemActivity extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<Item, $this>
+     */
     public function item(): BelongsTo
     {
         return $this->belongsTo(Item::class);

@@ -1,7 +1,10 @@
 <?php
 
 use App\Livewire\Concerns\InteractsWithHousehold;
+use App\Support\Life\TripRoutes;
 use App\Support\Today\Replan;
+use App\Support\Today\TravelTimes;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
@@ -20,9 +23,14 @@ new #[Layout('layouts.app')] class extends Component
     #[Url(except: false)]
     public bool $plan = false;
 
+    /** @var array{on: bool, mode: string, address: string} */
+    public array $travel = ['on' => false, 'mode' => 'car', 'address' => ''];
+
     public function mount(): void
     {
         $this->resolveHousehold();
+        $settings = TravelTimes::settings($this->currentUser());
+        $this->travel = ['on' => $settings['on'], 'mode' => $settings['mode'], 'address' => $settings['home']['address'] ?? ''];
         $this->show($this->date);
     }
 
@@ -30,6 +38,27 @@ new #[Layout('layouts.app')] class extends Component
     {
         $this->plan = false;
         $this->show($date);
+    }
+
+    /**
+     * Ways to appointments: the address is looked up at once, the ways after the answer.
+     *
+     */
+    public function saveTravel(): void
+    {
+        $data = $this->validate(['travel.on' => ['boolean'], 'travel.mode' => ['required', Rule::in(array_keys(TripRoutes::modes()))], 'travel.address' => ['nullable', 'required_if_accepted:travel.on', 'string', 'max:150']], attributes: ['travel.address' => __('Address')])['travel'];
+        $user = $this->currentUser();
+
+        if (! TravelTimes::save($user, (bool) $data['on'], $data['mode'], (string) $data['address'])) {
+            $this->addError('travel.address', __('This address was not found. Try it with street, number and town.'));
+
+            return;
+        }
+
+        $this->travel['address'] = TravelTimes::settings($user)['home']['address'] ?? '';
+        $householdId = (int) $this->householdId;
+        defer(fn () => TravelTimes::warm($user, $householdId));
+        $this->dispatch('toast', message: $data['on'] ? __('Saved. The ways appear within a few minutes.') : __('Switched off. The address is deleted.'));
     }
 
     private function show(string $date): void
@@ -58,6 +87,19 @@ new #[Layout('layouts.app')] class extends Component
                 @endforeach
             </div>
             <livewire:tasks.day-plan :date="$shown" :planning="$plan" :key="'day-'.$shown" />
+
+            <details class="rounded-2xl bg-white shadow-xs dark:bg-gray-800" wire:ignore.self>
+                <summary class="flex min-h-12 cursor-pointer items-center gap-2 px-4 text-sm font-medium text-gray-900 dark:text-gray-100"><span class="min-w-0 flex-1">{!! \App\Support\Symbols::html('🚗') !!} {{ __('Travel times to appointments') }}</span><span class="font-normal text-gray-500 dark:text-gray-400">{{ $travel['on'] ? __('On') : __('Off') }}</span><x-icon name="chevron-down" class="size-4 text-gray-400" /></summary>
+                <form wire:submit="saveTravel" class="space-y-3 px-4 pb-4" x-data="{ on: $wire.entangle('travel.on') }">
+                    <p class="text-sm text-gray-600 dark:text-gray-400">{{ __('For calendar appointments with an address, your day shows when to leave.') }}</p>
+                    <label class="flex min-h-11 items-start gap-3 text-sm text-gray-800 dark:text-gray-200"><input type="checkbox" x-model="on" class="mt-0.5 size-5 rounded border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900"> <span>{{ __('Look up travel times') }}<span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('Your address and those of the appointments go to the map services of OpenStreetMap. Titles and names stay here.') }}</span></span></label>
+                    <div x-show="on" x-cloak class="grid gap-3 sm:grid-cols-[1fr_auto]">
+                        <div><x-input-label for="travel-address" :value="__('Where do you start from?')" /><x-text-input id="travel-address" wire:model="travel.address" maxlength="150" autocomplete="street-address" class="mt-1 block w-full" placeholder="{{ __('Street, number, town') }}" /><x-input-error :messages="$errors->get('travel.address')" class="mt-1" /></div>
+                        <div><x-input-label for="travel-mode" :value="__('How?')" /><select id="travel-mode" wire:model="travel.mode" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">@foreach (\App\Support\Life\TripRoutes::modes() as $mode => $look)<option value="{{ $mode }}">{{ $look['label'] }}</option>@endforeach</select></div>
+                    </div>
+                    <x-secondary-button type="submit">{{ __('Save') }}</x-secondary-button>
+                </form>
+            </details>
         </div>
     </div>
 </div>

@@ -11,6 +11,7 @@ use App\Http\Middleware\RequireTwoFactor;
 use App\Http\Middleware\RequireVault;
 use App\Http\Middleware\ScanUploads;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\ValidatePublicSignature;
 use App\Support\ErrorReporter;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
@@ -41,6 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'module' => EnsureModuleAllowed::class,
             'auth.token' => AuthenticateApiToken::class,
             'sensitive.log' => LogSensitiveAccess::class,
+            'signed' => ValidatePublicSignature::class,
             'vault' => RequireVault::class,
             'api.confirmed' => RequireApiConfirmation::class,
         ]);

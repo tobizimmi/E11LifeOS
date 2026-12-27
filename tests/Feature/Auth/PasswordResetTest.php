@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
 
@@ -54,6 +55,18 @@ class PasswordResetTest extends TestCase
 
             return true;
         });
+    }
+
+    public function test_the_link_in_the_mail_is_right_when_the_app_lives_under_a_path(): void
+    {
+        // Like behind the proxy: the request knows nothing of the path, APP_URL does.
+        $this->get('/login');
+        URL::forceRootUrl('https://example.com/E11LifeOS');
+        URL::forceScheme('https');
+        $user = User::factory()->create(['email' => 'max@example.com']);
+
+        $this->assertSame('https://example.com/E11LifeOS/reset-password/abc?email=max%40example.com', (new ResetPassword('abc'))->toMail($user)->actionUrl);
+        URL::forceRootUrl(null);
     }
 
     public function test_password_can_be_reset_with_valid_token(): void

@@ -42,12 +42,19 @@ class VpnProbe
             return null;
         }
 
-        fwrite($proxy, "\x05\x01\x00\x03".chr(strlen($host)).$host.pack('n', $port));
+        $target = Vpn::fixedAddress($host) ?? $host;
+        fwrite($proxy, "\x05\x01\x00\x03".chr(strlen($target)).$target.pack('n', $port));
         $reply = (string) fread($proxy, 10);
         $seconds = round(microtime(true) - $started, 1);
 
         if (strlen($reply) < 2 || $reply[1] !== "\x00") {
             fclose($proxy);
+
+            // wireproxy answers "host unreachable" (4) also when the DNS server in the tunnel does not
+            // know the name or does not answer.
+            if (strlen($reply) >= 2 && $reply[1] === "\x04" && filter_var($target, FILTER_VALIDATE_IP) === false) {
+                return __('Checked step by step: the name :host cannot be found in the home network (asked for :seconds seconds). Enter it with its address under “Networks through the VPN”, for example :host=192.168.1.20.', ['host' => $host, 'seconds' => $seconds]);
+            }
 
             return strlen($reply) < 2 || $seconds > 3
                 ? __('Checked step by step: :host does not answer on port :port at all (waited :seconds seconds).', ['host' => $host, 'port' => $port, 'seconds' => $seconds])

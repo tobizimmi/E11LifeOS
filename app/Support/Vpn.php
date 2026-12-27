@@ -83,7 +83,7 @@ class Vpn
         $configured = trim((string) config('vpn.networks'));
 
         if ($configured !== '') {
-            return self::split($configured);
+            return array_map(fn (string $entry) => explode('=', $entry, 2)[0], self::split($configured));
         }
 
         $parsed = self::parse((string) config('vpn.wireguard_config'));
@@ -96,6 +96,23 @@ class Vpn
             ->reject(fn (string $network) => in_array($network, ['0.0.0.0/0', '::/0'], true))
             ->merge($fullTunnel ? ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'] : [])
             ->unique()->values()->all();
+    }
+
+    /**
+     * The fixed address of a host, entered as "name=address" under the networks. For names the DNS
+     * server in the private network does not know: the name is then not asked for at all.
+     */
+    public static function fixedAddress(string $host): ?string
+    {
+        foreach (self::split((string) config('vpn.networks')) as $entry) {
+            [$name, $address] = array_pad(explode('=', $entry, 2), 2, '');
+
+            if (strcasecmp($name, $host) === 0 && filter_var($address, FILTER_VALIDATE_IP) !== false) {
+                return $address;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -183,9 +200,26 @@ class Vpn
      */
     public static function httpOptions(string $url): array
     {
-        $proxy = self::proxyFor($url);
+        return self::routes($url) ? self::tunnelOptions($url) : [];
+    }
 
-        return $proxy ? ['proxy' => $proxy] : [];
+    /**
+     * @return array<string, mixed>
+     */
+    private static function tunnelOptions(string $url): array
+    {
+        $host = trim((string) parse_url($url, PHP_URL_HOST), '[]');
+        $address = self::fixedAddress($host);
+
+        if ($address === null) {
+            return ['proxy' => 'socks5h://127.0.0.1:'.self::socksPort()];
+        }
+
+        // "socks5" without h: curl takes the address from the list below and hands it to the tunnel,
+        // while certificate and Host header keep the name.
+        $port = parse_url($url, PHP_URL_PORT) ?: (strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https' ? 443 : 80);
+
+        return ['proxy' => 'socks5://127.0.0.1:'.self::socksPort(), 'curl' => [CURLOPT_RESOLVE => [$host.':'.$port.':'.$address]]];
     }
 
     /**
@@ -267,8 +301,6 @@ class Vpn
             return ['ok' => false, 'message' => __('The VPN is switched off or the WireGuard configuration is incomplete.')];
         }
 
-        $proxy = 'socks5h://127.0.0.1:'.self::socksPort();
-
         if (! self::portInUse(self::socksPort())) {
             // Nothing listens: the request would only say "connection refused" – show why wireproxy is not up.
             $status = self::status();
@@ -280,7 +312,7 @@ class Vpn
         }
 
         try {
-            $response = Http::withOptions(['proxy' => $proxy])->timeout(10)->withoutRedirecting()->get($url);
+            $response = Http::withOptions(self::tunnelOptions($url))->timeout(10)->withoutRedirecting()->get($url);
 
             return ['ok' => true, 'message' => __('Reached through the VPN (HTTP :status).', ['status' => $response->status()])];
         } catch (Throwable $exception) {

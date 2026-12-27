@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.277.4] – 2026-12-27
+
+### Neu (Administration)
+- **Namen mit fester Adresse im VPN**: Kennt der Router einen Namen nicht, trägst du ihn unter „Netze durch das VPN“ mit seiner Adresse ein, zum Beispiel `nas.example.de=192.168.1.20`. Der Verbindungstest sagt jetzt auch, wenn nur der Name nicht gefunden wird.
+
 ## [1.277.3] – 2026-12-27
 
 ### Verbessert (Administration)

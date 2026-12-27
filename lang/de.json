@@ -10899,5 +10899,11 @@
     "The upload failed. A PDF file may have up to 50 MB.": "Das Hochladen hat nicht geklappt. Eine PDF-Datei darf bis zu 50 MB groß sein.",
     "The camera could not be opened. Use “Photos or PDF files” instead.": "Die Kamera konnte nicht geöffnet werden. Nutze stattdessen „Fotos oder PDF-Dateien“.",
     "Scan or upload a document": "Dokument scannen oder hochladen",
-    "paperless did not take it right away – the document is saved and will be uploaded automatically within a few minutes.|paperless did not take all of them right away – :count documents are saved and will be uploaded automatically within a few minutes.": "Paperless hat es nicht sofort angenommen. Das Dokument ist gespeichert und wird automatisch hochgeladen, sobald Paperless erreichbar ist.|Paperless hat nicht alles sofort angenommen. :count Dokumente sind gespeichert und werden automatisch hochgeladen, sobald Paperless erreichbar ist."
+    "paperless did not take it right away – the document is saved and will be uploaded automatically within a few minutes.|paperless did not take all of them right away – :count documents are saved and will be uploaded automatically within a few minutes.": "Paperless hat es nicht sofort angenommen. Das Dokument ist gespeichert und wird automatisch hochgeladen, sobald Paperless erreichbar ist.|Paperless hat nicht alles sofort angenommen. :count Dokumente sind gespeichert und werden automatisch hochgeladen, sobald Paperless erreichbar ist.",
+    "Create a backup now": "Backup jetzt erstellen",
+    "The backup is being created. This can take a few minutes; you can leave the page.": "Das Backup wird erstellt. Das kann einige Minuten dauern, du kannst die Seite verlassen.",
+    "Backup created and copied off the server.": "Backup erstellt und außer Haus kopiert.",
+    "Backup created, but only on this server: enter the WebDAV folder and the encryption password in the server settings under “Backups”.": "Backup erstellt, aber nur auf diesem Server: Trag in den Servereinstellungen unter „Backups“ den WebDAV-Ordner und das Backup-Passwort ein.",
+    "Backup created, but the copy off the server failed.": "Backup erstellt, aber die Kopie außer Haus ist fehlgeschlagen.",
+    "The backup failed.": "Das Backup ist fehlgeschlagen."
 }

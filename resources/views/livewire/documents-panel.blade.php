@@ -112,6 +112,17 @@ new class extends Component
     /**
      * Another part of the page has added a document to the same record.
      */
+    /**
+     * Not with every change in the household: the panel belongs to the protected areas, and refreshing
+     * by itself would bring up the lock on an ordinary page (deleting a page did).
+     *
+     * @return array<string, string>
+     */
+    protected function getListeners(): array
+    {
+        return $this->listeners;
+    }
+
     #[On('documents-changed')]
     public function refreshDocuments(): void {}
 

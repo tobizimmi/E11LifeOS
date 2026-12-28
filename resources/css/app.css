@@ -873,6 +873,22 @@ form.bg-gray-50 .e11-actions {
         @apply ring-2 ring-indigo-500;
     }
 
+    .editor-live {
+        @apply my-3 overflow-hidden rounded-xl ring-1 ring-gray-200 dark:ring-gray-700;
+    }
+
+    .editor-live.is-selected {
+        @apply ring-2 ring-indigo-500;
+    }
+
+    .editor-live-head {
+        @apply cursor-pointer select-none bg-gray-50 px-3 py-1.5 text-xs text-gray-600 dark:bg-gray-900/40 dark:text-gray-300;
+    }
+
+    .editor-live-frame {
+        @apply block h-24 w-full border-0;
+    }
+
     .editor-popup-hint {
         @apply inline-flex h-6 min-w-[1.5rem] items-center justify-center rounded-sm border border-gray-200 dark:border-gray-600 px-1 text-xs text-gray-500 dark:text-gray-400;
     }
@@ -1278,3 +1294,8 @@ tr[class*='e11-tint-'] > td,
 /* While a page is dragged in the tree, every page without subpages offers a place to drop it. */
 .e11-tree:empty { display: none; }
 body.sorting .e11-tree:empty { display: block; min-height: 1.5rem; border: 1px dashed var(--color-indigo-300); border-radius: 0.375rem; }
+
+/* In a frame of the editor "70 % of the window" would be 70 % of the frame, so the list gets all it needs. */
+.e11-frame .max-h-\[70vh\] { max-height: none; }
+.e11-frame .note-content > :first-child { margin-top: 0; }
+.e11-frame .page-live, .e11-frame .page-embed { margin-block: 0; border-radius: 0; box-shadow: none; --tw-ring-shadow: 0 0 #0000; }

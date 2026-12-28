@@ -182,16 +182,6 @@ new #[Layout('layouts.app')] class extends Component
         $this->successBack = max(0, min(600, $this->successBack - $steps));
     }
 
-    /**
-     * @return array{Carbon, Carbon}
-     */
-    private function successRange(): array
-    {
-        $from = $this->successPeriod === 'month' ? today()->startOfMonth()->subMonthsNoOverflow($this->successBack) : today()->startOfWeek()->subWeeks($this->successBack);
-
-        return [$from, $this->successPeriod === 'month' ? $from->copy()->endOfMonth() : $from->copy()->addDays(6)];
-    }
-
     public function setMood(int $mood): void
     {
         abort_unless(array_key_exists($mood, Journal::moods()), 422);
@@ -412,7 +402,7 @@ new #[Layout('layouts.app')] class extends Component
         $stats = $habits->mapWithKeys(fn (Habit $habit) => [$habit->id => HabitTracker::stats($habit, $logs[$habit->id])]);
         $selected = $this->tab === 'habits' ? ($habits->firstWhere('id', $this->selectedHabitId) ?? $habits->first()) : null;
         $entry = $this->currentEntry();
-        [$successFrom, $successUntil] = $this->successRange();
+        [$successFrom, $successUntil] = SuccessJournal::range($this->successPeriod, $this->successBack);
 
         return [
             'successFrom' => $successFrom,

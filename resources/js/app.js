@@ -213,6 +213,12 @@ document.addEventListener('alpine:init', () => {
                         // Only a page can get pages below it.
                         addPage: writing ? (title, body = '') => this.$wire.addSubpage(title, body) : null,
                         handles: writing,
+                        // A page that is not saved yet has no place where they could live.
+                        embedUrl: writing ? () => (typeof this.$wire.editingId === 'number' ? `${this.$root.dataset.embeds}/${this.$wire.editingId}/embed` : null) : null,
+                        leave: (url) => {
+                            this.flush();
+                            window.Livewire.navigate(url);
+                        },
                     });
 
                     if (writing) {
@@ -1307,12 +1313,12 @@ document.addEventListener('submit', (event) => {
 }, true);
 
 document.addEventListener('livewire:init', () => {
-    window.Livewire.hook('request', ({ succeed, fail }) => {
+    window.Livewire.hook('request', ({ payload: sent, succeed, fail }) => {
         LivewireFeedback.start();
         succeed(() => LivewireFeedback.done());
         fail((payload) => {
             LivewireFeedback.done();
-            handleClosedVault(payload);
+            handleClosedVault(payload, sent);
             handleExpiredSession(payload);
         });
     });
@@ -1325,17 +1331,33 @@ document.addEventListener('livewire:init', () => {
  * Protected areas (HTTP 423): instead of Livewire's error window the lock covers the page; what was
  * typed stays, and the member taps again after Face ID.
  */
-function handleClosedVault(payload) {
+function handleClosedVault(payload, sent) {
     if (payload?.status !== 423 || typeof payload.preventDefault !== 'function') {
         return;
     }
 
     payload.preventDefault();
 
+    if (isByItself(sent)) {
+        return;
+    }
+
     if (document.querySelector('[data-vault-sheet]')) {
         window.dispatchEvent(new CustomEvent('vault-needed'));
     } else {
         window.location.href = `${document.querySelector('meta[name="app-base-url"]')?.content ?? ''}/unlock`;
+    }
+}
+
+/** Whether nobody tapped: a component only refreshed because something in the household changed. */
+function isByItself(sent) {
+    try {
+        const components = (typeof sent === 'string' ? JSON.parse(sent) : sent).components;
+
+        return components.length > 0 && components.every(({ calls, updates }) => calls.length > 0 && Object.keys(updates ?? {}).length === 0
+            && calls.every(({ method, params }) => method === '$refresh' || (method === '__dispatch' && String(params?.[0]).startsWith('echo'))));
+    } catch {
+        return false;
     }
 }
 
@@ -1680,6 +1702,34 @@ document.addEventListener('alpine:init', () => {
      * Mobile sidebar: follows the finger when swiped to the left and decides by projected
      * momentum whether to close or to spring back.
      */
+    // A living part of a page inside a frame of the editor: tells the editor how high it is, and
+    // hands over what belongs to the whole window (links, messages, the chosen view).
+    window.Alpine.data('e11Frame', () => ({
+        init() {
+            const tell = (message) => window.parent.postMessage({ e11: 'embed', ...message }, window.location.origin);
+            const measure = () => {
+                // An open window needs room, whatever the list itself needs.
+                const isOpen = [...document.querySelectorAll('[role=dialog]')].some((dialog) => dialog.offsetParent !== null || dialog.getClientRects().length > 0);
+                tell({ height: Math.max(this.$refs.content.scrollHeight, isOpen ? 620 : 0) });
+            };
+            new ResizeObserver(measure).observe(this.$refs.content);
+            new MutationObserver(measure).observe(document.body, { childList: true, subtree: true });
+            window.addEventListener('toast', (event) => tell({ toast: JSON.parse(JSON.stringify(event.detail ?? {})) }));
+            window.addEventListener('embed-view-chosen', (event) => tell({ view: event.detail.view ?? '', mode: event.detail.mode ?? '' }));
+            // wire:navigate would change the frame only.
+            document.addEventListener('click', (event) => {
+                const link = event.target.closest('a[href]');
+
+                if (link && link.target !== '_blank' && ! event.ctrlKey && ! event.metaKey && /^https?:/.test(link.href)) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    tell({ open: link.href });
+                }
+            }, true);
+            measure();
+        },
+    }));
+
     // Something folded open or closed stays that way in this browser; "force" opens it for now.
     window.Alpine.data('e11Remember', (key, standard = false, force = false) => ({
         open: standard,

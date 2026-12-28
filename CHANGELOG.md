@@ -3,6 +3,25 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.306.0] – 2026-12-28
+
+### Neu
+- **Tabellen und Listen beim Schreiben**: Eingebettete Sammlungen, Aufgaben, Einkaufslisten und Kalender sind jetzt auch beim Schreiben echt. Du siehst die Einträge und änderst sie direkt dort, auch die gewählte Ansicht bleibt an der Seite.
+
+### Behoben
+- Beim Löschen einer Seite erschien die Abfrage für die geschützten Bereiche. Grund war der Bereich „Dokumente“ unter der Seite, der sich von selbst neu lud. Die Sperre erscheint jetzt nur noch, wenn du etwas Geschütztes öffnest.
+
+### Neu (App 1.10, Build 85)
+- **Mitrollen beim Ziehen**: Hältst du einen Baustein an den Rand, rollt die Seite mit.
+- **Farbe und volle Breite**: Unter „…“ einer Seite. Beides gilt auch im Browser.
+- **Seitenbaum**: Umbenennen mit Symbol, duplizieren und löschen über „…“. „Abschnitte anordnen“ bestimmt, was du siehst und in welcher Reihenfolge.
+- **Tabellen vergleichen**: Woran derselbe Eintrag erkannt wird, wählst du für beide Tabellen selbst, zum Beispiel an der Artikelnummer.
+- **Kalender einer Sammlung**: Monat oder Woche. An ⠿ ziehst du einen Eintrag auf einen anderen Tag, Uhrzeit und Dauer bleiben.
+- **Filter in eingebetteten Sammlungen**: Filtern und Sortieren direkt auf der Seite. Die Auswahl bleibt auf diesem iPhone.
+- **Notizen eines Eintrags**: Schreiben wie auf einer Seite, mit Bildern mitten im Text. Gespeichert wird von selbst.
+- **Erfolge ansehen**: Im Erfolgsjournal unter „Woche und Monat ansehen“.
+- Eine wartende Änderung in einem geschützten Bereich fragt nur noch einmal nach Face ID und geht raus, sobald du den Bereich öffnest.
+
 ## [1.305.1] – 2026-12-28
 
 ### Neu

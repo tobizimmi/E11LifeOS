@@ -143,5 +143,10 @@ class SuccessJournalTest extends TestCase
         $this->postJson("/api/v1/journal/{$day}/learning")->assertOk()->assertJsonPath('data.added', true);
         $this->postJson("/api/v1/journal/{$day}/learning")->assertOk()->assertJsonPath('data.added', false);
         $this->getJson('/api/v1/journal/success')->assertOk()->assertJsonPath('data.done', true);
+
+        JournalEntry::create(['user_id' => $user->id, 'date' => today()->subMonthNoOverflow()->toDateString(), 'successes' => ['Alte Sache']]);
+        $this->getJson('/api/v1/journal/successes?period=week')->assertOk()->assertJsonPath('data.good', 5)->assertJsonPath('data.complete', 1)->assertJsonPath('data.days.0.learned', 'Pausen helfen')->assertJsonCount(1, 'data.days');
+        $this->getJson('/api/v1/journal/successes?period=month&back=1')->assertOk()->assertJsonPath('data.days.0.successes', ['Alte Sache']);
+        $this->getJson('/api/v1/journal/successes?period=year')->assertUnprocessable();
     }
 }

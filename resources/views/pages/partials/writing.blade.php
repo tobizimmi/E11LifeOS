@@ -14,6 +14,7 @@
     ]))"
     x-on:keydown.escape.window="if (! document.querySelector('.editor-popup:not([hidden])')) finishWriting()"
     x-on:livewire:navigating.window="flush()"
+    data-embeds="{{ url('pages') }}"
     wire:key="writing"
 >
     {{-- Not in x-data: whatever changes there would start the editor anew. --}}

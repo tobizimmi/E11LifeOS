@@ -6,9 +6,8 @@ use App\Models\Collection;
 use App\Models\CollectionTemplate;
 use App\Models\Item;
 use App\Models\Space;
+use App\Support\LibraryActions;
 use App\Support\LibraryTree;
-use App\Support\PageMover;
-use App\Support\PageRevisions;
 use App\Support\PageTemplates;
 use App\Support\UndoDelete;
 use Illuminate\Support\Facades\Auth;
@@ -110,21 +109,13 @@ new class extends Component
 
     public function rename(): void
     {
-        $name = mb_substr(trim($this->name), 0, str_starts_with($this->chosen, 'page:') ? 255 : 100);
-        $icon = mb_substr(trim($this->icon), 0, 16) ?: null;
         $record = $this->record();
 
-        if ($name === '' || ! $this->mayChange()) {
+        if (trim($this->name) === '' || ! $this->mayChange()) {
             return;
         }
 
-        if ($record instanceof Item) {
-            PageRevisions::record($record, Auth::user(), $name, $record->body());
-            $record->update(['title' => $name, 'icon' => $icon]);
-        } else {
-            $record->update(['name' => $name, 'icon' => $icon]);
-        }
-
+        LibraryActions::rename($record, $this->name, $this->icon, Auth::user());
         $isOpen = $this->isCurrent();
         $this->closeMenu();
         // The page itself shows the name, too.
@@ -144,25 +135,13 @@ new class extends Component
     public function duplicate(): void
     {
         $record = $this->record();
-        $name = __(':title (copy)', ['title' => mb_substr((string) ($record instanceof Item ? $record->title : $record->name), 0, 85)]);
 
         if (! $this->mayChange()) {
             return;
         }
 
-        if ($record instanceof Item) {
-            $copy = $record->replicate(['public_token', 'public_expires_at']);
-            $copy->forceFill(['title' => $name, 'created_by' => Auth::id(), 'position' => PageMover::positionForNewChild((int) $this->householdId, $record->parent_id)])->save();
-            $copy->syncTagNames($record->tags->pluck('name')->all());
-            $this->redirectRoute('pages.index', ['item' => $copy->id], navigate: true);
-
-            return;
-        }
-
-        // The columns, not the entries: a second table of the same kind.
-        $copy = (new CollectionTemplate(['icon' => $record->icon, 'definition' => CollectionTemplate::definitionOf($record)]))->createCollection((int) $this->householdId, Auth::user(), $name, $record->visibility);
-        $copy->update(['parent_id' => $record->parent_id, 'protected' => $record->protected]);
-        $this->redirectRoute('collections.show', ['collection' => $copy->id], navigate: true);
+        $copy = LibraryActions::duplicate($record, Auth::user(), (int) $this->householdId);
+        $this->redirectRoute($copy instanceof Item ? 'pages.index' : 'collections.show', [$copy instanceof Item ? 'item' : 'collection' => $copy->id], navigate: true);
     }
 
     public function saveAsTemplate(): void

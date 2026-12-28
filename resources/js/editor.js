@@ -522,6 +522,116 @@ function makeColumns(count) {
  * Live block (":::embed {type="tasks"} :::"): the server fills in the page's tasks, the next
  * 14 days of the calendar or the list of subpages; the editor shows a placeholder.
  */
+const embedLabel = (attrs, t) => {
+    const labels = { tasks: `✅ ${t.embedTasks}`, calendar: `📅 ${t.embedCalendar}`, subpages: `📄 ${t.embedSubpages}`, shopping: `🛒 ${t.embedShopping}`, collection: `🗂️ ${t.embedCollection}`, page: `📄 ${t.embedPage}`, protected: `🔒 ${t.embedProtected}`, card: `🪪 ${t.embedCard}`, meals: `🍽️ ${t.embedMeals}`, device: `💡 ${t.embedDevice}`, link: `🔗 ${attrs.title || attrs.url}` };
+
+    return attrs.type === 'tasks' && attrs.scope ? t.embedTaskList : labels[attrs.type] ?? attrs.type;
+};
+
+/**
+ * A living part of the page while writing: the very same list or table as while reading, in a frame
+ * of its own (PageEmbedController). The line above it is where it can be taken hold of.
+ */
+function liveEmbed({ node, getPos, editor }, { translations: t, embedUrl, leave }) {
+    const dom = document.createElement('div');
+    const head = document.createElement('div');
+    let current = node;
+    let frame = null;
+    dom.className = 'editor-live';
+    dom.contentEditable = 'false';
+    head.className = 'editor-live-head';
+    head.textContent = embedLabel(node.attrs, t);
+    head.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+        editor.chain().focus().setNodeSelection(getPos()).run();
+    });
+    dom.append(head);
+
+    const listen = (event) => {
+        if (! frame || event.source !== frame.contentWindow || event.origin !== window.location.origin || event.data?.e11 !== 'embed') {
+            return;
+        }
+
+        const { height, toast, open, view, mode } = event.data;
+
+        if (typeof height === 'number') {
+            frame.style.height = `${Math.min(4000, Math.max(40, Math.ceil(height)))}px`;
+        }
+
+        if (toast) {
+            window.dispatchEvent(new CustomEvent('toast', { detail: toast }));
+        }
+
+        if (typeof open === 'string' && new URL(open).origin === window.location.origin) {
+            leave(open);
+        } else if (typeof open === 'string') {
+            window.open(open, '_blank', 'noopener');
+        }
+
+        // Another view was chosen in it: the page keeps that.
+        if (typeof view === 'string' && current.attrs.type === 'collection') {
+            const pos = getPos();
+            const attrs = { ...current.attrs, view: view || null, mode: mode || null };
+
+            if (attrs.view !== current.attrs.view || attrs.mode !== current.attrs.mode) {
+                editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, attrs));
+            }
+        }
+    };
+    window.addEventListener('message', listen);
+
+    // A new page gets its address with the first words.
+    const show = () => {
+        const base = embedUrl();
+
+        if (! base) {
+            head.textContent = `${embedLabel(current.attrs, t)} – ${t.embedHint}`;
+
+            return false;
+        }
+
+        head.textContent = embedLabel(current.attrs, t);
+        frame = document.createElement('iframe');
+        frame.loading = 'lazy';
+        frame.title = embedLabel(current.attrs, t);
+        frame.className = 'editor-live-frame';
+        frame.src = `${base}?${new URLSearchParams(Object.entries(current.attrs).filter(([, value]) => value))}`;
+        dom.append(frame);
+
+        return true;
+    };
+    const waiting = show() ? null : setInterval(() => show() && clearInterval(waiting), 1500);
+
+    return {
+        dom,
+        update(next) {
+            if (next.type !== current.type) {
+                return false;
+            }
+
+            // Another list needs another frame; another view was chosen inside of it.
+            const { view, mode, ...before } = current.attrs;
+            const { view: nextView, mode: nextMode, ...after } = next.attrs;
+
+            if (JSON.stringify(before) !== JSON.stringify(after)) {
+                return false;
+            }
+
+            current = next;
+
+            return true;
+        },
+        selectNode: () => dom.classList.add('is-selected'),
+        deselectNode: () => dom.classList.remove('is-selected'),
+        stopEvent: (event) => ! head.contains(event.target) && ! /^drag|^drop/.test(event.type),
+        ignoreMutation: () => true,
+        destroy() {
+            clearInterval(waiting);
+            window.removeEventListener('message', listen);
+        },
+    };
+}
+
 const Embed = Node.create({
     name: 'embed',
     group: 'block',
@@ -530,7 +640,11 @@ const Embed = Node.create({
     selectable: true,
 
     addOptions() {
-        return { translations: {} };
+        return { translations: {}, embedUrl: null, leave: null };
+    },
+
+    addNodeView() {
+        return this.options.embedUrl ? (props) => liveEmbed(props, this.options) : null;
     },
 
     addAttributes() {
@@ -567,10 +681,7 @@ const Embed = Node.create({
             return ['div', { 'data-embed': 'link', 'data-url': url, 'data-title': title, 'data-text': text, 'data-image': image, class: 'editor-embed' }, `🔗 ${title || url}`];
         }
 
-        const labels = { tasks: `✅ ${t.embedTasks}`, calendar: `📅 ${t.embedCalendar}`, subpages: `📄 ${t.embedSubpages}`, shopping: `🛒 ${t.embedShopping}`, collection: `🗂️ ${t.embedCollection}`, page: `📄 ${t.embedPage}`, protected: `🔒 ${t.embedProtected}`, card: `🪪 ${t.embedCard}`, meals: `🍽️ ${t.embedMeals}`, device: `💡 ${t.embedDevice}` };
-        const label = node.attrs.type === 'tasks' && node.attrs.scope ? t.embedTaskList : labels[node.attrs.type];
-
-        return ['div', { 'data-embed': node.attrs.type, 'data-list': node.attrs.list, 'data-collection': node.attrs.collection, 'data-view': node.attrs.view, 'data-mode': node.attrs.mode, 'data-scope': node.attrs.scope, 'data-page': node.attrs.page, 'data-show': node.attrs.show, 'data-node': node.attrs.node, class: 'editor-embed' }, `${label ?? node.attrs.type} – ${t.embedHint}`];
+        return ['div', { 'data-embed': node.attrs.type, 'data-list': node.attrs.list, 'data-collection': node.attrs.collection, 'data-view': node.attrs.view, 'data-mode': node.attrs.mode, 'data-scope': node.attrs.scope, 'data-page': node.attrs.page, 'data-show': node.attrs.show, 'data-node': node.attrs.node, class: 'editor-embed' }, `${embedLabel(node.attrs, t)} – ${t.embedHint}`];
     },
 
     ...createAtomBlockMarkdownSpec({ nodeName: 'embed', defaultAttributes: { type: 'tasks' }, allowedAttributes: ['type', 'list', 'collection', 'view', 'mode', 'scope', 'page', 'show', 'node', 'url', 'title', 'text', 'image'] }),
@@ -1550,7 +1661,7 @@ function injectColwidthHints(markdown, widthsByTable) {
  * @param {HTMLElement} bubbleMenu  Toolbar shown above selected text.
  * @param {object} options          { markdown, pageTitles, translations, onChange(markdown), onFiles(files), onPickFile(), onPickList(), onLinkCard(), searchLinks(term) }
  */
-export function createPageEditor(element, bubbleMenu, { markdown, pageTitles, translations, onChange, onFiles, onPickFile, onPickList, onLinkCard, searchLinks, searchMentions, remind, addPage = null, handles = false }) {
+export function createPageEditor(element, bubbleMenu, { markdown, pageTitles, translations, onChange, onFiles, onPickFile, onPickList, onLinkCard, searchLinks, searchMentions, remind, addPage = null, handles = false, embedUrl = null, leave = null }) {
     const { markdown: cleanedMarkdown, widthsByTable } = extractColwidthHints(markdown);
     // The bubble menu plugin attaches the toolbar itself when text is selected
     // (and only ever hides it after having shown it), so start detached.
@@ -1581,7 +1692,7 @@ export function createPageEditor(element, bubbleMenu, { markdown, pageTitles, tr
             Columns,
             Callout.configure({ translations }),
             Toggle.configure({ translations }),
-            Embed.configure({ translations }),
+            Embed.configure({ translations, embedUrl, leave }),
             BlockMove,
             SlashMenu.configure({ translations, onPickFile, onPickList, onLinkCard, addPage }),
             ...(handles ? [BlockHandle.configure({ translations, addPage })] : []),

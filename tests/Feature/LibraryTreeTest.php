@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ApiToken;
 use App\Models\Collection;
 use App\Models\Household;
 use App\Models\Item;
@@ -119,6 +120,56 @@ class LibraryTreeTest extends TestCase
         $this->assertSame([['Haus', 0], ['Kosten', 1]], array_map(fn (array $node): array => [$node['title'], $node['depth']], $nodes));
         $this->postJson('/api/v1/library/move', ['key' => 'page:'.$house->id, 'parent' => $house->id, 'index' => 0], $token)->assertStatus(422);
         $this->assertSame(['page:'.$house->id], $this->postJson('/api/v1/library/favorite', ['key' => 'page:'.$house->id], $token)->json('data.favorites'));
+    }
+
+    public function test_the_app_renames_copies_deletes_and_arranges(): void
+    {
+        $house = $this->page('Haus', ['content' => ['body' => 'Text']]);
+        $costs = $this->table('Kosten');
+        $partner = $this->addMemberTo($this->household);
+        $secret = $this->page('Geheim', ['visibility' => Item::VISIBILITY_PRIVATE, 'created_by' => $partner->id]);
+        $this->withToken(ApiToken::issue($this->user, 'iPhone'));
+
+        $this->putJson('/api/v1/library/node', ['key' => 'page:'.$house->id, 'title' => 'Wohnung', 'icon' => '🏢'])->assertOk();
+        $this->putJson('/api/v1/library/node', ['key' => 'collection:'.$costs->id, 'title' => 'Ausgaben', 'icon' => null])->assertOk();
+        $this->assertSame(['Wohnung', '🏢', 'Ausgaben'], [$house->fresh()->title, $house->fresh()->icon, $costs->fresh()->name]);
+
+        $made = $this->postJson('/api/v1/library/duplicate', ['key' => 'page:'.$house->id])->assertCreated()->json('data.made');
+        $this->assertSame('Text', Item::findOrFail((int) substr($made, 5))->body());
+        $undo = $this->deleteJson('/api/v1/library/node', ['key' => 'page:'.$house->id])->assertOk()->json('data.undo');
+        $this->assertModelMissing($house);
+        $this->postJson('/api/v1/undo', ['token' => $undo])->assertOk();
+        $this->assertModelExists($house);
+
+        $this->putJson('/api/v1/library/sections', ['order' => ['private', 'pages'], 'hidden' => ['spaces']])->assertOk()->assertJsonPath('data.sections.0.key', 'private')->assertJsonPath('data.sections.3.hidden', true);
+        $this->putJson('/api/v1/library/sections', ['order' => ['quatsch'], 'hidden' => []])->assertUnprocessable();
+
+        foreach (['put' => ['title' => 'X', 'icon' => null], 'delete' => []] as $method => $more) {
+            $this->json($method, '/api/v1/library/node', ['key' => 'page:'.$secret->id] + $more)->assertNotFound();
+        }
+
+        $this->postJson('/api/v1/library/duplicate', ['key' => 'page:'.$secret->id])->assertNotFound();
+        $this->assertSame('Geheim', $secret->fresh()->title);
+
+        // A protected table stays as it is until the areas are open.
+        $this->user->forceFill(['vault_enabled_at' => now()])->save();
+        $costs->update(['protected' => true]);
+        $this->putJson('/api/v1/library/node', ['key' => 'collection:'.$costs->id, 'title' => 'X', 'icon' => null])->assertStatus(423);
+        $this->deleteJson('/api/v1/library/node', ['key' => 'collection:'.$costs->id])->assertStatus(423);
+        $this->assertSame('Ausgaben', $costs->fresh()->name);
+    }
+
+    public function test_the_app_sets_how_a_page_looks(): void
+    {
+        $page = $this->page('Haus', ['content' => ['body' => 'Text']]);
+        $this->withToken(ApiToken::issue($this->user, 'iPhone'));
+
+        $this->putJson("/api/v1/pages/{$page->id}/look", ['key' => 'cover', 'value' => 'ocean'])->assertOk()->assertJsonPath('data.look.cover', 'ocean');
+        $this->putJson("/api/v1/pages/{$page->id}/look", ['key' => 'cover', 'value' => 'url(x)'])->assertUnprocessable();
+        // Text the app sends leaves the look alone.
+        $this->putJson("/api/v1/pages/{$page->id}", ['body' => 'Neu'])->assertOk();
+        $this->getJson("/api/v1/pages/{$page->id}/state")->assertOk()->assertJsonPath('data.look.cover', 'ocean');
+        $this->assertSame('Neu', $page->fresh()->body());
     }
 
     public function test_a_page_becomes_a_template_with_words_that_are_filled_in(): void

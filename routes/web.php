@@ -32,6 +32,7 @@ use App\Http\Controllers\NetworkDriveController;
 use App\Http\Controllers\OdysseyPlanPdfController;
 use App\Http\Controllers\OfflineCaptureController;
 use App\Http\Controllers\OpenLinkController;
+use App\Http\Controllers\PageEmbedController;
 use App\Http\Controllers\PublicCollectionController;
 use App\Http\Controllers\PublicDocumentController;
 use App\Http\Controllers\PublicFormController;
@@ -210,6 +211,7 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('share', 'share.target')->name('share.target');
     Volt::route('ask', 'brain.ask')->name('brain.ask');
     Volt::route('ask/convert', 'brain.convert')->name('brain.convert');
+    Route::get('pages/{item}/embed', PageEmbedController::class)->whereNumber('item')->name('pages.embed');
     Volt::route('pages/{item?}', 'pages.index')->whereNumber('item')->name('pages.index');
     // Quick notes area; legacy deep links (/notes?note=ID) are redirected to the page by the component.
     Volt::route('notes', 'notes.index')->name('notes.index');

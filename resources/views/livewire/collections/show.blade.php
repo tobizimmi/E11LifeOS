@@ -1860,6 +1860,18 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
+     * Makes the collection one of the protected areas, or an ordinary one again. Switching it off asks
+     * first (RequireVault, as the collection is still protected then).
+     */
+    public function toggleProtection(): void
+    {
+        $collection = $this->findCollection();
+        abort_if($collection->system_key !== null, 422);
+        $collection->update(['protected' => ! $collection->protected]);
+        $this->redirectRoute('collections.show', ['collection' => $this->collectionId]);
+    }
+
+    /**
      * Saves the fields and form settings (not the entries) as a template for new collections.
      */
     #[On('collection-imported')]
@@ -2155,7 +2167,7 @@ new #[Layout('layouts.app')] class extends Component
     }
 }; ?>
 
-<div @class(['page-live' => $embed !== null])>
+<div @class(['page-live' => $embed !== null]) @if ($collection->protected) data-vault-content @endif>
     @if ($embed === null)
         <x-slot name="header">
             <x-page-header :title="__('Collections')" />

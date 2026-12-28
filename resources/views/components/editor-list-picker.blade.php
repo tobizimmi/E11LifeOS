@@ -16,7 +16,7 @@
                     <p class="px-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-text="group"></p>
                     <template x-for="option in options" :key="option.key">
                         <div class="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                            <button type="button" x-on:click="insertList(option.key, /^(collection|tasks|page):/.test(option.key))" class="flex min-w-0 flex-1 items-center gap-2 text-start text-sm text-gray-800 dark:text-gray-100">
+                            <button type="button" x-on:click="insertList(option.key, /^(collection|tasks|page|protected):/.test(option.key))" class="flex min-w-0 flex-1 items-center gap-2 text-start text-sm text-gray-800 dark:text-gray-100">
                                 <span aria-hidden="true" x-text="option.icon"></span>
                                 <span class="truncate" x-text="option.name"></span>
                                 <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400" x-show="option.count > 0" x-text="option.count"></span>

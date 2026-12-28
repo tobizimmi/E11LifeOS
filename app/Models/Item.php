@@ -7,6 +7,7 @@ use App\Models\Concerns\SharedWithGroups;
 use App\Observers\ItemObserver;
 use App\Support\Collections\PropertyFormat;
 use App\Support\Recurrence;
+use App\Support\Security\ProtectedCollections;
 use Database\Factories\ItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -479,6 +480,11 @@ class Item extends Model
             $query->where('items.visibility', self::VISIBILITY_SHARED)
                 ->orWhere('items.created_by', $user->id);
         });
+
+        // Entries of protected collections only while the areas are open.
+        if (ProtectedCollections::areClosed($user)) {
+            $query->where(fn (Builder $query) => $query->whereNull('items.collection_id')->orWhereNotIn('items.collection_id', Collection::where('protected', true)->select('id')));
+        }
     }
 
     /**

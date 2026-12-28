@@ -9,6 +9,7 @@ use App\Models\Item;
 use App\Models\ShoppingList;
 use App\Models\User;
 use App\Support\Life\TripPlanner;
+use App\Support\Pages\ProtectedBlocks;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 /**
@@ -43,6 +44,12 @@ class InsertableLists
             foreach (NoteMarkdown::TASK_SCOPES as $scope) {
                 [$icon, $name] = explode(' ', NoteMarkdown::taskTitle($scope), 2);
                 $options[] = ['key' => 'tasks:'.$scope, 'group' => __('Tasks'), 'icon' => $icon, 'name' => $name, 'count' => 0, 'live' => true];
+            }
+        }
+
+        if ($withNewDatabase) {
+            foreach (ProtectedBlocks::choices($user) as $key => $block) {
+                $options[] = ['key' => 'protected:'.$key, 'group' => __('Protected, only in private pages'), 'icon' => $block['icon'], 'name' => $block['title'], 'count' => 0, 'live' => true];
             }
         }
 
@@ -127,6 +134,7 @@ class InsertableLists
             // Collections have no static checklist form — they are always embedded live (see
             // markdown() below), so an empty-but-non-null array is enough to pass validation.
             'collection' => Collection::query()->visibleTo($user, $householdId)->whereKey((int) explode('-', $id)[0])->exists() ? [] : null,
+            'protected' => isset(ProtectedBlocks::choices($user)[$id]) ? [] : null,
             'tasks' => in_array($id, NoteMarkdown::TASK_SCOPES, true) ? [] : null,
             'page' => Item::query()->forHousehold($householdId)->visibleTo($user)->ofType(Item::TYPE_NOTE)->whereKey((int) $id)->exists() ? [] : null,
             default => null,
@@ -141,8 +149,8 @@ class InsertableLists
         $sections = self::sections($user, $householdId, $key);
 
         // Task lists and pages exist only live.
-        if ($sections !== null && preg_match('/^(tasks|page):(\w+)$/', $key, $match)) {
-            return ':::embed {type="'.$match[1].'" '.($match[1] === 'tasks' ? 'scope' : 'page').'="'.$match[2].'"} :::';
+        if ($sections !== null && preg_match('/^(tasks|page|protected):(\w+)$/', $key, $match)) {
+            return ':::embed {type="'.$match[1].'" '.['tasks' => 'scope', 'page' => 'page', 'protected' => 'show'][$match[1]].'="'.$match[2].'"} :::';
         }
 
         $option = collect(self::options($user, $householdId))->firstWhere('key', $key);

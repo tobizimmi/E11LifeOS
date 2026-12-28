@@ -674,7 +674,7 @@ new #[Layout('layouts.app')] class extends Component
     }
 }; ?>
 
-<div x-on:page-primary.window="if (! $wire.showForm) $wire.create()">
+<div x-on:page-primary.window="if (! $wire.showForm) $wire.create()" x-on:vault-opened.window="if (! $wire.showForm) $wire.$refresh()">
     <x-slot name="header">
         <x-page-header :title="__('Pages')" :action="__('New page')" />
     </x-slot>

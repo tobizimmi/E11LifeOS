@@ -71,6 +71,7 @@ use App\Http\Controllers\Api\V1\NotificationSettingsController;
 use App\Http\Controllers\Api\V1\OdysseyController;
 use App\Http\Controllers\Api\V1\OffersController;
 use App\Http\Controllers\Api\V1\PageActionsController;
+use App\Http\Controllers\Api\V1\PageBlocksController;
 use App\Http\Controllers\Api\V1\PageController;
 use App\Http\Controllers\Api\V1\PageHelpController;
 use App\Http\Controllers\Api\V1\PantryController;
@@ -548,6 +549,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('pages/{page}/attachments', [AttachmentController::class, 'store'])->whereNumber('page')->name('pages.attachments.store');
         Route::get('pages/bookmarks', [PageActionsController::class, 'bookmarks'])->name('pages.bookmarks');
         Route::get('pages/{page}/state', [PageActionsController::class, 'show'])->whereNumber('page')->name('pages.state');
+        Route::get('pages/{page}/blocks/health', [PageBlocksController::class, 'health'])->whereNumber('page')->name('health.page-block');
+        Route::get('pages/{page}/blocks/{kind}', [PageBlocksController::class, 'finance'])->whereNumber('page')->where('kind', '[a-z_]+')->name('finance.page-block');
         Route::post('pages/{page}/favorite', [PageActionsController::class, 'favorite'])->whereNumber('page')->name('pages.favorite');
         Route::post('pages/{page}/share', [PageActionsController::class, 'share'])->whereNumber('page')->name('pages.share');
         Route::delete('pages/{page}/share', [PageActionsController::class, 'unshare'])->whereNumber('page')->name('pages.unshare');

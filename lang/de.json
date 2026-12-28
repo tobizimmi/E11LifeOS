@@ -11298,5 +11298,19 @@
     "My tasks": "Meine Aufgaben",
     "All open tasks": "Alle offenen Aufgaben",
     "Open page": "Seite öffnen",
-    "Checklists are copied into the page. Tasks, collections and pages stay live: you tick, add and change them right here. Shopping lists can be both.": "Checklisten werden in die Seite kopiert. Aufgaben, Sammlungen und Seiten bleiben live: Du hakst ab, ergänzt und änderst direkt hier. Einkaufslisten gehen auf beide Arten."
+    "Checklists are copied into the page. Tasks, collections and pages stay live: you tick, add and change them right here. Shopping lists can be both.": "Checklisten werden in die Seite kopiert. Aufgaben, Sammlungen und Seiten bleiben live: Du hakst ab, ergänzt und änderst direkt hier. Einkaufslisten gehen auf beide Arten.",
+    "Income and expenses this month": "Einnahmen und Ausgaben im Monat",
+    "Contracts and fixed costs": "Verträge und Fixkosten",
+    "Next health appointments": "Nächste Gesundheitstermine",
+    ":amount left": "noch :amount",
+    ":percent % used": ":percent % verbraucht",
+    "Gain in total": "Gewinn gesamt",
+    "This is shown only in private pages without a public link.": "Das erscheint nur in privaten Seiten ohne öffentlichen Link.",
+    "The entries open only after Face ID or the password, for everybody who sees this collection.": "Die Einträge öffnen sich nur nach Face ID oder Passwort, für alle, die diese Sammlung sehen.",
+    "Open the entries only after Face ID or the password, for everybody who sees this collection.": "Einträge nur nach Face ID oder Passwort öffnen, für alle, die diese Sammlung sehen.",
+    "Remove protection": "Schutz entfernen",
+    "Protect": "Schützen",
+    "Protected. Shown after Face ID or your password.": "Geschützt. Erscheint nach Face ID oder deinem Passwort.",
+    "Protected, only in private pages": "Geschützt, nur in privaten Seiten",
+    "Money, portfolio or health": "Finanzen, Depot oder Gesundheit"
 }

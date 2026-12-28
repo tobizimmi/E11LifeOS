@@ -10,6 +10,7 @@ use App\Models\Space;
 use App\Support\Collections\EntryCopies;
 use App\Support\Collections\EntryList;
 use App\Support\Security\ApiTaskLens;
+use App\Support\Security\ProtectedCollections;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,14 +21,20 @@ use Illuminate\Http\Request;
  */
 class CollectionController extends ApiController
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $household = $this->household();
 
+        $closed = ProtectedCollections::areClosed($this->user());
+
+        // Older apps do not know closed collections: there they are missing until the areas are open.
         return $this->ok(
             Collection::query()->visibleTo($this->user(), $household->id)
+                ->when($closed && ! $request->boolean('locked'), fn ($query) => $query->where('protected', false))
                 ->withCount('items')->orderBy('name')->get()
-                ->map(fn (Collection $collection) => $this->collectionData($collection))
+                ->map(fn (Collection $collection) => $collection->protected && $closed
+                    ? ['item_count' => 0, 'locked' => true] + $this->collectionData($collection)
+                    : $this->collectionData($collection))
                 ->all()
         );
     }
@@ -191,7 +198,7 @@ class CollectionController extends ApiController
     }
 
     /**
-     * @return array{id: int, name: string, icon: string, is_tasks: bool, item_count: int}
+     * @return array{id: int, name: string, icon: string, is_tasks: bool, protected: bool, item_count: int}
      */
     private function collectionData(Collection $collection): array
     {
@@ -200,6 +207,7 @@ class CollectionController extends ApiController
             'name' => $collection->name,
             'icon' => $collection->icon ?: Collection::DEFAULT_ICON,
             'is_tasks' => $collection->isTasks(),
+            'protected' => (bool) $collection->protected,
             'item_count' => (int) ($collection->items_count ?? $collection->items()->count()),
         ];
     }

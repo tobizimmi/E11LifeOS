@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.294.0] – 2026-12-28
+
+### Sicherheit
+- **Sammlungen mit Verträgen sind geschützt**: Sie öffnen sich erst nach Face ID oder Passwort, genau wie die Vertragsübersicht. Solange sie zu sind, fehlen ihre Einträge auch in Suche, Seiten und App, und Benachrichtigungen nennen keinen Namen. Im Kalender bleibt nur das Datum stehen.
+- **Jede eigene Sammlung schützen**: In den Einstellungen der Sammlung unter „Geschützter Bereich“. Dort nimmst du den Schutz auch wieder weg.
+
+### Neu (Seiten)
+- **Finanzen, Depot und Gesundheit in Seiten**: Vermögen, Einnahmen und Ausgaben, Budgets, Depot, Verträge und Gesundheitstermine lassen sich einfügen. Das klappt nur in privaten Seiten ohne öffentlichen Link und nur, solange der geschützte Bereich entsperrt ist.
+
 ## [1.293.0] – 2026-12-28
 
 ### Neu (Seiten)

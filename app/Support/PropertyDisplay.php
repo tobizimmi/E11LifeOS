@@ -28,7 +28,7 @@ class PropertyDisplay
 
         // Formula and rollup columns store no value; they are computed from the entry's other columns
         // (or its linked entries) on display, so they are handled before the "empty value" guard below.
-        if ($property->isComputed()) {
+        if ($property->isComputed() && ! $property->isAutomatic()) {
             $collection = $item->relationLoaded('collection') ? $item->collection : null;
 
             if (! $collection instanceof Collection) {
@@ -64,13 +64,38 @@ class PropertyDisplay
             case CollectionProperty::TYPE_DATE:
                 $date = Carbon::createFromFormat('!Y-m-d', (string) $value);
                 $days = (int) now()->startOfDay()->diffInDays($date, false);
-                $result['text'] = PropertyFormat::date($property, (string) $value, $item->propertyTime($property));
+                $result['text'] = (string) PropertyFormat::entryDate($property, $item);
 
                 // "2026" is not "in 3 days": only whole dates count down.
                 if (PropertyFormat::precision($property) === 'day') {
                     $result['hint'] = self::countdown($days);
                     $result['tone'] = self::dateTone($property, $item, $days);
+                    $end = $item->propertyEnd($property);
+
+                    if ($days < 0 && $end !== null && substr($end, 0, 10) >= now()->toDateString()) {
+                        $result['hint'] = __('ongoing');
+                        $result['tone'] = 'normal';
+                    }
                 }
+                break;
+
+            case CollectionProperty::TYPE_CREATED_AT:
+            case CollectionProperty::TYPE_UPDATED_AT:
+                $result['text'] = PropertyFormat::date($property, (string) $value, $item->propertyTime($property));
+                break;
+
+            case CollectionProperty::TYPE_AUTO_NUMBER:
+                $result['text'] = data_get($property->options, 'prefix', '').$value;
+                break;
+
+            case CollectionProperty::TYPE_EMAIL:
+                $result['url'] = 'mailto:'.$value;
+                $result['text'] = (string) $value;
+                break;
+
+            case CollectionProperty::TYPE_PHONE:
+                $result['url'] = 'tel:'.preg_replace('/(?!^\+)[^\d]/', '', (string) $value);
+                $result['text'] = (string) $value;
                 break;
 
             case CollectionProperty::TYPE_NUMBER:
@@ -104,6 +129,7 @@ class PropertyDisplay
                 break;
 
             case CollectionProperty::TYPE_PERSON:
+            case CollectionProperty::TYPE_CREATED_BY:
                 $result['text'] = $members[(int) $value] ?? '—';
                 break;
 

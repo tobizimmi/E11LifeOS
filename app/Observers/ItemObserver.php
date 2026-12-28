@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Events\HouseholdItemsChanged;
+use App\Models\CollectionProperty;
 use App\Models\Item;
 use App\Models\User;
 use App\Support\ActivityLog;
@@ -17,6 +18,21 @@ class ItemObserver
     public function creating(Item $item): void
     {
         HouseholdAreas::assign($item);
+        $this->number($item);
+    }
+
+    /**
+     * Gives a new entry of a collection its running number.
+     */
+    private function number(Item $item): void
+    {
+        if ($item->collection_id === null) {
+            return;
+        }
+
+        foreach (CollectionProperty::where('collection_id', $item->collection_id)->where('type', CollectionProperty::TYPE_AUTO_NUMBER)->get() as $column) {
+            $item->setPropertyValue($column, $column->takeNumber());
+        }
     }
 
     public function created(Item $item): void

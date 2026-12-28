@@ -1329,21 +1329,30 @@ document.addEventListener('alpine:init', () => {
      * The date of a collection column (components/date-value): "2026-12-28", with a time
      * "2026-12-28T14:30". Years and months keep the first day; what is not touched stays as it is.
      */
-    window.Alpine.data('e11DateValue', (value, timed) => ({
+    window.Alpine.data('e11DateValue', (value, timed, ranged = false) => ({
         value,
-        get day() { return (this.value || '').slice(0, 10); },
-        get clock() { return (this.value || '').split('T')[1] || ''; },
-        get year() { return (this.value || '').slice(0, 4); },
-        get month() { return (this.value || '').slice(5, 7); },
-        put(next) {
-            this.value = next;
-            this.$dispatch('date-value', next);
+        get from() { return (this.value || '').split('/')[0]; },
+        get to() { return (this.value || '').split('/')[1] || ''; },
+        get day() { return this.from.slice(0, 10); },
+        get clock() { return this.from.split('T')[1] || ''; },
+        get endDay() { return this.to.slice(0, 10); },
+        get endClock() { return this.to.split('T')[1] || ''; },
+        get year() { return this.from.slice(0, 4); },
+        get month() { return this.from.slice(5, 7); },
+        put(from, to = this.to) {
+            this.value = from && ranged ? `${from}/${to}` : from;
+            this.$dispatch('date-value', this.value);
+        },
+        today() {
+            const now = new Date();
+            return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
         },
         setDay(day) { this.put(day && timed ? `${day}T${this.clock}` : day); },
-        setClock(clock) {
-            const now = new Date();
-            const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
-            this.put(`${this.day || today}T${clock}`);
+        setClock(clock) { this.put(`${this.day || this.today()}T${clock}`); },
+        setEndDay(day) { this.put(this.from || day, day && timed && this.endClock ? `${day}T${this.endClock}` : day); },
+        setEndClock(clock) {
+            const day = this.endDay || this.day || this.today();
+            this.put(this.from || day, clock ? `${day}T${clock}` : this.endDay);
         },
         setYear(year) {
             if (year === '') {
@@ -1353,6 +1362,31 @@ document.addEventListener('alpine:init', () => {
             }
         },
         setMonth(month) { this.put(month ? `${this.year || new Date().getFullYear()}-${month}-01` : ''); },
+    }));
+
+    /** Pulls the edge of a table column to make it wider or narrower. */
+    window.Alpine.data('e11ColumnWidth', (save) => ({
+        start(event) {
+            const head = this.$el.closest('th');
+            const from = event.clientX;
+            const width = head.offsetWidth;
+            let next = width;
+            const move = (moved) => {
+                next = Math.max(80, Math.min(800, Math.round(width + moved.clientX - from)));
+                Object.assign(head.style, { width: `${next}px`, minWidth: `${next}px`, maxWidth: `${next}px` });
+            };
+            const stop = () => {
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', stop);
+                window.removeEventListener('pointercancel', stop);
+                if (next !== width) {
+                    save(next);
+                }
+            };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', stop);
+            window.addEventListener('pointercancel', stop);
+        },
     }));
 
     /**

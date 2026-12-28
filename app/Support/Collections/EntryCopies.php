@@ -64,7 +64,7 @@ class EntryCopies
         $values = $entry->properties ?? [];
 
         foreach (CollectionProperty::where('collection_id', $entry->collection_id)->get() as $property) {
-            if ($property->isFiles() || $property->system_key === 'status') {
+            if ($property->isFiles() || $property->isComputed() || $property->system_key === 'status') {
                 unset($values[$property->id]);
             }
         }

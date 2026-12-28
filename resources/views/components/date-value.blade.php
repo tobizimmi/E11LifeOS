@@ -6,13 +6,20 @@
     every change sends "date-value" with the new one.
 --}}
 @use('App\Support\Collections\PropertyFormat')
-@php $precision = PropertyFormat::precision($property); $timed = PropertyFormat::hasTime($property); @endphp
+@php $precision = PropertyFormat::precision($property); $timed = PropertyFormat::hasTime($property); $ranged = PropertyFormat::hasEnd($property); @endphp
 
-<div x-data="e11DateValue({{ $source }}, @js($timed))" {{ $attributes->class('flex items-center gap-1.5') }}>
+<div x-data="e11DateValue({{ $source }}, @js($timed), @js($ranged))" {{ $attributes->class(['flex items-center gap-1.5', 'flex-wrap' => $ranged]) }}>
     @if ($precision === 'day')
         <input @if ($id) id="{{ $id }}" @endif type="date" aria-label="{{ $property->name }}" :value="day" x-on:change="setDay($event.target.value)" class="{{ $fieldClass }}" />
         @if ($timed)
             <input type="time" aria-label="{{ __(':name, time', ['name' => $property->name]) }}" :value="clock" x-on:change="setClock($event.target.value)" class="{{ $fieldClass }} !w-28 shrink-0" />
+        @endif
+        @if ($ranged)
+            <span class="text-xs text-gray-500 dark:text-gray-400">{{ __('until') }}</span>
+            <input type="date" aria-label="{{ __(':name, end', ['name' => $property->name]) }}" :value="endDay" :min="day" x-on:change="setEndDay($event.target.value)" class="{{ $fieldClass }} !w-auto flex-1" />
+            @if ($timed)
+                <input type="time" aria-label="{{ __(':name, end time', ['name' => $property->name]) }}" :value="endClock" x-on:change="setEndClock($event.target.value)" class="{{ $fieldClass }} !w-28 shrink-0" />
+            @endif
         @endif
     @else
         @if ($precision === 'month')

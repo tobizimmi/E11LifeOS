@@ -8,12 +8,14 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
  * @property ?array<int|string, mixed> $options
+ * @property ?array{width?: int, wrap?: bool} $layout
  */
-#[Fillable(['collection_id', 'name', 'type', 'options', 'system_key', 'position', 'required', 'default_value', 'help'])]
+#[Fillable(['collection_id', 'name', 'type', 'options', 'layout', 'system_key', 'position', 'required', 'default_value', 'help'])]
 class CollectionProperty extends Model
 {
     public const TYPE_TEXT = 'text';
@@ -76,6 +78,27 @@ class CollectionProperty extends Model
 
     public const TYPE_FILE = 'file';
 
+    public const TYPE_PHONE = 'phone';
+
+    public const TYPE_EMAIL = 'email';
+
+    /**
+     * Filled in by the app itself: when and by whom the entry was made or last changed.
+     */
+    public const TYPE_CREATED_AT = 'created_at';
+
+    public const TYPE_UPDATED_AT = 'updated_at';
+
+    public const TYPE_CREATED_BY = 'created_by';
+
+    /**
+     * A running number each entry gets once and keeps; options['next'] is the next one, so numbers
+     * of deleted entries never come back. options['prefix'] stands in front ("RE-12").
+     */
+    public const TYPE_AUTO_NUMBER = 'auto_number';
+
+    public const AUTOMATIC = [self::TYPE_CREATED_AT, self::TYPE_UPDATED_AT, self::TYPE_CREATED_BY, self::TYPE_AUTO_NUMBER];
+
     /**
      * Like {@see self::TYPE_FILE} but meant for pictures, shown as thumbnails and embedded in reports.
      */
@@ -98,6 +121,9 @@ class CollectionProperty extends Model
         self::TYPE_ROLLUP,
         self::TYPE_FILE,
         self::TYPE_IMAGE,
+        self::TYPE_PHONE,
+        self::TYPE_EMAIL,
+        ...self::AUTOMATIC,
     ];
 
     /**
@@ -109,6 +135,7 @@ class CollectionProperty extends Model
     {
         return [
             'options' => 'array',
+            'layout' => 'array',
             'required' => 'boolean',
             'default_value' => 'json',
         ];
@@ -136,11 +163,48 @@ class CollectionProperty extends Model
     }
 
     /**
-     * Computed columns (formula, rollup) are calculated on display and never stored or edited.
+     * Columns nobody fills in: formula, rollup and what the app notes itself.
      */
     public function isComputed(): bool
     {
-        return in_array($this->type, [self::TYPE_FORMULA, self::TYPE_ROLLUP], true);
+        return in_array($this->type, [self::TYPE_FORMULA, self::TYPE_ROLLUP], true) || $this->isAutomatic();
+    }
+
+    public function isAutomatic(): bool
+    {
+        return in_array($this->type, self::AUTOMATIC, true);
+    }
+
+    /**
+     * Width of the column in the table in pixels, null for the usual one.
+     */
+    public function width(): ?int
+    {
+        $width = $this->layout['width'] ?? null;
+
+        return is_int($width) ? max(80, min(800, $width)) : null;
+    }
+
+    /**
+     * Whether long texts go on in the next line instead of being cut off.
+     */
+    public function wraps(): bool
+    {
+        return ($this->layout['wrap'] ?? false) === true;
+    }
+
+    /**
+     * Takes the next running number, safe when two entries are made at once.
+     */
+    public function takeNumber(): int
+    {
+        return DB::transaction(function (): int {
+            $column = self::whereKey($this->id)->lockForUpdate()->firstOrFail();
+            $next = max(1, (int) ($column->options['next'] ?? 1));
+            $column->update(['options' => [...($column->options ?? []), 'next' => $next + 1]]);
+
+            return $next;
+        });
     }
 
     /**
@@ -343,6 +407,8 @@ class CollectionProperty extends Model
             self::TYPE_SELECT => $this->option((string) $value) ? (string) $value : null,
             self::TYPE_CHECKBOX => filter_var($value, FILTER_VALIDATE_BOOLEAN) ?: null,
             self::TYPE_PERSON => in_array((int) $value, $memberIds, true) ? (int) $value : null,
+            self::TYPE_EMAIL => filter_var(trim((string) $value), FILTER_VALIDATE_EMAIL) !== false ? mb_substr(trim((string) $value), 0, 255) : null,
+            self::TYPE_PHONE => preg_match('/^(?=(?:\D*\d){3})[+(\d][\d\s()\/.-]{2,38}$/', trim((string) $value)) === 1 ? trim((string) $value) : null,
             self::TYPE_URL => filter_var(trim((string) $value), FILTER_VALIDATE_URL) && preg_match('#^https?://#i', trim((string) $value))
                 ? mb_substr(trim((string) $value), 0, 2000)
                 : null,
@@ -409,6 +475,19 @@ class CollectionProperty extends Model
      */
     private function normalizeDate(string $value): ?string
     {
+        // A period: "2026-12-28/2027-01-02"; "2026-12-28/" is one day again.
+        if (str_contains($value, '/')) {
+            [$from, $to] = explode('/', $value, 2);
+            $from = $this->normalizeDate($from);
+            $to = $to === '' ? null : $this->normalizeDate($to);
+
+            if ($from === null || ! PropertyFormat::hasEnd($this)) {
+                return $from;
+            }
+
+            return $from.'/'.($to !== null && rtrim($to, 'T') > rtrim($from, 'T') ? rtrim($to, 'T') : '');
+        }
+
         if (preg_match('/^\d{4}(-\d{2})?$/', $value)) {
             $value = strlen($value) === 4 ? $value.'-01-01' : $value.'-01';
         }

@@ -504,6 +504,14 @@ class Item extends Model
 
     public function propertyValue(CollectionProperty|int $property): mixed
     {
+        if ($property instanceof CollectionProperty && in_array($property->type, [CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_UPDATED_AT, CollectionProperty::TYPE_CREATED_BY], true)) {
+            return match ($property->type) {
+                CollectionProperty::TYPE_CREATED_AT => $this->created_at?->toDateString(),
+                CollectionProperty::TYPE_UPDATED_AT => $this->updated_at?->toDateString(),
+                default => $this->created_by !== null ? (int) $this->created_by : null,
+            };
+        }
+
         $id = $property instanceof CollectionProperty ? $property->id : $property;
 
         return ($this->properties ?? [])[$id] ?? null;
@@ -515,9 +523,37 @@ class Item extends Model
      */
     public function propertyTime(CollectionProperty $property): ?string
     {
+        if (in_array($property->type, [CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_UPDATED_AT], true)) {
+            $moment = $property->type === CollectionProperty::TYPE_CREATED_AT ? $this->created_at : $this->updated_at;
+
+            return PropertyFormat::hasTime($property) ? $moment?->format('H:i') : null;
+        }
+
         $time = PropertyFormat::hasTime($property) ? ($this->properties ?? [])[$property->id.':time'] ?? null : null;
 
         return is_string($time) && $time !== '' ? $time : null;
+    }
+
+    /**
+     * Where a period ends ("2027-01-02", with a time "2027-01-02T18:00"), next to the date under
+     * its own key ("12:end"). Null for a single day.
+     */
+    public function propertyEnd(CollectionProperty $property): ?string
+    {
+        $end = PropertyFormat::hasEnd($property) ? ($this->properties ?? [])[$property->id.':end'] ?? null : null;
+
+        return is_string($end) && $end !== '' ? $end : null;
+    }
+
+    /**
+     * Everything about a date in the way the form fields and normalizeValue() write it:
+     * "2026-12-28", "2026-12-28T14:30" or, for periods, "2026-12-28/2027-01-02".
+     */
+    public function propertySpan(CollectionProperty $property): ?string
+    {
+        $from = $this->propertyMoment($property);
+
+        return $from !== null && PropertyFormat::hasEnd($property) ? $from.'/'.$this->propertyEnd($property) : $from;
     }
 
     /**
@@ -533,11 +569,28 @@ class Item extends Model
 
     /**
      * Sets (or with null removes) one property value; call save() afterwards. A date without a
-     * time ("2026-12-28") leaves the time as it is, "2026-12-28T" removes it.
+     * time ("2026-12-28") leaves the time as it is, "2026-12-28T" removes it. A new date without
+     * "/" moves the whole period.
      */
     public function setPropertyValue(CollectionProperty $property, mixed $value): void
     {
         $values = $this->properties ?? [];
+
+        if ($property->type === CollectionProperty::TYPE_DATE && is_string($value)) {
+            $endKey = $property->id.':end';
+
+            if (str_contains($value, '/')) {
+                [$value, $end] = explode('/', $value, 2);
+                $values[$endKey] = $end;
+
+                if ($end === '') {
+                    unset($values[$endKey]);
+                }
+            } elseif (isset($values[$endKey], $values[$property->id]) && is_string($values[$endKey]) && is_string($values[$property->id])) {
+                $days = (int) Carbon::parse($values[$property->id])->diffInDays(Carbon::parse(substr($value, 0, 10)), false);
+                $values[$endKey] = Carbon::parse(substr($values[$endKey], 0, 10))->addDays($days)->toDateString().substr($values[$endKey], 10);
+            }
+        }
 
         if ($property->type === CollectionProperty::TYPE_DATE && is_string($value) && str_contains($value, 'T')) {
             [$value, $time] = explode('T', $value, 2);
@@ -549,7 +602,7 @@ class Item extends Model
         }
 
         if ($value === null) {
-            unset($values[$property->id], $values[$property->id.':time']);
+            unset($values[$property->id], $values[$property->id.':time'], $values[$property->id.':end']);
         } else {
             $values[$property->id] = $value;
         }

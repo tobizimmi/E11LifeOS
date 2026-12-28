@@ -21,13 +21,13 @@ class EntryFilters
     public static function operators(?CollectionProperty $property): array
     {
         return match ($property?->type) {
-            null, CollectionProperty::TYPE_TEXT, CollectionProperty::TYPE_LONG_TEXT, CollectionProperty::TYPE_URL => ['contains' => __('contains'), 'not_contains' => __('does not contain'), 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
-            CollectionProperty::TYPE_NUMBER, CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_PROGRESS => ['eq' => '=', 'gt' => '>', 'lt' => '<', 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
-            CollectionProperty::TYPE_DATE => ['today' => __('is today'), 'overdue' => __('is overdue'), 'next_7_days' => __('in the next 7 days'), 'this_month' => __('this month'), 'before' => __('before'), 'after' => __('after'), 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
+            null, CollectionProperty::TYPE_TEXT, CollectionProperty::TYPE_LONG_TEXT, CollectionProperty::TYPE_URL, CollectionProperty::TYPE_EMAIL, CollectionProperty::TYPE_PHONE => ['contains' => __('contains'), 'not_contains' => __('does not contain'), 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
+            CollectionProperty::TYPE_NUMBER, CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_PROGRESS, CollectionProperty::TYPE_AUTO_NUMBER => ['eq' => '=', 'gt' => '>', 'lt' => '<', 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
+            CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_UPDATED_AT => ['today' => __('is today'), 'overdue' => __('is overdue'), 'next_7_days' => __('in the next 7 days'), 'this_month' => __('this month'), 'before' => __('before'), 'after' => __('after'), 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
             CollectionProperty::TYPE_SELECT => ['is' => __('is'), 'is_not' => __('is not'), 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
             CollectionProperty::TYPE_MULTI_SELECT => ['has' => __('contains'), 'has_not' => __('does not contain'), 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
             CollectionProperty::TYPE_CHECKBOX => ['checked' => __('is checked'), 'unchecked' => __('is not checked')],
-            CollectionProperty::TYPE_PERSON => ['me' => __('is me'), 'is' => __('is'), 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
+            CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_CREATED_BY => ['me' => __('is me'), 'is' => __('is'), 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
             CollectionProperty::TYPE_RELATION => ['not_empty' => __('is not empty'), 'empty' => __('is empty')],
             default => [],
         };
@@ -113,6 +113,8 @@ class EntryFilters
         $raw = $property ? $entry->propertyValue($property) : $entry->title;
         $isEmpty = $raw === null || $raw === '' || $raw === [] || $raw === false;
         $today = now()->toDateString();
+        $end = $property ? $entry->propertyEnd($property) : null;
+        $end = $end === null ? null : substr($end, 0, 10);
 
         return match ($operator) {
             'empty' => $isEmpty,
@@ -122,8 +124,9 @@ class EntryFilters
             'eq' => is_numeric($raw) && is_numeric(str_replace(',', '.', $value)) && (float) $raw == (float) str_replace(',', '.', $value),
             'gt' => is_numeric($raw) && is_numeric(str_replace(',', '.', $value)) && (float) $raw > (float) str_replace(',', '.', $value),
             'lt' => is_numeric($raw) && is_numeric(str_replace(',', '.', $value)) && (float) $raw < (float) str_replace(',', '.', $value),
-            'today' => $raw === $today,
-            'overdue' => ! $isEmpty && $raw < $today && ! $entry->done,
+            // A period counts as today on each of its days, and is only over after the last one.
+            'today' => $raw === $today || (! $isEmpty && $raw < $today && ($end ?? $raw) >= $today),
+            'overdue' => ! $isEmpty && ($end ?? $raw) < $today && ! $entry->done,
             'next_7_days' => ! $isEmpty && $raw >= $today && $raw <= now()->addDays(7)->toDateString(),
             'this_month' => ! $isEmpty && str_starts_with((string) $raw, now()->format('Y-m')),
             'before' => ! $isEmpty && $raw < $value,

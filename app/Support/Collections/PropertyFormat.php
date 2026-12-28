@@ -3,6 +3,7 @@
 namespace App\Support\Collections;
 
 use App\Models\CollectionProperty;
+use App\Models\Item;
 use Illuminate\Support\Carbon;
 
 /**
@@ -101,19 +102,57 @@ class PropertyFormat
      */
     public static function hasTime(CollectionProperty $property): bool
     {
-        return $property->type === CollectionProperty::TYPE_DATE && ! $property->isSystem()
+        return in_array($property->type, [CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_UPDATED_AT], true) && ! $property->isSystem()
             && data_get($property->options, 'time') === true && self::precision($property) === 'day';
+    }
+
+    /**
+     * Whether the dates may be periods ("from – to").
+     */
+    public static function hasEnd(CollectionProperty $property): bool
+    {
+        return $property->type === CollectionProperty::TYPE_DATE && ! $property->isSystem()
+            && data_get($property->options, 'range') === true && self::precision($property) === 'day';
+    }
+
+    /**
+     * The date of an entry with its time and end, or null when it has none.
+     */
+    public static function entryDate(CollectionProperty $property, Item $entry): ?string
+    {
+        $date = $entry->propertyValue($property);
+
+        return is_string($date) && $date !== '' ? self::date($property, $date, $entry->propertyTime($property), $entry->propertyEnd($property)) : null;
     }
 
     /**
      * @param  string  $date  Y-m-d
      * @param  ?string  $time  H:i
+     * @param  ?string  $end  Y-m-d or Y-m-dTH:i
      */
-    public static function date(CollectionProperty $property, string $date, ?string $time = null): string
+    public static function date(CollectionProperty $property, string $date, ?string $time = null, ?string $end = null): string
     {
         $text = self::dateText(Carbon::createFromFormat('!Y-m-d', $date), self::dateFormat($property));
 
-        return $time !== null && self::hasTime($property) ? $text.', '.$time : $text;
+        $text = $time !== null && self::hasTime($property) ? $text.', '.$time : $text;
+
+        if ($end === null || ! self::hasEnd($property)) {
+            return $text;
+        }
+
+        [$endDate, $endTime] = [...explode('T', $end, 2), ''];
+        $parts = [];
+
+        // "10:00 – 12:00" on the same day needs no second date.
+        if ($endDate !== $date) {
+            $parts[] = self::dateText(Carbon::createFromFormat('!Y-m-d', $endDate), self::dateFormat($property));
+        }
+
+        if ($endTime !== '' && self::hasTime($property)) {
+            $parts[] = $endTime;
+        }
+
+        return $parts === [] ? $text : $text.' – '.implode(', ', $parts);
     }
 
     public static function dateText(Carbon $date, string $format): string
@@ -136,7 +175,7 @@ class PropertyFormat
     public static function change(CollectionProperty $property, string $key, mixed $value): ?array
     {
         $isNumber = in_array($property->type, [CollectionProperty::TYPE_NUMBER, CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP], true);
-        $isDate = $property->type === CollectionProperty::TYPE_DATE;
+        $isDate = in_array($property->type, [CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_UPDATED_AT], true);
         $options = $property->options ?? [];
 
         $new = match (true) {
@@ -145,6 +184,8 @@ class PropertyFormat
             $isNumber && $key === 'decimals' => $value === null || $value === '' ? '' : max(0, min(4, (int) $value)),
             $isDate && $key === 'date_format' => in_array($value, self::DATE_FORMATS, true) ? $value : null,
             $isDate && $key === 'time' && ! $property->isSystem() => (bool) $value,
+            $property->type === CollectionProperty::TYPE_DATE && $key === 'range' && ! $property->isSystem() => (bool) $value,
+            $property->type === CollectionProperty::TYPE_AUTO_NUMBER && $key === 'prefix' => mb_substr(trim((string) $value), 0, 12),
             default => null,
         };
 

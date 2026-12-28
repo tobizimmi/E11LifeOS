@@ -695,7 +695,7 @@ class NoteMarkdown
      */
     private static function personNames($columns, $entries): array
     {
-        $personColumns = $columns->where('type', CollectionProperty::TYPE_PERSON);
+        $personColumns = $columns->whereIn('type', [CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_CREATED_BY]);
 
         if ($personColumns->isEmpty()) {
             return [];
@@ -718,11 +718,13 @@ class NoteMarkdown
 
         return match ($property->type) {
             CollectionProperty::TYPE_CHECKBOX => $value ? '✓' : '–',
-            CollectionProperty::TYPE_DATE => $value ? (isset($property->options['date_format']) || $entry->propertyTime($property) !== null ? PropertyFormat::date($property, (string) $value, $entry->propertyTime($property)) : (self::parseDue((string) $value)?->format('d.m.Y') ?? (string) $value)) : '',
+            CollectionProperty::TYPE_DATE => $value ? (isset($property->options['date_format']) || $entry->propertyTime($property) !== null || $entry->propertyEnd($property) !== null ? (string) PropertyFormat::entryDate($property, $entry) : (self::parseDue((string) $value)?->format('d.m.Y') ?? (string) $value)) : '',
             CollectionProperty::TYPE_SELECT => $property->option((string) $value)['name'] ?? '',
             CollectionProperty::TYPE_MULTI_SELECT => collect((array) $value)
                 ->map(fn ($id) => $property->option((string) $id)['name'] ?? null)->filter()->implode(', '),
             CollectionProperty::TYPE_PERSON => $value !== null ? ($memberNames[(int) $value] ?? '') : '',
+            CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_UPDATED_AT, CollectionProperty::TYPE_AUTO_NUMBER => PropertyDisplay::format($property, $entry)['text'] ?? '',
+            CollectionProperty::TYPE_CREATED_BY => $value !== null ? ($memberNames[(int) $value] ?? '') : '',
             CollectionProperty::TYPE_URL => $value ? (string) (parse_url((string) $value, PHP_URL_HOST) ?: $value) : '',
             CollectionProperty::TYPE_NUMBER => $value === null ? '' : PropertyFormat::number($property, (float) $value),
             default => (string) ($value ?? ''),

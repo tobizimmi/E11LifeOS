@@ -7,7 +7,7 @@
     $id = 'field-'.$property->id;
     $model = 'form.values.'.$property->id;
     $input = 'block w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 shadow-xs focus:border-indigo-500 focus:ring-indigo-500';
-    $wide = in_array($property->type, [CollectionProperty::TYPE_MULTI_SELECT, CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_LONG_TEXT], true);
+    $wide = in_array($property->type, [CollectionProperty::TYPE_MULTI_SELECT, CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_LONG_TEXT], true) || (\App\Support\Collections\PropertyFormat::hasEnd($property) && \App\Support\Collections\PropertyFormat::hasTime($property));
 @endphp
 
 <div @class(['sm:col-span-2' => $wide])>
@@ -32,6 +32,14 @@
                 @if ($property->remindDays() !== null)
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">🔔 {{ $property->remindDays() === 0 ? __('Reminder on the day') : trans_choice('Reminder :count day before|Reminder :count days before', $property->remindDays()) }}</p>
                 @endif
+                @break
+
+            @case(CollectionProperty::TYPE_EMAIL)
+                <input id="{{ $id }}" type="email" inputmode="email" wire:model="{{ $model }}" class="{{ $input }}" />
+                @break
+
+            @case(CollectionProperty::TYPE_PHONE)
+                <input id="{{ $id }}" type="tel" inputmode="tel" placeholder="+49 …" wire:model="{{ $model }}" class="{{ $input }}" />
                 @break
 
             @case(CollectionProperty::TYPE_URL)

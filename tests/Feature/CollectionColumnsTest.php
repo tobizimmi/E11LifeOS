@@ -8,6 +8,7 @@ use App\Models\Household;
 use App\Models\Item;
 use App\Models\Space;
 use App\Models\User;
+use App\Support\Collections\EntryCopies;
 use App\Support\Collections\PropertyFormat;
 use App\Support\PropertyDisplay;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -258,5 +259,109 @@ class CollectionColumnsTest extends TestCase
         $this->putJson('/api/v1/pages/'.$page->id, ['space_id' => $space->id])->assertOk()->assertJsonPath('data.space_id', $space->id);
         $this->getJson('/api/v1/pages/'.$page->id.'/state')->assertOk()->assertJsonPath('data.space_id', $space->id)->assertJsonPath('data.spaces', [['id' => $space->id, 'name' => 'Haus', 'icon' => '🏠']]);
         $this->postJson('/api/v1/pages', ['title' => 'Zweite', 'space_id' => $space->id])->assertCreated()->assertJsonPath('data.space_id', $space->id);
+    }
+
+    public function test_phone_and_email_are_checked_and_lead_to_a_call_or_mail(): void
+    {
+        $phone = $this->column('Telefon', CollectionProperty::TYPE_PHONE);
+        $mail = $this->column('Mail', CollectionProperty::TYPE_EMAIL);
+        $entry = $this->entry($phone, null);
+
+        $this->page()->call('updateProperty', $entry->id, $phone->id, '+49 (170) 123-45 67')->call('updateProperty', $entry->id, $mail->id, 'anna@example.test')
+            ->assertSee('tel:+491701234567', false)->assertSee('mailto:anna@example.test', false);
+        $this->page()->call('updateProperty', $entry->id, $phone->id, 'javascript:alert(1)')->call('updateProperty', $entry->id, $mail->id, 'keine Adresse');
+        $this->assertSame([], $entry->fresh()->properties);
+    }
+
+    public function test_a_date_can_be_a_period(): void
+    {
+        $trip = $this->column('Reise', CollectionProperty::TYPE_DATE, ['date_format' => 'short']);
+        $entry = $this->entry($trip, '2026-12-28');
+
+        $this->page()->call('setPropertyFormat', $trip->id, 'range', true)->call('updateProperty', $entry->id, $trip->id, '2026-12-28/2027-01-02');
+        $trip->refresh();
+        $this->assertSame(['2026-12-28', '2027-01-02'], [$entry->fresh()->propertyValue($trip), $entry->fresh()->propertyEnd($trip)]);
+        $this->assertSame('28.12.2026 – 02.01.2027', PropertyDisplay::format($trip, $entry->fresh())['text']);
+
+        // The calendar shows it on each day, and moving it moves both ends.
+        $page = $this->page()->set('viewMode', 'calendar')->set('month', '2026-12');
+        $days = collect($page->viewData('calendar')['weeks'])->flatten(1)->filter(fn (array $day) => $day['entries'] !== [])->pluck('date')->all();
+        $this->assertSame(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'], $days);
+        $page->call('moveToDate', $entry->id, '2027-02-01');
+        $this->assertSame('2027-02-01/2027-02-06', $entry->fresh()->propertySpan($trip));
+
+        // An end before the start is no end, and with times the same day needs no second date.
+        $this->page()->call('updateProperty', $entry->id, $trip->id, '2027-02-01/2027-01-01');
+        $this->assertNull($entry->fresh()->propertyEnd($trip));
+        $this->page()->call('setPropertyFormat', $trip->id, 'time', true)->call('updateProperty', $entry->id, $trip->id, '2027-02-01T10:00/2027-02-01T12:30');
+        $this->assertSame('01.02.2027, 10:00 – 12:30', PropertyDisplay::format($trip->refresh(), $entry->fresh())['text']);
+    }
+
+    public function test_running_numbers_are_given_once(): void
+    {
+        $title = $this->column('Text', CollectionProperty::TYPE_TEXT);
+        $first = $this->entry($title, 'a');
+        $second = $this->entry($title, 'b');
+        $this->page()->call('openColumn', 'new')->set('newPropertyName', 'Nr.')->set('newPropertyType', CollectionProperty::TYPE_AUTO_NUMBER)->call('addProperty');
+        $number = $this->books->properties()->where('type', CollectionProperty::TYPE_AUTO_NUMBER)->sole();
+        $this->page()->call('setPropertyFormat', $number->id, 'prefix', 'RE-');
+        $this->assertSame([1, 2], [$first->fresh()->propertyValue($number), $second->fresh()->propertyValue($number)]);
+
+        $third = $this->entry($title, 'c');
+        $third->delete();
+        $copy = EntryCopies::duplicate($second->fresh(), $this->user);
+        $this->assertSame('RE-4', PropertyDisplay::format($number->fresh(), $copy->fresh())['text'], 'the number of a deleted entry does not come back, and a copy gets its own');
+
+        $this->page()->call('updateProperty', $copy->id, $number->id, 99);
+        $this->assertNotSame(99, $copy->fresh()->propertyValue($number));
+    }
+
+    public function test_the_app_notes_when_and_by_whom_an_entry_was_made(): void
+    {
+        $at = $this->column('Angelegt am', CollectionProperty::TYPE_CREATED_AT, ['date_format' => 'short', 'time' => true]);
+        $by = $this->column('Angelegt von', CollectionProperty::TYPE_CREATED_BY);
+        $entry = Item::factory()->for($this->books)->for($this->household)->create(['type' => Item::TYPE_ENTRY, 'title' => 'E', 'created_by' => $this->user->id, 'created_at' => '2026-11-05 08:30:00']);
+
+        $this->assertSame('05.11.2026, 08:30', PropertyDisplay::format($at, $entry->fresh())['text']);
+        $this->page()->assertSee('05.11.2026, 08:30')->assertSee($this->user->name)
+            ->set('filters', [['property' => (string) $by->id, 'operator' => 'me', 'value' => '']])->assertSee('05.11.2026, 08:30')
+            ->call('newEntry')->set('form.title', 'Neu')->call('saveEntryForm')->assertHasNoErrors();
+    }
+
+    public function test_width_line_breaks_and_colours(): void
+    {
+        $pages = $this->column('Seiten', CollectionProperty::TYPE_NUMBER);
+        $long = $this->entry($pages, 900, 'Dick');
+        $this->entry($pages, 90, 'Dünn');
+
+        $page = $this->page()->call('setColumnWidth', $pages->id, '5000')->call('setColumnWrap', $pages->id, true)->assertSee('max-width: 800px', false);
+        $this->assertSame(['width' => 800, 'wrap' => true], $pages->fresh()->layout);
+        $page->call('setColumnWidth', $pages->id, '')->call('setColumnWrap', $pages->id, false);
+        $this->assertNull($pages->fresh()->layout);
+
+        $page->call('addColorRule')->call('setColorRule', 0, 'property', (string) $pages->id)->call('setColorRule', 0, 'operator', 'gt');
+        $this->assertSame([], $page->viewData('entryColors'), 'a rule without its value colours nothing');
+        $page->call('setColorRule', 0, 'value', '500')->call('setColorRule', 0, 'color', 'green');
+        $this->assertSame([$long->id => 'green'], $page->viewData('entryColors'));
+        $page->assertSee('e11-tint-green', false)->call('removeColorRule', 0);
+        $this->assertNull($this->books->fresh()->color_rules);
+    }
+
+    public function test_the_app_gets_periods_layout_and_colours(): void
+    {
+        $this->withToken($this->postJson('/api/v1/auth/login', ['username' => $this->user->email, 'password' => 'password', 'device_name' => 'iPhone'])->json('data.token'));
+        $trip = $this->column('Reise', CollectionProperty::TYPE_DATE);
+        $entry = $this->entry($trip, '2026-12-28');
+        $base = '/api/v1/collections/'.$this->books->id;
+
+        $this->putJson($base.'/properties/'.$trip->id, ['range' => true, 'width' => 200, 'wrap' => true])->assertOk()->assertJsonPath('data.properties.0.layout.width', 200);
+        $this->putJson('/api/v1/items/'.$entry->id, ['properties' => [$trip->id => '2026-12-28', $trip->id.':end' => '2026-12-30']])->assertOk()->assertJsonPath('data.properties.'.$trip->id.':end', '2026-12-30');
+        $this->putJson('/api/v1/items/'.$entry->id, ['properties' => [$trip->id => '2026-12-28', $trip->id.':end' => null]])->assertOk()->assertJsonMissingPath('data.properties.'.$trip->id.':end');
+        $this->putJson($base, ['color_rules' => [['property' => (string) $trip->id, 'operator' => 'overdue', 'value' => '', 'color' => 'red'], ['property' => '999', 'operator' => 'x']]])->assertOk()->assertJsonCount(1, 'data.color_rules');
+        $this->postJson($base.'/properties', ['name' => 'Nr.', 'type' => 'auto_number'])->assertCreated();
+        $by = $this->column('Von', CollectionProperty::TYPE_CREATED_BY);
+        $entry->forceFill(['created_by' => $this->user->id])->saveQuietly();
+        $this->getJson($base.'/facts')->assertOk()->assertJsonPath('data.0.values.'.$by->id, $this->user->name);
+        $this->assertSame(1, $entry->fresh()->propertyValue($this->books->properties()->where('type', 'auto_number')->sole()));
     }
 }

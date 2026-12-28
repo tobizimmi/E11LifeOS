@@ -1,5 +1,5 @@
 {{-- One table row for a collection entry. Expects: $entry, $row (its place in the tree), $above (what hides it when closed), $collection, $visibleProperties, $members, $relationNodes, $openEntry. --}}
-<tr wire:key="row-{{ $entry->id }}" @if ($above !== []) x-show="! @js($above).some((id) => closed.includes(id))" @endif @class(['hover:bg-gray-50 dark:hover:bg-gray-700/40', 'bg-indigo-50/60 dark:bg-gray-700/60' => $openEntry?->id === $entry->id])>
+<tr wire:key="row-{{ $entry->id }}" @if ($above !== []) x-show="! @js($above).some((id) => closed.includes(id))" @endif @class(['hover:bg-gray-50 dark:hover:bg-gray-700/40', 'bg-indigo-50/60 dark:bg-gray-700/60' => $openEntry?->id === $entry->id, 'e11-tint-'.($entryColors[$entry->id] ?? '') => isset($entryColors[$entry->id])])>
     @if ($selecting)
         <td class="px-3 py-1.5"><input type="checkbox" value="{{ $entry->id }}" wire:model.live="selected" class="h-5 w-5 rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600" aria-label="{{ __('Choose :title', ['title' => $entry->title]) }}" /></td>
     @endif
@@ -31,7 +31,7 @@
         </div>
     </td>
     @foreach ($visibleProperties as $property)
-        <td class="px-1 py-1" wire:key="cell-{{ $entry->id }}-{{ $property->id }}">
+        <td class="px-1 py-1" @if ($property->width()) style="max-width: {{ $property->width() }}px" @endif wire:key="cell-{{ $entry->id }}-{{ $property->id }}">
             <x-property-input :property="$property" :item="$entry" :members="$members" :nodes="$relationNodes" compact />
         </td>
     @endforeach

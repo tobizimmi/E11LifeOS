@@ -3,11 +3,6 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
-## [1.305.2] – 2026-12-28
-
-### Behoben
-- **Seiten und Sammlungen wieder im Menü**: Sie stehen jetzt auch unter „Bereiche“ ganz oben, nicht mehr nur hinter dem Umschalter „Seiten“.
-
 ## [1.305.1] – 2026-12-28
 
 ### Neu

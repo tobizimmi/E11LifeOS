@@ -71,13 +71,6 @@ class LibraryTreeTest extends TestCase
         $this->assertNotNull($garden->fresh());
     }
 
-    public function test_pages_and_tables_are_also_found_among_the_areas(): void
-    {
-        $areas = strstr(Volt::test('layout.navigation')->html(), '<nav x-show="part === \'areas\'"');
-        $this->assertStringContainsString('href="'.route('pages.index').'"', (string) $areas);
-        $this->assertStringContainsString('href="'.route('collections.index').'"', (string) $areas);
-    }
-
     public function test_a_page_is_renamed_copied_and_deleted_in_the_tree(): void
     {
         $page = $this->page('Haus', ['content' => ['body' => 'Text']]);

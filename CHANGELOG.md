@@ -10,6 +10,9 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 - **Neue Spaltenart „Ort mit Adresse“**: Ein Tipp auf das Symbol öffnet die Adresse in Karten.
 - **Karte**: Hat eine Sammlung Adressen, kannst du die Einträge auf einer Karte zeigen, auch in einer Seite. Die Karte ist aus, bis du sie für die Sammlung einschaltest, denn dafür gehen die Adressen an OpenStreetMap. Titel und andere Felder bleiben hier.
 
+### Sicherheit
+- Der Baustein, der Seitentext in HTML umwandelt, ist auf dem neuesten Stand (league/commonmark 2.12.0). Die gemeldete Lücke steckte in einer Funktion, die E11LifeOS nicht nutzt.
+
 ## [1.294.0] – 2026-12-28
 
 ### Sicherheit

@@ -6,6 +6,7 @@ use App\Models\ApiToken;
 use App\Models\Collection;
 use App\Models\Household;
 use App\Models\Item;
+use App\Models\LibraryMark;
 use App\Models\User;
 use App\Support\InsertableLists;
 use App\Support\LibraryTree;
@@ -157,6 +158,67 @@ class LibraryTreeTest extends TestCase
         $this->putJson('/api/v1/library/node', ['key' => 'collection:'.$costs->id, 'title' => 'X', 'icon' => null])->assertStatus(423);
         $this->deleteJson('/api/v1/library/node', ['key' => 'collection:'.$costs->id])->assertStatus(423);
         $this->assertSame('Ausgaben', $costs->fresh()->name);
+    }
+
+    public function test_headings_and_lines_divide_the_tree(): void
+    {
+        $garden = $this->page('Garten');
+        $house = $this->page('Haus');
+        $partner = $this->addMemberTo($this->household);
+        $titles = fn (User $user, string $place = 'shared'): array => array_column((new LibraryTree($user->refresh(), $this->household->id))->children($place), 'title');
+
+        $menu = Volt::test('layout.library')->call('openMenu', 'page:'.$house->id)->call('addMark', 'heading');
+        $heading = LibraryMark::sole();
+        $menu->assertSet('chosen', 'mark:'.$heading->id)->set('name', 'Zuhause')->call('rename')->assertSee('Zuhause');
+        $this->assertSame(['Garten', 'Zuhause', 'Haus'], $titles($this->user));
+        $this->assertSame(['Garten', 'Zuhause', 'Haus'], $titles($partner));
+
+        $menu->call('addMark', 'divider', 'shared')->call('moveNode', 'mark:'.$heading->id, null, 0);
+        $this->assertSame(['Zuhause', '', 'Garten', 'Haus'], $titles($this->user));
+        $this->assertSame([], $this->tree()->search('Zuhause'));
+
+        // Private ones, and those below a private page, are seen by nobody else.
+        $menu->call('addMark', 'heading', 'private')->set('name', 'Geheimes')->call('rename');
+        $this->assertSame(['Geheimes'], $titles($this->user, 'private'));
+        $this->assertSame([], $titles($partner, 'private'));
+        $diary = $this->page('Tagebuch', ['visibility' => Item::VISIBILITY_PRIVATE]);
+        $below = $this->page('Januar', ['visibility' => Item::VISIBILITY_PRIVATE, 'parent_id' => $diary->id]);
+        $menu->call('openMenu', 'page:'.$below->id)->call('addMark', 'heading')->set('name', 'Winter')->call('rename');
+        $this->assertSame(['Winter', 'Januar'], $titles($this->user, 'page:'.$diary->id));
+        $menu->call('openMenu', 'mark:'.$heading->id)->call('moveTo', (string) $diary->id)->call('closeMenu');
+        $this->assertNotContains('Zuhause', $titles($partner));
+        $this->actingAs($partner);
+        Volt::test('layout.library')->call('openMenu', 'mark:'.$heading->id)->assertNotFound();
+        $this->actingAs($this->user);
+
+        // They go with the page they stand below and can be deleted alone.
+        $menu->call('openMenu', 'mark:'.$heading->id)->call('delete');
+        $this->assertModelMissing($heading);
+        $diary->delete();
+        $this->assertFalse(LibraryMark::where('title', 'Winter')->exists());
+        $this->assertModelExists($garden);
+    }
+
+    public function test_the_app_adds_headings_and_older_ones_do_not_see_them(): void
+    {
+        $house = $this->page('Haus');
+        $partner = $this->addMemberTo($this->household);
+        $secret = $this->page('Geheim', ['visibility' => Item::VISIBILITY_PRIVATE, 'created_by' => $partner->id]);
+        $this->withToken(ApiToken::issue($this->user, 'iPhone'));
+
+        $made = $this->postJson('/api/v1/library/marks?marks=1', ['kind' => 'heading', 'title' => 'Zuhause', 'above' => 'page:'.$house->id])->assertCreated()->assertJsonPath('data.nodes.0.type', 'heading')->assertJsonPath('data.nodes.1.index', 1)->json('data.made');
+        $this->getJson('/api/v1/library')->assertOk()->assertJsonCount(1, 'data.nodes')->assertJsonPath('data.nodes.0.title', 'Haus');
+        $this->putJson('/api/v1/library/node?marks=1', ['key' => $made, 'title' => 'Daheim', 'icon' => null])->assertOk()->assertJsonPath('data.nodes.0.title', 'Daheim');
+        $this->postJson('/api/v1/library/move?marks=1', ['key' => $made, 'parent' => null, 'index' => 1])->assertOk()->assertJsonPath('data.nodes.1.title', 'Daheim');
+        $this->postJson('/api/v1/library/duplicate', ['key' => $made])->assertUnprocessable();
+        $this->postJson('/api/v1/library/favorite', ['key' => $made])->assertUnprocessable();
+        $this->postJson('/api/v1/library/marks', ['kind' => 'heading', 'above' => 'shared'])->assertUnprocessable();
+        $this->postJson('/api/v1/library/marks', ['kind' => 'divider', 'above' => 'page:'.$secret->id])->assertNotFound();
+
+        $undo = $this->deleteJson('/api/v1/library/node', ['key' => $made])->assertOk()->json('data.undo');
+        $this->assertSame(0, LibraryMark::count());
+        $this->postJson('/api/v1/undo', ['token' => $undo])->assertOk();
+        $this->assertSame('Daheim', LibraryMark::sole()->title);
     }
 
     public function test_the_app_sets_how_a_page_looks(): void

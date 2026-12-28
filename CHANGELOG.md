@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.307.0] – 2026-12-28
+
+### Neu
+- **Überschriften und Trennlinien im Seitenbaum**: Sie gliedern Seiten und Tabellen, ohne selbst eine Seite zu sein. Du fügst sie über das Listen-Symbol neben „Geteilt“ oder „Privat“ ein oder über „…“ genau über einer Seite. Umbenennen, verschieben und löschen geht wie bei Seiten. Im geteilten Teil sehen sie alle im Haushalt.
+
+### Neu (App 1.10, Build 87)
+- **Überschriften und Trennlinien** auch im Seitenbaum der App: „…“ an einer Seite, dann „Überschrift darüber“ oder „Trennlinie darüber“.
+- **Mitrollen beim Ziehen** auch in Fenstern, zum Beispiel in den Notizen eines Eintrags.
+
 ## [1.306.0] – 2026-12-28
 
 ### Neu

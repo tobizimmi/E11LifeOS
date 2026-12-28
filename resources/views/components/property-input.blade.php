@@ -129,18 +129,37 @@
         @break
 
     @case(CollectionProperty::TYPE_DATE)
-        <input
-            type="date"
-            aria-label="{{ $label }}"
-            value="{{ $value }}"
-            wire:change="{{ $call('$event.target.value') }}"
-            @class([$field, 'text-red-600 dark:text-red-400 font-medium' => $isOverdue])
-            @if ($isOverdue) title="{{ __('Overdue') }}" @endif
-        />
-        @break
-
     @case(CollectionProperty::TYPE_NUMBER)
-        <input type="number" step="any" aria-label="{{ $label }}" value="{{ $value }}" wire:change="{{ $call('$event.target.value') }}" class="{{ $field }}" />
+        {{-- Shown the way the column formats it; tapping it (or reaching it with Tab) opens the input. --}}
+        @php
+            $isDate = $property->type === CollectionProperty::TYPE_DATE;
+            $stored = $isDate ? $item->propertyMoment($property) : $value;
+            $shown = $value === null ? null : (\App\Support\PropertyDisplay::format($property, $item)['text'] ?? null);
+        @endphp
+        <div
+            wire:key="value-{{ $item->id }}-{{ $property->id }}-{{ $stored }}"
+            x-data="{ editing: false }"
+            x-on:focusout="if (! $el.contains($event.relatedTarget)) { editing = false }"
+        >
+            <button
+                type="button"
+                x-show="! editing"
+                x-on:click="editing = true; $nextTick(() => $refs.edit.querySelector('input, select').focus())"
+                aria-label="{{ $label }}: {{ $shown ?? __('empty') }}"
+                @if ($isOverdue) title="{{ __('Overdue') }}" @endif
+                @class([$field, 'min-h-[2rem] whitespace-nowrap border text-start', 'tabular-nums' => ! $isDate, 'text-red-600 dark:text-red-400 font-medium' => $isOverdue])
+            >{{ $shown ?? '—' }}</button>
+            <div x-show="editing" x-cloak x-ref="edit" x-on:keydown.enter="$event.target.blur()" x-on:keydown.escape.stop="editing = false">
+                @if ($isDate)
+                    <x-date-value :property="$property" :source="\Illuminate\Support\Js::from($stored)->toHtml()" :field-class="$field" x-on:date-value="$wire.{{ $call('$event.detail') }}" />
+                @else
+                    <span class="flex items-center gap-1">
+                        <input type="number" step="any" inputmode="decimal" aria-label="{{ $label }}" value="{{ $value }}" wire:change="{{ $call('$event.target.value') }}" class="{{ $field }}" />
+                        @if (($suffix = \App\Support\Collections\PropertyFormat::suffix($property)) !== '')<span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">{{ $suffix }}</span>@endif
+                    </span>
+                @endif
+            </div>
+        </div>
         @break
 
     @case(CollectionProperty::TYPE_URL)

@@ -9,6 +9,8 @@ use App\Models\CollectionView;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\ShoppingList;
+use App\Support\Collections\PropertyConversion;
+use App\Support\Collections\PropertyFormat;
 use App\Support\CollectionTemplates;
 use App\Support\ConvertsToTask;
 use App\Support\Security\ApiTaskLens;
@@ -74,7 +76,7 @@ class CollectionSetupController extends ApiController
     public function update(Request $request, int $collection): JsonResponse
     {
         $model = $this->find($collection);
-        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'icon' => ['sometimes', 'nullable', 'string', 'max:16'], 'default_view' => ['sometimes', 'nullable', Rule::in(Collection::VIEWS)]]);
+        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'icon' => ['sometimes', 'nullable', 'string', 'max:16'], 'default_view' => ['sometimes', 'nullable', Rule::in(Collection::VIEWS)], 'title_name' => ['sometimes', 'nullable', 'string', 'max:100']]);
         $model->update($data);
 
         return $this->ok($this->setup($model));
@@ -160,13 +162,27 @@ class CollectionSetupController extends ApiController
             'relation' => ['sometimes', 'nullable', 'integer'],
             'target' => ['sometimes', 'nullable', 'string', 'max:100'],
             'aggregate' => ['sometimes', Rule::in(CollectionProperty::ROLLUP_AGGREGATES)],
+            'format' => ['sometimes', Rule::in(PropertyFormat::NUMBER_FORMATS)],
+            'unit' => ['sometimes', 'nullable', 'string', 'max:12'],
+            'decimals' => ['sometimes', 'nullable', 'integer', 'between:0,4'],
+            'date_format' => ['sometimes', Rule::in(PropertyFormat::DATE_FORMATS)],
+            'time' => ['sometimes', 'boolean'],
         ]);
+
+        if (isset($data['name'])) {
+            $field->rename($data['name']);
+        }
+
+        foreach (array_intersect_key($data, array_flip(['format', 'unit', 'decimals', 'date_format', 'time'])) as $key => $value) {
+            $options = PropertyFormat::change($field, $key, $value) ?? abort(422);
+            $field->update(['options' => $options ?: null]);
+        }
 
         if (isset($data['move'])) {
             $this->move($model, $field, $data['move'] === 'up' ? -1 : 1);
         }
 
-        $changes = array_intersect_key($data, array_flip(['name', 'required', 'help']));
+        $changes = array_intersect_key($data, array_flip(['required', 'help']));
 
         if (array_key_exists('default', $data)) {
             $changes['default_value'] = $this->defaultFor($field, $data['default']);
@@ -176,6 +192,25 @@ class CollectionSetupController extends ApiController
         $field->update($changes + ($options !== null ? ['options' => $options ?: null] : []));
 
         return $this->ok($this->setup($model));
+    }
+
+    /**
+     * Changes the kind of a field and takes the values along. When some would not fit, nothing
+     * happens yet: the answer says how many, and the app asks before it sends "confirm".
+     */
+    public function changeType(Request $request, int $collection, int $property): JsonResponse
+    {
+        $model = $this->find($collection);
+        $field = $this->property($model, $property);
+        $data = $request->validate(['type' => ['required', Rule::in(PropertyConversion::targets($field))], 'confirm' => ['sometimes', 'boolean']]);
+        $plan = PropertyConversion::plan($field, $data['type']);
+        $changed = $plan['lost'] === 0 || ($data['confirm'] ?? false);
+
+        if ($changed) {
+            PropertyConversion::apply($field, $data['type']);
+        }
+
+        return $this->ok(['changed' => $changed, 'lost' => $plan['lost'], 'examples' => $plan['examples'], 'setup' => $this->setup($model)]);
     }
 
     /**
@@ -382,11 +417,13 @@ class CollectionSetupController extends ApiController
             'share_expires_at' => $this->moment($collection->getAttribute('public_expires_at')),
             'members' => $members,
             'me' => $this->user()->id,
+            'title_name' => $collection->title_name,
             'default_view' => $collection->default_view,
             'start_view' => $collection->startView(),
             'views' => CollectionView::listOf($collection->id),
             'properties' => CollectionProperty::where('collection_id', $collection->id)->orderBy('position')->orderBy('id')->get()->map(fn (CollectionProperty $property): array => [
                 'id' => $property->id, 'name' => $property->name, 'type' => $property->type, 'options' => $property->options, 'system_key' => $property->system_key, 'required' => (bool) $property->required, 'help' => $property->help, 'default' => $property->default_value,
+                'format' => PropertyFormat::numberFormat($property), 'types' => PropertyConversion::targets($property),
             ])->all(),
         ];
     }

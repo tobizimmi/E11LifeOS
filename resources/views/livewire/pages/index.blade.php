@@ -380,6 +380,28 @@ new #[Layout('layouts.app')] class extends Component
         $this->showForm = true;
     }
 
+    public function renamePage(int $id, string $title): void
+    {
+        $title = mb_substr(trim($title), 0, 255);
+
+        if ($title === '') {
+            return;
+        }
+
+        $page = $this->findVisibleItem(Item::TYPE_NOTE, $id);
+        PageRevisions::record($page, Auth::user(), $title, $page->body());
+        $page->update(['title' => $title]);
+        // The page tree in the sidebar shows the title, too.
+        $this->js('Livewire.navigate(window.location.href)');
+    }
+
+    public function movePageToSpace(int $id, string $space): void
+    {
+        $page = $this->findVisibleItem(Item::TYPE_NOTE, $id);
+        $page->update(['space_id' => ctype_digit($space) ? ($this->findSpace((int) $space)->id ?? abort(404)) : null]);
+        $this->dispatch('toast', message: __('Changes saved'));
+    }
+
     public function delete(int $id): void
     {
         $page = $this->findVisibleItem(Item::TYPE_NOTE, $id);
@@ -827,12 +849,20 @@ new #[Layout('layouts.app')] class extends Component
                             <div>
                                 <h1 class="text-3xl font-bold text-gray-900 dark:text-gray-100 flex flex-wrap items-center gap-3">
                                     <span aria-hidden="true">{{ $selectedPage->displayIcon() }}</span>
-                                    {{ $selectedPage->title }}
+                                    <x-inline-title :value="$selectedPage->title" :save="'$wire.renamePage('.$selectedPage->id.', name)'" :label="__('Title')" />
                                     <x-audience-badge :model="$selectedPage" class="text-sm" />
                                 </h1>
                                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                                    @if ($spaces->isNotEmpty())
+                                        <select wire:change="movePageToSpace({{ $selectedPage->id }}, $event.target.value)" aria-label="{{ __('Space of this page') }}" title="{{ __('Space of this page') }}" class="me-1 max-w-[14rem] rounded-full border-0 bg-gray-100 py-1 pe-8 ps-3 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                                            <option value="">{{ __('＋ Choose a space') }}</option>
+                                            @foreach ($spaces as $spaceOption)
+                                                <option value="{{ $spaceOption->id }}" @selected($selectedPage->space_id === $spaceOption->id)>{{ $spaceOption->icon }} {{ $spaceOption->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    @endif
                                     @if ($pageSpace = $spaces->get($selectedPage->space_id))
-                                        <a href="{{ route('spaces.show', $pageSpace) }}" wire:navigate class="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700 hover:underline dark:bg-gray-700 dark:text-gray-200">{{ $pageSpace->icon }} {{ $pageSpace->name }}</a> ·
+                                        <a href="{{ route('spaces.show', $pageSpace) }}" wire:navigate class="underline">{{ __('Open space') }}</a> ·
                                     @endif
                                     {{ __('Updated :time', ['time' => $selectedPage->updated_at->diffForHumans()]) }}
                                     @if ($selectedPage->creator)

@@ -169,8 +169,9 @@ return [
         'steps' => [
             ['Lege links im Menü unter „Seiten“ eine neue Seite an.'],
             ['Ziehe Seiten ineinander, um sie zu gliedern.'],
+            ['Unter dem Titel wählst du den Space, zu dem die Seite gehört.'],
         ],
-        'tips' => ['Unter „Privat“ liegen Seiten, die nur du siehst.', '„Verwandtes“ zeigt Passendes aus dem Haushalt, auf Wunsch auch aus Paperless und Mails.', 'Frühere Fassungen einer Seite lassen sich wiederherstellen.', 'Eine Seite kannst du mit einer Gruppe außerhalb des Haushalts teilen.'],
+        'tips' => ['Den Titel änderst du, indem du ihn antippst.', 'Unter „Privat“ liegen Seiten, die nur du siehst.', '„Verwandtes“ zeigt Passendes aus dem Haushalt, auf Wunsch auch aus Paperless und Mails.', 'Frühere Fassungen einer Seite lassen sich wiederherstellen.', 'Eine Seite kannst du mit einer Gruppe außerhalb des Haushalts teilen.'],
         'with' => ['notes', 'brain', 'groups'],
         'faq' => [],
         'words' => 'wiki seite notion nachschlagen dokumentieren',
@@ -181,12 +182,13 @@ return [
         'example' => 'Bücher mit Bewertung, Haushaltsinventar mit Garantie, Pflanzen mit Gießtag.',
         'steps' => [
             ['Wähle eine Vorlage oder lege eine leere Sammlung an.', 'collections.index', 'Sammlung anlegen', ['create' => 1]],
-            ['Füge die Felder hinzu, die du brauchst, zum Beispiel Datum, Auswahl oder Betrag.'],
+            ['Füge mit „＋ Spalte“ hinzu, was du brauchst, zum Beispiel Datum, Auswahl oder Betrag.'],
+            ['Tippe in der Tabelle auf den Namen einer Spalte, um sie umzubenennen oder anders darzustellen.'],
         ],
-        'tips' => ['Beginne mit einer Vorlage und lösche, was du nicht brauchst.', 'Verträge, Versicherungen und Vorrat sind im Kern auch Sammlungen. Änderungen erscheinen an beiden Stellen.'],
+        'tips' => ['Beginne mit einer Vorlage und lösche, was du nicht brauchst.', 'Zahlen zeigst du als Euro, Prozent oder mit eigener Einheit, ein Datum auch nur als Jahr oder mit Uhrzeit.', 'Falsche Art gewählt? Du kannst sie später ändern, die Werte ziehen mit um.', 'Verträge, Versicherungen und Vorrat sind im Kern auch Sammlungen. Änderungen erscheinen an beiden Stellen.'],
         'with' => ['contracts', 'house', 'notes'],
         'faq' => [],
-        'words' => 'datenbank tabelle liste inventar vorlage',
+        'words' => 'datenbank tabelle liste inventar vorlage spalte feld währung einheit prozent jahr uhrzeit umbenennen',
     ],
     'bookmarks' => [
         'why' => 'Links, die du später lesen oder wiederfinden willst, mit Vorschau und eigenem Kommentar.',

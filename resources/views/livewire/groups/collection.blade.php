@@ -89,7 +89,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         return match ($property->type) {
             CollectionProperty::TYPE_CHECKBOX => $value ? '✓' : '',
-            CollectionProperty::TYPE_DATE => $value ? rescue(fn () => \Illuminate\Support\Carbon::parse((string) $value)->format('d.m.Y'), '', false) : '',
+            CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_NUMBER => \App\Support\PropertyDisplay::format($property, $entry)['text'] ?? '',
             CollectionProperty::TYPE_SELECT => (string) ($property->option(is_string($value) ? $value : null)['name'] ?? ''),
             CollectionProperty::TYPE_MULTI_SELECT => collect(is_array($value) ? $value : [])->map(fn ($id) => $property->option((string) $id)['name'] ?? null)->filter()->implode(', '),
             default => is_scalar($value) ? (string) $value : '',

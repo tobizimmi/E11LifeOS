@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\HasShareTokens;
 use App\Models\Concerns\SharedWithGroups;
 use App\Observers\ItemObserver;
+use App\Support\Collections\PropertyFormat;
 use App\Support\Recurrence;
 use Database\Factories\ItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -20,6 +21,7 @@ use Illuminate\Support\Str;
 
 /**
  * @property ?array<string, mixed> $content
+ * @property ?array<int|string, mixed> $properties values by column id, the time of a date under "<id>:time"
  */
 #[Fillable(['household_id', 'parent_id', 'collection_id', 'space_id', 'type', 'visibility', 'title', 'icon', 'content', 'properties', 'created_by', 'done', 'completed_at', 'due_time', 'estimate_minutes', 'shopping_list_id', 'start_time', 'end_time', 'reminded_at', 'position'])]
 #[ObservedBy(ItemObserver::class)]
@@ -508,14 +510,46 @@ class Item extends Model
     }
 
     /**
-     * Sets (or with null removes) one property value; call save() afterwards.
+     * The time of day (H:i) next to a date value, for columns that ask for one. It has its own key
+     * ("12:time"), so everything that reads the date keeps finding a plain date.
+     */
+    public function propertyTime(CollectionProperty $property): ?string
+    {
+        $time = PropertyFormat::hasTime($property) ? ($this->properties ?? [])[$property->id.':time'] ?? null : null;
+
+        return is_string($time) && $time !== '' ? $time : null;
+    }
+
+    /**
+     * Date and time as one value, the way the form fields want it ("2026-12-28T14:30").
+     */
+    public function propertyMoment(CollectionProperty $property): ?string
+    {
+        $time = $this->propertyTime($property);
+        $date = $this->propertyValue($property);
+
+        return $time !== null && is_string($date) ? $date.'T'.$time : (is_string($date) ? $date : null);
+    }
+
+    /**
+     * Sets (or with null removes) one property value; call save() afterwards. A date without a
+     * time ("2026-12-28") leaves the time as it is, "2026-12-28T" removes it.
      */
     public function setPropertyValue(CollectionProperty $property, mixed $value): void
     {
         $values = $this->properties ?? [];
 
+        if ($property->type === CollectionProperty::TYPE_DATE && is_string($value) && str_contains($value, 'T')) {
+            [$value, $time] = explode('T', $value, 2);
+            $values[$property->id.':time'] = $time;
+
+            if ($time === '') {
+                unset($values[$property->id.':time']);
+            }
+        }
+
         if ($value === null) {
-            unset($values[$property->id]);
+            unset($values[$property->id], $values[$property->id.':time']);
         } else {
             $values[$property->id] = $value;
         }

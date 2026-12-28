@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Collections\PropertyFormat;
 use App\Support\Links;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -9,6 +10,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
+/**
+ * @property ?array<int|string, mixed> $options
+ */
 #[Fillable(['collection_id', 'name', 'type', 'options', 'system_key', 'position', 'required', 'default_value', 'help'])]
 class CollectionProperty extends Model
 {
@@ -244,7 +248,7 @@ class CollectionProperty extends Model
             default => $numbers->sum(),
         };
 
-        return rtrim(rtrim(number_format((float) $result, 2, ',', '.'), '0'), ',');
+        return $this->summaryFunction() === 'count' ? (string) $result : PropertyFormat::number($this, (float) $result);
     }
 
     /**
@@ -369,8 +373,52 @@ class CollectionProperty extends Model
         return $default;
     }
 
+    /**
+     * Gives the column a new name and keeps formulas that mention it working. A column shown as
+     * euro only because of its old name ("Preis") stays euro.
+     */
+    public function rename(string $name): void
+    {
+        $name = mb_substr(trim(str_replace(['{', '}'], '', $name)), 0, 100);
+
+        if ($name === '' || $name === $this->name) {
+            return;
+        }
+
+        $old = $this->name;
+        $options = $this->options;
+
+        if (in_array($this->type, [self::TYPE_NUMBER, self::TYPE_FORMULA, self::TYPE_ROLLUP], true) && PropertyFormat::numberFormat($this) === 'eur') {
+            $options = [...($options ?? []), 'format' => 'eur'];
+        }
+
+        $this->update(['name' => $name, 'options' => $options]);
+
+        foreach (self::where('collection_id', $this->collection_id)->where('type', self::TYPE_FORMULA)->get() as $formula) {
+            $expression = preg_replace_callback('/\{\s*'.preg_quote($old, '/').'\s*\}/iu', fn (): string => '{'.$name.'}', $formula->formulaExpression());
+
+            if (is_string($expression) && $expression !== $formula->formulaExpression()) {
+                $formula->update(['options' => [...($formula->options ?? []), 'formula' => $expression]]);
+            }
+        }
+    }
+
+    /**
+     * "2026-12-28", also "2026" and "2026-12" for columns that only show the year or month. Columns
+     * with a time keep it: "2026-12-28T14:30", or "2026-12-28T" for a day whose time was removed.
+     */
     private function normalizeDate(string $value): ?string
     {
+        if (preg_match('/^\d{4}(-\d{2})?$/', $value)) {
+            $value = strlen($value) === 4 ? $value.'-01-01' : $value.'-01';
+        }
+
+        if (preg_match('/^(\d{4}-\d{2}-\d{2})[T ]((?:[01]\d|2[0-3]):[0-5]\d)?(?::\d{2})?$/', $value, $match)) {
+            $date = $this->normalizeDate($match[1]);
+
+            return $date !== null && PropertyFormat::hasTime($this) ? $date.'T'.($match[2] ?? '') : $date;
+        }
+
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
             return null;
         }

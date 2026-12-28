@@ -19,6 +19,9 @@ use App\Support\CollectionReport;
 use App\Support\ContractAssistant;
 use App\Support\AiException;
 use App\Support\ConvertsToTask;
+use App\Support\Collections\PropertyConversion;
+use App\Support\Collections\PropertyFormat;
+use App\Support\Collections\PropertyTypes;
 use App\Support\EntryAi;
 use App\Support\EntryFilters;
 use App\Support\Links;
@@ -167,6 +170,19 @@ new #[Layout('layouts.app')] class extends Component
     public string $newPropertyName = '';
 
     public string $newPropertyType = CollectionProperty::TYPE_TEXT;
+
+    /**
+     * The column being edited: "title", "new" or a property id; empty = none.
+     */
+    public string $column = '';
+
+    /**
+     * A new kind for the open column that some values do not fit, waiting for a yes.
+     *
+     * @var array{type: string, lost: int, examples: array<int, string>}|null
+     */
+    #[Locked]
+    public ?array $typeChange = null;
 
     public string $collectionName = '';
 
@@ -939,6 +955,7 @@ new #[Layout('layouts.app')] class extends Component
                 $property->type === CollectionProperty::TYPE_CHECKBOX => (bool) $value,
                 // File/image columns are managed in the detail view, never bound in the form.
                 $property->isFiles() => '',
+                $property->type === CollectionProperty::TYPE_DATE => (new Item)->forceFill(['properties' => $values])->propertyMoment($property) ?? '',
                 default => $value === null ? '' : (string) $value,
             }];
         })->all();
@@ -1111,20 +1128,100 @@ new #[Layout('layouts.app')] class extends Component
     public function addProperty(): void
     {
         $this->validate([
-            'newPropertyName' => ['required', 'string', 'max:100'],
+            'newPropertyName' => ['nullable', 'string', 'max:100'],
             'newPropertyType' => ['required', Rule::in(CollectionProperty::TYPES)],
         ]);
 
         $collection = $this->findCollection();
-        $collection->properties()->create([
-            'name' => trim($this->newPropertyName),
+        $property = $collection->properties()->create([
+            'name' => trim(str_replace(['{', '}'], '', $this->newPropertyName)) ?: PropertyTypes::labels()[$this->newPropertyType],
             'type' => $this->newPropertyType,
             'options' => in_array($this->newPropertyType, [CollectionProperty::TYPE_SELECT, CollectionProperty::TYPE_MULTI_SELECT], true) ? [] : null,
             'position' => (int) $collection->properties->max('position') + 1,
         ]);
 
         $this->reset('newPropertyName', 'newPropertyType');
+        $this->column = (string) $property->id;
         $this->schemaChanged();
+    }
+
+    public function openColumn(string $column): void
+    {
+        $this->reset('typeChange', 'newPropertyName', 'newPropertyType');
+        $this->resetValidation();
+        $this->column = $column;
+    }
+
+    public function closeColumn(): void
+    {
+        $this->reset('column', 'typeChange');
+    }
+
+    public function renameTitleColumn(string $name): void
+    {
+        $name = mb_substr(trim($name), 0, 100);
+        $this->findCollection()->update(['title_name' => $name === '' || $name === __('Title') ? null : $name]);
+        $this->schemaChanged();
+    }
+
+    public function renameCollection(string $name): void
+    {
+        $name = mb_substr(trim($name), 0, 100);
+
+        if ($name !== '') {
+            $this->findCollection()->update(['name' => $name]);
+            $this->collectionName = $name;
+            $this->schemaChanged();
+            // The sidebar shows the name, too.
+            $this->js('Livewire.navigate(window.location.href)');
+        }
+    }
+
+    /**
+     * How the column shows its values: format, unit, decimals (numbers) or date_format, time (dates).
+     */
+    public function setPropertyFormat(int $propertyId, string $key, mixed $value): void
+    {
+        $property = $this->findProperty($propertyId);
+        $property->update(['options' => (PropertyFormat::change($property, $key, $value) ?? abort(422)) ?: null]);
+        $this->schemaChanged();
+    }
+
+    /**
+     * Turns the column into another kind. When values would get lost, it asks first.
+     */
+    public function changePropertyType(int $propertyId, string $type, bool $confirmed = false): void
+    {
+        $property = $this->findProperty($propertyId);
+        $this->typeChange = null;
+
+        if ($type === $property->type) {
+            return;
+        }
+
+        abort_unless(in_array($type, PropertyConversion::targets($property), true), 422);
+        $plan = PropertyConversion::plan($property, $type);
+
+        if ($plan['lost'] > 0 && ! $confirmed) {
+            $this->typeChange = ['type' => $type, ...$plan];
+
+            return;
+        }
+
+        PropertyConversion::apply($property, $type);
+        $this->schemaChanged();
+    }
+
+    public function keepPropertyType(): void
+    {
+        $this->typeChange = null;
+    }
+
+    public function sortColumn(string $column, string $direction): void
+    {
+        $this->sort = $column;
+        $this->direction = $direction === 'desc' ? 'desc' : 'asc';
+        $this->closeColumn();
     }
 
     /**
@@ -1177,12 +1274,8 @@ new #[Layout('layouts.app')] class extends Component
 
     public function renameProperty(int $propertyId, string $name): void
     {
-        $name = trim($name);
-
-        if ($name !== '') {
-            $this->findProperty($propertyId)->update(['name' => mb_substr($name, 0, 100)]);
-            $this->schemaChanged();
-        }
+        $this->findProperty($propertyId)->rename($name);
+        $this->schemaChanged();
     }
 
     /**
@@ -1234,7 +1327,13 @@ new #[Layout('layouts.app')] class extends Component
     {
         $properties = $this->findCollection()->properties->values();
         $index = $properties->search(fn (CollectionProperty $property) => $property->id === $propertyId);
-        $target = $index === false ? null : $index + ($direction < 0 ? -1 : 1);
+        $step = $direction < 0 ? -1 : 1;
+        $target = $index === false ? null : $index + $step;
+
+        // Next to a hidden column nothing would seem to happen: go past it.
+        while ($target !== null && isset($properties[$target]) && in_array($properties[$target]->id, array_map('intval', $this->hiddenProperties), true)) {
+            $target += $step;
+        }
 
         if ($target === null || ! isset($properties[$target])) {
             return;
@@ -1299,6 +1398,7 @@ new #[Layout('layouts.app')] class extends Component
         });
 
         $property->delete();
+        $this->closeColumn();
 
         if ($this->sort === (string) $propertyId) {
             $this->reset('sort', 'direction');
@@ -1620,7 +1720,7 @@ new #[Layout('layouts.app')] class extends Component
                     return mb_strtolower($entry->title);
                 }
 
-                $value = $entry->propertyValue($sortProperty);
+                $value = $sortProperty->type === CollectionProperty::TYPE_DATE ? $entry->propertyMoment($sortProperty) : $entry->propertyValue($sortProperty);
 
                 return match ($sortProperty->type) {
                     CollectionProperty::TYPE_SELECT => collect($sortProperty->selectOptions())->search(fn ($option) => $option['id'] === $value),
@@ -1676,24 +1776,8 @@ new #[Layout('layouts.app')] class extends Component
                 ->orderBy('name')
                 ->pluck('name'),
             'openEntryHtml' => $openEntry ? NoteMarkdown::toHtml($openEntry, Auth::user(), interactiveTasks: true) : null,
-            'propertyTypes' => [
-                CollectionProperty::TYPE_TEXT => __('Text (single line)'),
-                CollectionProperty::TYPE_LONG_TEXT => __('Text (multi-line)'),
-                CollectionProperty::TYPE_NUMBER => __('Number'),
-                CollectionProperty::TYPE_DATE => __('Date'),
-                CollectionProperty::TYPE_SELECT => __('Select'),
-                CollectionProperty::TYPE_MULTI_SELECT => __('Multi-select'),
-                CollectionProperty::TYPE_RELATION => __('Relation'),
-                CollectionProperty::TYPE_CHECKBOX => __('Checkbox'),
-                CollectionProperty::TYPE_PERSON => __('Person'),
-                CollectionProperty::TYPE_URL => __('Link'),
-                CollectionProperty::TYPE_RATING => __('Rating (stars)'),
-                CollectionProperty::TYPE_PROGRESS => __('Progress (%)'),
-                CollectionProperty::TYPE_FORMULA => __('Formula (calculated)'),
-                CollectionProperty::TYPE_ROLLUP => __('Rollup (from relations)'),
-                CollectionProperty::TYPE_IMAGE => __('Images'),
-                CollectionProperty::TYPE_FILE => __('Files / attachments'),
-            ],
+            'propertyTypes' => PropertyTypes::labels(),
+            'typeIcons' => PropertyTypes::ICONS,
             'pageTitles' => $this->editingBody
                 ? Item::query()->forHousehold((int) $this->householdId)->visibleTo(Auth::user())->ofType(Item::TYPE_NOTE)->orderBy('title')->pluck('title')->unique()->values()->all()
                 : [],
@@ -1718,9 +1802,9 @@ new #[Layout('layouts.app')] class extends Component
 
             {{-- Title bar --}}
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                <h1 class="flex min-w-0 max-w-full items-center gap-2 text-2xl font-bold text-gray-900 dark:text-gray-100">
                     <span aria-hidden="true">{{ $collection->displayIcon() }}</span>
-                    {{ $collection->name }}
+                    <x-inline-title :value="$collection->name" save="$wire.renameCollection(name)" :max="100" :label="__('Name of the collection')" />
                     @if ($collection->system_key === null)
                         <x-audience-badge :model="$collection->loadMissing('shareGroups')" class="text-sm" />
                     @elseif ($collection->isPrivate())
@@ -1755,17 +1839,20 @@ new #[Layout('layouts.app')] class extends Component
                             <div x-show="open" x-cloak class="absolute end-0 z-30 mt-1 w-60 rounded-lg bg-white dark:bg-gray-800 p-2 shadow-lg ring-1 ring-gray-200 dark:ring-gray-700">
                                 <p class="px-2 pb-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Shown in this view') }}</p>
                                 @foreach ($properties as $property)
-                                    <label wire:key="field-toggle-{{ $property->id }}" class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700">
+                                    <div wire:key="field-toggle-{{ $property->id }}" class="flex items-center">
+                                    <label class="flex min-w-0 flex-1 items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700">
                                         <input type="checkbox" @checked(! in_array($property->id, array_map('intval', $hiddenProperties), true)) wire:click="toggleHiddenProperty({{ $property->id }})" class="rounded-sm border-gray-300 dark:border-gray-600 text-indigo-600" />
-                                        <span class="text-gray-700 dark:text-gray-200">{{ $property->name }}</span>
+                                        <span class="truncate text-gray-700 dark:text-gray-200">{{ $property->name }}</span>
                                     </label>
+                                    <button type="button" x-on:click="open = false" wire:click="openColumn('{{ $property->id }}')" class="p-2 text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200" aria-label="{{ __('Edit column') }}: {{ $property->name }}"><x-icon name="pencil" class="h-4 w-4" /></button>
+                                    </div>
                                 @endforeach
                             </div>
                         </div>
                     @endif
                     <x-secondary-button type="button" wire:click="$set('showImport', true)" title="{{ __('Import CSV or Excel') }}">⬆ <span class="ms-1 hidden sm:inline">{{ __('Import') }}</span></x-secondary-button>
                     <x-secondary-button type="button" wire:click="downloadReport" wire:loading.attr="disabled" wire:target="downloadReport" title="{{ __('Download report as PDF') }}">📄 <span class="ms-1 hidden sm:inline">{{ __('Report') }}</span></x-secondary-button>
-                    <x-secondary-button type="button" wire:click="$toggle('showSettings')">⚙ {{ __('Properties') }}</x-secondary-button>
+                    <x-secondary-button type="button" wire:click="$toggle('showSettings')">⚙ {{ __('Settings') }}</x-secondary-button>
                 </div>
             </div>
 
@@ -1805,7 +1892,7 @@ new #[Layout('layouts.app')] class extends Component
                         <div wire:key="filter-{{ $index }}" class="flex flex-wrap items-center gap-2 text-sm">
                             <span class="w-10 text-xs text-gray-500">{{ $index === 0 ? __('Where') : ($filterMatch === 'any' ? __('or') : __('and')) }}</span>
                             <select wire:change="setFilterProperty({{ $index }}, $event.target.value)" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm" aria-label="{{ __('Property') }}">
-                                <option value="title" @selected($row['property'] === null)>{{ __('Title') }}</option>
+                                <option value="title" @selected($row['property'] === null)>{{ $collection->titleName() }}</option>
                                 @foreach ($properties as $property)
                                     <option value="{{ $property->id }}" @selected($row['property']?->id === $property->id)>{{ $property->name }}</option>
                                 @endforeach
@@ -1912,7 +1999,7 @@ new #[Layout('layouts.app')] class extends Component
                     <span>{{ trans_choice(':count entry|:count entries', $entries->count()) }}</span>
                     @foreach ($sumProperties as $sumProperty)
                         @php $sum = $entries->sum(fn ($entry) => is_numeric($entry->propertyValue($sumProperty)) ? (float) $entry->propertyValue($sumProperty) : 0) @endphp
-                        <span wire:key="sum-{{ $sumProperty->id }}">Σ {{ $sumProperty->name }}: <strong class="text-gray-800 dark:text-gray-100">{{ \App\Support\PropertyDisplay::number($sum, \App\Support\PropertyDisplay::isCurrency($sumProperty)) }}</strong></span>
+                        <span wire:key="sum-{{ $sumProperty->id }}">Σ {{ $sumProperty->name }}: <strong class="text-gray-800 dark:text-gray-100">{{ \App\Support\Collections\PropertyFormat::number($sumProperty, (float) $sum) }}</strong></span>
                     @endforeach
                 </div>
             @endif
@@ -2040,34 +2127,26 @@ new #[Layout('layouts.app')] class extends Component
                                     <th class="w-10 px-3 py-2"><span class="sr-only">{{ __('Done') }}</span></th>
                                 @endif
                                 <th class="px-3 py-2 min-w-[14rem]">
-                                    <button type="button" wire:click="sortBy('title')" class="uppercase hover:text-gray-800 dark:hover:text-gray-200">
-                                        {{ __('Title') }} {{ $sort === 'title' ? ($direction === 'asc' ? '↑' : '↓') : '' }}
+                                    <button type="button" wire:click="openColumn('title')" title="{{ __('Edit column') }}" class="group -ms-2 flex items-center whitespace-nowrap gap-1.5 rounded-lg px-2 py-1 text-sm font-medium normal-case tracking-normal text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-100">
+                                        <span class="shrink-0 text-gray-400" aria-hidden="true">🔤</span>
+                                        <span class="max-w-[14rem] truncate">{{ $collection->titleName() }}</span>
+                                        @if ($sort === 'title')<span class="text-indigo-600 dark:text-indigo-400" title="{{ $direction === 'asc' ? __('Ascending') : __('Descending') }}">{{ $direction === 'asc' ? '↑' : '↓' }}</span>@endif
+                                        <x-icon name="chevron-down" class="h-4 w-4 shrink-0 text-gray-400 group-hover:text-gray-700 dark:group-hover:text-gray-200" stroke-width="2" />
                                     </button>
                                 </th>
                                 @foreach ($visibleProperties as $property)
                                     <th class="px-3 py-2 min-w-[10rem]" wire:key="th-{{ $property->id }}">
-                                        <button type="button" wire:click="sortBy('{{ $property->id }}')" class="uppercase hover:text-gray-800 dark:hover:text-gray-200">
-                                            {{ $property->name }} {{ $sort === (string) $property->id ? ($direction === 'asc' ? '↑' : '↓') : '' }}
+                                        <button type="button" wire:click="openColumn('{{ $property->id }}')" title="{{ __('Edit column') }}" class="group -ms-2 flex items-center whitespace-nowrap gap-1.5 rounded-lg px-2 py-1 text-sm font-medium normal-case tracking-normal text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-100">
+                                            <span class="shrink-0 text-gray-400" aria-hidden="true">{!! \App\Support\Symbols::html($typeIcons[$property->type] ?? '') !!}</span>
+                                            <span class="max-w-[14rem] truncate">{{ $property->name }}</span>
+                                            @if ($sort === (string) $property->id)<span class="text-indigo-600 dark:text-indigo-400" title="{{ $direction === 'asc' ? __('Ascending') : __('Descending') }}">{{ $direction === 'asc' ? '↑' : '↓' }}</span>@endif
+                                            <x-icon name="chevron-down" class="h-4 w-4 shrink-0 text-gray-400 group-hover:text-gray-700 dark:group-hover:text-gray-200" stroke-width="2" />
                                         </button>
                                     </th>
                                 @endforeach
                                 @if ($collection->system_key === null)
                                     <th class="w-10 px-3 py-2">
-                                        <div x-data="{ open: false }" class="relative">
-                                            <button type="button" x-on:click="open = !open" class="rounded-md px-1.5 text-base leading-none text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" title="{{ __('Add column') }}" aria-label="{{ __('Add column') }}">+</button>
-                                            <div x-show="open" x-cloak x-on:click.outside="open = false" x-transition class="absolute end-0 z-20 mt-1 w-60 rounded-lg bg-white p-3 text-start shadow-lg ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
-                                                <form wire:submit="addProperty" x-on:submit="open = false" class="space-y-2">
-                                                    <x-text-input wire:model="newPropertyName" class="block w-full text-sm" placeholder="{{ __('e.g. Priority') }}" aria-label="{{ __('New property') }}" />
-                                                    <select wire:model="newPropertyType" class="block w-full rounded-md border-gray-300 py-1 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200" aria-label="{{ __('Type') }}">
-                                                        @foreach ($propertyTypes as $type => $typeLabel)
-                                                            <option value="{{ $type }}">{{ $typeLabel }}</option>
-                                                        @endforeach
-                                                    </select>
-                                                    <x-primary-button type="submit" class="w-full justify-center">{{ __('Add column') }}</x-primary-button>
-                                                </form>
-                                                <x-input-error :messages="$errors->get('newPropertyName')" class="mt-1 normal-case" />
-                                            </div>
-                                        </div>
+                                        <button type="button" wire:click="openColumn('new')" title="{{ __('Add column') }}" class="whitespace-nowrap rounded-lg px-2 py-1 text-sm font-medium normal-case tracking-normal text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200">＋ {{ __('Column') }}</button>
                                     </th>
                                 @endif
                                 <th class="w-10 px-3 py-2"><span class="sr-only">{{ __('Actions') }}</span></th>
@@ -2348,7 +2427,7 @@ new #[Layout('layouts.app')] class extends Component
                                                         @break
                                                     @case(\App\Models\CollectionProperty::TYPE_DATE)
                                                         <span @class(['rounded-sm bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5', 'text-red-600 dark:text-red-400 font-medium' => $property->system_key === 'due' && ! $card->done && $value < now()->toDateString()])>
-                                                            📅 {{ \Illuminate\Support\Carbon::parse($value)->translatedFormat('j. M') }}
+                                                            📅 {{ isset($property->options['date_format']) || $card->propertyTime($property) !== null ? \App\Support\Collections\PropertyFormat::date($property, (string) $value, $card->propertyTime($property)) : \Illuminate\Support\Carbon::parse($value)->translatedFormat('j. M') }}
                                                         </span>
                                                         @break
                                                     @case(\App\Models\CollectionProperty::TYPE_PERSON)
@@ -2358,7 +2437,7 @@ new #[Layout('layouts.app')] class extends Component
                                                         <span>☑ {{ $property->name }}</span>
                                                         @break
                                                     @default
-                                                        <span class="truncate max-w-full">{{ $property->name }}: {{ $value }}</span>
+                                                        <span class="truncate max-w-full">{{ $property->name }}: {{ \App\Support\PropertyDisplay::format($property, $card)['text'] ?? '' }}</span>
                                                 @endswitch
                                             @endforeach
                                         </div>
@@ -2411,14 +2490,14 @@ new #[Layout('layouts.app')] class extends Component
                             'border-gray-300 hover:bg-green-50 dark:border-gray-500' => ! $openEntry->done,
                         ])>{{ $openEntry->done ? '✓' : '' }}</button>
                     @endif
-                    <h2 @class(['text-2xl font-bold leading-tight break-words', 'line-through text-gray-500 dark:text-gray-400' => $collection->isTasks() && $openEntry->done, 'text-gray-900 dark:text-gray-100' => ! ($collection->isTasks() && $openEntry->done)])>{{ $openEntry->title }}</h2>
+                    <h2 @class(['text-2xl font-bold leading-tight break-words', 'line-through text-gray-500 dark:text-gray-400' => $collection->isTasks() && $openEntry->done, 'text-gray-900 dark:text-gray-100' => ! ($collection->isTasks() && $openEntry->done)])><x-inline-title :value="$openEntry->title" :save="'$wire.updateTitle('.$openEntry->id.', name)'" :label="$collection->titleName()" wire:key="title-{{ $openEntry->id }}" /></h2>
                 </div>
 
                 @if ($filled->isNotEmpty())
                     <dl class="grid gap-3 sm:grid-cols-2">
                         @foreach ($filled as $row)
                             <div wire:key="detail-{{ $row['property']->id }}" @class(['rounded-xl bg-gray-50 px-4 py-3 dark:bg-gray-900/40', 'sm:col-span-2' => in_array($row['property']->type, [\App\Models\CollectionProperty::TYPE_MULTI_SELECT, \App\Models\CollectionProperty::TYPE_RELATION, \App\Models\CollectionProperty::TYPE_TEXT, \App\Models\CollectionProperty::TYPE_LONG_TEXT], true) && mb_strlen($row['display']['text']) > 40])>
-                                <dt class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $row['property']->name }}</dt>
+                                <dt class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"><button type="button" wire:click="openColumn('{{ $row['property']->id }}')" title="{{ __('Edit column') }}" class="uppercase hover:text-indigo-600 hover:underline dark:hover:text-indigo-400">{{ $row['property']->name }}</button></dt>
                                 <dd class="mt-1 {{ $detailTones[$row['display']['tone']] ?? '' }}">
                                     @if ($row['display']['options'] !== [])
                                         <span class="inline-flex flex-wrap gap-1.5">@foreach ($row['display']['options'] as $option)<x-option-badge :option="$option" />@endforeach</span>
@@ -2683,9 +2762,9 @@ new #[Layout('layouts.app')] class extends Component
 
             <form id="entry-form" wire:submit="saveEntryForm" @if (! $formEntryId) data-draft="entry-{{ $collection->id }}" data-draft-restored="{{ __('Draft restored') }}" @endif class="space-y-5">
                 <div>
-                    <label for="form-title" class="sr-only">{{ __('Title') }}</label>
+                    <label for="form-title" class="sr-only">{{ $collection->titleName() }}</label>
                     <div class="flex gap-2">
-                        <input id="form-title" type="text" wire:model="form.title" autofocus x-init="$nextTick(() => $el.focus())" placeholder="{{ __('Title') }}" class="block w-full rounded-lg border-gray-300 text-lg font-semibold shadow-xs focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" />
+                        <input id="form-title" type="text" wire:model="form.title" autofocus x-init="$nextTick(() => $el.focus())" placeholder="{{ $collection->titleName() }}" class="block w-full rounded-lg border-gray-300 text-lg font-semibold shadow-xs focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" />
                         <x-voice-button for="form-title" />
                     </div>
                     <x-input-error :messages="$errors->get('form.title')" class="mt-1" />
@@ -2754,6 +2833,7 @@ new #[Layout('layouts.app')] class extends Component
             </x-slot:footer>
         </x-sheet>
     @endif
+    @include('collections.partials.column')
     @if ($showImport)
         <x-sheet close="closeImport" :label="__('Import entries')" wire:key="import-sheet">
             <x-slot:header>

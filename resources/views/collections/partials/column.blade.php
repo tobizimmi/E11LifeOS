@@ -19,7 +19,7 @@
         <form id="column-form" wire:submit="addProperty" class="space-y-5">
             <div>
                 <x-input-label for="newPropertyName" :value="__('Name')" />
-                <x-text-input wire:model="newPropertyName" id="newPropertyName" class="mt-1 block w-full" maxlength="100" placeholder="{{ __('e.g. Priority') }}" x-init="$nextTick(() => $el.focus())" />
+                <x-text-input wire:model="newPropertyName" id="newPropertyName" class="mt-1 block w-full" maxlength="100" autocomplete="off" placeholder="{{ __('e.g. Priority') }}" x-init="$nextTick(() => $el.focus())" />
                 <x-input-error :messages="$errors->get('newPropertyName')" class="mt-1" />
             </div>
             <fieldset>
@@ -47,7 +47,7 @@
         <div class="space-y-5">
             <div>
                 <x-input-label for="column-name" :value="__('Name')" />
-                <x-text-input id="column-name" class="mt-1 block w-full" maxlength="100" value="{{ $collection->titleName() }}" wire:change="renameTitleColumn($event.target.value)" x-on:keydown.enter="$el.blur()" />
+                <x-text-input id="column-name" class="mt-1 block w-full" maxlength="100" autocomplete="off" value="{{ $collection->titleName() }}" wire:change="renameTitleColumn($event.target.value)" x-on:keydown.enter="$el.blur()" />
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('The first column names the entry. It is always text and always stays in front.') }}</p>
             </div>
             @if ($currentView === 'table')

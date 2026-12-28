@@ -2257,6 +2257,8 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('vaultLock', (config) => ({
         ...config,
         mailed: false,
+        /** In a sheet only while it is open (vaultSheet). */
+        visible: config.next !== null,
         method: unlockMethod(window.navigator, window.screen),
         supported: browserSupportsWebAuthn(),
         typing: false,
@@ -2498,6 +2500,7 @@ document.addEventListener('alpine:init', () => {
         async cover() {
             this.shown = true;
             const lock = this.lock();
+            lock.visible = true;
             let proving = false;
             await lock.send(lock.urls.state).then((state) => {
                 lock.provable = state.provable;
@@ -2522,14 +2525,44 @@ document.addEventListener('alpine:init', () => {
                 window.location.reload();
             } else {
                 this.shown = false;
+                this.lock().visible = false;
             }
         },
 
         opened(state) {
             this.until = Date.now() / 1000 + (state?.seconds ?? 900);
             this.shown = false;
+            this.lock().visible = false;
         },
     }));
+});
+
+/*
+ * Safari on the iPhone sometimes leaves the fixed bars where the edge of the screen was before it was
+ * turned: they then hang in the middle of the page and scroll along. Laid out anew once the turn is
+ * over (its animation takes a moment), they are back at the edge.
+ */
+let turnTimers = [];
+
+function settleFixedBars() {
+    document.querySelectorAll('.e11-material.fixed').forEach((bar) => {
+        const before = bar.style.display;
+        bar.style.display = 'none';
+        void bar.offsetHeight;
+        bar.style.display = before;
+    });
+
+    // Without a movement Safari keeps the old position; never while something is typed.
+    if (!document.activeElement?.matches?.('input, textarea, [contenteditable]')) {
+        const top = window.scrollY;
+        window.scrollTo({ top: top > 0 ? top - 1 : 1, behavior: 'instant' });
+        window.scrollTo({ top, behavior: 'instant' });
+    }
+}
+
+window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
+    turnTimers.forEach(clearTimeout);
+    turnTimers = [50, 400, 900].map((wait) => setTimeout(settleFixedBars, wait));
 });
 
 // Ctrl/⌘ + Enter in a text field sends its form (like in mail apps).

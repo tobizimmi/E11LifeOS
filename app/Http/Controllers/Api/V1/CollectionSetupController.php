@@ -13,6 +13,7 @@ use App\Models\ShoppingList;
 use App\Support\Collections\AutoNumbers;
 use App\Support\Collections\ColorRules;
 use App\Support\Collections\ColumnSummary;
+use App\Support\Collections\EntryChart;
 use App\Support\Collections\EntryCopies;
 use App\Support\Collections\LookupResolver;
 use App\Support\Collections\PropertyConversion;
@@ -85,8 +86,12 @@ class CollectionSetupController extends ApiController
     public function update(Request $request, int $collection): JsonResponse
     {
         $model = $this->find($collection);
-        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'icon' => ['sometimes', 'nullable', 'string', 'max:16'], 'default_view' => ['sometimes', 'nullable', Rule::in(Collection::VIEWS)], 'title_name' => ['sometimes', 'nullable', 'string', 'max:100'], 'color_rules' => ['sometimes', 'nullable', 'array', 'max:10'], 'protected' => ['sometimes', 'boolean'], 'map_enabled' => ['sometimes', 'boolean']]);
+        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'icon' => ['sometimes', 'nullable', 'string', 'max:16'], 'default_view' => ['sometimes', 'nullable', Rule::in(Collection::VIEWS)], 'title_name' => ['sometimes', 'nullable', 'string', 'max:100'], 'color_rules' => ['sometimes', 'nullable', 'array', 'max:10'], 'protected' => ['sometimes', 'boolean'], 'map_enabled' => ['sometimes', 'boolean'], 'chart' => ['sometimes', 'nullable', 'array', 'max:5']]);
         abort_if(isset($data['protected']) && $model->system_key !== null, 422);
+
+        if (isset($data['chart'])) {
+            $data['chart'] = EntryChart::sanitize($data['chart'], $this->columns($model));
+        }
 
         $model->update($data);
 
@@ -507,6 +512,14 @@ class CollectionSetupController extends ApiController
     }
 
     /**
+     * @return \Illuminate\Support\Collection<int, CollectionProperty>
+     */
+    private function columns(Collection $collection): \Illuminate\Support\Collection
+    {
+        return CollectionProperty::where('collection_id', $collection->id)->orderBy('position')->orderBy('id')->get()->toBase();
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function setup(Collection $collection): array
@@ -525,6 +538,7 @@ class CollectionSetupController extends ApiController
             'protected' => (bool) $collection->protected,
             'map_enabled' => (bool) $collection->map_enabled,
             'lookups' => true,
+            'chart' => EntryChart::sanitize($collection->chart, $this->columns($collection)),
             'system' => $collection->system_key !== null,
             'share_url' => $collection->public_token ? route('collections.public', $collection->public_token) : null,
             'share_expires_at' => $this->moment($collection->getAttribute('public_expires_at')),

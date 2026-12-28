@@ -37,6 +37,8 @@
             <button type="button" x-show="supported && hasPasskey" @unless ($hasPasskey) x-cloak @endunless x-on:click="passkey()" x-bind:disabled="busy" class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60" x-text="texts[method]">{{ __('Open with a passkey') }}</button>
         @if ($passkeyOnly)
             <p x-show="! supported" x-cloak class="text-center text-sm text-gray-600 dark:text-gray-400">{{ __('This browser does not support passkeys.') }}</p>
+            {{-- Password fields are only there while the lock shows: browsers otherwise offer passkeys and passwords in every text field of the page. --}}
+            <template x-if="visible">
             <details class="text-sm">
                 <summary class="flex min-h-11 cursor-pointer items-center justify-center text-gray-600 underline dark:text-gray-400">{{ __('Passkey lost?') }}</summary>
                 <form x-on:submit.prevent="rescue()" class="space-y-3 pt-2">
@@ -53,9 +55,11 @@
                     <x-primary-button x-bind:disabled="busy" class="w-full justify-center">{{ __('Open with the code') }}</x-primary-button>
                 </form>
             </details>
+            </template>
         @else
             <button type="button" x-show="supported && hasPasskey && ! typing" @unless ($hasPasskey) x-cloak @endunless x-on:click="typing = true; $nextTick(() => $refs.password.focus())" class="block min-h-11 w-full text-center text-sm text-gray-600 underline dark:text-gray-400">{{ __('Use the password instead') }}</button>
-        <form x-show="typing || ! supported || ! hasPasskey" @if ($hasPasskey) x-cloak @endif x-on:submit.prevent="password()" class="space-y-3">
+        <template x-if="visible && (typing || ! supported || ! hasPasskey)">
+        <form x-on:submit.prevent="password()" class="space-y-3">
             <input type="text" name="username" value="{{ $user->email }}" autocomplete="username" class="hidden" tabindex="-1" aria-hidden="true">
             <div>
                 <x-input-label for="vault-password" :value="__('Password')" />
@@ -63,6 +67,7 @@
             </div>
             <x-primary-button x-bind:disabled="busy" class="w-full justify-center">{{ __('Confirm') }}</x-primary-button>
         </form>
+        </template>
             <p x-show="! hasPasskey" @if ($hasPasskey) x-cloak @endif class="text-center text-xs text-gray-500 dark:text-gray-400">{{ __('With a passkey this works with Face ID: add one in your profile under “Login & security”.') }}</p>
         @endif
     </div>

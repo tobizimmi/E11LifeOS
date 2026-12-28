@@ -10,6 +10,7 @@ use App\Models\Household;
 use App\Models\Item;
 use App\Models\Space;
 use App\Models\User;
+use App\Support\Collections\EntryChart;
 use App\Support\Collections\EntryList;
 use App\Support\Collections\EntryMap;
 use App\Support\Collections\LookupResolver;
@@ -201,6 +202,7 @@ class CollectionViewsController extends ApiController
             'settings.filterMatch' => ['sometimes', Rule::in(['all', 'any'])],
             'settings.hiddenProperties' => ['sometimes', 'array', 'max:200'],
             'settings.hiddenProperties.*' => ['integer'],
+            'settings.chart' => ['sometimes', 'nullable', 'array', 'max:5'],
         ]);
     }
 
@@ -216,6 +218,10 @@ class CollectionViewsController extends ApiController
 
         if (isset($settings['filters'])) {
             $settings['filters'] = EntryFilters::sanitize((array) $settings['filters'], $this->properties($collection));
+        }
+
+        if (array_key_exists('chart', $settings)) {
+            $settings['chart'] = $settings['chart'] ? EntryChart::sanitize($settings['chart'], $this->properties($collection)) : [];
         }
 
         if (isset($settings['filterGroups'])) {

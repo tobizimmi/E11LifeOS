@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasShareTokens;
 use App\Models\Concerns\SharedWithGroups;
+use App\Support\Collections\TitleColumn;
 use App\Support\Recurrence;
 use Database\Factories\CollectionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,13 +20,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * table or board. Tasks are the built-in collection with system_key "tasks".
  *
  * @property ?string $title_name
+ * @property ?array{type?: string, summary?: string, round?: string} $title_options
  * @property ?array<int, mixed> $entry_templates
  * @property ?array<int, mixed> $color_rules
  * @property bool $protected
  * @property bool $map_enabled
  * @property ?array<string, string> $chart
  */
-#[Fillable(['public_expires_at', 'household_id', 'name', 'icon', 'title_name', 'entry_templates', 'color_rules', 'protected', 'map_enabled', 'chart', 'default_view', 'visibility', 'created_by', 'system_key'])]
+#[Fillable(['public_expires_at', 'household_id', 'name', 'icon', 'title_name', 'title_options', 'entry_templates', 'color_rules', 'protected', 'map_enabled', 'chart', 'default_view', 'visibility', 'created_by', 'system_key'])]
 #[Hidden(['public_token', 'public_token_encrypted'])]
 class Collection extends Model
 {
@@ -59,6 +61,11 @@ class Collection extends Model
     protected $attributes = [
         'visibility' => Item::VISIBILITY_SHARED,
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => TitleColumn::forget());
+    }
 
     public function household(): BelongsTo
     {
@@ -233,7 +240,7 @@ class Collection extends Model
 
     protected function casts(): array
     {
-        return ['public_expires_at' => 'datetime', 'entry_templates' => 'array', 'color_rules' => 'array', 'protected' => 'boolean', 'map_enabled' => 'boolean', 'chart' => 'array'];
+        return ['public_expires_at' => 'datetime', 'entry_templates' => 'array', 'color_rules' => 'array', 'protected' => 'boolean', 'map_enabled' => 'boolean', 'chart' => 'array', 'title_options' => 'array'];
     }
 
     /**

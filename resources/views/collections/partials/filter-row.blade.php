@@ -36,7 +36,7 @@
             </select>
         @else
             <input
-                type="{{ in_array($row['property']?->type, [\App\Models\CollectionProperty::TYPE_DATE, \App\Models\CollectionProperty::TYPE_CREATED_AT, \App\Models\CollectionProperty::TYPE_UPDATED_AT], true) ? 'date' : ($row['property']?->type === \App\Models\CollectionProperty::TYPE_NUMBER ? 'number' : 'text') }}"
+                type="{{ in_array(($row['property'] ?? $titleColumn)->type, [\App\Models\CollectionProperty::TYPE_DATE, \App\Models\CollectionProperty::TYPE_CREATED_AT, \App\Models\CollectionProperty::TYPE_UPDATED_AT], true) ? 'date' : (($row['property'] ?? $titleColumn)->type === \App\Models\CollectionProperty::TYPE_NUMBER ? 'number' : 'text') }}"
                 wire:model.live.debounce.400ms="filters.{{ $index }}.value"
                 class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm"
                 aria-label="{{ __('Value') }}"

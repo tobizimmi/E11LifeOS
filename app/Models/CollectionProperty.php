@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 
 /**
  * @property ?array<int|string, mixed> $options
- * @property ?array{width?: int, wrap?: bool, summary?: string} $layout
+ * @property ?array{width?: int, wrap?: bool, summary?: string, round?: string} $layout
  */
 #[Fillable(['collection_id', 'name', 'type', 'options', 'layout', 'system_key', 'position', 'required', 'default_value', 'help'])]
 class CollectionProperty extends Model

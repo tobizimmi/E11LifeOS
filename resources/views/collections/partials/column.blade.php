@@ -48,8 +48,24 @@
             <div>
                 <x-input-label for="column-name" :value="__('Name')" />
                 <x-text-input id="column-name" class="mt-1 block w-full" maxlength="100" autocomplete="off" value="{{ $collection->titleName() }}" wire:change="renameTitleColumn($event.target.value)" x-on:keydown.enter="$el.blur()" />
-                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('The first column names the entry. It is always text and always stays in front.') }}</p>
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('The first column names the entry and always stays in front.') }}</p>
             </div>
+            @if ($collection->system_key === null)
+                <fieldset>
+                    <legend class="{{ $sectionTitle }}">{{ __('What goes in here?') }}</legend>
+                    <div class="grid grid-cols-2 gap-2">
+                        @foreach (\App\Support\Collections\TitleColumn::choices() as $type => $typeLabel)
+                            <button type="button" wire:key="title-type-{{ $type }}" wire:click="setTitleType('{{ $type }}')" aria-pressed="{{ $titleColumn->type === $type ? 'true' : 'false' }}" class="{{ $choice }} {{ $titleColumn->type === $type ? $chosen : $free }}">
+                                <span aria-hidden="true">{!! Symbols::html($typeIcons[$type] ?? '') !!}</span>{{ $typeLabel }}
+                            </button>
+                        @endforeach
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Entries that do not fit keep their text. Nothing is deleted.') }}</p>
+                </fieldset>
+                @if ($titleColumn->type !== 'text')
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-700 dark:text-gray-300">@include('collections.partials.column-summary', ['property' => $titleColumn, 'call' => 'setTitleSummary('])</div>
+                @endif
+            @endif
             @if ($currentView === 'table')
                 <div class="flex flex-wrap gap-2">
                     <button type="button" wire:click="sortColumn('title', 'asc')" class="{{ $quick }}">↑ {{ __('Sort A to Z') }}</button>
@@ -215,13 +231,7 @@
                         {{ __('Show long texts in full') }}
                     </label>
                     @if ($property->type !== CollectionProperty::TYPE_BUTTON)
-                    <label class="flex items-center gap-2">{{ __('Below the column') }}
-                        <select wire:change="setPropertySummary({{ $property->id }}, $event.target.value)" class="rounded-lg border-gray-300 py-1.5 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
-                            @foreach (\App\Support\Collections\ColumnSummary::choices($property) as $choice => $choiceLabel)
-                                <option value="{{ $choice }}" @selected(\App\Support\Collections\ColumnSummary::current($property) === $choice)>{{ $choiceLabel }}</option>
-                            @endforeach
-                        </select>
-                    </label>
+                    @include('collections.partials.column-summary', ['call' => 'setPropertySummary('.$property->id.', '])
                     @endif
                 </div>
             </section>

@@ -11,6 +11,7 @@ use App\Models\Item;
 use App\Models\Space;
 use App\Models\User;
 use App\Support\Collections\EntryChart;
+use App\Support\Collections\EntryCompare;
 use App\Support\Collections\EntryList;
 use App\Support\Collections\EntryMap;
 use App\Support\Collections\LookupResolver;
@@ -20,6 +21,7 @@ use App\Support\Import\TableFileReader;
 use App\Support\Links;
 use App\Support\NoteMarkdown;
 use App\Support\PropertyDisplay;
+use App\Support\Security\ProtectedCollections;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -63,6 +65,39 @@ class CollectionViewsController extends ApiController
         ], fn (mixed $value): bool => $value !== null));
 
         return $this->ok($this->views($model));
+    }
+
+    /**
+     * Two columns, a few entries or two collections next to each other, see EntryCompare.
+     */
+    public function compare(Request $request, int $collection): JsonResponse
+    {
+        $model = $this->find($collection);
+        $data = $request->validate([
+            'mode' => ['required', Rule::in(EntryCompare::MODES)],
+            'a' => ['sometimes', 'string', 'regex:/^(title|\d+)$/'],
+            'b' => ['sometimes', 'string', 'regex:/^(title|\d+)$/'],
+            'ids' => ['required_if:mode,entries', 'array', 'max:'.EntryCompare::MOST_ENTRIES],
+            'ids.*' => ['integer'],
+            'with' => ['required_if:mode,collections', 'integer'],
+        ]);
+        $compare = new EntryCompare($this->user(), (int) $model->household_id);
+        [$a, $b] = [$data['a'] ?? 'title', $data['b'] ?? 'title'];
+
+        return $this->ok(match ($data['mode']) {
+            'columns' => $compare->byColumns($model, $a, $b),
+            'entries' => $compare->byEntries($model, array_map(intval(...), array_values($data['ids']))),
+            default => $compare->byCollections($model, $this->other((int) $data['with']), $a, $b),
+        });
+    }
+
+    /** A second collection next to the one the page is about; the vault only knows the first. */
+    private function other(int $id): Collection
+    {
+        $model = $this->find($id);
+        abort_if($model->protected && ProtectedCollections::areClosed($this->user()), 423, __('Please confirm that it is you.'));
+
+        return $model;
     }
 
     public function destroy(int $collection, int $view): JsonResponse

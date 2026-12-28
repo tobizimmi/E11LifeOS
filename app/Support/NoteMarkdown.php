@@ -7,6 +7,8 @@ use App\Models\Collection;
 use App\Models\CollectionProperty;
 use App\Models\CollectionView;
 use App\Models\Item;
+use App\Models\MealPlan;
+use App\Models\Recipe;
 use App\Models\ShoppingList;
 use App\Models\User;
 use App\Support\Collections\PropertyFormat;
@@ -14,6 +16,7 @@ use App\Support\Modules\ModuleAccess;
 use App\Support\Pages\ProtectedBlocks;
 use App\Support\Security\ProtectedCollections;
 use App\Support\Security\Vault;
+use App\Support\SmartHome\DeviceButtons;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -177,12 +180,13 @@ class NoteMarkdown
     private static function livePart(Item $page, User $viewer, array $attributes, int $index): ?array
     {
         $type = $attributes['type'] ?? '';
-        $id = (int) ($attributes[['shopping' => 'list', 'collection' => 'collection', 'page' => 'page'][$type] ?? ''] ?? 0);
+        $id = (int) ($attributes[['shopping' => 'list', 'collection' => 'collection', 'page' => 'page', 'device' => 'show'][$type] ?? ''] ?? 0);
         $works = match ($type) {
             'tasks' => true,
             'shopping' => ModuleAccess::allows($viewer, 'shopping') && ShoppingList::where('household_id', $page->household_id)->whereKey($id)->exists(),
             'collection' => ($collection = self::visibleCollection($viewer, $page->household_id, $id)) !== null && ! ($collection->protected && ProtectedCollections::areClosed($viewer)),
             'page' => $id !== $page->id && self::visiblePage($page, $viewer, $id) !== null,
+            'device' => DeviceButtons::isAllowed($viewer, $page->household_id),
             default => false,
         };
 
@@ -708,7 +712,9 @@ class NoteMarkdown
             'card' => self::embedCard($page, $viewer, $attributes['node'] ?? ''),
             'protected' => self::embedProtected($page, $viewer, $attributes['show'] ?? ''),
             'page' => self::embedPage($page, $viewer, (int) ($attributes['page'] ?? 0), $nested),
-            'calendar' => self::embedCalendar($page, $viewer),
+            'calendar' => self::embedCalendar($page, $viewer, (int) ($attributes['scope'] ?? 14)),
+            'meals' => self::embedMeals($page, $viewer),
+            'device' => self::embedFrame('💡 '.__('Smart Home'), '<p class="page-embed-empty">'.e(__('This device is no longer available.')).'</p>'),
             'subpages' => self::embedSubpages($page, $viewer),
             'shopping' => self::embedShopping($page, (int) ($attributes['list'] ?? 0)),
             'collection' => self::embedCollection($page, $viewer, (int) ($attributes['collection'] ?? 0), isset($attributes['view']) ? (int) $attributes['view'] : null),
@@ -906,20 +912,54 @@ class NoteMarkdown
             : '<ul class="page-embed-tasks">'.$rows->implode('').'</ul>');
     }
 
-    private static function embedCalendar(Item $page, User $viewer): string
+    /** Periods the calendar can show in a page. */
+    public const CALENDAR_DAYS = [1, 7, 14, 30];
+
+    private static function embedCalendar(Item $page, User $viewer, int $days): string
     {
+        $days = in_array($days, self::CALENDAR_DAYS, true) ? $days : 14;
         $from = Carbon::today();
-        $events = collect(CalendarEvents::between($viewer, $page->household_id, $from, $from->copy()->addDays(13), array_keys(CalendarEvents::sources($viewer))))->take(25);
+        $events = collect(CalendarEvents::between($viewer, $page->household_id, $from, $from->copy()->addDays($days - 1), array_keys(CalendarEvents::sources($viewer))))->take(40);
         $rows = $events->groupBy('date')->map(fn ($day, string $date) => sprintf(
             '<li><span class="page-embed-date">%s</span><ul>%s</ul></li>',
             e(Carbon::parse($date)->translatedFormat('D, d.m.')),
             $day->map(fn (array $event) => sprintf('<li>%s<a href="%s">%s</a></li>', $event['time'] ? '<span class="page-embed-time">'.e($event['time']).'</span> ' : '', e($event['url']), e($event['title'])))->implode(''),
         ));
 
-        return self::embedFrame('📅 '.__('Next 14 days'), ($rows->isEmpty()
-            ? '<p class="page-embed-empty">'.e(__('Nothing planned for the next 14 days.')).'</p>'
+        return self::embedFrame('📅 '.self::calendarTitle($days), ($rows->isEmpty()
+            ? '<p class="page-embed-empty">'.e(__('Nothing planned.')).'</p>'
             : '<ul class="page-embed-calendar">'.$rows->implode('').'</ul>')
             .sprintf('<p class="page-embed-more"><a href="%s">%s</a></p>', e(route('calendar.index')), e(__('Open calendar'))));
+    }
+
+    public static function calendarTitle(int $days): string
+    {
+        return $days === 1 ? __('Today') : __('Next :days days', ['days' => $days]);
+    }
+
+    /**
+     * What is planned to eat, today and the next six days.
+     */
+    private static function embedMeals(Item $page, User $viewer): string
+    {
+        if (! ModuleAccess::allowsUrl($viewer, route('recipes.plan'))) {
+            return self::embedFrame('🍽️ '.__('Meal plan'), '<p class="page-embed-empty">'.e(__('This is no longer available.')).'</p>');
+        }
+
+        $recipes = Recipe::query()->visibleTo($viewer, $page->household_id);
+        $meals = MealPlan::query()->visibleTo($viewer, $page->household_id)->whereBetween('date', [today()->toDateString(), today()->addDays(6)->toDateString()])->orderBy('date')->orderBy('id')->get();
+        $known = $recipes->whereIn('recipes.id', $meals->pluck('recipe_id')->filter())->pluck('recipes.id')->flip();
+        $rows = $meals->groupBy(fn (MealPlan $meal): string => $meal->date->toDateString())->map(fn ($day, string $date): string => sprintf(
+            '<li><span class="page-embed-date">%s</span><ul>%s</ul></li>',
+            e(Carbon::parse($date)->translatedFormat('D, d.m.')),
+            $day->sortBy(fn (MealPlan $meal): int => (int) array_search($meal->meal_type, MealPlan::MEAL_TYPES, true))->map(fn (MealPlan $meal): string => '<li><span class="page-embed-time">'.e(MealPlan::mealTypeLabel($meal->meal_type)).'</span> '
+                .($meal->recipe_id !== null && $known->has($meal->recipe_id) ? sprintf('<a href="%s">%s</a>', e(route('recipes.show', $meal->recipe_id)), e($meal->title)) : e($meal->title)).'</li>')->implode(''),
+        ));
+
+        return self::embedFrame('🍽️ '.__('Meal plan'), ($rows->isEmpty()
+            ? '<p class="page-embed-empty">'.e(__('Nothing planned.')).'</p>'
+            : '<ul class="page-embed-calendar">'.$rows->implode('').'</ul>')
+            .sprintf('<p class="page-embed-more"><a href="%s">%s</a></p>', e(route('recipes.plan')), e(__('Open meal plan'))));
     }
 
     private static function embedSubpages(Item $page, User $viewer): string

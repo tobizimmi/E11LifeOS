@@ -9,7 +9,7 @@
         </td>
     @endif
     {{-- The first column stays while the others move sideways. --}}
-    <td class="sticky start-0 z-10 max-w-[45vw] border-e border-gray-100 bg-white px-3 py-1.5 dark:border-gray-700 dark:bg-gray-800 sm:max-w-none sm:border-e-0">
+    <td class="sticky start-0 z-10 max-w-[45vw] border-e border-gray-100 bg-white px-3 py-1.5 dark:border-gray-700 dark:bg-gray-800 sm:max-w-none sm:border-e-0 {{ isset($cellColors[$entry->id.':title']) ? 'e11-cell e11-tint-'.$cellColors[$entry->id.':title'] : '' }}">
         <div class="flex flex-wrap items-center gap-x-2" @if ($row['depth'] > 0) style="padding-inline-start: {{ min(5, $row['depth']) * 1.25 }}rem" @endif>
             @if ($row['children'] > 0)
                 <button type="button" x-on:click="toggle({{ $entry->id }})" :aria-expanded="! closed.includes({{ $entry->id }})" class="-ms-1 rounded-sm p-1 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700" aria-label="{{ trans_choice(':count entry below|:count entries below', $row['children']) }}"><span class="block transition-transform" :class="closed.includes({{ $entry->id }}) && '-rotate-90'"><x-icon name="chevron-down" class="h-4 w-4" stroke-width="2" /></span></button>
@@ -31,7 +31,7 @@
         </div>
     </td>
     @foreach ($visibleProperties as $property)
-        <td class="px-1 py-1" @if ($property->width()) style="max-width: {{ $property->width() }}px" @endif wire:key="cell-{{ $entry->id }}-{{ $property->id }}">
+        <td class="px-1 py-1 {{ isset($cellColors[$entry->id.':'.$property->id]) ? 'e11-cell e11-tint-'.$cellColors[$entry->id.':'.$property->id] : '' }}" @if ($property->width()) style="max-width: {{ $property->width() }}px" @endif wire:key="cell-{{ $entry->id }}-{{ $property->id }}">
             <x-property-input :property="$property" :item="$entry" :members="$members" :nodes="$relationNodes" compact />
         </td>
     @endforeach

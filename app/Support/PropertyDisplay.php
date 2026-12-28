@@ -33,6 +33,13 @@ class PropertyDisplay
             return null;
         }
 
+        // Only how many: their titles belong to a protected area.
+        if ($property->type === CollectionProperty::TYPE_DOCUMENTS) {
+            $count = ExternalLinks::count('item', $item->id);
+
+            return $count === 0 ? null : ['text' => trans_choice(':count document|:count documents', $count)] + $result;
+        }
+
         if ($property->isComputed() && ! $property->isAutomatic()) {
             $collection = $item->relationLoaded('collection') ? $item->collection : null;
 

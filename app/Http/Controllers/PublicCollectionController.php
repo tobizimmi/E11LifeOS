@@ -23,7 +23,7 @@ class PublicCollectionController extends Controller
         abort_unless($collection && ! $collection->isTasks(), 404);
 
         $properties = $collection->properties
-            ->reject(fn (CollectionProperty $property) => in_array($property->type, [CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_LOOKUP, CollectionProperty::TYPE_BUTTON], true))
+            ->reject(fn (CollectionProperty $property) => in_array($property->type, [CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_LOOKUP, CollectionProperty::TYPE_BUTTON, CollectionProperty::TYPE_DOCUMENTS], true))
             ->sortBy('position')->values();
         $entries = Item::query()->where('collection_id', $collection->id)
             ->when(! $collection->isPrivate(), fn ($query) => $query->where('visibility', Item::VISIBILITY_SHARED))

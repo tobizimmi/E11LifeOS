@@ -169,7 +169,7 @@ class FormulaEvaluator
      */
     public static function isUsable(CollectionProperty $property): bool
     {
-        return ! $property->isFiles() && ! in_array($property->type, [CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_BUTTON], true);
+        return ! $property->isFiles() && ! in_array($property->type, [CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_BUTTON, CollectionProperty::TYPE_DOCUMENTS], true);
     }
 
     // ── Values ───────────────────────────────────────────────────────────

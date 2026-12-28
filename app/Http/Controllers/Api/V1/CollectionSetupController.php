@@ -16,6 +16,7 @@ use App\Support\Collections\ColumnSummary;
 use App\Support\Collections\EntryButton;
 use App\Support\Collections\EntryChart;
 use App\Support\Collections\EntryCopies;
+use App\Support\Collections\EntryDependencies;
 use App\Support\Collections\EntryRepeats;
 use App\Support\Collections\FormulaEvaluator;
 use App\Support\Collections\LookupResolver;
@@ -41,7 +42,7 @@ class CollectionSetupController extends ApiController
     private const TYPES = [
         CollectionProperty::TYPE_TEXT, CollectionProperty::TYPE_LONG_TEXT, CollectionProperty::TYPE_NUMBER, CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_SELECT,
         CollectionProperty::TYPE_MULTI_SELECT, CollectionProperty::TYPE_CHECKBOX, CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_URL, CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_PROGRESS,
-        CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP, CollectionProperty::TYPE_LOOKUP, CollectionProperty::TYPE_BUTTON, CollectionProperty::TYPE_FILE, CollectionProperty::TYPE_IMAGE,
+        CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP, CollectionProperty::TYPE_LOOKUP, CollectionProperty::TYPE_BUTTON, CollectionProperty::TYPE_DOCUMENTS, CollectionProperty::TYPE_FILE, CollectionProperty::TYPE_IMAGE,
         CollectionProperty::TYPE_PHONE, CollectionProperty::TYPE_EMAIL, CollectionProperty::TYPE_ADDRESS, ...CollectionProperty::AUTOMATIC,
     ];
 
@@ -561,6 +562,22 @@ class CollectionSetupController extends ApiController
     }
 
     /**
+     * Moves entries of the timeline that begin before what they wait for is over.
+     */
+    public function settle(Request $request, int $collection): JsonResponse
+    {
+        $model = $this->find($collection);
+        $data = $request->validate(['waits' => ['required', 'integer'], 'start' => ['required', 'integer'], 'end' => ['nullable', 'integer']]);
+        $columns = $this->columns($model);
+        $date = fn (mixed $id): ?CollectionProperty => $columns->first(fn (CollectionProperty $column): bool => $column->id === (int) $id && $column->type === CollectionProperty::TYPE_DATE);
+        $relation = EntryDependencies::columns($columns)->firstWhere('id', $data['waits']) ?? abort(422);
+        $start = $date($data['start']) ?? abort(422);
+        $entries = Item::query()->forHousehold($model->household_id)->visibleTo($this->user())->where('collection_id', $model->id)->get()->toBase();
+
+        return $this->ok(['moved' => EntryDependencies::settle($entries, $relation, $start, $date($data['end'] ?? 0))]);
+    }
+
+    /**
      * @return list<int>
      */
     private function memberIds(): array
@@ -597,6 +614,7 @@ class CollectionSetupController extends ApiController
             'lookups' => true,
             'buttons' => true,
             'repeats' => true,
+            'cells' => true,
             'chart' => EntryChart::sanitize($collection->chart, $this->columns($collection)),
             'system' => $collection->system_key !== null,
             'share_url' => $collection->public_token ? route('collections.public', $collection->public_token) : null,

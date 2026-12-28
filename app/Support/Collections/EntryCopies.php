@@ -78,7 +78,7 @@ class EntryCopies
     }
 
     /**
-     * @return list<array{id: string, name: string, title: string, values: array<int|string, mixed>, tags: list<string>, body: string}>
+     * @return list<array{id: string, name: string, title: string, values: array<int|string, mixed>, tags: list<string>, body: string, standard: bool, repeat: string, next: string, anchor: int, by: int}>
      */
     public static function templates(Collection $collection): array
     {
@@ -89,6 +89,8 @@ class EntryCopies
                 $templates[] = [
                     'id' => (string) $template['id'], 'name' => (string) $template['name'], 'title' => (string) ($template['title'] ?? ''),
                     'values' => (array) ($template['values'] ?? []), 'tags' => array_values((array) ($template['tags'] ?? [])), 'body' => (string) ($template['body'] ?? ''),
+                    // New entries begin with it, and it can add its entry by itself (EntryRepeats).
+                    'standard' => ($template['standard'] ?? false) === true, 'repeat' => (string) ($template['repeat'] ?? ''), 'next' => (string) ($template['next'] ?? ''), 'anchor' => (int) ($template['anchor'] ?? 0), 'by' => (int) ($template['by'] ?? 0),
                 ];
             }
         }
@@ -102,10 +104,37 @@ class EntryCopies
     public static function saveTemplate(Collection $collection, Item $entry, string $name): void
     {
         $name = mb_substr(trim($name), 0, 100);
-        $kept = array_values(array_filter(self::templates($collection), fn (array $template): bool => mb_strtolower($template['name']) !== mb_strtolower($name)));
-        $kept[] = ['id' => Str::lower(Str::random(8)), 'name' => $name, 'title' => $entry->title, 'values' => self::values($entry), 'tags' => $entry->tags->pluck('name')->all(), 'body' => self::unticked($entry->body())];
+        $all = self::templates($collection);
+        $kept = array_values(array_filter($all, fn (array $template): bool => mb_strtolower($template['name']) !== mb_strtolower($name)));
+        $older = array_values(array_udiff($all, $kept, fn (array $a, array $b): int => $a['id'] <=> $b['id']))[0] ?? [];
+        // The new one keeps being the usual one and coming again.
+        $kept[] = array_intersect_key($older, array_flip(['id', 'standard', 'repeat', 'next', 'anchor', 'by'])) + ['id' => Str::lower(Str::random(8)), 'name' => $name, 'title' => $entry->title, 'values' => self::values($entry), 'tags' => $entry->tags->pluck('name')->all(), 'body' => self::unticked($entry->body())];
 
         $collection->update(['entry_templates' => array_slice($kept, -self::MAX_TEMPLATES)]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    public static function changeTemplate(Collection $collection, string $id, array $changes): bool
+    {
+        $templates = self::templates($collection);
+
+        if (! in_array($id, array_column($templates, 'id'), true)) {
+            return false;
+        }
+
+        $collection->update(['entry_templates' => array_map(fn (array $template): array => $template['id'] === $id ? [...$template, ...$changes] : $template, $templates)]);
+
+        return true;
+    }
+
+    /**
+     * New entries begin with this template; none when it was the one before.
+     */
+    public static function toggleStandard(Collection $collection, string $id): void
+    {
+        $collection->update(['entry_templates' => array_map(fn (array $template): array => ['standard' => $template['id'] === $id && ! $template['standard']] + $template, self::templates($collection)) ?: null]);
     }
 
     public static function deleteTemplate(Collection $collection, string $id): void

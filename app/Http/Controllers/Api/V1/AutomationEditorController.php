@@ -8,6 +8,7 @@ use App\Models\HouseholdMode;
 use App\Support\Addons;
 use App\Support\Automation\AutomationCatalog;
 use App\Support\Automation\AutomationEngine;
+use App\Support\Automation\EntryEvents;
 use App\Support\Automation\Placeholders;
 use App\Support\Drives\WebDavClient;
 use App\Support\Security\PrivateNetwork;
@@ -186,6 +187,8 @@ class AutomationEditorController extends ApiController
         $map = fn (array $items) => array_map(fn ($value, $label) => ['value' => (string) $value, 'label' => (string) $label], array_keys($items), array_values($items));
 
         return match (true) {
+            $key === 'collection' => $map(EntryEvents::collectionChoices($this->user(), $this->household()->id)),
+            $key === 'field' => $map(EntryEvents::fieldChoices($this->user(), $this->household()->id, $type === 'entry_set')),
             $key === 'edge' && $type === 'calendar' => $map(['start' => __('starts'), 'end' => __('ends')]),
             $key === 'edge' && $type === 'mode' => $map(['on' => __('switched on'), 'off' => __('switched off')]),
             $key === 'operator' => $map(AutomationCatalog::OPERATORS),

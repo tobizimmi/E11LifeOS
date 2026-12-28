@@ -3,6 +3,18 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.299.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Automationen für Sammlungen**: „Wenn ein Eintrag angelegt wird“ und „wenn sich ein Feld ändert“ sind neue Auslöser. Neu als Aktion: einen Eintrag anlegen oder ein Feld des Eintrags setzen, zum Beispiel bei Status „Fertig“ das Datum von heute. Private Einträge und geschützte Sammlungen bleiben außen vor, denn das Protokoll sieht der ganze Haushalt.
+- **Wiederkehrende Einträge**: Eine Vorlage legt ihren Eintrag täglich, wöchentlich, monatlich oder jährlich von selbst an, zum Beispiel „Zählerstand ablesen“. Einzustellen neben „Neuer Eintrag“ unter „…“.
+- **Standard-Vorlage**: Neue Einträge beginnen auf Wunsch immer mit derselben Vorlage.
+- **Zeitstrahl mit Reihenfolge**: „Wartet auf“ zeigt mit Linien, was nach was kommt. Beginnt etwas zu früh, wird es rot, und mit einem Tipp rutscht alles dahinter nach hinten.
+- **Fortschritt aus Untereinträgen**: Eine „Zusammenfassung“ kann jetzt auch die Untereinträge zählen, zum Beispiel wie viel Prozent erledigt sind.
+
+### Neu (App 1.10)
+- Alles davon gibt es auch in der App. Verschieben im Zeitstrahl geht vorerst nur im Web, die App zeigt zu frühe Einträge rot an.
+
 ## [1.298.0] – 2026-12-28
 
 ### Neu (Sammlungen)

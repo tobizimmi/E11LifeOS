@@ -3,6 +3,7 @@
 namespace App\Support\Automation;
 
 use App\Models\Automation;
+use App\Models\Item;
 use App\Support\SmartHome\EntityStates;
 use App\Support\Weather;
 
@@ -25,11 +26,12 @@ class Placeholders
             '{date}' => __('date'),
             '{weekday}' => __('weekday'),
             '{weather}' => __('weather today'),
+            '{entry}' => __('title of the entry (only when an entry started it)'),
             '{state:sensor.temperature}' => __('value of a device'),
         ];
     }
 
-    public static function fill(string $text, Automation $automation, string $reason): string
+    public static function fill(string $text, Automation $automation, string $reason, ?Item $entry = null): string
     {
         if (! str_contains($text, '{')) {
             return $text;
@@ -40,6 +42,7 @@ class Placeholders
         return strtr($text, [
             '{reason}' => $reason,
             '{automation}' => $automation->name,
+            '{entry}' => $entry->title ?? '',
             '{time}' => now()->format('H:i'),
             '{date}' => now()->translatedFormat('j. F Y'),
             '{weekday}' => now()->translatedFormat('l'),
@@ -53,11 +56,11 @@ class Placeholders
      * @param  array<string, mixed>  $action
      * @return array<string, mixed>
      */
-    public static function apply(array $action, Automation $automation, string $reason): array
+    public static function apply(array $action, Automation $automation, string $reason, ?Item $entry = null): array
     {
         foreach (AutomationCatalog::TEXT_FIELDS as $field) {
             if (isset($action[$field]) && is_string($action[$field])) {
-                $action[$field] = self::fill($action[$field], $automation, $reason);
+                $action[$field] = self::fill($action[$field], $automation, $reason, $entry);
             }
         }
 

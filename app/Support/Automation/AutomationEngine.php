@@ -134,11 +134,12 @@ class AutomationEngine
     /**
      * Runs the actions if the conditions hold (or always, when started by hand).
      */
-    public function run(Automation $automation, string $reason, bool $manual = false, int $depth = 0): AutomationRun
+    public function run(Automation $automation, string $reason, bool $manual = false, int $depth = 0, ?Item $entry = null): AutomationRun
     {
         $now = now();
 
-        if (! $manual && $automation->last_run_at && $automation->last_run_at->gt($now->copy()->subMinutes(max(1, $automation->cooldown_minutes))->addSecond())) {
+        // Two entries within a minute are two occasions; only a longer pause that was chosen holds.
+        if (! $manual && ($entry === null || $automation->cooldown_minutes > 1) && $automation->last_run_at && $automation->last_run_at->gt($now->copy()->subMinutes(max(1, $automation->cooldown_minutes))->addSecond())) {
             return $automation->runs()->create(['reason' => $reason, 'status' => 'skipped', 'log' => [['ok' => true, 'message' => __('Ran shortly before – paused.')]]]);
         }
 
@@ -158,7 +159,7 @@ class AutomationEngine
             $checked[] = ['ok' => true, 'check' => true, 'message' => __('Condition met: :condition', ['condition' => AutomationCatalog::describe($condition)])];
         }
 
-        return $this->performAll($automation, $automation->actions ?? [], $reason, $depth, $checked);
+        return $this->performAll($automation, $automation->actions ?? [], $reason, $depth, $checked, $entry);
     }
 
     /**
@@ -209,11 +210,11 @@ class AutomationEngine
      * @param  list<array<string, mixed>>  $actions
      * @param  list<array{ok: bool, check: bool, message: string}>  $log  checked conditions
      */
-    private function performAll(Automation $automation, array $actions, string $reason, int $depth, array $log = []): AutomationRun
+    private function performAll(Automation $automation, array $actions, string $reason, int $depth, array $log = [], ?Item $entry = null): AutomationRun
     {
         $now = now();
         $checked = count($log);
-        $actions = array_map(fn (array $action) => Placeholders::apply($action, $automation, $reason), $actions);
+        $actions = array_map(fn (array $action) => ($entry !== null && ($action['type'] ?? '') === 'entry_set' ? ['entry_id' => $entry->id] : []) + Placeholders::apply($action, $automation, $reason, $entry), $actions);
 
         foreach ($actions as $index => $action) {
             if (($action['type'] ?? '') === 'ask') {
@@ -607,6 +608,10 @@ class AutomationEngine
                 }
 
                 return $event ? '„'.$event->title.'“ '.$date->format('d.m.') : null;
+            case 'entry':
+                return EntryEvents::add($automation, $action);
+            case 'entry_set':
+                return EntryEvents::set($automation, $action);
             case 'shopping':
                 $list = ShoppingList::defaultFor($householdId);
                 $items = array_slice(array_values(array_filter(array_map('trim', explode(',', (string) ($action['items'] ?? ''))))), 0, 20);

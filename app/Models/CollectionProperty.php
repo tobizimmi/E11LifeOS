@@ -70,7 +70,10 @@ class CollectionProperty extends Model
     /**
      * Aggregate functions a rollup column can use.
      */
-    public const ROLLUP_AGGREGATES = ['sum', 'avg', 'min', 'max', 'count'];
+    public const ROLLUP_AGGREGATES = ['sum', 'avg', 'min', 'max', 'count', 'percent'];
+
+    /** A rollup of the entries below an entry instead of a relation column. */
+    public const ROLLUP_CHILDREN = 'children';
 
     /**
      * A 1–5 star rating.
@@ -222,7 +225,7 @@ class CollectionProperty extends Model
     /**
      * The configuration of a rollup column.
      *
-     * @return array{relation: ?int, target: string, aggregate: string}
+     * @return array{relation: ?int, children: bool, target: string, aggregate: string}
      */
     public function rollupConfig(): array
     {
@@ -232,6 +235,8 @@ class CollectionProperty extends Model
 
         return [
             'relation' => is_numeric($relation) ? (int) $relation : null,
+            // The entries below the entry instead of linked ones.
+            'children' => $relation === self::ROLLUP_CHILDREN,
             'target' => is_string($target) ? $target : '',
             'aggregate' => is_string($aggregate) && in_array($aggregate, self::ROLLUP_AGGREGATES, true) ? $aggregate : 'sum',
         ];

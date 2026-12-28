@@ -68,6 +68,18 @@
 @elseif ($type === 'appointment')
     <input type="number" min="0" max="1440" step="5" wire:model="{{ $path }}.minutes" class="w-20 {{ $small }}"> {{ __('minutes before appointments with') }}
     <input type="text" wire:model="{{ $path }}.keyword" class="w-36 {{ $small }}" placeholder="{{ __('any title') }}" aria-label="{{ __('Word in the title') }}">
+@elseif ($type === 'entry_created' || $type === 'entry')
+    <select wire:model="{{ $path }}.collection" class="max-w-full {{ $small }}" aria-label="{{ __('Collection') }}">
+        @foreach (\App\Support\Automation\EntryEvents::collectionChoices(auth()->user(), (int) auth()->user()->currentHousehold()?->id) as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+    </select>
+    @if ($type === 'entry')<input type="text" wire:model="{{ $path }}.title" class="min-w-[12rem] flex-1 {{ $small }}" placeholder="{{ __('Title') }}" aria-label="{{ __('Title') }}">@endif
+@elseif ($type === 'entry_changed' || $type === 'entry_set')
+    <select wire:model="{{ $path }}.field" class="max-w-full {{ $small }}" aria-label="{{ __('Field') }}">
+        @foreach (\App\Support\Automation\EntryEvents::fieldChoices(auth()->user(), (int) auth()->user()->currentHousehold()?->id, $type === 'entry_set') as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+    </select>
+    {{ $type === 'entry_set' ? '→' : __('to') }}
+    <input type="text" wire:model="{{ $path }}.value" class="w-40 {{ $small }}" placeholder="{{ $type === 'entry_set' ? __('empty') : __('any value') }}" aria-label="{{ __('Value') }}">
+    @if ($type === 'entry_set')<span class="w-full text-xs text-gray-500">{{ __('Works when an entry of this collection starts the automation. Dates may say “today”, numbers “+1”.') }}</span>@endif
 @elseif ($type === 'task_due')
     {{ __('Tasks with a time, title contains') }} <input type="text" wire:model="{{ $path }}.keyword" class="w-36 {{ $small }}" placeholder="{{ __('any title') }}" aria-label="{{ __('Word in the title') }}">
 @elseif ($type === 'budget')

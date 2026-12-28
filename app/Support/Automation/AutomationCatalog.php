@@ -36,6 +36,8 @@ class AutomationCatalog
             'birthday' => ['label' => __('Birthday coming up'), 'icon' => '🎂', 'defaults' => ['days' => 7, 'at' => '09:00']],
             'expiry' => ['label' => __('Best-before date coming up'), 'icon' => '🥫', 'defaults' => ['days' => 2, 'at' => '09:00']],
             'balance' => ['label' => __('Account balance'), 'icon' => '🏦', 'defaults' => ['account' => '', 'operator' => 'lt', 'value' => '500']],
+            'entry_created' => ['label' => __('Entry added to a collection'), 'icon' => '🗂️', 'defaults' => ['collection' => '']],
+            'entry_changed' => ['label' => __('Entry of a collection changed'), 'icon' => '✏️', 'defaults' => ['field' => '', 'value' => '']],
             'manual' => ['label' => __('Only by hand'), 'icon' => '👆', 'defaults' => []],
         ];
     }
@@ -86,6 +88,8 @@ class AutomationCatalog
             'ask' => ['label' => __('Ask by push (continue only on “Yes”)'), 'icon' => '❓', 'defaults' => ['to' => 'me', 'title' => '', 'body' => '', 'yes' => __('Yes'), 'no' => __('No'), 'hours' => 2]],
             'task' => ['label' => __('Create task'), 'icon' => '✅', 'defaults' => ['title' => '', 'due' => 'today']],
             'event' => ['label' => __('Calendar entry'), 'icon' => '📅', 'defaults' => ['title' => '', 'day' => 'today', 'time' => '']],
+            'entry' => ['label' => __('Add an entry to a collection'), 'icon' => '🗂️', 'defaults' => ['collection' => '', 'title' => '']],
+            'entry_set' => ['label' => __('Set a field of the entry'), 'icon' => '✏️', 'defaults' => ['field' => '', 'value' => '']],
             'shopping' => ['label' => __('Put on the shopping list'), 'icon' => '🛒', 'defaults' => ['items' => '']],
             'email' => ['label' => __('Send email'), 'icon' => '✉️', 'defaults' => ['to' => 'me', 'subject' => '', 'body' => '']],
             'tts' => ['label' => __('Speak on a speaker (TTS)'), 'icon' => '🔊', 'defaults' => ['media_player' => '', 'message' => '', 'engine' => 'tts.home_assistant_cloud']],
@@ -177,6 +181,10 @@ class AutomationCatalog
             'entity' => ($block['entity_id'] ?? '').' '.$operator.' '.($block['value'] ?? ''),
             'evcc' => (self::evccMetrics()[$block['metric'] ?? ''] ?? '').' '.$operator.' '.($block['value'] ?? ''),
             'manual' => __('Only by hand'),
+            'entry_created' => __('New entry in “:name”', ['name' => EntryEvents::nameOf((string) ($block['collection'] ?? ''))]),
+            'entry_changed' => EntryEvents::nameOf((string) ($block['field'] ?? '')).(filled($block['value'] ?? null) ? ' = '.$block['value'] : ' '.__('changed')),
+            'entry' => __('Entry in “:name”: :title', ['name' => EntryEvents::nameOf((string) ($block['collection'] ?? '')), 'title' => $block['title'] ?? '']),
+            'entry_set' => EntryEvents::nameOf((string) ($block['field'] ?? '')).' → '.(($block['value'] ?? '') === '' ? __('empty') : $block['value']),
             'sun' => isset($block['event'])
                 ? (($block['event'] === 'sunrise' ? __('Sunrise') : __('Sunset')).((int) ($block['offset'] ?? 0) !== 0 ? ' '.sprintf('%+d', (int) $block['offset']).' min' : ''))
                 : (($block['state'] ?? 'dark') === 'dark' ? __('dark outside') : __('light outside')),

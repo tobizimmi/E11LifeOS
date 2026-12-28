@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ApiToken;
+use App\Support\Collections\EntryRepeats;
 use App\Support\Helpdesk\Tickets;
 use App\Support\Operations\UpdatePause;
 use App\Support\Security\SecurityLog;
@@ -16,6 +17,9 @@ Artisan::command('inspire', function () {
 // Needs "php artisan schedule:run" every minute on the server (cron) or "php artisan schedule:work".
 // Before the deadline tasks, so they already see the new cancellation deadline.
 Schedule::command('insurances:roll-dates')->dailyAt('06:40')->withoutOverlapping();
+Schedule::call(function (): void {
+    EntryRepeats::run();
+})->dailyAt('00:20')->name('collections-repeat-entries')->withoutOverlapping();
 Schedule::command('collections:deadline-tasks')->dailyAt('06:45');
 Schedule::command('life:deadline-tasks')->dailyAt('06:48');
 Schedule::command('calendar:sync-google')->hourlyAt(20)->withoutOverlapping();

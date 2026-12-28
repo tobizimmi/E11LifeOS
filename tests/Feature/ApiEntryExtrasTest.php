@@ -84,7 +84,7 @@ class ApiEntryExtrasTest extends TestCase
         $this->putJson("{$path}/{$formula}", ['formula' => '{Preis} * 12'], $headers)->assertOk()->assertJsonPath('data.properties.4.options.formula', '{Preis} * 12');
         $rollup = $this->postJson($path, ['name' => 'Summe', 'type' => 'rollup'], $headers)->assertCreated()->json('data.properties.5.id');
         $this->putJson("{$path}/{$rollup}", ['relation' => $links->id, 'target' => 'Preis', 'aggregate' => 'max'], $headers)->assertOk();
-        $this->assertSame(['relation' => $links->id, 'target' => 'Preis', 'aggregate' => 'max'], CollectionProperty::findOrFail($rollup)->rollupConfig());
+        $this->assertSame(['relation' => $links->id, 'children' => false, 'target' => 'Preis', 'aggregate' => 'max'], CollectionProperty::findOrFail($rollup)->rollupConfig());
 
         // Settings of another kind of field and links to a field that is none are refused.
         $this->putJson("{$path}/{$price->id}", ['formula' => '1'], $headers)->assertStatus(422);

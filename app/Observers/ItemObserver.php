@@ -7,6 +7,7 @@ use App\Models\CollectionProperty;
 use App\Models\Item;
 use App\Models\User;
 use App\Support\ActivityLog;
+use App\Support\Automation\EntryEvents;
 use App\Support\Life\HouseholdAreas;
 use App\Support\Links;
 use App\Support\Today\TaskHandover;
@@ -40,6 +41,7 @@ class ItemObserver
         $this->syncLinks($item, true);
         ActivityLog::record($item, true);
         $this->broadcast($item);
+        EntryEvents::noticed($item, true);
         // Last: it saves once more, and the steps above look at what changed.
         $this->notifyNewAssignee($item, true);
     }
@@ -49,6 +51,7 @@ class ItemObserver
         $this->syncLinks($item, false);
         ActivityLog::record($item, false);
         $this->broadcast($item);
+        EntryEvents::noticed($item, false);
         $this->notifyNewAssignee($item, false);
     }
 

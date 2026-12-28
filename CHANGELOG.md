@@ -15,6 +15,9 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 ### Geändert
 - „Drei gute Dinge“ in der Reflexion ist im Erfolgsjournal aufgegangen. Alte Einträge bleiben dort lesbar.
 
+### Sicherheit
+- Zwei mitgenutzte Pakete aktualisiert: die Prüfung von E-Mail-Adressen und das Lesen von HTML für PDFs. Beide hatten heute gemeldete Schwachstellen.
+
 ## [1.302.0] – 2026-12-28
 
 ### Neu (App 1.10, Sammlungen)

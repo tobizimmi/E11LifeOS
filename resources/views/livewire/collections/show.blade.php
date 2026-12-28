@@ -1793,13 +1793,6 @@ new #[Layout('layouts.app')] class extends Component
     <div class="py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
 
-            @if ($collection->system_key === null)
-                <details class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
-                    <summary class="cursor-pointer text-sm font-medium text-gray-800 dark:text-gray-100">👥 {{ __('Who sees this collection?') }}</summary>
-                    <div class="mt-3"><livewire:sharing.panel type="collection" :id="$collection->id" :wire:key="'share-collection-'.$collection->id" /></div>
-                </details>
-            @endif
-
             {{-- Title bar --}}
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h1 class="flex min-w-0 max-w-full items-center gap-2 text-2xl font-bold text-gray-900 dark:text-gray-100">
@@ -1824,7 +1817,13 @@ new #[Layout('layouts.app')] class extends Component
                         ]);
                     @endphp
                     @if (count($views) > 1)
-                        <div class="inline-flex rounded-md border border-gray-300 dark:border-gray-600 overflow-hidden text-sm" role="group" aria-label="{{ __('View') }}">
+                        {{-- On phones one field instead of a row of buttons that does not fit. --}}
+                        <select wire:change="$set('viewMode', $event.target.value)" aria-label="{{ __('View') }}" class="min-w-0 rounded-full border-gray-300 py-2 text-sm font-medium dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 sm:hidden">
+                            @foreach ($views as $viewKey => $viewLabel)
+                                <option value="{{ $viewKey }}" @selected($currentView === $viewKey)>{{ $viewLabel }}</option>
+                            @endforeach
+                        </select>
+                        <div class="hidden rounded-md border border-gray-300 dark:border-gray-600 overflow-hidden text-sm sm:inline-flex" role="group" aria-label="{{ __('View') }}">
                             @if ($collection->isTasks())
                                 <a href="{{ route('tasks.index') }}" wire:navigate class="bg-white px-3 py-1.5 text-gray-700 dark:bg-gray-800 dark:text-gray-300">✅ {{ __('Task list') }}</a>
                             @endif
@@ -1850,16 +1849,23 @@ new #[Layout('layouts.app')] class extends Component
                             </div>
                         </div>
                     @endif
-                    <x-secondary-button type="button" wire:click="$set('showImport', true)" title="{{ __('Import CSV or Excel') }}">⬆ <span class="ms-1 hidden sm:inline">{{ __('Import') }}</span></x-secondary-button>
-                    <x-secondary-button type="button" wire:click="downloadReport" wire:loading.attr="disabled" wire:target="downloadReport" title="{{ __('Download report as PDF') }}">📄 <span class="ms-1 hidden sm:inline">{{ __('Report') }}</span></x-secondary-button>
-                    <x-secondary-button type="button" wire:click="$toggle('showSettings')">⚙ {{ __('Settings') }}</x-secondary-button>
+                    <x-dropdown width="w-60">
+                        <x-slot name="trigger">
+                            <x-secondary-button type="button" title="{{ __('More') }}" aria-label="{{ __('More') }}"><x-icon name="ellipsis-horizontal" class="h-5 w-5" /></x-secondary-button>
+                        </x-slot>
+                        <x-slot name="content">
+                            <button type="button" wire:click="$toggle('showSettings')" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">⚙ {{ __('Settings') }}</button>
+                            <button type="button" wire:click="$set('showImport', true)" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">⬆ {{ __('Import CSV or Excel') }}</button>
+                            <button type="button" wire:click="downloadReport" wire:loading.attr="disabled" wire:target="downloadReport" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">📄 {{ __('Download report as PDF') }}</button>
+                        </x-slot>
+                    </x-dropdown>
                 </div>
             </div>
 
             @include('collections.partials.settings')
 
             {{-- Saved views and filters --}}
-            <div class="flex flex-wrap items-center gap-1 border-b border-gray-200 dark:border-gray-700 pb-2" role="tablist" aria-label="{{ __('Views') }}">
+            <div class="flex items-center gap-1 overflow-x-auto border-b border-gray-200 pb-2 pt-1 [scrollbar-width:none] dark:border-gray-700 sm:flex-wrap [&>*]:shrink-0" role="tablist" aria-label="{{ __('Views') }}">
                 <button type="button" role="tab" aria-selected="{{ $activeView === '' ? 'true' : 'false' }}" wire:click="clearView" @class(['rounded-md px-3 py-1 text-sm', 'bg-indigo-600 text-white dark:bg-indigo-500' => $activeView === '', 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700' => $activeView !== ''])>{{ __('All') }}</button>
                 @foreach ($savedViews as $savedView)
                     <span wire:key="view-{{ $savedView->id }}" class="group inline-flex items-center">
@@ -1944,12 +1950,12 @@ new #[Layout('layouts.app')] class extends Component
             {{-- Toolbar --}}
             <div class="flex flex-wrap items-center gap-3">
                 <x-primary-button type="button" wire:click="newEntry" class="shrink-0">＋ {{ $collection->isTasks() ? __('New task') : __('New entry') }}</x-primary-button>
-                <form wire:submit="addEntry()" class="flex flex-1 min-w-[14rem] gap-2">
+                <form wire:submit="addEntry()" class="hidden flex-1 min-w-[14rem] gap-2 sm:flex">
                     <x-text-input id="new-entry-title" wire:model="newTitle" class="block w-full" placeholder="{{ __('Quick add: just type a title … (#tags optional)') }}" aria-label="{{ __('Quick add') }}" />
                     <x-voice-button for="new-entry-title" :submit="true" />
                     <x-secondary-button type="submit" class="shrink-0">{{ __('Add') }}</x-secondary-button>
                 </form>
-                <x-text-input wire:model.live.debounce.300ms="search" type="search" class="block w-48" placeholder="{{ __('Filter...') }}" aria-label="{{ __('Filter') }}" />
+                <x-text-input wire:model.live.debounce.300ms="search" type="search" class="block w-40 min-w-0 flex-1 sm:w-48 sm:flex-none" placeholder="{{ __('Filter...') }}" aria-label="{{ __('Filter') }}" />
                 @if ($collection->isTasks())
                     <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                         <input type="checkbox" wire:model.live="hideDone" class="rounded-sm border-gray-300 dark:border-gray-600 text-indigo-600" />
@@ -2126,7 +2132,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @if ($collection->isTasks())
                                     <th class="w-10 px-3 py-2"><span class="sr-only">{{ __('Done') }}</span></th>
                                 @endif
-                                <th class="px-3 py-2 min-w-[14rem]">
+                                <th class="sticky start-0 z-10 min-w-[9rem] bg-white px-3 py-2 dark:bg-gray-800 sm:min-w-[14rem]">
                                     <button type="button" wire:click="openColumn('title')" title="{{ __('Edit column') }}" class="group -ms-2 flex items-center whitespace-nowrap gap-1.5 rounded-lg px-2 py-1 text-sm font-medium normal-case tracking-normal text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-100">
                                         <span class="shrink-0 text-gray-400" aria-hidden="true">🔤</span>
                                         <span class="max-w-[14rem] truncate">{{ $collection->titleName() }}</span>
@@ -2194,7 +2200,7 @@ new #[Layout('layouts.app')] class extends Component
                                     @if ($collection->isTasks())
                                         <td></td>
                                     @endif
-                                    <td class="px-3 py-2 font-medium">{{ trans_choice(':count entry|:count entries', $entries->count()) }}</td>
+                                    <td class="sticky start-0 z-10 bg-white px-3 py-2 font-medium dark:bg-gray-800">{{ trans_choice(':count entry|:count entries', $entries->count()) }}</td>
                                     @foreach ($visibleProperties as $property)
                                         <td class="px-3 py-2 font-semibold" wire:key="tf-{{ $property->id }}">
                                             @if (($aggregate = $property->aggregate($entries)) !== null)

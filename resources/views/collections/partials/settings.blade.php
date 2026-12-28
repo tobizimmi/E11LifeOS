@@ -28,6 +28,13 @@
                     </form>
                     <x-input-error :messages="$errors->get('collectionName')" />
 
+                    @if ($collection->system_key === null)
+                        <details class="rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40">
+                            <summary class="cursor-pointer text-sm font-medium text-gray-800 dark:text-gray-100">👥 {{ __('Who sees this collection?') }}</summary>
+                            <div class="mt-3"><livewire:sharing.panel type="collection" :id="$collection->id" :wire:key="'share-collection-'.$collection->id" /></div>
+                        </details>
+                    @endif
+
                     @unless ($collection->isTasks())
                         <div class="rounded-md bg-emerald-50 p-3 text-sm dark:bg-emerald-900/30">
                             @if ($collection->public_token)

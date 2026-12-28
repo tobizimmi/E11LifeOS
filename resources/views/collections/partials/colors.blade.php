@@ -28,10 +28,10 @@
                     </select>
                 </div>
                 @if (EntryFilters::needsValue($rule['operator']))
-                    @if ($ruleProperty && ($ruleProperty->hasOptions() || in_array($ruleProperty->type, [CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_CREATED_BY], true)))
+                    @if ($ruleProperty && ($ruleProperty->hasOptions() || in_array($ruleProperty->type, [CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_CREATED_BY], true)))
                         <select wire:change="setColorRule({{ $index }}, 'value', $event.target.value)" class="{{ $colorField }}" aria-label="{{ __('Value') }}">
                             <option value="">—</option>
-                            @foreach ($ruleProperty->hasOptions() ? collect($ruleProperty->selectOptions())->pluck('name', 'id') : $members->pluck('name', 'id') as $choice => $choiceName)
+                            @foreach ($ruleProperty->hasOptions() ? collect($ruleProperty->selectOptions())->pluck('name', 'id') : ($ruleProperty->type === CollectionProperty::TYPE_RELATION ? $relationChoices[$ruleProperty->id] ?? [] : $members->pluck('name', 'id')) as $choice => $choiceName)
                                 <option value="{{ $choice }}" @selected($rule['value'] === (string) $choice)>{{ $choiceName }}</option>
                             @endforeach
                         </select>

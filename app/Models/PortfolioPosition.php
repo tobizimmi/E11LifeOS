@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\IsLinkTarget;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['portfolio_id', 'symbol', 'name', 'isin', 'quantity', 'avg_buy_price', 'cost_basis_override', 'cost_basis_estimated', 'cost_basis_override_stale', 'currency', 'asset_type', 'notes', 'labels', 'stop_loss_price', 'take_profit_price', 'stop_loss_notified_at', 'take_profit_notified_at', 'manual'])]
 class PortfolioPosition extends Model
 {
+    use IsLinkTarget;
+
     protected function casts(): array
     {
         return [

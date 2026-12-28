@@ -18,6 +18,7 @@ use App\Support\EntryFilters;
 use App\Support\Import\CollectionImporter;
 use App\Support\Import\TableFileReader;
 use App\Support\Links;
+use App\Support\NoteMarkdown;
 use App\Support\PropertyDisplay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -70,8 +71,21 @@ class CollectionViewsController extends ApiController
     }
 
     /**
-     * Tags, and the fields the server works out (formulas, rollups, relations), as text per entry.
+     * Who wrote the entries and when, and how their text begins, the newest first: what a feed shows
+     * besides the fields.
      */
+    public function feed(int $collection): JsonResponse
+    {
+        $model = $this->find($collection);
+        $entries = Item::query()->forHousehold($model->household_id)->visibleTo($this->user())->where('collection_id', $model->id)
+            ->when($model->isTasks(), fn ($query) => $query->inTaskLens(Space::CONTEXT_PERSONAL, $model->household_id))
+            ->with('creator')->latest('created_at')->latest('id')->limit(200)->get();
+
+        return $this->ok($entries->map(fn (Item $entry): array => [
+            'id' => $entry->id, 'by' => $entry->creator?->name, 'at' => $entry->created_at?->toDateString(), 'text' => NoteMarkdown::excerpt($entry->body(), 700),
+        ])->values()->all());
+    }
+
     /**
      * Where the entries stand on the map; looks up at most one new address per call.
      */
@@ -87,6 +101,9 @@ class CollectionViewsController extends ApiController
         return $this->ok(['property' => $property->id, 'pins' => array_map(fn (array $pin): array => ['id' => $pin['id'], 'lat' => $pin['lat'], 'lng' => $pin['lng']], $map['pins']), 'waiting' => $map['waiting'], 'unknown' => array_map(fn (Item $entry): int => $entry->id, $map['unknown']), 'failed' => ! $answers]);
     }
 
+    /**
+     * Tags, and the fields the server works out (formulas, rollups, relations), as text per entry.
+     */
     public function facts(int $collection): JsonResponse
     {
         $model = $this->find($collection);

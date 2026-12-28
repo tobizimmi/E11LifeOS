@@ -83,6 +83,10 @@ new #[Layout('layouts.app')] class extends Component
     #[Url(as: 'category', except: '')]
     public string $categoryFilter = '';
 
+    /** One booking, opened from a link to it. */
+    #[Url(as: 'tx', except: 0)]
+    public int $onlyTransaction = 0;
+
     /** "with" or "without" a linked document (invoice, payslip …); "" = all. */
     #[Url(as: 'docs', except: '')]
     public string $documentFilter = '';
@@ -815,7 +819,7 @@ new #[Layout('layouts.app')] class extends Component
         ];
 
         if ($this->tab === 'transactions') {
-            $query = FinancePeriod::query($this->currentUser(), (int) $this->householdId, $this->period, $this->accountId())
+            $query = $this->onlyTransaction > 0 ? Transaction::where('user_id', $this->currentUser()->id)->where('household_id', $this->householdId)->whereKey($this->onlyTransaction) : FinancePeriod::query($this->currentUser(), (int) $this->householdId, $this->period, $this->accountId())
                 ->when($this->categoryFilter !== '', fn ($query) => $query->where('category', $this->categoryFilter))
                 ->when(trim($this->search) !== '', fn ($query) => $query->where(fn ($query) => $query
                     ->whereRaw('LOWER(counterparty) LIKE ?', ['%'.mb_strtolower(trim($this->search)).'%'])

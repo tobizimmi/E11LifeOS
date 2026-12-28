@@ -32,7 +32,8 @@ class EntryFilters
             CollectionProperty::TYPE_CHECKBOX => ['checked' => __('is checked'), 'unchecked' => __('is not checked')],
             CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_CREATED_BY => ['me' => __('is me'), 'is' => __('is'), 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
             CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP, CollectionProperty::TYPE_LOOKUP => ['contains' => __('contains'), 'not_contains' => __('does not contain'), 'eq' => '=', 'gt' => '>', 'lt' => '<', 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
-            CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_DOCUMENTS => ['not_empty' => __('is not empty'), 'empty' => __('is empty')],
+            CollectionProperty::TYPE_RELATION => ['has' => __('is linked with'), 'has_not' => __('is not linked with'), 'not_empty' => __('is not empty'), 'empty' => __('is empty')],
+            CollectionProperty::TYPE_DOCUMENTS => ['not_empty' => __('is not empty'), 'empty' => __('is empty')],
             default => [],
         };
     }

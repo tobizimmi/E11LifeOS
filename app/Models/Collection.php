@@ -36,7 +36,7 @@ class Collection extends Model
 
     public const DEFAULT_ICON = '🗂️';
 
-    public const VIEWS = ['table', 'board', 'calendar', 'cards', 'list', 'timeline', 'map', 'chart', 'gallery'];
+    public const VIEWS = ['table', 'board', 'calendar', 'cards', 'list', 'timeline', 'map', 'chart', 'gallery', 'feed'];
 
     /**
      * Status option ids of the tasks collection; "done" mirrors items.done.

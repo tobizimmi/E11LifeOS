@@ -133,7 +133,7 @@ class CollectionChartTest extends TestCase
         $page = Item::factory()->create(['household_id' => $household->id, 'created_by' => $user->id, 'type' => Item::TYPE_NOTE, 'title' => 'Start', 'visibility' => 'shared', 'content' => ['body' => PageTemplates::fill(PageTemplates::builtIn()['overview']['body'])]]);
         $parts = NoteMarkdown::parts($page, $user);
 
-        $this->assertSame(['today', 'upcoming'], array_column(array_filter($parts, is_array(...)), 'scope'));
+        $this->assertSame(['today', 'upcoming'], array_column(array_filter($parts, fn (string|array $part): bool => is_array($part) && $part['type'] === 'tasks'), 'scope'));
         $this->assertStringContainsString('page-columns', (string) $parts[0]);
     }
 }

@@ -515,6 +515,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('collections/{collection}/form', [CollectionSetupController::class, 'form'])->whereNumber('collection')->name('collections.form.show');
         Route::put('collections/{collection}/form', [CollectionSetupController::class, 'saveForm'])->whereNumber('collection')->name('collections.form.update');
         Route::delete('collections/{collection}/form', [CollectionSetupController::class, 'destroyForm'])->whereNumber('collection')->name('collections.form.destroy');
+        Route::get('collections/{collection}/feed', [CollectionViewsController::class, 'feed'])->whereNumber('collection')->name('collections.feed');
         Route::get('collections/{collection}/facts', [CollectionViewsController::class, 'facts'])->whereNumber('collection')->name('collections.facts');
         Route::post('collections/{collection}/views', [CollectionViewsController::class, 'store'])->whereNumber('collection')->name('collections.views.store');
         Route::put('collections/{collection}/views/{view}', [CollectionViewsController::class, 'update'])->whereNumber(['collection', 'view'])->name('collections.views.update');
@@ -534,6 +535,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('items/{item}/comments', [EntryCommentsController::class, 'store'])->whereNumber('item')->middleware('throttle:api-60')->name('items.comments.store');
         Route::delete('items/{item}/comments/{comment}', [EntryCommentsController::class, 'destroy'])->whereNumber(['item', 'comment'])->name('items.comments.destroy');
         Route::get('link-targets', [LinksController::class, 'targets'])->middleware('throttle:api-240')->name('links.targets');
+        Route::post('link-previews', [LinksController::class, 'preview'])->middleware('throttle:api-30')->name('links.preview');
         Route::get('link-cards/{type}/{id}', [LinksController::class, 'card'])->whereIn('type', LinkTargets::TYPES)->whereNumber('id')->name('links.card');
         Route::get('links/{type}/{id}', [LinksController::class, 'index'])->whereIn('type', ['item', 'recipe', ...LinkTargets::TYPES])->whereNumber('id')->name('links.index');
         Route::get('links/{type}/{id}/search', [LinksController::class, 'search'])->whereIn('type', ['item', 'recipe', ...LinkTargets::TYPES])->whereNumber('id')->name('links.search');

@@ -26,6 +26,23 @@ class BookmarkImages
      */
     public static function download(string $url, int $householdId): ?string
     {
+        $jpeg = self::jpeg($url);
+
+        if ($jpeg === null) {
+            return null;
+        }
+
+        $path = sprintf('bookmarks/%d/%s.jpg', $householdId, Str::uuid());
+        Storage::disk(Bookmark::IMAGE_DISK)->put($path, $jpeg);
+
+        return $path;
+    }
+
+    /**
+     * The picture at the address, downscaled as JPEG; null on any problem.
+     */
+    public static function jpeg(string $url): ?string
+    {
         if (! UrlGuard::hasValidShape($url) || ! UrlGuard::isPublicHost((string) parse_url($url, PHP_URL_HOST))) {
             return null;
         }
@@ -38,10 +55,8 @@ class BookmarkImages
             }
 
             $decoded = (new ImageManager(new Driver))->read($response->body());
-            $path = sprintf('bookmarks/%d/%s.jpg', $householdId, Str::uuid());
-            Storage::disk(Bookmark::IMAGE_DISK)->put($path, (string) $decoded->orient()->scaleDown(self::MAX_SIZE, self::MAX_SIZE)->toJpeg(80));
 
-            return $path;
+            return (string) $decoded->orient()->scaleDown(self::MAX_SIZE, self::MAX_SIZE)->toJpeg(80);
         } catch (Throwable) {
             return null;
         }

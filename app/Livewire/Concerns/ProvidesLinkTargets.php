@@ -4,6 +4,7 @@ namespace App\Livewire\Concerns;
 
 use App\Support\Links;
 use App\Support\Mentions;
+use App\Support\Pages\LinkCards;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -19,6 +20,14 @@ trait ProvidesLinkTargets
     public function linkTargets(string $query, string $only = ''): array
     {
         return Links::search(mb_substr($query, 0, 100), Auth::user(), (int) $this->householdId, only: mb_substr($only, 0, 40));
+    }
+
+    /**
+     * A web address as a card for the editor.
+     */
+    public function linkCard(string $url): ?string
+    {
+        return LinkCards::markdown($url, Auth::user(), (int) $this->householdId);
     }
 
     /**

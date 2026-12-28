@@ -20,6 +20,13 @@
                     <option value="{{ $option['id'] }}">{{ $option['name'] }}</option>
                 @endforeach
             </select>
+        @elseif ($row['property']?->type === \App\Models\CollectionProperty::TYPE_RELATION)
+            <select wire:model.live="filters.{{ $index }}.value" class="min-w-0 max-w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm sm:max-w-xs" aria-label="{{ __('Value') }}">
+                <option value="">—</option>
+                @foreach ($relationChoices[$row['property']->id] ?? [] as $key => $choiceName)
+                    <option value="{{ $key }}">{{ $choiceName }}</option>
+                @endforeach
+            </select>
         @elseif ($row['property'] && in_array($row['property']->type, [\App\Models\CollectionProperty::TYPE_PERSON, \App\Models\CollectionProperty::TYPE_CREATED_BY], true))
             <select wire:model.live="filters.{{ $index }}.value" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm" aria-label="{{ __('Value') }}">
                 <option value="">—</option>

@@ -534,7 +534,7 @@ const Embed = Node.create({
     },
 
     addAttributes() {
-        return { type: { default: 'tasks' }, list: { default: null }, collection: { default: null }, view: { default: null }, node: { default: null }, mode: { default: null }, scope: { default: null }, page: { default: null }, show: { default: null } };
+        return { type: { default: 'tasks' }, list: { default: null }, collection: { default: null }, view: { default: null }, node: { default: null }, mode: { default: null }, scope: { default: null }, page: { default: null }, show: { default: null }, url: { default: null }, title: { default: null }, text: { default: null }, image: { default: null } };
     },
 
     parseHTML() {
@@ -550,19 +550,30 @@ const Embed = Node.create({
                 page: element.getAttribute('data-page'),
                 show: element.getAttribute('data-show'),
                 node: element.getAttribute('data-node'),
+                url: element.getAttribute('data-url'),
+                title: element.getAttribute('data-title'),
+                text: element.getAttribute('data-text'),
+                image: element.getAttribute('data-image'),
             }),
         }];
     },
 
     renderHTML({ node }) {
         const t = this.options.translations;
+
+        if (node.attrs.type === 'link') {
+            const { url, title, text, image } = node.attrs;
+
+            return ['div', { 'data-embed': 'link', 'data-url': url, 'data-title': title, 'data-text': text, 'data-image': image, class: 'editor-embed' }, `🔗 ${title || url}`];
+        }
+
         const labels = { tasks: `✅ ${t.embedTasks}`, calendar: `📅 ${t.embedCalendar}`, subpages: `📄 ${t.embedSubpages}`, shopping: `🛒 ${t.embedShopping}`, collection: `🗂️ ${t.embedCollection}`, page: `📄 ${t.embedPage}`, protected: `🔒 ${t.embedProtected}`, card: `🪪 ${t.embedCard}`, meals: `🍽️ ${t.embedMeals}`, device: `💡 ${t.embedDevice}` };
         const label = node.attrs.type === 'tasks' && node.attrs.scope ? t.embedTaskList : labels[node.attrs.type];
 
         return ['div', { 'data-embed': node.attrs.type, 'data-list': node.attrs.list, 'data-collection': node.attrs.collection, 'data-view': node.attrs.view, 'data-mode': node.attrs.mode, 'data-scope': node.attrs.scope, 'data-page': node.attrs.page, 'data-show': node.attrs.show, 'data-node': node.attrs.node, class: 'editor-embed' }, `${label ?? node.attrs.type} – ${t.embedHint}`];
     },
 
-    ...createAtomBlockMarkdownSpec({ nodeName: 'embed', defaultAttributes: { type: 'tasks' }, allowedAttributes: ['type', 'list', 'collection', 'view', 'mode', 'scope', 'page', 'show', 'node'] }),
+    ...createAtomBlockMarkdownSpec({ nodeName: 'embed', defaultAttributes: { type: 'tasks' }, allowedAttributes: ['type', 'list', 'collection', 'view', 'mode', 'scope', 'page', 'show', 'node', 'url', 'title', 'text', 'image'] }),
 });
 
 /**
@@ -671,7 +682,7 @@ function suggestionPopup(renderItem) {
     };
 }
 
-function slashCommands(t, onPickFile, onPickList) {
+function slashCommands(t, onPickFile, onPickList, onLinkCard) {
     return [
         { title: t.text, hint: '¶', run: (c) => c.setParagraph() },
         { title: t.heading1, hint: 'H1', run: (c) => c.setHeading({ level: 1 }) },
@@ -697,6 +708,7 @@ function slashCommands(t, onPickFile, onPickList) {
         { title: t.embedCalendar, hint: '📅', run: (c) => c.insertContent({ type: 'embed', attrs: { type: 'calendar' } }) },
         { title: t.embedSubpages, hint: '📄', run: (c) => c.insertContent({ type: 'embed', attrs: { type: 'subpages' } }) },
         { title: t.pageLink, hint: '[[ ]]', run: (c) => c.insertContent('[[') },
+        ...(onLinkCard ? [{ title: t.linkPreview, hint: '🔗', run: (c) => { onLinkCard(); return c; } }] : []),
         ...(onPickList ? [{ title: t.database, hint: '🗂️', run: (c) => { onPickList(); return c; } }] : []),
         ...(onPickList ? [{ title: t.insertList, hint: '📋', run: (c) => { onPickList(); return c; } }] : []),
         ...(onPickFile ? [{ title: t.attachment, hint: '📎', run: (c) => { onPickFile(); return c; } }] : []),
@@ -760,11 +772,11 @@ const SlashMenu = Extension.create({
     name: 'slashMenu',
 
     addOptions() {
-        return { translations: {}, onPickFile: null, onPickList: null };
+        return { translations: {}, onPickFile: null, onPickList: null, onLinkCard: null };
     },
 
     addProseMirrorPlugins() {
-        const commands = slashCommands(this.options.translations, this.options.onPickFile, this.options.onPickList);
+        const commands = slashCommands(this.options.translations, this.options.onPickFile, this.options.onPickList, this.options.onLinkCard);
 
         return [
             Suggestion({
@@ -1133,9 +1145,9 @@ function injectColwidthHints(markdown, widthsByTable) {
 /**
  * @param {HTMLElement} element     Mount point for the editable area.
  * @param {HTMLElement} bubbleMenu  Toolbar shown above selected text.
- * @param {object} options          { markdown, pageTitles, translations, onChange(markdown), onFiles(files), onPickFile(), onPickList(), searchLinks(term) }
+ * @param {object} options          { markdown, pageTitles, translations, onChange(markdown), onFiles(files), onPickFile(), onPickList(), onLinkCard(), searchLinks(term) }
  */
-export function createPageEditor(element, bubbleMenu, { markdown, pageTitles, translations, onChange, onFiles, onPickFile, onPickList, searchLinks, searchMentions, remind }) {
+export function createPageEditor(element, bubbleMenu, { markdown, pageTitles, translations, onChange, onFiles, onPickFile, onPickList, onLinkCard, searchLinks, searchMentions, remind }) {
     const { markdown: cleanedMarkdown, widthsByTable } = extractColwidthHints(markdown);
     // The bubble menu plugin attaches the toolbar itself when text is selected
     // (and only ever hides it after having shown it), so start detached.
@@ -1168,7 +1180,7 @@ export function createPageEditor(element, bubbleMenu, { markdown, pageTitles, tr
             Toggle.configure({ translations }),
             Embed.configure({ translations }),
             BlockMove,
-            SlashMenu.configure({ translations, onPickFile, onPickList }),
+            SlashMenu.configure({ translations, onPickFile, onPickList, onLinkCard }),
             PageLinkAutocomplete.configure({ pageTitles, translations, searchLinks }),
             Mention,
             MentionAutocomplete.configure({ translations, searchMentions, remind }),

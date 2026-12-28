@@ -63,15 +63,15 @@ new class extends Component
         $overview = Links::overview($this->type, $this->nodeId, Auth::user(), (int) $this->householdId);
         $self = Links::key($this->type, $this->nodeId);
 
-        return $overview + [
-            'results' => $this->adding
-                ? Links::search($this->query, Auth::user(), (int) $this->householdId, [$self, ...array_map(fn (array $node) => Links::key($node['type'], $node['id']), $overview['linked'])], 8)
-                : [],
-        ];
+        $results = $this->adding
+            ? Links::search($this->query, Auth::user(), (int) $this->householdId, [$self, ...array_map(fn (array $node) => Links::key($node['type'], $node['id']), $overview['linked'])], 8, protected: true)
+            : [];
+
+        return $overview + ['results' => $results, 'protected' => Links::anyProtected([...$overview['linked'], ...$overview['linkedFrom'], ...$results])];
     }
 }; ?>
 
-<section class="space-y-3" aria-label="{{ __('Links') }}">
+<section class="space-y-3" aria-label="{{ __('Links') }}" @if ($protected) data-vault-content @endif>
     <div class="flex items-center justify-between gap-3">
         <h2 class="text-sm font-medium text-gray-700 dark:text-gray-300">🔗 {{ __('Links') }}</h2>
         <button type="button" wire:click="$toggle('adding')" class="text-sm text-indigo-600 dark:text-indigo-400 underline">+ {{ __('Link with …') }}</button>

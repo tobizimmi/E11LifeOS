@@ -20,6 +20,7 @@ class PageTemplates
     public static function builtIn(): array
     {
         return [
+            'overview' => ['icon' => '🧭', 'title' => __('Start page'), 'description' => __('Tasks, appointments and lists side by side'), 'body' => ":::columns\n:::column\n## ".__('Today')."\n\n:::embed {type=\"tasks\" scope=\"today\"} :::\n:::\n\n:::column\n## ".__('Next appointments')."\n\n:::embed {type=\"calendar\"} :::\n:::\n:::\n\n:::columns\n:::column\n## ".__('Coming up')."\n\n:::embed {type=\"tasks\" scope=\"upcoming\"} :::\n:::\n\n:::column\n## ".__('Subpages')."\n\n:::embed {type=\"subpages\"} :::\n:::\n:::\n"],
             'meeting' => ['icon' => '🗣️', 'title' => __('Meeting notes'), 'description' => __('Agenda, decisions and who does what'), 'body' => '**'.__('Date').":** {{date}}\n**".__('Participants').":** \n\n## ".__('Agenda')."\n- \n\n## ".__('Notes')."\n\n## ".__('Decisions')."\n- \n\n## ".__('To-dos')."\n- [ ] "],
             'week' => ['icon' => '🗓️', 'title' => __('Week planning'), 'description' => __('Goals, appointments and a short review'), 'body' => '## '.__('Goals this week')."\n- [ ] \n- [ ] \n\n## ".__('Appointments')."\n- \n\n## ".__('Review')."\n**".__('What went well?')."** \n**".__('What do I want to change?').'** '],
             'project' => ['icon' => '🚀', 'title' => __('Project'), 'description' => __('Goal, steps, budget and open questions'), 'body' => '## '.__('Goal')."\n\n## ".__('Steps')."\n- [ ] \n- [ ] \n\n## ".__('Budget')."\n| ".__('What').' | '.__('Cost')." |\n|---|---|\n|  |  |\n\n## ".__('Open questions')."\n- "],

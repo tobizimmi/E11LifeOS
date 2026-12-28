@@ -9,6 +9,9 @@
     'suffix' => '',
     // For debts and the like: falling is the good direction.
     'fallingIsGood' => false,
+    // One neutral colour: up or down says nothing here.
+    'plain' => false,
+    'decimals' => null,
 ])
 
 @php
@@ -26,7 +29,8 @@
     $hasCompare = $compareLabel !== null && collect($points)->contains(fn ($point) => isset($point['compare']));
     $rising = $count > 1 && $points[$count - 1]['value'] >= ($hasCompare ? ($points[$count - 1]['compare'] ?? $points[0]['value']) : $points[0]['value']);
     $rising = $fallingIsGood ? ! $rising : $rising;
-    $format = fn (float $value) => number_format($value, $currency || $suffix !== '' ? 2 : (abs($value) < 100 ? 2 : 0), ',', '.').($currency ? ' €' : $suffix);
+    $color = $plain ? 'var(--color-indigo-500)' : ($rising ? 'var(--chart-up)' : 'var(--chart-down)');
+    $format = fn (float $value) => number_format($value, $decimals ?? ($currency || $suffix !== '' ? 2 : (abs($value) < 100 ? 2 : 0)), ',', '.').($currency ? ' €' : $suffix);
     $ticks = collect([0, 0.5, 1])->map(fn ($share) => $low + ($high - $low) * $share);
 @endphp
 
@@ -44,7 +48,7 @@
     @else
         @if ($hasCompare)
             <div class="mb-2 flex flex-wrap gap-4 text-xs text-gray-600 dark:text-gray-300">
-                <span class="flex items-center gap-1.5"><span class="h-0.5 w-4 rounded-sm" style="background: {{ $rising ? 'var(--chart-up)' : 'var(--chart-down)' }}"></span>{{ $valueLabel }}</span>
+                <span class="flex items-center gap-1.5"><span class="h-0.5 w-4 rounded-sm" style="background: {{ $color }}"></span>{{ $valueLabel }}</span>
                 <span class="flex items-center gap-1.5"><span class="h-0 w-4 border-t-2 border-dashed" style="border-color: var(--chart-compare)"></span>{{ $compareLabel }}</span>
             </div>
         @endif
@@ -57,7 +61,7 @@
                     @if ($hasCompare)
                         <polyline points="{{ $line('compare') }}" fill="none" stroke="var(--chart-compare)" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" />
                     @endif
-                    <polyline points="{{ $line('value') }}" fill="none" stroke="{{ $rising ? 'var(--chart-up)' : 'var(--chart-down)' }}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+                    <polyline points="{{ $line('value') }}" fill="none" stroke="{{ $color }}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
                 </svg>
                 <template x-if="index !== null">
                     <div class="pointer-events-none absolute inset-y-0" :style="`left: ${points.length > 1 ? index / (points.length - 1) * 100 : 50}%`">

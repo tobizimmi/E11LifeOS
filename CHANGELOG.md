@@ -3,6 +3,24 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.297.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Diagramm**: Eine Sammlung zeigst du jetzt auch als Balken, Linie oder Anteile. Du wählst, wonach aufgeteilt wird und was zählt, zum Beispiel die Summe der Preise je Art oder die Einträge je Monat. Tippst du auf einen Balken, siehst du seine Einträge.
+- **Galerie**: Sammlungen mit einer Bild-Spalte zeigst du als Bilder mit Titel.
+- Beides geht auch in Seiten und lässt sich als Ansicht speichern.
+
+### Neu (Seiten)
+- **Vorlage „Startseite“**: Heutige Aufgaben, Termine, Demnächst und Unterseiten nebeneinander. Weitere Listen, Diagramme und Karten fügst du dazu.
+
+### Behoben
+- Beim Tippen in ein Textfeld bot der Browser Passkey und Passwort an, zum Beispiel beim Anlegen einer Spalte. Das Passwortfeld ist jetzt nur noch da, wenn ein geschützter Bereich wirklich danach fragt.
+- Die Leiste unten blieb nach dem Drehen des iPhones mitten im Bild hängen. Sie rückt jetzt wieder an den Rand.
+- Leere Zellen einer Tabelle in Seiten sind wieder so hoch wie eine Zeile.
+
+### Neu (App 1.10)
+- Diagramm und Galerie gibt es auch in der App, das Diagramm auch ohne Internet. Unter „Einfügen“ findest du neu „Zwei Spalten“.
+
 ## [1.296.0] – 2026-12-28
 
 ### Neu (alles mit allem verknüpfen)

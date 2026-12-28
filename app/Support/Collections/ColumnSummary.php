@@ -13,7 +13,7 @@ use Illuminate\Support\Collection as SupportCollection;
  */
 class ColumnSummary
 {
-    private const NUMBERS = [CollectionProperty::TYPE_NUMBER, CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_PROGRESS, CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP];
+    public const NUMBERS = [CollectionProperty::TYPE_NUMBER, CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_PROGRESS, CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP];
 
     private const DATES = [CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_UPDATED_AT];
 
@@ -75,12 +75,7 @@ class ColumnSummary
             return null;
         }
 
-        $values = $entries->map(fn (Item $entry): mixed => match ($property->type) {
-            CollectionProperty::TYPE_FORMULA => FormulaEvaluator::forItem($property, $entry, $columns),
-            CollectionProperty::TYPE_ROLLUP => RollupResolver::forItem($property, $entry, $columns),
-            CollectionProperty::TYPE_LOOKUP => LookupResolver::forItem($property, $entry, $columns),
-            default => $entry->propertyValue($property),
-        });
+        $values = $entries->map(fn (Item $entry): mixed => self::value($property, $entry, $columns));
         $filled = $values->reject(fn (mixed $value): bool => $value === null || $value === '' || $value === [] || $value === false);
         $share = fn (int $part): string => round($part / $entries->count() * 100).' %';
 
@@ -113,9 +108,33 @@ class ColumnSummary
             'max' => ['↑', $numbers->max()],
             default => ['Σ', $numbers->sum()],
         };
+
+        return $sign.' '.self::format($property, (float) $result);
+    }
+
+    /**
+     * A number the way the column shows its values.
+     */
+    public static function format(CollectionProperty $property, float $number): string
+    {
         $suffix = $property->type === CollectionProperty::TYPE_PROGRESS ? ' %' : ($property->type === CollectionProperty::TYPE_RATING ? ' ★' : '');
 
-        return $sign.' '.($suffix === '' ? PropertyFormat::number($property, (float) $result) : PropertyFormat::numberText(round((float) $result, 1), 'number', floor((float) $result) === (float) $result ? 0 : 1).$suffix);
+        return $suffix === '' ? PropertyFormat::number($property, $number) : PropertyFormat::numberText(round($number, 1), 'number', floor($number) === $number ? 0 : 1).$suffix;
+    }
+
+    /**
+     * The value of an entry, worked out where the column calculates.
+     *
+     * @param  SupportCollection<int, CollectionProperty>  $columns
+     */
+    public static function value(CollectionProperty $property, Item $entry, SupportCollection $columns): mixed
+    {
+        return match ($property->type) {
+            CollectionProperty::TYPE_FORMULA => FormulaEvaluator::forItem($property, $entry, $columns),
+            CollectionProperty::TYPE_ROLLUP => RollupResolver::forItem($property, $entry, $columns),
+            CollectionProperty::TYPE_LOOKUP => LookupResolver::forItem($property, $entry, $columns),
+            default => $entry->propertyValue($property),
+        };
     }
 
     /**

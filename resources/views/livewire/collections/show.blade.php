@@ -23,7 +23,9 @@ use App\Support\ConvertsToTask;
 use App\Support\Collections\AutoNumbers;
 use App\Support\Collections\ColorRules;
 use App\Support\Collections\ColumnSummary;
+use App\Support\Collections\EntryChart;
 use App\Support\Collections\EntryCopies;
+use App\Support\Collections\EntryCovers;
 use App\Support\Collections\EntryExport;
 use App\Support\Collections\EntryList;
 use App\Support\Collections\EntryMap;
@@ -139,6 +141,16 @@ new #[Layout('layouts.app')] class extends Component
     /** Optional end-date property for the timeline/Gantt bars (empty = single-day marker). */
     #[Url(as: 'date2', except: '')]
     public string $endDateBy = '';
+
+    /**
+     * How the chart is drawn (EntryChart); empty = as last chosen in this collection.
+     *
+     * @var array<string, string>
+     */
+    public array $chart = [];
+
+    /** The bar of the chart whose entries are listed below it. */
+    public string $chartKey = '';
 
     public bool $hideDone = false;
 
@@ -1339,6 +1351,25 @@ new #[Layout('layouts.app')] class extends Component
         $this->mapFailed = false;
     }
 
+    public function setChart(string $key, string $value): void
+    {
+        abort_unless(in_array($key, ['type', 'by', 'measure', 'calc', 'step'], true), 422);
+
+        $collection = $this->findCollection();
+        $this->chart = EntryChart::sanitize([$key => $value] + ($this->chart ?: ($collection->chart ?? [])), $collection->properties->toBase());
+        $this->chartKey = '';
+
+        // A saved view keeps its own; otherwise the collection remembers it, also inside pages.
+        if ($this->activeView === '') {
+            $collection->update(['chart' => $this->chart]);
+        }
+    }
+
+    public function openChart(string $key): void
+    {
+        $this->chartKey = $this->chartKey === $key ? '' : $key;
+    }
+
     /**
      * Looks up one more address while the map is open.
      */
@@ -2151,7 +2182,7 @@ new #[Layout('layouts.app')] class extends Component
 
         $addressProperty = $properties->firstWhere('type', CollectionProperty::TYPE_ADDRESS);
 
-        if (($view === 'map' && ! $addressProperty) || ($view === 'board' && ! $groupProperty) || (in_array($view, ['calendar', 'timeline'], true) && ! $dateProperty)) {
+        if (($view === 'chart' && EntryChart::dividers($properties->toBase())->isEmpty()) || ($view === 'map' && ! $addressProperty) || ($view === 'board' && ! $groupProperty) || (in_array($view, ['calendar', 'timeline'], true) && ! $dateProperty)) {
             $view = 'table';
         }
 
@@ -2183,6 +2214,10 @@ new #[Layout('layouts.app')] class extends Component
             'dateProperties' => $properties->where('type', CollectionProperty::TYPE_DATE)->values(),
             'calendar' => $view === 'calendar' ? $this->calendarData($entries->values(), $dateProperty, $collection->isTasks() ? $collection->systemProperty('repeat') : null) : null,
             'addressProperty' => $addressProperty,
+            'canChart' => EntryChart::dividers($properties->toBase())->isNotEmpty(),
+            'hasPictures' => $view === 'gallery' || $properties->contains(fn (CollectionProperty $property): bool => $property->type === CollectionProperty::TYPE_IMAGE),
+            'drawn' => $view === 'chart' ? EntryChart::of($entries->values()->toBase(), $properties->toBase(), $this->chart ?: $collection->chart, \App\Models\User::whereIn('id', $this->memberIds())->pluck('name', 'id')->all()) : null,
+            'covers' => $view === 'gallery' ? EntryCovers::of($entries->values()->toBase(), $properties->toBase()) : [],
             'map' => $view === 'map' && $collection->map_enabled ? EntryMap::of($entries->values()->toBase(), $addressProperty, $colorRules === [] ? [] : ColorRules::colors($entries, $properties, $colorRules, (int) Auth::id())) : null,
             'timeline' => $view === 'timeline' ? $this->timelineData($entries->values(), $dateProperty, $endDateProperty) : null,
             'groupProperty' => $groupProperty,
@@ -2256,6 +2291,8 @@ new #[Layout('layouts.app')] class extends Component
                             'calendar' => $dateProperty ? '📅 '.__('Calendar') : null,
                             'timeline' => $dateProperty ? '📊 '.__('Timeline') : null,
                             'map' => $addressProperty ? '🗺️ '.__('Map') : null,
+                            'chart' => $canChart ? '📈 '.__('Diagram') : null,
+                            'gallery' => $hasPictures ? '🖼️ '.__('Gallery') : null,
                         ]);
                     @endphp
                     @if (count($views) > 1)
@@ -2274,7 +2311,7 @@ new #[Layout('layouts.app')] class extends Component
                             @endforeach
                         </div>
                     @endif
-                    @if (in_array($currentView, ['table', 'cards', 'list'], true) && $properties->isNotEmpty())
+                    @if (in_array($currentView, ['table', 'cards', 'list', 'gallery'], true) && $properties->isNotEmpty())
                         <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.stop="open = false">
                             <x-secondary-button type="button" x-on:click="open = ! open" ::aria-expanded="open">👁 {{ __('Fields') }}{{ $hiddenProperties !== [] ? ' ('.$visibleProperties->count().'/'.$properties->count().')' : '' }}</x-secondary-button>
                             <div x-show="open" x-cloak class="absolute end-0 z-30 mt-1 w-60 rounded-lg bg-white dark:bg-gray-800 p-2 shadow-lg ring-1 ring-gray-200 dark:ring-gray-700">
@@ -2736,6 +2773,10 @@ new #[Layout('layouts.app')] class extends Component
                 </section>
             @elseif ($currentView === 'map')
                 @include('collections.partials.map')
+            @elseif ($currentView === 'chart')
+                @include('collections.partials.chart')
+            @elseif ($currentView === 'gallery')
+                @include('collections.partials.gallery')
             @elseif ($currentView === 'timeline')
                 {{-- Timeline / Gantt --}}
                 <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-3 sm:p-4 space-y-3">

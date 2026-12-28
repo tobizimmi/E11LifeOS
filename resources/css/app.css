@@ -439,7 +439,7 @@ form.bg-gray-50 .e11-actions {
 
     .note-content th:where(:not(.page-live *), .note-content .note-content *),
     .note-content td:where(:not(.page-live *), .note-content .note-content *) {
-        @apply border border-gray-200 dark:border-gray-700 px-2 py-1 text-start;
+        @apply h-9 border border-gray-200 px-2 py-1 text-start dark:border-gray-700;
     }
 
     .note-content hr:where(:not(.page-live *), .note-content .note-content *) {

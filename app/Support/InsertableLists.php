@@ -25,15 +25,24 @@ class InsertableLists
      * (see the pages component's createDatabase()). Only pages pass it; a task note or a
      * collection would not create a sibling database.
      *
+     * They also offer the task lists and the content of other pages, both live.
+     *
      * @return list<array{key: string, group: string, icon: string, name: string, count: int, live: bool}>
      */
-    public static function options(User $user, int $householdId, bool $withNewDatabase = false): array
+    public static function options(User $user, int $householdId, bool $withNewDatabase = false, ?int $exceptPageId = null): array
     {
         $options = [];
 
         if ($withNewDatabase) {
             foreach (self::databaseTemplates() as $key => $template) {
                 $options[] = ['key' => 'newdb:'.$key, 'group' => __('New database'), 'icon' => $template['icon'], 'name' => $template['label'], 'count' => 0, 'live' => false];
+            }
+        }
+
+        if ($withNewDatabase) {
+            foreach (NoteMarkdown::TASK_SCOPES as $scope) {
+                [$icon, $name] = explode(' ', NoteMarkdown::taskTitle($scope), 2);
+                $options[] = ['key' => 'tasks:'.$scope, 'group' => __('Tasks'), 'icon' => $icon, 'name' => $name, 'count' => 0, 'live' => true];
             }
         }
 
@@ -62,6 +71,12 @@ class InsertableLists
             // generic return-type annotation, so the relation would type as a bare Model here.
             foreach (CollectionView::where('collection_id', $collection->id)->orderBy('position')->orderBy('id')->get() as $view) {
                 $options[] = ['key' => 'collection:'.$collection->id.'-'.$view->id, 'group' => __('Collections'), 'icon' => $icon, 'name' => $collection->name.' – '.$view->name, 'count' => $count, 'live' => true];
+            }
+        }
+
+        if ($withNewDatabase) {
+            foreach (Item::query()->forHousehold($householdId)->visibleTo($user)->ofType(Item::TYPE_NOTE)->when($exceptPageId, fn ($query) => $query->whereKeyNot($exceptPageId))->latest('updated_at')->limit(300)->get(['id', 'title', 'icon', 'type', 'content']) as $page) {
+                $options[] = ['key' => 'page:'.$page->id, 'group' => __('Content of another page'), 'icon' => $page->displayIcon(), 'name' => $page->title, 'count' => 0, 'live' => true];
             }
         }
 
@@ -112,6 +127,8 @@ class InsertableLists
             // Collections have no static checklist form — they are always embedded live (see
             // markdown() below), so an empty-but-non-null array is enough to pass validation.
             'collection' => Collection::query()->visibleTo($user, $householdId)->whereKey((int) explode('-', $id)[0])->exists() ? [] : null,
+            'tasks' => in_array($id, NoteMarkdown::TASK_SCOPES, true) ? [] : null,
+            'page' => Item::query()->forHousehold($householdId)->visibleTo($user)->ofType(Item::TYPE_NOTE)->whereKey((int) $id)->exists() ? [] : null,
             default => null,
         };
     }
@@ -121,8 +138,14 @@ class InsertableLists
      */
     public static function markdown(User $user, int $householdId, string $key, bool $live = false): ?string
     {
-        $option = collect(self::options($user, $householdId))->firstWhere('key', $key);
         $sections = self::sections($user, $householdId, $key);
+
+        // Task lists and pages exist only live.
+        if ($sections !== null && preg_match('/^(tasks|page):(\w+)$/', $key, $match)) {
+            return ':::embed {type="'.$match[1].'" '.($match[1] === 'tasks' ? 'scope' : 'page').'="'.$match[2].'"} :::';
+        }
+
+        $option = collect(self::options($user, $householdId))->firstWhere('key', $key);
 
         if (! $option || $sections === null) {
             return null;

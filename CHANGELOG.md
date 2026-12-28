@@ -3,6 +3,19 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.293.0] – 2026-12-28
+
+### Neu (Seiten)
+- **Sammlungen in Seiten bedienen**: Eine eingebettete Sammlung zeigst du jetzt als Tabelle, Liste, Karten, Board, Kalender oder Zeitstrahl. Werte ändern, Einträge anlegen, suchen und filtern geht direkt in der Seite. Die gewählte Ansicht merkt sich die Seite.
+- **Aufgaben in Seiten**: Neben den Aufgaben der Seite kannst du auch heutige, kommende, deine oder alle offenen Aufgaben einfügen. Abhaken und Ergänzen klappt an Ort und Stelle.
+- **Einkaufsliste in Seiten**: Abhaken und ergänzen, ohne die Seite zu verlassen.
+- **Inhalt einer anderen Seite einfügen**: Einmal schreiben, auf mehreren Seiten zeigen. Eine Änderung erscheint überall, auch wenn du sie direkt im eingefügten Block machst.
+
+### Neu (App 1.10)
+- **„Einfügen“ beim Bearbeiten einer Seite**: Tabelle, Hinweis, Ausklapper, Aufgaben, Kalender, Sammlung, Einkaufsliste oder der Inhalt einer anderen Seite.
+- **Tabellen in Seiten bearbeiten**: Zellen antippen und schreiben, Zeilen und Spalten hinzufügen oder löschen.
+- Sammlungen, Aufgaben und Einkaufslisten in Seiten lassen sich auch in der App direkt bedienen.
+
 ## [1.292.0] – 2026-12-28
 
 ### Neu (Sammlungen)

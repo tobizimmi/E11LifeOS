@@ -22,7 +22,7 @@ use Spatie\LaravelPasskeys\Models\Concerns\InteractsWithPasskeys;
 
 /**
  * @property array<string, mixed>|null $salary_plan
- * @property array{pinned?: list<string>, hidden?: list<string>, tabs?: list<string>, board?: int|null, start?: array<string, mixed>, day_minutes?: array<string, int>, shopping_ask?: int, shopping_push?: int, family_busy?: bool, week_review?: string, week_review_push?: bool, travel?: array{on: bool, mode: string, home?: array{address: string, lat: float, lng: float}}, guide_seen?: list<string>, guide_off?: bool, finance_closed?: string, week_sync?: string, level?: string, levels?: array<string, string>, display?: array{text?: string, contrast?: bool}}|null $nav_preferences
+ * @property array{pinned?: list<string>, hidden?: list<string>, tabs?: list<string>, board?: int|null, start?: array<string, mixed>, day_minutes?: array<string, int>, shopping_ask?: int, shopping_push?: int, family_busy?: bool, week_review?: string, week_review_push?: bool, travel?: array{on: bool, mode: string, home?: array{address: string, lat: float, lng: float}}, guide_seen?: list<string>, guide_off?: bool, finance_closed?: string, tree?: array{order?: list<string>, hidden?: list<string>, favorites?: list<int>}, week_sync?: string, level?: string, levels?: array<string, string>, display?: array{text?: string, contrast?: bool}}|null $nav_preferences
  * @property array{topics?: array<string, string>, times?: list<int>, times_asked?: bool}|null $notification_prefs
  * @property array<string, mixed>|null $focus_data
  * @property array{income: float}|null $estate_prepayment

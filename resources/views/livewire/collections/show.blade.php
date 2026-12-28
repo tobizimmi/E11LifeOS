@@ -36,6 +36,7 @@ use App\Support\Collections\LookupResolver;
 use App\Support\Collections\PropertyConversion;
 use App\Support\Collections\PropertyFormat;
 use App\Support\Collections\PropertyTypes;
+use App\Support\Collections\TitleColumn;
 use App\Support\EntryAi;
 use App\Support\EntryFilters;
 use App\Support\Links;
@@ -431,6 +432,14 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         $collection = $this->findCollection();
+
+        if (($problem = TitleColumn::problem(TitleColumn::type($collection), $title)) !== null) {
+            $this->addError('newTitle', $problem);
+            $this->dispatch('toast', message: $problem);
+
+            return;
+        }
+
         $entry = new Item([
             'household_id' => $this->householdId,
             'collection_id' => $collection->id,
@@ -564,9 +573,17 @@ new #[Layout('layouts.app')] class extends Component
     {
         $title = trim($title);
 
-        if ($title !== '') {
-            $this->findEntry($entryId)->update(['title' => mb_substr($title, 0, 255)]);
+        if ($title === '') {
+            return;
         }
+
+        if (($problem = TitleColumn::problem(TitleColumn::type($this->findCollection()), $title)) !== null) {
+            $this->dispatch('toast', message: $problem);
+
+            return;
+        }
+
+        $this->findEntry($entryId)->update(['title' => mb_substr($title, 0, 255)]);
     }
 
     public function updateProperty(int $entryId, int $propertyId, mixed $value): void
@@ -702,7 +719,7 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         $filled = array_filter($this->formValues($collection, $values), fn ($value, $id) => isset($values[$id]), ARRAY_FILTER_USE_BOTH);
-        $this->form = ['title' => $template['title'], 'values' => array_replace($this->form['values'], $filled), 'tags' => implode(', ', $template['tags']), 'body' => $template['body']];
+        $this->form = ['title' => TitleColumn::input(TitleColumn::type($collection), $template['title']), 'values' => array_replace($this->form['values'], $filled), 'tags' => implode(', ', $template['tags']), 'body' => $template['body']];
     }
 
     public function toggleStandardTemplate(string $templateId): void
@@ -1008,7 +1025,7 @@ new #[Layout('layouts.app')] class extends Component
 
         $this->resetValidation();
         $this->form = [
-            'title' => $entry->title,
+            'title' => TitleColumn::input(TitleColumn::type($collection), $entry->title),
             'values' => $this->formValues($collection, $entry->properties ?? []),
             'tags' => $entry->tags->sortBy('name')->pluck('name')->implode(', '),
             'body' => $entry->body(),
@@ -1068,7 +1085,7 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         if (trim($this->form['title']) === '' && $result['title'] !== '') {
-            $this->form['title'] = $result['title'];
+            $this->form['title'] = TitleColumn::input(TitleColumn::type($this->findCollection()), $result['title']);
             $filled++;
         }
 
@@ -1216,6 +1233,13 @@ new #[Layout('layouts.app')] class extends Component
         ], attributes: ['form.title' => __('Title')]);
 
         $collection = $this->findCollection();
+
+        if (($problem = TitleColumn::problem(TitleColumn::type($collection), $this->form['title'])) !== null) {
+            $this->addError('form.title', $problem);
+
+            return;
+        }
+
         $missing = $collection->properties->filter(fn (CollectionProperty $property) => $property->required && ! $property->isFiles() && ! $property->isComputed()
             && $property->normalizeValue($this->form['values'][$property->id] ?? null, $this->memberIds()) === null);
 
@@ -1447,7 +1471,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $property = $propertyId === 'title' ? null : $this->findCollection()->properties->firstWhere('id', (int) $propertyId);
         $group = $this->filters[$index]['group'] ?? '';
-        $this->filters[$index] = [...($group === '' ? [] : ['group' => $group]), 'property' => $property ? (string) $property->id : 'title', 'operator' => array_key_first(EntryFilters::operators($property)), 'value' => ''];
+        $this->filters[$index] = [...($group === '' ? [] : ['group' => $group]), 'property' => $property ? (string) $property->id : 'title', 'operator' => array_key_first(EntryFilters::operators($property ?? TitleColumn::property($this->findCollection()))), 'value' => ''];
     }
 
     public function removeFilter(int $index): void
@@ -1580,6 +1604,24 @@ new #[Layout('layouts.app')] class extends Component
         $this->schemaChanged();
     }
 
+    public function setTitleType(string $type): void
+    {
+        $collection = $this->findCollection();
+        $misfits = TitleColumn::misfits($collection, $type);
+        abort_unless(TitleColumn::change($collection, $type), 422);
+        $this->schemaChanged();
+
+        if ($misfits > 0) {
+            $this->dispatch('toast', message: trans_choice('{1} :count entry does not fit and keeps its text.|[2,*] :count entries do not fit and keep their text.', $misfits));
+        }
+    }
+
+    public function setTitleSummary(string $function): void
+    {
+        abort_unless(TitleColumn::setSummary($this->findCollection(), $function), 422);
+        $this->schemaChanged();
+    }
+
     public function renameCollection(string $name): void
     {
         $name = mb_substr(trim($name), 0, 100);
@@ -1654,7 +1696,7 @@ new #[Layout('layouts.app')] class extends Component
                 $rules[$index][$key] = $value;
 
                 if ($key === 'property') {
-                    $rules[$index]['operator'] = (string) array_key_first(EntryFilters::operators($value === 'title' ? null : $properties->firstWhere('id', (int) $value)));
+                    $rules[$index]['operator'] = (string) array_key_first(EntryFilters::operators($value === 'title' ? TitleColumn::property($this->findCollection()) : $properties->firstWhere('id', (int) $value)));
                 }
 
                 if (! in_array($key, ['color', 'value', 'cell'], true)) {
@@ -2363,10 +2405,12 @@ new #[Layout('layouts.app')] class extends Component
             'aiAvailable' => BrainAi::isConfigured(),
             'documentAiAvailable' => EntryAi::isConfigured(),
             'activeViewModel' => $this->activeView !== '' ? $collection->views->firstWhere('id', (int) $this->activeView) : null,
-            'filterRows' => collect($this->filters)->map(function ($filter) use ($properties) {
+            'parentPage' => $collection->parent_id === null || $this->embed !== null ? null : Item::query()->forHousehold((int) $this->householdId)->visibleTo(Auth::user())->ofType(Item::TYPE_NOTE)->find($collection->parent_id, ['id', 'title', 'icon']),
+            'titleColumn' => $titleColumn = TitleColumn::property($collection),
+            'filterRows' => collect($this->filters)->map(function ($filter) use ($properties, $titleColumn) {
                 $property = ($filter['property'] ?? 'title') === 'title' ? null : $properties->firstWhere('id', (int) $filter['property']);
 
-                return ['filter' => $filter, 'property' => $property, 'operators' => EntryFilters::operators($property)];
+                return ['filter' => $filter, 'property' => $property, 'operators' => EntryFilters::operators($property ?? $titleColumn)];
             })->all(),
             'relationNodes' => $relationNodes,
             'relationChoices' => $this->relationChoices($properties, array_map(fn (array $rule): int => (int) ($rule['property'] ?? 0), [...$this->filters, ...$colorRules])),
@@ -2398,6 +2442,9 @@ new #[Layout('layouts.app')] class extends Component
             @if ($embed !== null)
                 @include('collections.partials.embed-bar')
             @else
+            @if ($parentPage)
+                <a href="{{ route('pages.index', ['item' => $parentPage->id]) }}" wire:navigate class="inline-flex min-h-9 items-center gap-1 text-sm text-gray-500 hover:underline dark:text-gray-400">{{ $parentPage->displayIcon() }} {{ $parentPage->title }} ›</a>
+            @endif
             {{-- Title bar --}}
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h1 class="flex min-w-0 max-w-full items-center gap-2 text-2xl font-bold text-gray-900 dark:text-gray-100">
@@ -2465,6 +2512,7 @@ new #[Layout('layouts.app')] class extends Component
                         <x-slot name="content">
                             <button type="button" wire:click="$toggle('showSettings')" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">⚙ {{ __('Settings') }}</button>
                             <button type="button" wire:click="$set('showColors', true)" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">🎨 {{ __('Colour by rule') }}@if ($colorRules !== []) ({{ count($colorRules) }})@endif</button>
+                            <a href="{{ route('collections.compare', $collection) }}" wire:navigate class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">⇄ {{ __('Compare') }}</a>
                             <button type="button" wire:click="$set('showImport', true)" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">⬆ {{ __('Import CSV or Excel') }}</button>
                             <button type="button" wire:click="downloadCsv" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">⬇ {{ __('Export for Excel (CSV)') }}</button>
                             <button type="button" wire:click="downloadReport" wire:loading.attr="disabled" wire:target="downloadReport" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">📄 {{ __('Download report as PDF') }}</button>
@@ -2716,7 +2764,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @endif
                                 <th class="sticky start-0 z-10 min-w-[9rem] bg-white px-3 py-2 dark:bg-gray-800 sm:min-w-[14rem]">
                                     <button type="button" wire:click="openColumn('title')" title="{{ __('Edit column') }}" class="group -ms-2 flex items-center whitespace-nowrap gap-1.5 rounded-lg px-2 py-1 text-sm font-medium normal-case tracking-normal text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-100">
-                                        <span class="shrink-0 text-gray-400" aria-hidden="true">🔤</span>
+                                        <span class="shrink-0 text-gray-400" aria-hidden="true">{!! \App\Support\Symbols::html($typeIcons[$titleColumn->type] ?? '🔤') !!}</span>
                                         <span class="max-w-[14rem] truncate">{{ $collection->titleName() }}</span>
                                         @if ($sort === 'title')<span class="text-indigo-600 dark:text-indigo-400" title="{{ $direction === 'asc' ? __('Ascending') : __('Descending') }}">{{ $direction === 'asc' ? '↑' : '↓' }}</span>@endif
                                         <x-icon name="chevron-down" class="h-4 w-4 shrink-0 text-gray-400 group-hover:text-gray-700 dark:group-hover:text-gray-200" stroke-width="2" />
@@ -2776,7 +2824,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @endforeach
                             </tbody>
                         @endif
-                        @if ($entries->isNotEmpty() && $visibleProperties->isNotEmpty())
+                        @if ($entries->isNotEmpty() && ($visibleProperties->isNotEmpty() || $titleColumn->type !== 'text'))
                             <tfoot class="border-t-2 border-gray-200 dark:border-gray-700 text-xs text-gray-600 dark:text-gray-300">
                                 <tr>
                                     @if ($selecting)
@@ -2785,21 +2833,25 @@ new #[Layout('layouts.app')] class extends Component
                                     @if ($collection->isTasks())
                                         <td></td>
                                     @endif
-                                    <td class="sticky start-0 z-10 bg-white px-3 py-2 font-medium dark:bg-gray-800">{{ trans_choice(':count entry|:count entries', $entries->count()) }}</td>
+                                    <td class="sticky start-0 z-10 bg-white px-3 py-2 font-medium dark:bg-gray-800">
+                                        <span class="relative block">
+                                            @php $summary = \App\Support\Collections\ColumnSummary::text($titleColumn, $entries, $properties); @endphp
+                                            <span class="flex items-center gap-1 whitespace-nowrap">{{ $summary ?? trans_choice(':count entry|:count entries', $entries->count()) }}@if ($titleColumn->type !== 'text')<x-icon name="chevron-down" class="h-3 w-3 text-gray-400" stroke-width="2" />@endif</span>
+                                            @if ($titleColumn->type !== 'text')
+                                                @include('collections.partials.summary-select', ['property' => $titleColumn, 'save' => 'setTitleSummary($event.target.value)'])
+                                            @endif
+                                        </span>
+                                    </td>
                                     @foreach ($visibleProperties as $property)
                                         @if ($property->type === \App\Models\CollectionProperty::TYPE_BUTTON)
                                             <td wire:key="tf-{{ $property->id }}"></td>
                                             @continue
                                         @endif
-                                        @php $summary = \App\Support\Collections\ColumnSummary::text($property, $entries, $properties); $summaryKey = \App\Support\Collections\ColumnSummary::current($property); @endphp
+                                        @php $summary = \App\Support\Collections\ColumnSummary::text($property, $entries, $properties); $summaryKey = \App\Support\Collections\ColumnSummary::current($property).\App\Support\Collections\ColumnSummary::rounding($property); @endphp
                                         <td class="relative px-3 py-2" wire:key="tf-{{ $property->id }}-{{ $summaryKey }}">
                                             {{-- The native list lies invisibly on top, so one tap opens it everywhere. --}}
                                             <span class="flex items-center gap-1 whitespace-nowrap {{ $summary === null ? 'text-gray-400 dark:text-gray-500' : 'font-semibold' }}">{{ $summary ?? __('Calculate') }}<x-icon name="chevron-down" class="h-3 w-3 text-gray-400" stroke-width="2" /></span>
-                                            <select wire:change="setPropertySummary({{ $property->id }}, $event.target.value)" aria-label="{{ __('Below the column :name', ['name' => $property->name]) }}" class="absolute inset-0 h-full w-full cursor-pointer opacity-0">
-                                                @foreach (\App\Support\Collections\ColumnSummary::choices($property) as $choice => $choiceLabel)
-                                                    <option value="{{ $choice }}" @selected($summaryKey === $choice)>{{ $choiceLabel }}</option>
-                                                @endforeach
-                                            </select>
+                                            @include('collections.partials.summary-select', ['save' => 'setPropertySummary('.$property->id.', $event.target.value)'])
                                         </td>
                                     @endforeach
                                     <td></td>
@@ -3127,6 +3179,9 @@ new #[Layout('layouts.app')] class extends Component
                         ])>{{ $openEntry->done ? '✓' : '' }}</button>
                     @endif
                     <h2 @class(['text-2xl font-bold leading-tight break-words', 'line-through text-gray-500 dark:text-gray-400' => $collection->isTasks() && $openEntry->done, 'text-gray-900 dark:text-gray-100' => ! ($collection->isTasks() && $openEntry->done)])><x-inline-title :value="$openEntry->title" :save="'$wire.updateTitle('.$openEntry->id.', name)'" :label="$collection->titleName()" wire:key="title-{{ $openEntry->id }}" /></h2>
+                    @if (($titleHref = \App\Support\Collections\TitleColumn::href($openEntry)) !== null)
+                        <a href="{{ $titleHref }}" @if (str_starts_with($titleHref, 'http')) target="_blank" rel="noopener noreferrer" @endif class="mt-1 inline-block text-sm text-indigo-700 underline dark:text-indigo-300">{{ str_starts_with($titleHref, 'tel:') ? __('Call') : (str_starts_with($titleHref, 'mailto:') ? __('Write an email') : __('Open web page')) }}</a>
+                    @endif
                 </div>
 
                 @if (($entryButtons = $properties->where('type', \App\Models\CollectionProperty::TYPE_BUTTON))->isNotEmpty())
@@ -3383,8 +3438,8 @@ new #[Layout('layouts.app')] class extends Component
                 <div>
                     <label for="form-title" class="sr-only">{{ $collection->titleName() }}</label>
                     <div class="flex gap-2">
-                        <input id="form-title" type="text" wire:model="form.title" autofocus x-init="$nextTick(() => $el.focus())" placeholder="{{ $collection->titleName() }}" class="block w-full rounded-lg border-gray-300 text-lg font-semibold shadow-xs focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" />
-                        <x-voice-button for="form-title" />
+                        <input id="form-title" @include('collections.partials.title-input', ['type' => $titleColumn->type]) wire:model="form.title" autofocus x-init="$nextTick(() => $el.focus())" placeholder="{{ $collection->titleName() }}" class="block w-full rounded-lg border-gray-300 text-lg font-semibold shadow-xs focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" />
+                        @if ($titleColumn->type === 'text')<x-voice-button for="form-title" />@endif
                     </div>
                     <x-input-error :messages="$errors->get('form.title')" class="mt-1" />
                 </div>

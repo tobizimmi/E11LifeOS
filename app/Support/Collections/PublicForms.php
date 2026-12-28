@@ -113,7 +113,13 @@ class PublicForms
     {
         $collection = $form->collection ?? abort(404);
         $fields = self::fields($form);
-        $rules = ['title' => ['required', 'string', 'max:255']];
+        $rules = ['title' => ['required', 'string', 'max:255', function (string $attribute, mixed $value, \Closure $fail) use ($collection): void {
+            $problem = TitleColumn::problem(TitleColumn::type($collection), is_string($value) ? $value : '');
+
+            if ($problem !== null) {
+                $fail($problem);
+            }
+        }]];
         $names = ['title' => $collection->titleName()];
 
         foreach ($fields as $field) {

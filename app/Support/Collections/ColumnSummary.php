@@ -16,6 +16,8 @@ class ColumnSummary
 {
     public const NUMBERS = [CollectionProperty::TYPE_NUMBER, CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_PROGRESS, CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP];
 
+    private const ROUNDING = '/^(up|down|near):(-[1-3]|[0-2])$/';
+
     private const DATES = [CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_UPDATED_AT];
 
     /**
@@ -49,13 +51,82 @@ class ColumnSummary
         };
     }
 
+    /**
+     * How the result is rounded: "up:0" to whole numbers, "down:-2" to hundreds; null = exactly.
+     */
+    public static function rounding(CollectionProperty $property): ?string
+    {
+        $round = $property->layout['round'] ?? null;
+
+        return is_string($round) && preg_match(self::ROUNDING, $round) === 1 && self::canRound($property) ? $round : null;
+    }
+
+    public static function canRound(CollectionProperty $property): bool
+    {
+        return in_array($property->type, self::NUMBERS, true);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function roundingModes(): array
+    {
+        return ['up' => __('Round up'), 'down' => __('Round down'), 'near' => __('Round to the nearest')];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function roundingSteps(): array
+    {
+        return [2 => __('2 decimals'), 1 => __('1 decimal'), 0 => __('Whole numbers'), -1 => __('Tens'), -2 => __('Hundreds'), -3 => __('Thousands')];
+    }
+
+    /**
+     * Rounds the way a spreadsheet does: "up" goes away from zero, "down" towards it.
+     */
+    public static function round(float $number, string $mode, int $digits): float
+    {
+        $factor = 10 ** abs($digits);
+        // 0.1 + 0.2 is a little more than 0.3 for a computer; that must not count as a rest.
+        $scaled = round($digits < 0 ? abs($number) / $factor : abs($number) * $factor, 6);
+        $scaled = match ($mode) {
+            'up' => ceil($scaled),
+            'down' => floor($scaled),
+            default => round($scaled),
+        };
+
+        return ($number < 0 ? -1 : 1) * ($digits < 0 ? $scaled * $factor : $scaled / $factor);
+    }
+
+    /**
+     * The layout after a choice ("sum", "round:up:0", "round:" for exactly); null when it does not fit.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function layout(CollectionProperty $property, string $key): ?array
+    {
+        $layout = $property->layout ?? [];
+
+        if (str_starts_with($key, 'round:')) {
+            $round = substr($key, 6);
+            unset($layout['round']);
+
+            return ! self::canRound($property) || ($round !== '' && preg_match(self::ROUNDING, $round) !== 1) ? null : [...$layout, ...($round === '' ? [] : ['round' => $round])];
+        }
+
+        return array_key_exists($key, self::choices($property)) ? [...$layout, 'summary' => $key] : null;
+    }
+
     public static function choose(CollectionProperty $property, string $key): bool
     {
-        if (! array_key_exists($key, self::choices($property))) {
+        $layout = self::layout($property, $key);
+
+        if ($layout === null) {
             return false;
         }
 
-        $changes = ['layout' => [...($property->layout ?? []), 'summary' => $key]];
+        $changes = ['layout' => $layout ?: null];
 
         // Older apps read it here.
         if ($property->type === CollectionProperty::TYPE_NUMBER && in_array($key, CollectionProperty::SUMMARY_FUNCTIONS, true)) {
@@ -111,7 +182,18 @@ class ColumnSummary
             default => ['Σ', $numbers->sum()],
         };
 
-        return $sign.' '.self::format($property, (float) $result);
+        $rounding = self::rounding($property);
+
+        if ($rounding === null) {
+            return $sign.' '.self::format($property, (float) $result);
+        }
+
+        [$mode, $digits] = explode(':', $rounding);
+        $rounded = self::round((float) $result, $mode, (int) $digits);
+        $exact = clone $property;
+        $exact->options = [...($property->options ?? []), 'decimals' => max(0, (int) $digits)];
+
+        return $sign.' '.self::format($exact, $rounded);
     }
 
     /**

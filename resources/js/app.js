@@ -1593,7 +1593,32 @@ document.addEventListener('alpine:init', () => {
      * Mobile sidebar: follows the finger when swiped to the left and decides by projected
      * momentum whether to close or to spring back.
      */
-    window.Alpine.data('e11Drawer', () => ({
+    // Something folded open or closed stays that way in this browser; "force" opens it for now.
+    window.Alpine.data('e11Remember', (key, standard = false, force = false) => ({
+        open: standard,
+        init() {
+            let kept = null;
+            try { kept = localStorage.getItem(key); } catch (e) { /* not available */ }
+            this.open = force || (kept === null ? standard : kept === '1');
+        },
+        toggle() {
+            this.open = ! this.open;
+            try { localStorage.setItem(key, this.open ? '1' : '0'); } catch (e) { /* not available */ }
+        },
+    }));
+
+    window.Alpine.data('e11Drawer', (inLibrary = false) => ({
+        // The menu of the areas or the tree of pages and tables; on a page it starts with the tree.
+        part: 'areas',
+        init() {
+            let kept = null;
+            try { kept = localStorage.getItem('menu-part'); } catch (e) { /* not available */ }
+            this.part = inLibrary || kept === 'library' ? 'library' : 'areas';
+        },
+        show(part) {
+            this.part = part;
+            try { localStorage.setItem('menu-part', part); } catch (e) { /* not available */ }
+        },
         drawerDrag: null,
 
         backdrop() {

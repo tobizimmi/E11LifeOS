@@ -23,6 +23,7 @@ use App\Support\Collections\LookupResolver;
 use App\Support\Collections\PropertyConversion;
 use App\Support\Collections\PropertyFormat;
 use App\Support\Collections\PublicForms;
+use App\Support\Collections\TitleColumn;
 use App\Support\CollectionTemplates;
 use App\Support\ConvertsToTask;
 use App\Support\LinkTargets;
@@ -90,14 +91,22 @@ class CollectionSetupController extends ApiController
     public function update(Request $request, int $collection): JsonResponse
     {
         $model = $this->find($collection);
-        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'icon' => ['sometimes', 'nullable', 'string', 'max:16'], 'default_view' => ['sometimes', 'nullable', Rule::in(Collection::VIEWS)], 'title_name' => ['sometimes', 'nullable', 'string', 'max:100'], 'color_rules' => ['sometimes', 'nullable', 'array', 'max:10'], 'protected' => ['sometimes', 'boolean'], 'map_enabled' => ['sometimes', 'boolean'], 'chart' => ['sometimes', 'nullable', 'array', 'max:5']]);
+        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'icon' => ['sometimes', 'nullable', 'string', 'max:16'], 'default_view' => ['sometimes', 'nullable', Rule::in(Collection::VIEWS)], 'title_name' => ['sometimes', 'nullable', 'string', 'max:100'], 'title_type' => ['sometimes', Rule::in(TitleColumn::TYPES)], 'title_summary' => ['sometimes', 'string', 'max:20'], 'color_rules' => ['sometimes', 'nullable', 'array', 'max:10'], 'protected' => ['sometimes', 'boolean'], 'map_enabled' => ['sometimes', 'boolean'], 'chart' => ['sometimes', 'nullable', 'array', 'max:5']]);
         abort_if(isset($data['protected']) && $model->system_key !== null, 422);
 
         if (isset($data['chart'])) {
             $data['chart'] = EntryChart::sanitize($data['chart'], $this->columns($model));
         }
 
-        $model->update($data);
+        if (isset($data['title_type'])) {
+            abort_unless(TitleColumn::change($model, $data['title_type']), 422);
+        }
+
+        if (isset($data['title_summary'])) {
+            abort_unless(TitleColumn::setSummary($model, $data['title_summary']), 422);
+        }
+
+        $model->update(array_diff_key($data, ['title_type' => 0, 'title_summary' => 0]));
 
         // Only rules whose column and condition exist are kept.
         if (isset($data['color_rules'])) {
@@ -210,7 +219,7 @@ class CollectionSetupController extends ApiController
             'default' => ['sometimes', 'nullable'],
             'remind_days' => ['sometimes', 'nullable', 'integer', 'between:0,365'],
             'create_task' => ['sometimes', 'boolean'],
-            'summary' => ['sometimes', Rule::in(array_keys(ColumnSummary::choices($field)))],
+            'summary' => ['sometimes', 'string', 'max:20', fn (string $attribute, mixed $value, \Closure $fail) => is_string($value) && ColumnSummary::layout($field, $value) !== null ? null : $fail(__('This value does not fit the column.'))],
             'formula' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'button' => ['sometimes', 'array'],
             'button.label' => ['sometimes', 'nullable', 'string', 'max:40'],
@@ -623,6 +632,9 @@ class CollectionSetupController extends ApiController
             'members' => $members,
             'me' => $this->user()->id,
             'title_name' => $collection->title_name,
+            'title_type' => TitleColumn::type($collection),
+            'title_summary' => ColumnSummary::current($title = TitleColumn::property($collection)),
+            'title_round' => ColumnSummary::rounding($title),
             'color_rules' => ColorRules::of($collection),
             'entry_templates' => array_map(fn (array $template): array => ['values' => (object) $template['values']] + $template, EntryCopies::templates($collection)),
             'default_view' => $collection->default_view,
@@ -630,7 +642,7 @@ class CollectionSetupController extends ApiController
             'views' => CollectionView::listOf($collection->id),
             'properties' => ($columns = $this->columns($collection))->map(fn (CollectionProperty $property): array => [
                 'id' => $property->id, 'name' => $property->name, 'type' => $property->type, 'options' => $property->options, 'system_key' => $property->system_key, 'required' => (bool) $property->required, 'help' => $property->help, 'default' => $property->default_value,
-                'layout' => $property->layout, 'summary' => ColumnSummary::current($property), 'format' => PropertyFormat::numberFormat($property), 'types' => PropertyConversion::targets($property),
+                'layout' => $property->layout, 'summary' => ColumnSummary::current($property), 'round' => ColumnSummary::rounding($property), 'format' => PropertyFormat::numberFormat($property), 'types' => PropertyConversion::targets($property),
                 'problem' => $property->type === CollectionProperty::TYPE_FORMULA ? FormulaEvaluator::problem($property->formulaExpression(), $columns, $collection->titleName()) : null,
                 'button' => $property->type === CollectionProperty::TYPE_BUTTON ? EntryButton::config($property) : null,
             ])->all(),

@@ -35,7 +35,7 @@ class CollectionTemplate extends Model
     /**
      * Snapshot of a collection's structure (no entries).
      *
-     * @return array{default_view: ?string, title_name: ?string, properties: array<int, array<string, mixed>>}
+     * @return array{default_view: ?string, title_name: ?string, title_options: ?array<string, string>, properties: array<int, array<string, mixed>>}
      */
     public static function definitionOf(Collection $collection): array
     {
@@ -62,6 +62,7 @@ class CollectionTemplate extends Model
         return [
             'default_view' => $collection->default_view,
             'title_name' => $collection->title_name,
+            'title_options' => $collection->title_options,
             'properties' => $properties,
         ];
     }
@@ -77,6 +78,7 @@ class CollectionTemplate extends Model
             'icon' => $this->icon,
             'default_view' => $this->definition['default_view'] ?? null,
             'title_name' => $this->definition['title_name'] ?? null,
+            'title_options' => $this->definition['title_options'] ?? null,
             'visibility' => $visibility,
             'created_by' => $creator->id,
         ]);

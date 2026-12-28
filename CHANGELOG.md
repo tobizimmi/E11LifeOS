@@ -3,6 +3,17 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.304.0] – 2026-12-28
+
+### Neu
+- **Seitenbaum im Menü**: Oben im Menü wechselst du zwischen „Bereiche“ und „Seiten“. Dort stehen Seiten und Tabellen zusammen in einem Baum, und eine Tabelle kann unter einer Seite liegen.
+- **Baum anpassen**: Ziehen, umbenennen, Symbol ändern, verschieben, duplizieren, als Favorit merken und löschen, alles direkt im Baum über „…“. Welche Abschnitte du siehst und in welcher Reihenfolge, bestimmst du für dich allein.
+- **Finden im Baum**: Ein Suchfeld zeigt passende Seiten und Tabellen mit ihrem Ort.
+- **Art der ersten Spalte**: Text, Zahl, Datum, Telefon, E-Mail oder Web-Adresse. Sortieren, Filtern und die Summe darunter richten sich danach. Was nicht passt, bleibt als Text stehen.
+- **Auf- und Abrunden** unter jeder Zahlenspalte, von zwei Nachkommastellen bis auf Tausender. In Formeln gibt es dafür AUFRUNDEN und ABRUNDEN.
+- **Vergleichen** (in der Sammlung unter „…“): zwei Spalten mit Unterschied in Zahl und Prozent, bis zu fünf Einträge nebeneinander oder zwei ganze Tabellen. Der Unterschied lässt sich als Spalte behalten.
+- **Eigene Vorlagen für Seiten**: Mit „Als Vorlage“ wird aus jeder Seite eine Vorlage. Platzhalter wie {{datum}}, {{woche}} oder {{ich}} füllen sich beim Anlegen, und Vorlagen lassen sich auch in eine bestehende Seite einfügen.
+
 ## [1.303.0] – 2026-12-28
 
 ### Neu

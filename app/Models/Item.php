@@ -6,6 +6,7 @@ use App\Models\Concerns\HasShareTokens;
 use App\Models\Concerns\SharedWithGroups;
 use App\Observers\ItemObserver;
 use App\Support\Collections\PropertyFormat;
+use App\Support\Collections\TitleColumn;
 use App\Support\Recurrence;
 use App\Support\Security\ProtectedCollections;
 use Database\Factories\ItemFactory;
@@ -94,6 +95,11 @@ class Item extends Model
     protected static function booted(): void
     {
         static::saving(function (Item $item) {
+            // Numbers and dates in the first column are written the same way, wherever they come from.
+            if ($item->type === self::TYPE_ENTRY && $item->collection_id && $item->isDirty('title')) {
+                $item->title = TitleColumn::normalize(TitleColumn::typeOf($item->collection_id), (string) $item->title) ?? $item->title;
+            }
+
             if ($item->type !== self::TYPE_TODO) {
                 return;
             }
@@ -510,6 +516,10 @@ class Item extends Model
 
     public function propertyValue(CollectionProperty|int $property): mixed
     {
+        if ($property instanceof CollectionProperty && TitleColumn::is($property)) {
+            return TitleColumn::value($this);
+        }
+
         if ($property instanceof CollectionProperty && in_array($property->type, [CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_UPDATED_AT, CollectionProperty::TYPE_CREATED_BY], true)) {
             return match ($property->type) {
                 CollectionProperty::TYPE_CREATED_AT => $this->created_at?->toDateString(),

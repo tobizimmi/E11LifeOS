@@ -225,6 +225,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('attachments/{attachment}/{name?}', AttachmentController::class)->whereNumber('attachment')->name('attachments.show');
     Volt::route('collections', 'collections.index')->name('collections.index');
     Volt::route('collections/{collection}', 'collections.show')->whereNumber('collection')->name('collections.show');
+    Volt::route('collections/{collection}/compare', 'collections.compare')->whereNumber('collection')->name('collections.compare');
     // Old task URL: the list views moved to the tasks page, board/calendar stay with the collection.
     Route::get('todos', function (Request $request) {
         $household = $request->user()->currentHousehold();

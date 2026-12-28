@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Attachment;
 use App\Models\Collection;
 use App\Models\Item;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -153,19 +152,19 @@ class PageAttachmentsAndTreeMovingTest extends TestCase
         $this->actingAs($user);
 
         // Alphabetical until arranged by hand.
-        Volt::test('layout.navigation')->assertSeeInOrder(['Apfel', 'Birne', 'Garten', 'Kirsche']);
+        Volt::test('layout.library')->assertSeeInOrder(['Apfel', 'Birne', 'Garten', 'Kirsche']);
 
-        Volt::test('layout.navigation')->call('movePage', $kirsche->id, null, 0);
-        Volt::test('layout.navigation')->assertSeeInOrder(['Kirsche', 'Apfel', 'Birne', 'Garten']);
+        Volt::test('layout.library')->call('moveNode', 'page:'.$kirsche->id, null, 0);
+        Volt::test('layout.library')->assertSeeInOrder(['Kirsche', 'Apfel', 'Birne', 'Garten']);
 
         // Into another list: becomes a subpage of "Garten", placed before "Beet".
-        Volt::test('layout.navigation')->call('movePage', $apfel->id, $garten->id, 0);
+        Volt::test('layout.library')->call('moveNode', 'page:'.$apfel->id, $garten->id, 0);
         $this->assertSame($garten->id, $apfel->fresh()->parent_id);
         $this->assertLessThan($beet->fresh()->position, $apfel->fresh()->position);
 
         // A new top-level page goes to the end once pages were arranged.
         Volt::test('pages.index')->call('create')->set('title', 'Zitrone')->call('save');
-        Volt::test('layout.navigation')->assertSeeInOrder(['Kirsche', 'Birne', 'Garten', 'Zitrone']);
+        Volt::test('layout.library')->assertSeeInOrder(['Kirsche', 'Birne', 'Garten', 'Zitrone']);
         $this->assertNotNull($birne);
     }
 
@@ -178,11 +177,11 @@ class PageAttachmentsAndTreeMovingTest extends TestCase
         $foreign = $this->page($household->id, 'Fremd privat', ['visibility' => Item::VISIBILITY_PRIVATE, 'created_by' => $partner->id]);
         $this->actingAs($user);
 
-        Volt::test('layout.navigation')->call('movePage', $garten->id, $beet->id, 0)->assertDispatched('toast');
-        Volt::test('layout.navigation')->call('movePage', $garten->id, $foreign->id, 0)->assertDispatched('toast');
+        Volt::test('layout.library')->call('moveNode', 'page:'.$garten->id, $beet->id, 0)->assertDispatched('toast');
+        Volt::test('layout.library')->call('moveNode', 'page:'.$garten->id, $foreign->id, 0)->assertDispatched('toast');
         $this->assertNull($garten->fresh()->parent_id);
 
-        $this->expectException(ModelNotFoundException::class);
-        Volt::test('layout.navigation')->call('movePage', $foreign->id, null, 0);
+        Volt::test('layout.library')->call('moveNode', 'page:'.$foreign->id, $garten->id, 0)->assertDispatched('toast');
+        $this->assertNull($foreign->fresh()->parent_id);
     }
 }

@@ -2,13 +2,14 @@
 
 namespace App\Support;
 
+use App\Models\ChecklistTemplate;
 use App\Models\Item;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
 /**
  * Templates for new pages: a small gallery built in, plus every page of the household tagged
- * "#vorlage" (or "#template"). "{{date}}" in a template becomes today's date.
+ * "#vorlage" (or "#template"). Placeholders like "{{date}}" are filled in, see placeholders().
  */
 class PageTemplates
 {
@@ -39,11 +40,79 @@ class PageTemplates
     {
         return Item::query()->forHousehold($householdId)->visibleTo($user)->where('type', Item::TYPE_NOTE)
             ->whereHas('tags', fn ($query) => $query->whereIn('name', self::TAGS))
-            ->orderBy('title')->limit(30)->get();
+            ->orderBy('title')->limit(100)->get();
     }
 
-    public static function fill(string $body): string
+    /**
+     * What is filled in when a page is made from a template, by the word between the braces.
+     *
+     * @return array<string, string>
+     */
+    public static function placeholders(?User $user = null): array
     {
-        return str_replace('{{date}}', now()->format('d.m.Y'), $body);
+        $german = [
+            'datum' => now()->format('d.m.Y'), 'morgen' => now()->addDay()->format('d.m.Y'), 'wochentag' => now()->translatedFormat('l'), 'woche' => (string) now()->isoWeek,
+            'monat' => now()->translatedFormat('F'), 'jahr' => now()->format('Y'), 'uhrzeit' => now()->format('H:i'), 'ich' => (string) $user?->name,
+        ];
+
+        return $german + ['date' => $german['datum'], 'tomorrow' => $german['morgen'], 'weekday' => $german['wochentag'], 'week' => $german['woche'], 'month' => $german['monat'], 'year' => $german['jahr'], 'time' => $german['uhrzeit'], 'me' => $german['ich']];
+    }
+
+    public static function fill(string $body, ?User $user = null): string
+    {
+        $values = self::placeholders($user);
+
+        return (string) preg_replace_callback('/\{\{\s*(\p{L}+)\s*\}\}/u', fn (array $match): string => $values[mb_strtolower($match[1])] ?? $match[0], $body);
+    }
+
+    /**
+     * Keeps a copy of a page as a template; the page itself stays an ordinary page.
+     */
+    public static function saveFrom(Item $page, User $user): Item
+    {
+        $template = $page->replicate(['public_token', 'public_expires_at']);
+        $template->forceFill(['created_by' => $user->id, 'parent_id' => null, 'position' => 0])->save();
+        $template->syncTagNames([...$page->tags->pluck('name')->reject(fn (mixed $name): bool => in_array($name, self::TAGS, true))->all(), self::TAGS[0]]);
+
+        return $template;
+    }
+
+    /**
+     * Title, icon, text and tags for a new page from a template ("meeting", "page:12", "checklist:3"); null when there is none.
+     *
+     * @return array{title: string, icon: string, body: string, tags: list<string>}|null
+     */
+    public static function start(string $key, User $user, int $householdId): ?array
+    {
+        [$kind, $id] = array_pad(explode(':', $key, 2), 2, '');
+        $tags = [];
+
+        if ($kind === 'page') {
+            $source = Item::query()->forHousehold($householdId)->visibleTo($user)->ofType(Item::TYPE_NOTE)->whereHas('tags', fn ($query) => $query->whereIn('name', self::TAGS))->find((int) $id);
+
+            if ($source === null) {
+                return null;
+            }
+
+            [$title, $icon, $body] = [(string) $source->title, (string) $source->icon, $source->body()];
+            $tags = array_values(array_diff($source->tags->pluck('name')->map(fn (mixed $name): string => (string) $name)->all(), self::TAGS));
+        } elseif ($kind === 'checklist') {
+            $checklist = ChecklistTemplate::query()->visibleTo($user, $householdId)->find((int) $id);
+
+            if ($checklist === null) {
+                return null;
+            }
+
+            [$title, $icon, $body] = [$checklist->name, (string) $checklist->icon, $checklist->toMarkdown()];
+        } elseif (isset(self::builtIn()[$key])) {
+            ['title' => $title, 'icon' => $icon, 'body' => $body] = self::builtIn()[$key];
+        } else {
+            return null;
+        }
+
+        // A template that names its pages itself ("Woche {{woche}}") gets no date behind it.
+        $title = str_contains($title, '{{') ? self::fill($title, $user) : $title.' '.now()->format('d.m.Y');
+
+        return ['title' => mb_substr($title, 0, 255), 'icon' => $icon, 'body' => self::fill($body, $user), 'tags' => $tags];
     }
 }

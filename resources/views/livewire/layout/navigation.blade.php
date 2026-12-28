@@ -222,12 +222,6 @@ new class extends Component
             </div>
 
             @if ($householdId !== null)
-                {{-- Here as well, not only behind the switch above: people look for them among the areas. --}}
-                <div class="space-y-0.5">
-                    <x-sidebar-link :href="route('pages.index')" icon="document-duplicate" :active="Str::is('pages.*', $currentRoute)" wire:navigate>{{ __('Pages') }}</x-sidebar-link>
-                    <x-sidebar-link :href="route('collections.index')" icon="table-cells" :active="Str::is('collections.*', $currentRoute)" wire:navigate>{{ __('Collections') }}</x-sidebar-link>
-                </div>
-
                 @if ($navPinned !== [] || $navFrequent !== [])
                     <div class="space-y-0.5">
                         <p class="px-2 pb-1 text-xs font-semibold text-gray-500 dark:text-gray-400">{{ $navPinned !== [] ? __('Favourites') : __('Often used') }}</p>

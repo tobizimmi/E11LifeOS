@@ -9,6 +9,8 @@ use App\Models\Item;
 use App\Models\ShoppingList;
 use App\Models\User;
 use App\Support\Life\TripPlanner;
+use App\Support\Pages\ProtectedBlocks;
+use App\Support\SmartHome\DeviceButtons;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 /**
@@ -25,15 +27,40 @@ class InsertableLists
      * (see the pages component's createDatabase()). Only pages pass it; a task note or a
      * collection would not create a sibling database.
      *
+     * They also offer the task lists and the content of other pages, both live.
+     *
      * @return list<array{key: string, group: string, icon: string, name: string, count: int, live: bool}>
      */
-    public static function options(User $user, int $householdId, bool $withNewDatabase = false): array
+    public static function options(User $user, int $householdId, bool $withNewDatabase = false, ?int $exceptPageId = null): array
     {
         $options = [];
 
         if ($withNewDatabase) {
             foreach (self::databaseTemplates() as $key => $template) {
                 $options[] = ['key' => 'newdb:'.$key, 'group' => __('New database'), 'icon' => $template['icon'], 'name' => $template['label'], 'count' => 0, 'live' => false];
+            }
+        }
+
+        if ($withNewDatabase) {
+            foreach (NoteMarkdown::TASK_SCOPES as $scope) {
+                [$icon, $name] = explode(' ', NoteMarkdown::taskTitle($scope), 2);
+                $options[] = ['key' => 'tasks:'.$scope, 'group' => __('Tasks'), 'icon' => $icon, 'name' => $name, 'count' => 0, 'live' => true];
+            }
+        }
+
+        if ($withNewDatabase) {
+            foreach (NoteMarkdown::CALENDAR_DAYS as $days) {
+                $options[] = ['key' => 'calendar:'.$days, 'group' => __('Calendar and meals'), 'icon' => '📅', 'name' => NoteMarkdown::calendarTitle($days), 'count' => 0, 'live' => true];
+            }
+
+            $options[] = ['key' => 'meals:week', 'group' => __('Calendar and meals'), 'icon' => '🍽️', 'name' => __('Meal plan'), 'count' => 0, 'live' => true];
+
+            foreach (DeviceButtons::choices($user, $householdId) as $device) {
+                $options[] = ['key' => 'device:'.$device->id, 'group' => __('Smart Home: switch or start'), 'icon' => $device->icon(), 'name' => $device->name.($device->area ? ' · '.$device->area : ''), 'count' => 0, 'live' => true];
+            }
+
+            foreach (ProtectedBlocks::choices($user) as $key => $block) {
+                $options[] = ['key' => 'protected:'.$key, 'group' => __('Protected, only in private pages'), 'icon' => $block['icon'], 'name' => $block['title'], 'count' => 0, 'live' => true];
             }
         }
 
@@ -62,6 +89,19 @@ class InsertableLists
             // generic return-type annotation, so the relation would type as a bare Model here.
             foreach (CollectionView::where('collection_id', $collection->id)->orderBy('position')->orderBy('id')->get() as $view) {
                 $options[] = ['key' => 'collection:'.$collection->id.'-'.$view->id, 'group' => __('Collections'), 'icon' => $icon, 'name' => $collection->name.' – '.$view->name, 'count' => $count, 'live' => true];
+            }
+        }
+
+        if ($withNewDatabase) {
+            foreach (LinkTargets::TYPES as $type) {
+                foreach (LinkTargets::query($type, $user, $householdId)?->latest('updated_at')->limit(100)->get() ?? [] as $record) {
+                    $node = LinkTargets::node($type, $record);
+                    $options[] = ['key' => 'card:'.Links::key($type, $node['id']), 'group' => __('Card: people, trips, vehicles …'), 'icon' => $node['icon'], 'name' => $node['title'], 'count' => 0, 'live' => true];
+                }
+            }
+
+            foreach (Item::query()->forHousehold($householdId)->visibleTo($user)->ofType(Item::TYPE_NOTE)->when($exceptPageId, fn ($query) => $query->whereKeyNot($exceptPageId))->latest('updated_at')->limit(300)->get(['id', 'title', 'icon', 'type', 'content']) as $page) {
+                $options[] = ['key' => 'page:'.$page->id, 'group' => __('Content of another page'), 'icon' => $page->displayIcon(), 'name' => $page->title, 'count' => 0, 'live' => true];
             }
         }
 
@@ -112,6 +152,13 @@ class InsertableLists
             // Collections have no static checklist form — they are always embedded live (see
             // markdown() below), so an empty-but-non-null array is enough to pass validation.
             'collection' => Collection::query()->visibleTo($user, $householdId)->whereKey((int) explode('-', $id)[0])->exists() ? [] : null,
+            'card' => ($ref = Links::parseKey($id)) !== null && LinkTargets::query($ref[0], $user, $householdId)?->whereKey($ref[1])->exists() ? [] : null,
+            'protected' => isset(ProtectedBlocks::choices($user)[$id]) ? [] : null,
+            'calendar' => in_array((int) $id, NoteMarkdown::CALENDAR_DAYS, true) ? [] : null,
+            'meals' => [],
+            'device' => DeviceButtons::find($user, $householdId, (int) $id) !== null ? [] : null,
+            'tasks' => in_array($id, NoteMarkdown::TASK_SCOPES, true) ? [] : null,
+            'page' => Item::query()->forHousehold($householdId)->visibleTo($user)->ofType(Item::TYPE_NOTE)->whereKey((int) $id)->exists() ? [] : null,
             default => null,
         };
     }
@@ -121,8 +168,18 @@ class InsertableLists
      */
     public static function markdown(User $user, int $householdId, string $key, bool $live = false): ?string
     {
-        $option = collect(self::options($user, $householdId))->firstWhere('key', $key);
         $sections = self::sections($user, $householdId, $key);
+
+        // Task lists and pages exist only live.
+        if ($sections !== null && preg_match('/^(tasks|page|protected|card|calendar|meals|device):([\w:]+)$/', $key, $match)) {
+            if ($match[1] === 'meals') {
+                return ':::embed {type="meals"} :::';
+            }
+
+            return ':::embed {type="'.$match[1].'" '.['tasks' => 'scope', 'page' => 'page', 'protected' => 'show', 'card' => 'node', 'calendar' => 'scope', 'device' => 'show'][$match[1]].'="'.$match[2].'"} :::';
+        }
+
+        $option = collect(self::options($user, $householdId))->firstWhere('key', $key);
 
         if (! $option || $sections === null) {
             return null;

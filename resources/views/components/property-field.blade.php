@@ -7,7 +7,7 @@
     $id = 'field-'.$property->id;
     $model = 'form.values.'.$property->id;
     $input = 'block w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 shadow-xs focus:border-indigo-500 focus:ring-indigo-500';
-    $wide = in_array($property->type, [CollectionProperty::TYPE_MULTI_SELECT, CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_LONG_TEXT], true);
+    $wide = in_array($property->type, [CollectionProperty::TYPE_MULTI_SELECT, CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_LONG_TEXT], true) || (\App\Support\Collections\PropertyFormat::hasEnd($property) && \App\Support\Collections\PropertyFormat::hasTime($property));
 @endphp
 
 <div @class(['sm:col-span-2' => $wide])>
@@ -21,19 +21,25 @@
 
         @switch($property->type)
             @case(CollectionProperty::TYPE_NUMBER)
-                <div class="relative">
-                    <input id="{{ $id }}" type="number" step="any" inputmode="decimal" wire:model="{{ $model }}" class="{{ $input }} {{ \App\Support\PropertyDisplay::isCurrency($property) ? 'pe-8' : '' }}" />
-                    @if (\App\Support\PropertyDisplay::isCurrency($property))
-                        <span class="pointer-events-none absolute inset-y-0 end-3 flex items-center text-sm text-gray-500 dark:text-gray-400">€</span>
-                    @endif
-                </div>
+                @php $suffix = \App\Support\Collections\PropertyFormat::suffix($property); @endphp
+                <span @class(['e11-unit' => $suffix !== '']) @if ($suffix !== '') data-unit="{{ $suffix }}" @endif>
+                    <input id="{{ $id }}" type="number" step="any" inputmode="decimal" wire:model="{{ $model }}" class="{{ $input }}" />
+                </span>
                 @break
 
             @case(CollectionProperty::TYPE_DATE)
-                <input id="{{ $id }}" type="date" wire:model="{{ $model }}" class="{{ $input }}" />
+                <x-date-value :property="$property" :source="'$wire.entangle(\''.$model.'\')'" :field-class="$input" :id="$id" />
                 @if ($property->remindDays() !== null)
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">🔔 {{ $property->remindDays() === 0 ? __('Reminder on the day') : trans_choice('Reminder :count day before|Reminder :count days before', $property->remindDays()) }}</p>
                 @endif
+                @break
+
+            @case(CollectionProperty::TYPE_EMAIL)
+                <input id="{{ $id }}" type="email" inputmode="email" wire:model="{{ $model }}" class="{{ $input }}" />
+                @break
+
+            @case(CollectionProperty::TYPE_PHONE)
+                <input id="{{ $id }}" type="tel" inputmode="tel" placeholder="+49 …" wire:model="{{ $model }}" class="{{ $input }}" />
                 @break
 
             @case(CollectionProperty::TYPE_URL)
@@ -80,7 +86,7 @@
                         open: false, query: '', results: [],
                         keys: $wire.entangle('{{ $model }}'),
                         names: @js(collect($nodes)->map(fn ($node) => ($node['icon'] ?? '').' '.$node['title'])->all()),
-                        async search() { this.results = await $wire.linkTargets(this.query) },
+                        async search() { this.results = await $wire.linkTargets(this.query, @js((string) data_get($property->options, 'target', ''))) },
                         add(node) { const key = node.type + ':' + node.id; this.names[key] = node.icon + ' ' + node.title; this.keys = [...new Set([...(this.keys || []), key])]; this.open = false; this.query = '' },
                         remove(key) { this.keys = (this.keys || []).filter((other) => other !== key) },
                     }"
@@ -130,6 +136,18 @@
                 <p class="rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-500 dark:text-gray-400 dark:border-gray-600">
                     ƒ <span class="font-mono">{{ $property->formulaExpression() ?: __('not set') }}</span> · {{ __('calculated automatically') }}
                 </p>
+                @break
+
+            @case(CollectionProperty::TYPE_BUTTON)
+                <p class="rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-500 dark:text-gray-400 dark:border-gray-600">{{ __('The button is in the table and in the opened entry.') }}</p>
+                @break
+
+            @case(CollectionProperty::TYPE_DOCUMENTS)
+                <p class="rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-500 dark:text-gray-400 dark:border-gray-600">📄 {{ __('Documents and mails are attached in the opened entry.') }}</p>
+                @break
+
+            @case(CollectionProperty::TYPE_LOOKUP)
+                <p class="rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-500 dark:text-gray-400 dark:border-gray-600">🔎 {{ __('Comes from what is linked') }}</p>
                 @break
 
             @case(CollectionProperty::TYPE_ROLLUP)

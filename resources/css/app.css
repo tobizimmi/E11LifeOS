@@ -86,6 +86,11 @@
     body {
         overflow-x: clip;
     }
+
+    /* Two quick taps (e.g. ticking off tasks) must not zoom the page; pinching still works. */
+    html {
+        touch-action: manipulation;
+    }
 }
 
 [x-cloak] {
@@ -321,22 +326,22 @@ form.bg-gray-50 .e11-actions {
         @apply text-gray-800 dark:text-gray-200 leading-relaxed space-y-3 break-words;
     }
 
-    .note-content h1 {
+    .note-content h1:where(:not(.page-live *), .note-content .note-content *) {
         @apply text-2xl font-semibold mt-6;
     }
 
-    .note-content h2 {
+    .note-content h2:where(:not(.page-live *), .note-content .note-content *) {
         @apply text-xl font-semibold mt-5;
     }
 
-    .note-content h3,
-    .note-content h4,
-    .note-content h5,
-    .note-content h6 {
+    .note-content h3:where(:not(.page-live *), .note-content .note-content *),
+    .note-content h4:where(:not(.page-live *), .note-content .note-content *),
+    .note-content h5:where(:not(.page-live *), .note-content .note-content *),
+    .note-content h6:where(:not(.page-live *), .note-content .note-content *) {
         @apply text-lg font-semibold mt-4;
     }
 
-    .note-content a {
+    .note-content a:where(:not(.page-live *), .note-content .note-content *) {
         @apply text-indigo-600 dark:text-indigo-400 underline;
     }
 
@@ -344,19 +349,19 @@ form.bg-gray-50 .e11-actions {
         @apply text-gray-500 dark:text-gray-400 decoration-dashed;
     }
 
-    .note-content ul {
+    .note-content ul:where(:not(.page-live *), .note-content .note-content *) {
         @apply list-disc ps-6 space-y-1;
     }
 
-    .note-content ol {
+    .note-content ol:where(:not(.page-live *), .note-content .note-content *) {
         @apply list-decimal ps-6 space-y-1;
     }
 
-    .note-content li:has(> input[type='checkbox']:checked) {
+    .note-content li:has(> input[type='checkbox']:checked):where(:not(.page-live *), .note-content .note-content *) {
         @apply text-gray-400 line-through dark:text-gray-500;
     }
 
-    .note-content li:has(> input[type='checkbox']) {
+    .note-content li:has(> input[type='checkbox']):where(:not(.page-live *), .note-content .note-content *) {
         @apply relative pe-14;
     }
 
@@ -409,44 +414,44 @@ form.bg-gray-50 .e11-actions {
         @apply bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/40 dark:text-emerald-200;
     }
 
-    .note-content li:has(> input[type='checkbox']) {
+    .note-content li:has(> input[type='checkbox']):where(:not(.page-live *), .note-content .note-content *) {
         @apply list-none -ms-6;
     }
 
-    .note-content li > input[type='checkbox'] {
+    .note-content li > input[type='checkbox']:where(:not(.page-live *), .note-content .note-content *) {
         @apply me-2 rounded-sm border-gray-300 dark:border-gray-600 text-indigo-600;
     }
 
-    .note-content blockquote {
+    .note-content blockquote:where(:not(.page-live *), .note-content .note-content *) {
         @apply border-s-4 border-gray-300 dark:border-gray-600 ps-4 italic text-gray-600 dark:text-gray-400;
     }
 
-    .note-content code {
+    .note-content code:where(:not(.page-live *), .note-content .note-content *) {
         @apply font-mono text-sm bg-gray-100 dark:bg-gray-900 rounded-sm px-1;
     }
 
-    .note-content pre {
+    .note-content pre:where(:not(.page-live *), .note-content .note-content *) {
         @apply bg-gray-100 dark:bg-gray-900 rounded-md p-3 overflow-x-auto;
     }
 
-    .note-content pre code {
+    .note-content pre code:where(:not(.page-live *), .note-content .note-content *) {
         @apply bg-transparent p-0;
     }
 
-    .note-content table {
+    .note-content table:where(:not(.page-live *), .note-content .note-content *) {
         @apply w-full text-sm border-collapse;
     }
 
-    .note-content th,
-    .note-content td {
-        @apply border border-gray-200 dark:border-gray-700 px-2 py-1 text-start;
+    .note-content th:where(:not(.page-live *), .note-content .note-content *),
+    .note-content td:where(:not(.page-live *), .note-content .note-content *) {
+        @apply h-9 border border-gray-200 px-2 py-1 text-start dark:border-gray-700;
     }
 
-    .note-content hr {
+    .note-content hr:where(:not(.page-live *), .note-content .note-content *) {
         @apply border-gray-200 dark:border-gray-700;
     }
 
-    .note-content li > input[type='checkbox']:not([disabled]) {
+    .note-content li > input[type='checkbox']:not([disabled]):where(:not(.page-live *), .note-content .note-content *) {
         @apply cursor-pointer;
     }
 
@@ -454,7 +459,7 @@ form.bg-gray-50 .e11-actions {
         @apply ms-auto ps-3 text-xs text-gray-400;
     }
 
-    .note-content img {
+    .note-content img:where(:not(.page-live *), .note-content .note-content *) {
         @apply my-2 inline-block max-h-[32rem] max-w-full rounded-md;
     }
 
@@ -630,6 +635,11 @@ form.bg-gray-50 .e11-actions {
         @apply pl-6;
     }
 
+    /* Lists that work in place: no typography of the page around them. */
+    .note-content .page-live {
+        @apply overflow-hidden rounded-2xl bg-white text-base leading-normal ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700;
+    }
+
     .note-content .page-embed {
         @apply rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-900/40;
     }
@@ -670,6 +680,26 @@ form.bg-gray-50 .e11-actions {
 
     .note-content .page-embed-more a {
         @apply text-xs text-indigo-600 underline dark:text-indigo-400;
+    }
+
+    .note-content .page-embed-value {
+        @apply text-2xl font-semibold tabular-nums;
+    }
+
+    .note-content .page-embed-figures {
+        @apply list-none space-y-0 divide-y divide-gray-100 ps-0 dark:divide-gray-700;
+    }
+
+    .note-content .page-embed-figures > li {
+        @apply flex items-baseline justify-between gap-3 py-1.5;
+    }
+
+    .note-content .page-embed-figures strong {
+        @apply shrink-0 font-medium tabular-nums;
+    }
+
+    .note-content .page-embed-unlock {
+        @apply mt-1 rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700;
     }
 
     .note-content .page-embed-tablewrap {
@@ -944,8 +974,11 @@ h1, h2, h3,
     mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
 }
 
-/* Phones: 16px text in fields, so iOS Safari doesn't zoom in when a field gets focus. */
-@media (max-width: 639px) {
+/*
+ * Phones and tablets, also turned sideways: 16px text in fields, otherwise iOS Safari zooms in when
+ * a field gets focus and the page can then be pushed around in every direction.
+ */
+@media (max-width: 639px), (pointer: coarse) {
     input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
     select,
     textarea {
@@ -1178,4 +1211,29 @@ html[data-contrast='more'] :is(input, select, textarea) {
         --color-gray-400: oklch(0.928 0.006 264.531);
         --color-gray-500: oklch(0.872 0.01 258.338);
     }
+}
+
+/* Entries coloured by a rule (App\Support\Collections\ColorRules): a tint over the usual surface. */
+:root {
+    --tint-base: white;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --tint-base: var(--color-gray-800);
+    }
+}
+
+.e11-tint-gray { --tint: var(--color-gray-500); }
+.e11-tint-blue { --tint: var(--color-blue-500); }
+.e11-tint-green { --tint: var(--color-green-500); }
+.e11-tint-yellow { --tint: var(--color-yellow-500); }
+.e11-tint-orange { --tint: var(--color-orange-500); }
+.e11-tint-red { --tint: var(--color-red-500); }
+.e11-tint-purple { --tint: var(--color-purple-500); }
+.e11-tint-pink { --tint: var(--color-pink-500); }
+
+tr[class*='e11-tint-'] > td,
+:not(tr)[class*='e11-tint-'] {
+    background-color: color-mix(in oklab, var(--tint) 15%, var(--tint-base)) !important;
 }

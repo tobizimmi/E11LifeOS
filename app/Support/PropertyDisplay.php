@@ -6,6 +6,8 @@ use App\Models\Collection;
 use App\Models\CollectionProperty;
 use App\Models\Item;
 use App\Support\Collections\FormulaEvaluator;
+use App\Support\Collections\LookupResolver;
+use App\Support\Collections\PropertyFormat;
 use App\Support\Collections\RollupResolver;
 use Illuminate\Support\Carbon;
 
@@ -27,7 +29,18 @@ class PropertyDisplay
 
         // Formula and rollup columns store no value; they are computed from the entry's other columns
         // (or its linked entries) on display, so they are handled before the "empty value" guard below.
-        if ($property->isComputed()) {
+        if ($property->type === CollectionProperty::TYPE_BUTTON) {
+            return null;
+        }
+
+        // Only how many: their titles belong to a protected area.
+        if ($property->type === CollectionProperty::TYPE_DOCUMENTS) {
+            $count = ExternalLinks::count('item', $item->id);
+
+            return $count === 0 ? null : ['text' => trans_choice(':count document|:count documents', $count)] + $result;
+        }
+
+        if ($property->isComputed() && ! $property->isAutomatic()) {
             $collection = $item->relationLoaded('collection') ? $item->collection : null;
 
             if (! $collection instanceof Collection) {
@@ -37,18 +50,28 @@ class PropertyDisplay
             /** @var \Illuminate\Database\Eloquent\Collection<int, CollectionProperty> $columns */
             $columns = $collection->properties;
 
-            $computed = $property->type === CollectionProperty::TYPE_ROLLUP
-                ? RollupResolver::forItem($property, $item, $columns)
-                : FormulaEvaluator::forItem($property, $item, $columns);
+            if ($property->type === CollectionProperty::TYPE_LOOKUP) {
+                $text = LookupResolver::forItem($property, $item, $columns);
+
+                return $text === null ? null : ['text' => $text] + $result;
+            }
+
+            if ($property->type === CollectionProperty::TYPE_FORMULA) {
+                $text = FormulaEvaluator::display($property, $item, $columns);
+
+                return $text === null ? null : ['text' => $text] + $result;
+            }
+
+            $computed = RollupResolver::forItem($property, $item, $columns);
 
             if ($computed === null) {
                 return null;
             }
 
             // A "count" rollup is a whole number; other computed values keep their decimals.
-            $result['text'] = $property->type === CollectionProperty::TYPE_ROLLUP && $property->rollupConfig()['aggregate'] === 'count'
+            $result['text'] = $property->rollupConfig()['aggregate'] === 'count'
                 ? (string) (int) $computed
-                : self::number($computed, self::isCurrency($property));
+                : ($property->rollupConfig()['aggregate'] === 'percent' ? (int) $computed.' %' : PropertyFormat::number($property, $computed));
 
             return $result;
         }
@@ -63,13 +86,48 @@ class PropertyDisplay
             case CollectionProperty::TYPE_DATE:
                 $date = Carbon::createFromFormat('!Y-m-d', (string) $value);
                 $days = (int) now()->startOfDay()->diffInDays($date, false);
-                $result['text'] = $date->translatedFormat('j. M Y');
-                $result['hint'] = self::countdown($days);
-                $result['tone'] = self::dateTone($property, $item, $days);
+                $result['text'] = (string) PropertyFormat::entryDate($property, $item);
+
+                // "2026" is not "in 3 days": only whole dates count down.
+                if (PropertyFormat::precision($property) === 'day') {
+                    $result['hint'] = self::countdown($days);
+                    $result['tone'] = self::dateTone($property, $item, $days);
+                    $end = $item->propertyEnd($property);
+
+                    if ($days < 0 && $end !== null && substr($end, 0, 10) >= now()->toDateString()) {
+                        $result['hint'] = __('ongoing');
+                        $result['tone'] = 'normal';
+                    }
+                }
+                break;
+
+            case CollectionProperty::TYPE_CREATED_AT:
+            case CollectionProperty::TYPE_UPDATED_AT:
+                $result['text'] = PropertyFormat::date($property, (string) $value, $item->propertyTime($property));
+                break;
+
+            case CollectionProperty::TYPE_AUTO_NUMBER:
+                $result['text'] = data_get($property->options, 'prefix', '').$value;
+                break;
+
+            case CollectionProperty::TYPE_EMAIL:
+                $result['url'] = 'mailto:'.$value;
+                $result['text'] = (string) $value;
+                break;
+
+            case CollectionProperty::TYPE_ADDRESS:
+                // Opens the map app of the phone; nothing is sent before it is tapped.
+                $result['url'] = 'https://maps.apple.com/?q='.rawurlencode((string) $value);
+                $result['text'] = (string) $value;
+                break;
+
+            case CollectionProperty::TYPE_PHONE:
+                $result['url'] = 'tel:'.preg_replace('/(?!^\+)[^\d]/', '', (string) $value);
+                $result['text'] = (string) $value;
                 break;
 
             case CollectionProperty::TYPE_NUMBER:
-                $result['text'] = self::number((float) $value, self::isCurrency($property));
+                $result['text'] = PropertyFormat::number($property, (float) $value);
                 break;
 
             case CollectionProperty::TYPE_SELECT:
@@ -99,6 +157,7 @@ class PropertyDisplay
                 break;
 
             case CollectionProperty::TYPE_PERSON:
+            case CollectionProperty::TYPE_CREATED_BY:
                 $result['text'] = $members[(int) $value] ?? '—';
                 break;
 
@@ -147,11 +206,11 @@ class PropertyDisplay
     }
 
     /**
-     * Amounts are recognised by the property name ("Kosten (€)", "Betrag", "Preis" …).
+     * Whether the column holds euro amounts, chosen or recognised by its name ("Kosten (€)", "Betrag", "Preis" …).
      */
     public static function isCurrency(CollectionProperty $property): bool
     {
-        return (bool) preg_match('/€|eur\b|euro|kosten|betrag|preis|cost|amount|price/i', $property->name);
+        return PropertyFormat::numberFormat($property) === 'eur';
     }
 
     public static function number(float $value, bool $currency = false): string

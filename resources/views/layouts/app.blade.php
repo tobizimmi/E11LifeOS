@@ -34,7 +34,7 @@
     </head>
     <body class="font-sans antialiased bg-gray-50 dark:bg-gray-950">
         <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-indigo-600 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white">{{ __('Skip to content') }}</a>
-        <div class="min-h-screen bg-gray-50 dark:bg-gray-950">
+        <div class="min-h-screen overflow-x-clip bg-gray-50 dark:bg-gray-950">
             <livewire:layout.navigation />
             {{-- Tasks and inbox entries open in place from any page: links with data-open-task / data-open-inbox="id" (app.js) --}}
             <livewire:tasks.quick-sheet />

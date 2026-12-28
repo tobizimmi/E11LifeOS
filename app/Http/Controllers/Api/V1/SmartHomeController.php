@@ -7,6 +7,7 @@ use App\Models\HouseholdMode;
 use App\Models\SmartHomeDashboard;
 use App\Models\SmartHomeEntity;
 use App\Support\Automation\AutomationEngine;
+use App\Support\SmartHome\DeviceButtons;
 use App\Support\SmartHome\DeviceHealth;
 use App\Support\SmartHome\DeviceStory;
 use App\Support\SmartHome\EnergyRecorder;
@@ -45,6 +46,14 @@ class SmartHomeController extends ApiController
                 ])->values(),
             'energy' => EnergyRecorder::latest($household->id) ?: null,
         ]);
+    }
+
+    /**
+     * Lights, switches and scenes that can stand in a page.
+     */
+    public function buttons(): JsonResponse
+    {
+        return $this->ok(DeviceButtons::choices($this->user(), $this->household()->id)->map(fn (SmartHomeEntity $entity): array => ['id' => $entity->id, 'name' => $entity->name, 'area' => $entity->area, 'icon' => $entity->icon(), 'runnable' => $entity->isRunnable(), 'on' => $entity->isOn(), 'state' => $entity->displayState()])->all());
     }
 
     /**

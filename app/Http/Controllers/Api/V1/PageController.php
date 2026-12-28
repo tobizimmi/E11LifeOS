@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Household;
 use App\Models\Item;
+use App\Models\Space;
 use App\Support\PageBookmarks;
 use App\Support\PageRevisions;
 use Illuminate\Database\Eloquent\Builder;
@@ -47,7 +48,7 @@ class PageController extends ApiController
             'title' => $data['title'],
             'icon' => $data['icon'] ?? null,
             'parent_id' => $parent?->id,
-            'space_id' => $parent?->space_id,
+            'space_id' => array_key_exists('space_id', $data) ? $this->spaceId($data['space_id']) : $parent?->space_id,
             'content' => ['body' => $data['body'] ?? ''],
             'created_by' => $this->user()->id,
             'position' => (int) Item::where('household_id', $household->id)->ofType(Item::TYPE_NOTE)->max('position') + 1,
@@ -72,6 +73,10 @@ class PageController extends ApiController
             $page->content = ['body' => (string) $data['body']] + ($page->content ?? []);
         }
 
+        if (array_key_exists('space_id', $data)) {
+            $page->space_id = $this->spaceId($data['space_id']);
+        }
+
         $page->save();
 
         return $this->ok($this->pageData($page->fresh()));
@@ -86,7 +91,7 @@ class PageController extends ApiController
     }
 
     /**
-     * @return array{title?: string, icon?: ?string, parent_id?: ?int, body?: ?string}
+     * @return array{title?: string, icon?: ?string, parent_id?: ?int, body?: ?string, space_id?: ?int}
      */
     private function validatePage(Request $request, bool $required = true): array
     {
@@ -95,6 +100,7 @@ class PageController extends ApiController
             'icon' => ['nullable', 'string', 'max:16'],
             'parent_id' => ['nullable', 'integer'],
             'body' => ['nullable', 'string', 'max:100000'],
+            'space_id' => ['sometimes', 'nullable', 'integer'],
         ]);
     }
 
@@ -113,11 +119,19 @@ class PageController extends ApiController
     }
 
     /**
-     * @return array{id: int, title: string, icon: ?string, parent_id: ?int, body: string, updated_at: ?string}
+     * @return array{id: int, title: string, icon: ?string, parent_id: ?int, updated_at: ?string, body: string, space_id: ?int}
      */
     private function pageData(Item $page): array
     {
-        return $this->listData($page) + ['body' => $page->body()];
+        return $this->listData($page) + ['body' => $page->body(), 'space_id' => $page->space_id !== null ? (int) $page->space_id : null];
+    }
+
+    /**
+     * Only spaces the member can see.
+     */
+    private function spaceId(?int $id): ?int
+    {
+        return $id === null ? null : Space::query()->visibleTo($this->user(), $this->household()->id)->findOrFail($id)->id;
     }
 
     /**

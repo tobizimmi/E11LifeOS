@@ -16,9 +16,19 @@ trait ProvidesLinkTargets
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function linkTargets(string $query): array
+    public function linkTargets(string $query, string $only = ''): array
     {
-        return Links::search(mb_substr($query, 0, 100), Auth::user(), (int) $this->householdId);
+        return Links::search(mb_substr($query, 0, 100), Auth::user(), (int) $this->householdId, only: mb_substr($only, 0, 40));
+    }
+
+    /**
+     * Everything "@" offers in the editor: members, all that can be linked, mails and a day to be reminded.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function atTargets(string $query): array
+    {
+        return Mentions::everything(mb_substr(trim($query), 0, 60), Auth::user(), (int) $this->householdId, method_exists($this, 'remindFromPage'));
     }
 
     /**

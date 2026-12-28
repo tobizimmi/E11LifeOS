@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Attributes\PageUrl as Url;
 use App\Livewire\Concerns\DeletesWithUndo;
 use App\Events\HouseholdItemsChanged;
 use App\Livewire\Concerns\InteractsWithHousehold;
@@ -19,11 +20,29 @@ use App\Support\CollectionReport;
 use App\Support\ContractAssistant;
 use App\Support\AiException;
 use App\Support\ConvertsToTask;
+use App\Support\Collections\AutoNumbers;
+use App\Support\Collections\ColorRules;
+use App\Support\Collections\ColumnSummary;
+use App\Support\Collections\EntryButton;
+use App\Support\Collections\EntryChart;
+use App\Support\Collections\EntryCopies;
+use App\Support\Collections\EntryCovers;
+use App\Support\Collections\EntryDependencies;
+use App\Support\Collections\EntryExport;
+use App\Support\Collections\EntryList;
+use App\Support\Collections\EntryMap;
+use App\Support\Collections\EntryRepeats;
+use App\Support\Collections\LookupResolver;
+use App\Support\Collections\PropertyConversion;
+use App\Support\Collections\PropertyFormat;
+use App\Support\Collections\PropertyTypes;
 use App\Support\EntryAi;
 use App\Support\EntryFilters;
 use App\Support\Links;
+use App\Support\LinkTargets;
 use App\Support\Paperless\PaperlessDocuments;
 use App\Support\Recurrence;
+use App\Support\UndoDelete;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -31,7 +50,6 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Locked;
-use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
 
@@ -45,6 +63,17 @@ new #[Layout('layouts.app')] class extends Component
 
     #[Locked]
     public int $collectionId;
+
+    /**
+     * Set when the collection stands inside a page: which embed of the page it is, and the view
+     * kept there (see App\Support\PageEmbeds). Then only the entries and their tools are shown.
+     *
+     * @var array{index: int, view: string, mode: string}|null
+     */
+    #[Locked]
+    public ?array $embed = null;
+
+    public bool $showTools = false;
 
     /**
      * "table" or "board"; empty = the collection's default (board for tasks).
@@ -116,6 +145,19 @@ new #[Layout('layouts.app')] class extends Component
     #[Url(as: 'date2', except: '')]
     public string $endDateBy = '';
 
+    /** Relation column that says what an entry waits for, in the timeline (EntryDependencies). */
+    public string $dependsBy = '';
+
+    /**
+     * How the chart is drawn (EntryChart); empty = as last chosen in this collection.
+     *
+     * @var array<string, string>
+     */
+    public array $chart = [];
+
+    /** The bar of the chart whose entries are listed below it. */
+    public string $chartKey = '';
+
     public bool $hideDone = false;
 
     /**
@@ -137,6 +179,13 @@ new #[Layout('layouts.app')] class extends Component
      */
     #[Url(as: 'fm', except: 'all')]
     public string $filterMatch = 'all';
+
+    /**
+     * How groups of filters are read ("any"/"all") by their id, see EntryFilters::apply().
+     *
+     * @var array<string, string>
+     */
+    public array $filterGroups = [];
 
     /**
      * Saved view currently applied (id as string, empty = none).
@@ -164,9 +213,47 @@ new #[Layout('layouts.app')] class extends Component
 
     public bool $showImport = false;
 
+    /**
+     * Further columns to sort by, for entries that are equal in the first one.
+     *
+     * @var array<int, array{column: string, direction: string}>
+     */
+    public array $moreSorts = [];
+
+    public bool $showColors = false;
+
+    public bool $showSorts = false;
+
+    /** Ticking several entries to change them together. */
+    public bool $selecting = false;
+
+    /** @var array<int, int|string> */
+    public array $selected = [];
+
+    public string $bulkProperty = '';
+
+    public string $bulkValue = '';
+
+    /** The entry a new one will belong to. */
+    #[Locked]
+    public ?int $formParentId = null;
+
     public string $newPropertyName = '';
 
     public string $newPropertyType = CollectionProperty::TYPE_TEXT;
+
+    /**
+     * The column being edited: "title", "new" or a property id; empty = none.
+     */
+    public string $column = '';
+
+    /**
+     * A new kind for the open column that some values do not fit, waiting for a yes.
+     *
+     * @var array{type: string, lost: int, examples: array<int, string>}|null
+     */
+    #[Locked]
+    public ?array $typeChange = null;
 
     public string $collectionName = '';
 
@@ -252,6 +339,44 @@ new #[Layout('layouts.app')] class extends Component
         $this->collectionName = $model->name;
         $this->collectionIcon = (string) $model->icon;
         $this->collectionDefaultView = (string) $model->default_view;
+
+        // Livewire fills $embed before this runs (a second parameter would break the route).
+        if ($this->embed !== null) {
+            if ($model->views->contains('id', (int) $this->embed['view'])) {
+                $this->applyView((int) $this->embed['view']);
+            }
+
+            $this->viewMode = in_array($this->embed['mode'], Collection::VIEWS, true) ? $this->embed['mode'] : $this->viewMode;
+        }
+    }
+
+    /**
+     * Stands in the page until the collection scrolls into sight.
+     */
+    public function placeholder(): \Illuminate\Contracts\View\View
+    {
+        return view('pages.partials.live-placeholder');
+    }
+
+    /**
+     * What is chosen inside a page stays that way: the page remembers it (pages.index).
+     */
+    private function rememberEmbed(): void
+    {
+        if ($this->embed !== null) {
+            $this->dispatch('embed-view-chosen', index: $this->embed['index'], collection: $this->collectionId, view: $this->activeView, mode: $this->viewMode)->to('pages.index');
+        }
+    }
+
+    public function updatedViewMode(): void
+    {
+        $this->rememberEmbed();
+    }
+
+    public function chooseEmbedView(string $viewId): void
+    {
+        $viewId === '' ? $this->clearView() : $this->applyView((int) $viewId);
+        $this->rememberEmbed();
     }
 
     private function findCollection(?int $id = null): Collection
@@ -542,6 +667,245 @@ new #[Layout('layouts.app')] class extends Component
         }
     }
 
+    // ── Copies, templates, entries below others ──────────────────────────
+
+    public function duplicateEntry(int $entryId): void
+    {
+        $copy = EntryCopies::duplicate($this->findEntry($entryId), Auth::user());
+        $this->openEntry($copy->id);
+        $this->dispatch('toast', message: __('Copied. This is the copy.'));
+    }
+
+    public function saveEntryTemplate(int $entryId, string $name): void
+    {
+        if (trim($name) !== '') {
+            EntryCopies::saveTemplate($this->findCollection(), $this->findEntry($entryId), $name);
+            $this->dispatch('toast', message: __('Saved. You find it next to “New entry”.'));
+        }
+    }
+
+    public function newFromTemplate(string $templateId): void
+    {
+        $collection = $this->findCollection();
+        $template = collect(EntryCopies::templates($collection))->firstWhere('id', $templateId) ?? abort(404);
+        $this->newEntry(blank: true);
+
+        $values = [];
+
+        foreach ($collection->properties as $property) {
+            $moment = (new Item)->forceFill(['properties' => $template['values']])->propertySpan($property);
+            $value = $property->normalizeValue($property->type === CollectionProperty::TYPE_DATE ? $moment : $template['values'][$property->id] ?? null, $this->memberIds());
+
+            if ($value !== null) {
+                $values[$property->id] = $value;
+            }
+        }
+
+        $filled = array_filter($this->formValues($collection, $values), fn ($value, $id) => isset($values[$id]), ARRAY_FILTER_USE_BOTH);
+        $this->form = ['title' => $template['title'], 'values' => array_replace($this->form['values'], $filled), 'tags' => implode(', ', $template['tags']), 'body' => $template['body']];
+    }
+
+    public function toggleStandardTemplate(string $templateId): void
+    {
+        EntryCopies::toggleStandard($this->findCollection(), $templateId);
+    }
+
+    /**
+     * Lets a template add its entry by itself, beginning with a day.
+     */
+    public function repeatTemplate(string $templateId, string $rule, string $from = ''): void
+    {
+        abort_unless(EntryRepeats::set($this->findCollection(), $templateId, $rule, $from ?: null, Auth::user()), 422);
+        $this->dispatch('toast', message: $rule === '' ? __('It no longer repeats.') : __('The entry now comes by itself.'));
+    }
+
+    public function deleteEntryTemplate(string $templateId): void
+    {
+        EntryCopies::deleteTemplate($this->findCollection(), $templateId);
+    }
+
+    /**
+     * Moves an entry below another one, or back to the top ("").
+     */
+    public function setEntryParent(int $entryId, string $parentId): void
+    {
+        $entry = $this->findEntry($entryId);
+        $parent = $parentId === '' ? null : $this->findEntry((int) $parentId);
+        abort_if($parent !== null && ! EntryList::mayBelongTo($entry, $parent), 422);
+        $entry->update(['parent_id' => $parent?->id]);
+    }
+
+    public function addChild(int $parentId, string $title): void
+    {
+        $parent = $this->findEntry($parentId);
+        $title = mb_substr(trim($title), 0, 255);
+
+        if ($title === '') {
+            return;
+        }
+
+        $this->newEntry();
+        $this->form['title'] = $title;
+        $this->formParentId = $parent->id;
+
+        // Without required fields it is done with the title alone.
+        $this->saveEntryForm();
+    }
+
+    // ── Several entries at once ──────────────────────────────────────────
+
+    public function toggleSelecting(): void
+    {
+        $this->selecting = ! $this->selecting;
+        $this->reset('selected', 'bulkProperty', 'bulkValue');
+    }
+
+    public function selectAll(): void
+    {
+        $all = $this->shownEntries($this->findCollection())->pluck('id')->all();
+        $this->selected = count($this->selected) >= count($all) ? [] : $all;
+    }
+
+    public function updatedBulkProperty(): void
+    {
+        $this->bulkValue = '';
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, Item>
+     */
+    private function selectedEntries(): \Illuminate\Support\Collection
+    {
+        $entries = $this->entries()->whereIn('id', array_map('intval', array_slice($this->selected, 0, 500)))->orderBy('position')->orderBy('id')->get();
+        abort_if($entries->isEmpty(), 422);
+
+        return $entries;
+    }
+
+    public function applyBulk(): void
+    {
+        $property = $this->findProperty((int) $this->bulkProperty);
+        abort_if($property->isComputed() || $property->isFiles() || $property->type === CollectionProperty::TYPE_RELATION, 422);
+        $value = $property->normalizeValue($property->type === CollectionProperty::TYPE_MULTI_SELECT ? [$this->bulkValue] : $this->bulkValue, $this->memberIds());
+
+        if ($value === null && $this->bulkValue !== '' && $property->type !== CollectionProperty::TYPE_CHECKBOX) {
+            $this->addError('bulkValue', __('This value does not fit “:name”.', ['name' => $property->name]));
+
+            return;
+        }
+
+        $entries = $this->selectedEntries();
+
+        foreach ($entries as $entry) {
+            $entry->setPropertyValue($property, $value);
+            $entry->save();
+        }
+
+        $this->reset('bulkProperty', 'bulkValue');
+        $this->dispatch('toast', message: trans_choice(':count entry changed.|:count entries changed.', $entries->count()));
+    }
+
+    public function duplicateSelected(): void
+    {
+        $entries = $this->selectedEntries();
+        $chosen = $entries->pluck('id')->all();
+
+        // What belongs to a chosen entry is copied along with it.
+        $entries->reject(fn (Item $entry) => in_array($entry->parent_id, $chosen, true))->each(fn (Item $entry) => EntryCopies::duplicate($entry, Auth::user()));
+        $this->toggleSelecting();
+        $this->dispatch('toast', message: __('Copied.'));
+    }
+
+    public function deleteSelected(): void
+    {
+        $tree = collect(EntryList::tree($this->selectedEntries()))->sortByDesc('depth');
+        $tokens = $tree->map(fn (array $row) => UndoDelete::delete(Auth::user(), $row['entry']))->filter()->values();
+
+        $this->closeEntry();
+        $this->toggleSelecting();
+        $this->dispatch('toast', message: trans_choice(':count entry deleted.|:count entries deleted.', $tree->count()), action: $tokens->isEmpty() ? null : ['label' => __('Undo'), 'event' => 'undo-delete', 'params' => ['token' => $tokens->implode(',')]]);
+    }
+
+    // ── Sorting by several columns ───────────────────────────────────────
+
+    /**
+     * @return list<array{column: string, direction: string}>
+     */
+    private function sorts(\Illuminate\Support\Collection $properties): array
+    {
+        return $this->sort === '' ? [] : EntryList::sanitizeSorts([['column' => $this->sort, 'direction' => $this->direction], ...$this->moreSorts], $properties);
+    }
+
+    /**
+     * @param  array<int, array{column: string, direction: string}>  $sorts
+     */
+    private function keepSorts(array $sorts): void
+    {
+        $sorts = EntryList::sanitizeSorts($sorts, $this->findCollection()->properties);
+        $this->sort = $sorts[0]['column'] ?? '';
+        $this->direction = $sorts[0]['direction'] ?? 'asc';
+        $this->moreSorts = array_slice($sorts, 1);
+    }
+
+    public function setSortStep(int $step, string $column, string $direction): void
+    {
+        $sorts = $this->sorts($this->findCollection()->properties);
+        $sorts[$step] = ['column' => $column, 'direction' => $direction];
+        $this->keepSorts(array_values($sorts));
+    }
+
+    public function addSortStep(): void
+    {
+        $properties = $this->findCollection()->properties;
+        $sorts = $this->sorts($properties);
+        $used = array_column($sorts, 'column');
+        $next = collect(['title', ...$properties->pluck('id')->map(fn ($id) => (string) $id)->all()])->first(fn (string $column) => ! in_array($column, $used, true));
+
+        if ($next !== null) {
+            $this->keepSorts([...$sorts, ['column' => $next, 'direction' => 'asc']]);
+        }
+    }
+
+    public function removeSortStep(int $step): void
+    {
+        $sorts = $this->sorts($this->findCollection()->properties);
+        unset($sorts[$step]);
+        $this->keepSorts(array_values($sorts));
+    }
+
+    /**
+     * The entries as they are on screen: tag, filters, search, order.
+     *
+     * @return \Illuminate\Support\Collection<int, Item>
+     */
+    private function shownEntries(Collection $collection): \Illuminate\Support\Collection
+    {
+        $properties = $collection->properties;
+        $entries = $this->entries()->with('creator', 'tags')->withCount('attachments')->orderBy('position')->orderBy('id')->get();
+        // Formula columns compute from the entry's collection; share the already-loaded one.
+        $entries->each(fn (Item $entry) => $entry->setRelation('collection', $collection));
+
+        $entries = $entries->toBase()
+            ->when($this->tag !== '', fn ($entries) => $entries->filter(fn (Item $entry) => $entry->tags->contains('name', $this->tag)))
+            ->pipe(fn ($entries) => EntryFilters::apply($entries, EntryFilters::sanitize($this->filters, $properties), $properties, (int) Auth::id(), $this->filterMatch === 'any' ? 'or' : 'and', EntryFilters::sanitizeGroups($this->filterGroups)))
+            ->when($this->hideDone && $collection->isTasks(), fn ($entries) => $entries->reject(fn (Item $entry) => $entry->done));
+
+        if (trim($this->search) !== '') {
+            $entries = EntryList::search($entries, $properties, $this->search, \App\Models\User::whereIn('id', $this->memberIds())->pluck('name', 'id')->all());
+        }
+
+        return EntryList::sort($entries, $properties, $this->sorts($properties));
+    }
+
+    public function downloadCsv(): mixed
+    {
+        $collection = $this->findCollection();
+        $entries = $this->shownEntries($collection);
+        $csv = EntryExport::csv($collection, $entries, $collection->properties, \App\Models\User::whereIn('id', $this->memberIds())->pluck('name', 'id')->all(), $this->relationNodes($collection->properties, $entries));
+
+        return response()->streamDownload(fn () => print ($csv), \Illuminate\Support\Str::slug($collection->name, '-', 'de').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     public function openEntry(int $entryId): void
     {
         $this->openEntryId = (string) $this->findEntry($entryId)->id;
@@ -607,9 +971,17 @@ new #[Layout('layouts.app')] class extends Component
     /**
      * Opens the form for a new entry, optionally pre-filled (board column, calendar day).
      */
-    public function newEntry(?string $optionId = null, ?string $date = null): void
+    public function newEntry(?string $optionId = null, ?string $date = null, bool $blank = false): void
     {
         $collection = $this->findCollection();
+        $usual = $blank || $optionId !== null || $date !== null ? null : collect(EntryCopies::templates($collection))->firstWhere('standard', true);
+
+        if ($usual !== null) {
+            $this->newFromTemplate($usual['id']);
+
+            return;
+        }
+
         $values = $collection->properties
             ->mapWithKeys(fn (CollectionProperty $property) => [$property->id => $property->normalizeValue($property->resolvedDefault(Auth::id()), $this->memberIds())])
             ->filter(fn ($value) => $value !== null)->all();
@@ -625,6 +997,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->resetValidation();
         $this->form = ['title' => '', 'values' => $this->formValues($collection, $values), 'tags' => $this->tag, 'body' => ''];
         $this->formEntryId = null;
+        $this->formParentId = null;
         $this->showEntryForm = true;
     }
 
@@ -646,7 +1019,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function closeEntryForm(): void
     {
-        $this->reset('showEntryForm', 'formEntryId', 'form', 'formDocuments', 'aiFillMessage');
+        $this->reset('showEntryForm', 'formEntryId', 'formParentId', 'form', 'formDocuments', 'aiFillMessage');
         $this->resetValidation();
     }
 
@@ -815,17 +1188,8 @@ new #[Layout('layouts.app')] class extends Component
     {
         $collection = $this->findCollection();
         $properties = $collection->properties;
-        $entries = $this->entries()->with('creator', 'tags', 'attachments')->orderBy('position')->orderBy('id')->get()
-            ->when($this->tag !== '', fn ($entries) => $entries->filter(fn (Item $entry) => $entry->tags->contains('name', $this->tag)))
-            ->pipe(fn ($entries) => EntryFilters::apply($entries, EntryFilters::sanitize($this->filters, $properties), $properties, (int) Auth::id(), $this->filterMatch === 'any' ? 'or' : 'and'))
-            ->when($this->search !== '', fn ($entries) => $entries->filter(
-                fn (Item $entry) => str_contains(mb_strtolower($entry->title), mb_strtolower(trim($this->search)))
-            ))
-            ->when($this->hideDone && $collection->isTasks(), fn ($entries) => $entries->reject(fn (Item $entry) => $entry->done))
-            ->values();
-
-        // Share the loaded collection so formula columns can compute in the report.
-        $entries->each(fn (Item $entry) => $entry->setRelation('collection', $collection));
+        $entries = $this->shownEntries($collection);
+        (new \Illuminate\Database\Eloquent\Collection($entries->all()))->load('attachments');
 
         $pdf = CollectionReport::pdf(
             $collection,
@@ -866,6 +1230,7 @@ new #[Layout('layouts.app')] class extends Component
         $entry = $this->formEntryId ? $this->findEntry($this->formEntryId) : new Item([
             'household_id' => $this->householdId,
             'collection_id' => $collection->id,
+            'parent_id' => $this->formParentId === null ? null : $this->findEntry($this->formParentId)->id,
             'type' => $collection->isTasks() ? Item::TYPE_TODO : Item::TYPE_ENTRY,
             'visibility' => $collection->entryVisibility(),
             'created_by' => Auth::id(),
@@ -939,6 +1304,7 @@ new #[Layout('layouts.app')] class extends Component
                 $property->type === CollectionProperty::TYPE_CHECKBOX => (bool) $value,
                 // File/image columns are managed in the detail view, never bound in the form.
                 $property->isFiles() => '',
+                $property->type === CollectionProperty::TYPE_DATE => (new Item)->forceFill(['properties' => $values])->propertySpan($property) ?? '',
                 default => $value === null ? '' : (string) $value,
             }];
         })->all();
@@ -1004,10 +1370,73 @@ new #[Layout('layouts.app')] class extends Component
 
     // ── Filters & saved views ────────────────────────────────────────────
 
-    public function addFilter(): void
+    /** The map service did not answer the last time. */
+    public bool $mapFailed = false;
+
+    public function setMap(bool $on): void
+    {
+        $this->findCollection()->update(['map_enabled' => $on]);
+        $this->mapFailed = false;
+    }
+
+    /**
+     * Moves entries of the timeline that begin before what they wait for is over.
+     */
+    public function settleTimeline(): void
+    {
+        $collection = $this->findCollection();
+        $properties = $collection->properties->toBase();
+        $relation = EntryDependencies::columns($properties)->firstWhere('id', (int) $this->dependsBy) ?? abort(422);
+        $start = $this->dateProperty($collection) ?? abort(422);
+        $moved = EntryDependencies::settle($this->entries()->get()->toBase(), $relation, $start, $this->endDateBy !== '' ? $properties->firstWhere('id', (int) $this->endDateBy) : null);
+
+        $this->dispatch('toast', message: $moved === 0 ? __('Nothing could be moved. Do two entries wait for each other?') : trans_choice(':count entry moved.|:count entries moved.', $moved));
+    }
+
+    public function setChart(string $key, string $value): void
+    {
+        abort_unless(in_array($key, ['type', 'by', 'measure', 'calc', 'step'], true), 422);
+
+        $collection = $this->findCollection();
+        $this->chart = EntryChart::sanitize([$key => $value] + ($this->chart ?: ($collection->chart ?? [])), $collection->properties->toBase());
+        $this->chartKey = '';
+
+        // A saved view keeps its own; otherwise the collection remembers it, also inside pages.
+        if ($this->activeView === '') {
+            $collection->update(['chart' => $this->chart]);
+        }
+    }
+
+    public function openChart(string $key): void
+    {
+        $this->chartKey = $this->chartKey === $key ? '' : $key;
+    }
+
+    /**
+     * Looks up one more address while the map is open.
+     */
+    public function locateNext(): void
+    {
+        $collection = $this->findCollection();
+        $property = $collection->properties->firstWhere('type', CollectionProperty::TYPE_ADDRESS);
+
+        if ($collection->map_enabled && $property) {
+            $this->mapFailed = ! EntryMap::locateNext($this->entries()->orderBy('id')->get()->toBase(), $property);
+        }
+    }
+
+    public function addFilterGroup(): void
+    {
+        $group = \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6));
+        $this->filterGroups[$group] = 'any';
+        $this->addFilter($group);
+        $this->addFilter($group);
+    }
+
+    public function addFilter(string $group = ''): void
     {
         $property = $this->findCollection()->properties->first();
-        $this->filters[] = ['property' => $property ? (string) $property->id : 'title', 'operator' => array_key_first(EntryFilters::operators($property)), 'value' => ''];
+        $this->filters[] = ['property' => $property ? (string) $property->id : 'title', 'operator' => array_key_first(EntryFilters::operators($property)), 'value' => '', ...($group === '' ? [] : ['group' => $group])];
         $this->showFilters = true;
     }
 
@@ -1017,13 +1446,15 @@ new #[Layout('layouts.app')] class extends Component
     public function setFilterProperty(int $index, string $propertyId): void
     {
         $property = $propertyId === 'title' ? null : $this->findCollection()->properties->firstWhere('id', (int) $propertyId);
-        $this->filters[$index] = ['property' => $property ? (string) $property->id : 'title', 'operator' => array_key_first(EntryFilters::operators($property)), 'value' => ''];
+        $group = $this->filters[$index]['group'] ?? '';
+        $this->filters[$index] = [...($group === '' ? [] : ['group' => $group]), 'property' => $property ? (string) $property->id : 'title', 'operator' => array_key_first(EntryFilters::operators($property)), 'value' => ''];
     }
 
     public function removeFilter(int $index): void
     {
         unset($this->filters[$index]);
         $this->filters = array_values($this->filters);
+        $this->filterGroups = array_intersect_key($this->filterGroups, array_flip(array_filter(array_column($this->filters, 'group'))));
     }
 
     public function saveView(string $name): void
@@ -1102,6 +1533,7 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         $settings['filters'] = EntryFilters::sanitize($this->filters, $this->findCollection()->properties);
+        $settings['filterGroups'] = EntryFilters::sanitizeGroups($this->filterGroups);
 
         return $settings;
     }
@@ -1111,20 +1543,169 @@ new #[Layout('layouts.app')] class extends Component
     public function addProperty(): void
     {
         $this->validate([
-            'newPropertyName' => ['required', 'string', 'max:100'],
+            'newPropertyName' => ['nullable', 'string', 'max:100'],
             'newPropertyType' => ['required', Rule::in(CollectionProperty::TYPES)],
         ]);
 
         $collection = $this->findCollection();
-        $collection->properties()->create([
-            'name' => trim($this->newPropertyName),
+        $property = $collection->properties()->create([
+            'name' => trim(str_replace(['{', '}'], '', $this->newPropertyName)) ?: PropertyTypes::labels()[$this->newPropertyType],
             'type' => $this->newPropertyType,
             'options' => in_array($this->newPropertyType, [CollectionProperty::TYPE_SELECT, CollectionProperty::TYPE_MULTI_SELECT], true) ? [] : null,
             'position' => (int) $collection->properties->max('position') + 1,
         ]);
 
         $this->reset('newPropertyName', 'newPropertyType');
+        AutoNumbers::fill($property);
+        $this->column = (string) $property->id;
         $this->schemaChanged();
+    }
+
+    public function openColumn(string $column): void
+    {
+        $this->reset('typeChange', 'newPropertyName', 'newPropertyType');
+        $this->resetValidation();
+        $this->column = $column;
+    }
+
+    public function closeColumn(): void
+    {
+        $this->reset('column', 'typeChange');
+    }
+
+    public function renameTitleColumn(string $name): void
+    {
+        $name = mb_substr(trim($name), 0, 100);
+        $this->findCollection()->update(['title_name' => $name === '' || $name === __('Title') ? null : $name]);
+        $this->schemaChanged();
+    }
+
+    public function renameCollection(string $name): void
+    {
+        $name = mb_substr(trim($name), 0, 100);
+
+        if ($name !== '') {
+            $this->findCollection()->update(['name' => $name]);
+            $this->collectionName = $name;
+            $this->schemaChanged();
+            // The sidebar shows the name, too.
+            $this->js('Livewire.navigate(window.location.href)');
+        }
+    }
+
+    /**
+     * How the column shows its values: format, unit, decimals (numbers) or date_format, time (dates).
+     */
+    public function setPropertyFormat(int $propertyId, string $key, mixed $value): void
+    {
+        $property = $this->findProperty($propertyId);
+        $property->update(['options' => (PropertyFormat::change($property, $key, $value) ?? abort(422)) ?: null]);
+        $this->schemaChanged();
+    }
+
+    public function setColumnWidth(int $propertyId, string $width): void
+    {
+        $this->changeLayout($propertyId, 'width', $width === '' ? null : max(80, min(800, (int) $width)));
+    }
+
+    public function setColumnWrap(int $propertyId, bool $wrap): void
+    {
+        $this->changeLayout($propertyId, 'wrap', $wrap ?: null);
+    }
+
+    private function changeLayout(int $propertyId, string $key, int|bool|null $value): void
+    {
+        $property = $this->findProperty($propertyId);
+        $property->update(['layout' => array_filter([...($property->layout ?? []), $key => $value]) ?: null]);
+    }
+
+    // ── Colours by rule ──────────────────────────────────────────────────
+
+    /**
+     * @param  callable(list<array<string, string>>): array<int, array<string, string>>  $change
+     */
+    private function changeColors(callable $change): void
+    {
+        $collection = $this->findCollection();
+        $rules = $change(ColorRules::sanitize($collection->color_rules ?? [], $collection->properties));
+        $collection->update(['color_rules' => ColorRules::sanitize($rules, $collection->properties) ?: null]);
+        $this->schemaChanged();
+    }
+
+    public function closeColors(): void
+    {
+        $this->showColors = false;
+    }
+
+    public function addColorRule(): void
+    {
+        $properties = $this->findCollection()->properties;
+        $first = $properties->first(fn (CollectionProperty $property) => in_array($property->type, [CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_SELECT], true)) ?? $properties->first(fn (CollectionProperty $property) => EntryFilters::operators($property) !== []);
+        $this->changeColors(fn (array $rules) => [...$rules, ['property' => $first ? (string) $first->id : 'title', 'operator' => (string) array_key_first(EntryFilters::operators($first)), 'value' => '', 'color' => CollectionProperty::COLORS[(5 + count($rules)) % count(CollectionProperty::COLORS)]]]);
+    }
+
+    public function setColorRule(int $index, string $key, string $value): void
+    {
+        $properties = $this->findCollection()->properties;
+        abort_unless(in_array($key, ['property', 'operator', 'value', 'color', 'cell'], true), 422);
+
+        $this->changeColors(function (array $rules) use ($index, $key, $value, $properties): array {
+            if (isset($rules[$index])) {
+                $rules[$index][$key] = $value;
+
+                if ($key === 'property') {
+                    $rules[$index]['operator'] = (string) array_key_first(EntryFilters::operators($value === 'title' ? null : $properties->firstWhere('id', (int) $value)));
+                }
+
+                if (! in_array($key, ['color', 'value', 'cell'], true)) {
+                    $rules[$index]['value'] = '';
+                }
+            }
+
+            return $rules;
+        });
+    }
+
+    public function removeColorRule(int $index): void
+    {
+        $this->changeColors(fn (array $rules) => array_values(array_diff_key($rules, [$index => true])));
+    }
+
+    /**
+     * Turns the column into another kind. When values would get lost, it asks first.
+     */
+    public function changePropertyType(int $propertyId, string $type, bool $confirmed = false): void
+    {
+        $property = $this->findProperty($propertyId);
+        $this->typeChange = null;
+
+        if ($type === $property->type) {
+            return;
+        }
+
+        abort_unless(in_array($type, PropertyConversion::targets($property), true), 422);
+        $plan = PropertyConversion::plan($property, $type);
+
+        if ($plan['lost'] > 0 && ! $confirmed) {
+            $this->typeChange = ['type' => $type, ...$plan];
+
+            return;
+        }
+
+        PropertyConversion::apply($property, $type);
+        $this->schemaChanged();
+    }
+
+    public function keepPropertyType(): void
+    {
+        $this->typeChange = null;
+    }
+
+    public function sortColumn(string $column, string $direction): void
+    {
+        $this->sort = $column;
+        $this->direction = $direction === 'desc' ? 'desc' : 'asc';
+        $this->closeColumn();
     }
 
     /**
@@ -1162,27 +1743,19 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
-     * How a number column is summarised under the table (sum, avg, min, max, count).
+     * What stands below a column of the table, see ColumnSummary.
      */
     public function setPropertySummary(int $propertyId, string $function): void
     {
         $property = $this->findProperty($propertyId);
-        abort_unless($property->type === CollectionProperty::TYPE_NUMBER, 422);
-
-        $options = $property->options ?? [];
-        $options['summary'] = in_array($function, CollectionProperty::SUMMARY_FUNCTIONS, true) ? $function : 'sum';
-        $property->update(['options' => $options]);
+        abort_unless(ColumnSummary::choose($property, $function), 422);
         $this->schemaChanged();
     }
 
     public function renameProperty(int $propertyId, string $name): void
     {
-        $name = trim($name);
-
-        if ($name !== '') {
-            $this->findProperty($propertyId)->update(['name' => mb_substr($name, 0, 100)]);
-            $this->schemaChanged();
-        }
+        $this->findProperty($propertyId)->rename($name);
+        $this->schemaChanged();
     }
 
     /**
@@ -1194,7 +1767,60 @@ new #[Layout('layouts.app')] class extends Component
         abort_unless($property->type === CollectionProperty::TYPE_FORMULA, 422);
 
         $options = $property->options ?? [];
-        $options['formula'] = mb_substr(trim($expression), 0, 500);
+        $options['formula'] = mb_substr(trim($expression), 0, 1000);
+        $property->update(['options' => $options]);
+        $this->schemaChanged();
+    }
+
+    /**
+     * One setting of a button column: "label", "task", "confirm", or all its "steps".
+     */
+    public function setButton(int $propertyId, string $key, mixed $value): void
+    {
+        $property = $this->findProperty($propertyId);
+        abort_unless($property->type === CollectionProperty::TYPE_BUTTON && in_array($key, ['label', 'task', 'confirm', 'steps'], true), 422);
+
+        $options = EntryButton::options($property, [$key => $value], $this->memberIds());
+
+        if ($options === null) {
+            $this->dispatch('toast', message: __('This value does not fit the column.'));
+
+            return;
+        }
+
+        $property->update(['options' => $options ?: null]);
+        $this->schemaChanged();
+    }
+
+    public function pressButton(int $entryId, int $propertyId): void
+    {
+        $property = $this->findProperty($propertyId);
+        abort_unless($property->type === CollectionProperty::TYPE_BUTTON, 422);
+        $entry = $this->findEntry($entryId);
+        $message = EntryButton::press($property, $entry, Auth::user(), $this->memberIds());
+
+        $this->announceReschedule($entry);
+        $this->dispatch('toast', message: $message);
+    }
+
+    /**
+     * Limits a relation column to one kind, e.g. people or the entries of a collection.
+     */
+    public function setRelationTarget(int $propertyId, string $target): void
+    {
+        $property = $this->findProperty($propertyId);
+        abort_unless($property->type === CollectionProperty::TYPE_RELATION && array_key_exists($target, LinkTargets::relationTargets(Auth::user(), (int) $this->householdId)), 422);
+        $property->update(['options' => array_filter([...($property->options ?? []), 'target' => $target]) ?: null]);
+        $this->schemaChanged();
+    }
+
+    /**
+     * What a lookup column shows: the relation it follows ("relation") and the value there ("field").
+     */
+    public function setLookup(int $propertyId, string $key, string $value): void
+    {
+        $property = $this->findProperty($propertyId);
+        abort_unless($property->type === CollectionProperty::TYPE_LOOKUP && ($options = LookupResolver::change($property, $key, $value, Auth::user(), (int) $this->householdId)) !== null, 422);
         $property->update(['options' => $options]);
         $this->schemaChanged();
     }
@@ -1214,7 +1840,7 @@ new #[Layout('layouts.app')] class extends Component
             $relationIds = $this->findCollection()->properties
                 ->where('type', CollectionProperty::TYPE_RELATION)
                 ->map(fn (CollectionProperty $relation) => (string) $relation->id)->all();
-            $options['relation'] = $value !== '' && in_array($value, $relationIds, true) ? (int) $value : null;
+            $options['relation'] = $value === CollectionProperty::ROLLUP_CHILDREN ? $value : ($value !== '' && in_array($value, $relationIds, true) ? (int) $value : null);
         } elseif ($key === 'target') {
             $options['target'] = mb_substr(trim($value), 0, 100);
         } elseif ($key === 'aggregate') {
@@ -1234,7 +1860,13 @@ new #[Layout('layouts.app')] class extends Component
     {
         $properties = $this->findCollection()->properties->values();
         $index = $properties->search(fn (CollectionProperty $property) => $property->id === $propertyId);
-        $target = $index === false ? null : $index + ($direction < 0 ? -1 : 1);
+        $step = $direction < 0 ? -1 : 1;
+        $target = $index === false ? null : $index + $step;
+
+        // Next to a hidden column nothing would seem to happen: go past it.
+        while ($target !== null && isset($properties[$target]) && in_array($properties[$target]->id, array_map('intval', $this->hiddenProperties), true)) {
+            $target += $step;
+        }
 
         if ($target === null || ! isset($properties[$target])) {
             return;
@@ -1299,6 +1931,7 @@ new #[Layout('layouts.app')] class extends Component
         });
 
         $property->delete();
+        $this->closeColumn();
 
         if ($this->sort === (string) $propertyId) {
             $this->reset('sort', 'direction');
@@ -1375,6 +2008,18 @@ new #[Layout('layouts.app')] class extends Component
 
         // Full navigation so the sidebar shows the new name.
         $this->redirectRoute('collections.show', ['collection' => $this->collectionId], navigate: true);
+    }
+
+    /**
+     * Makes the collection one of the protected areas, or an ordinary one again. Switching it off asks
+     * first (RequireVault, as the collection is still protected then).
+     */
+    public function toggleProtection(): void
+    {
+        $collection = $this->findCollection();
+        abort_if($collection->system_key !== null, 422);
+        $collection->update(['protected' => ! $collection->protected]);
+        $this->redirectRoute('collections.show', ['collection' => $this->collectionId]);
     }
 
     /**
@@ -1470,12 +2115,12 @@ new #[Layout('layouts.app')] class extends Component
         $dated = $entries->filter(fn (Item $entry) => $dateAt($entry, $startProperty) !== null)->values();
 
         if ($dated->isEmpty()) {
-            return ['rows' => [], 'months' => []];
+            return ['rows' => [], 'months' => [], 'lines' => [], 'early' => []];
         }
 
         $spans = $dated->map(function (Item $entry) use ($dateAt, $startProperty, $endProperty) {
             $start = $dateAt($entry, $startProperty);
-            $end = $endProperty ? $dateAt($entry, $endProperty) : null;
+            $end = $endProperty ? $dateAt($entry, $endProperty) : (($until = $entry->propertyEnd($startProperty)) !== null ? Carbon::parse(substr($until, 0, 10)) : null);
             $end = ($end !== null && $end->gte($start)) ? $end : $start;
 
             return ['entry' => $entry, 'start' => $start, 'end' => $end];
@@ -1506,7 +2151,20 @@ new #[Layout('layouts.app')] class extends Component
             $cursor->addMonthNoOverflow()->startOfMonth();
         }
 
-        return ['rows' => $rows, 'months' => $months];
+        $relation = $this->dependsBy === '' ? null : EntryDependencies::columns($this->findCollection()->properties->toBase())->firstWhere('id', (int) $this->dependsBy);
+        $waits = $relation ? EntryDependencies::of($dated->toBase(), $relation) : [];
+        $early = EntryDependencies::tooEarly($dated->toBase(), $waits, $startProperty, $endProperty);
+        $places = $dated->pluck('id')->flip();
+        $lines = [];
+
+        foreach ($waits as $id => $before) {
+            foreach ($before as $first) {
+                [$from, $to] = [$rows[$places[$first]], $rows[$places[$id]]];
+                $lines[] = ['x1' => $from['left'] + $from['width'], 'y1' => $places[$first] * 36 + 18, 'x2' => $to['left'], 'y2' => $places[$id] * 36 + 18, 'early' => in_array($id, $early, true)];
+            }
+        }
+
+        return ['rows' => $rows, 'months' => $months, 'lines' => $lines, 'early' => $early];
     }
 
     /**
@@ -1519,11 +2177,22 @@ new #[Layout('layouts.app')] class extends Component
     {
         $isWeek = $this->calendarRange === 'week';
         $month = $isWeek ? $this->calendarWeek()->copy()->startOfMonth() : $this->calendarMonth();
-        $byDate = $entries->groupBy(fn (Item $entry) => (string) $entry->propertyValue($dateProperty));
         $day = $isWeek ? $this->calendarWeek() : $month->copy()->startOfWeek(Carbon::MONDAY);
         $end = $isWeek ? $day->copy()->addDays(6) : $month->copy()->endOfMonth()->endOfWeek(Carbon::SUNDAY);
         $weekStart = $day->copy();
         $weeks = [];
+        $byDate = [];
+
+        // A period is on every day it covers, as far as the days are shown.
+        foreach ($entries as $entry) {
+            $from = (string) $entry->propertyValue($dateProperty);
+            $byDate[$from][] = $entry;
+            $until = min(substr((string) $entry->propertyEnd($dateProperty), 0, 10), $end->toDateString());
+
+            for ($next = $until > $from ? Carbon::parse(max($from, $day->copy()->subDay()->toDateString()))->addDay() : null; $next !== null && $next->toDateString() <= $until; $next->addDay()) {
+                $byDate[$next->toDateString()][] = $entry;
+            }
+        }
 
         $previews = [];
 
@@ -1551,7 +2220,7 @@ new #[Layout('layouts.app')] class extends Component
                     'day' => $day->day,
                     'inMonth' => $isWeek || $day->month === $month->month,
                     'isToday' => $day->isToday(),
-                    'entries' => ($byDate[$date] ?? collect())->all(),
+                    'entries' => $byDate[$date] ?? [],
                     'previews' => $previews[$date] ?? [],
                 ];
                 $day->addDay();
@@ -1560,7 +2229,7 @@ new #[Layout('layouts.app')] class extends Component
             $weeks[] = $week;
         }
 
-        return ['month' => $month, 'isWeek' => $isWeek, 'weekStart' => $weekStart, 'weeks' => $weeks, 'undated' => ($byDate[''] ?? collect())->all()];
+        return ['month' => $month, 'isWeek' => $isWeek, 'weekStart' => $weekStart, 'weeks' => $weeks, 'undated' => $byDate[''] ?? []];
     }
 
     /**
@@ -1572,6 +2241,7 @@ new #[Layout('layouts.app')] class extends Component
      */
     private function relationNodes($properties, $entries): array
     {
+        LookupResolver::prepare($properties, $entries);
         $relations = $properties->where('type', CollectionProperty::TYPE_RELATION);
 
         if ($relations->isEmpty()) {
@@ -1596,7 +2266,9 @@ new #[Layout('layouts.app')] class extends Component
             ? $this->viewMode
             : $collection->startView();
 
-        if (($view === 'board' && ! $groupProperty) || (in_array($view, ['calendar', 'timeline'], true) && ! $dateProperty)) {
+        $addressProperty = $properties->firstWhere('type', CollectionProperty::TYPE_ADDRESS);
+
+        if (($view === 'chart' && EntryChart::dividers($properties->toBase())->isEmpty()) || ($view === 'map' && ! $addressProperty) || ($view === 'board' && ! $groupProperty) || (in_array($view, ['calendar', 'timeline'], true) && ! $dateProperty)) {
             $view = 'table';
         }
 
@@ -1605,43 +2277,14 @@ new #[Layout('layouts.app')] class extends Component
         $hidden = array_map('intval', $this->hiddenProperties);
         $visibleProperties = $properties->reject(fn (CollectionProperty $property) => in_array($property->id, $hidden, true))->values();
 
-        $entries = $this->entries()->with('creator', 'tags')->withCount('attachments')->orderBy('position')->orderBy('id')->get()
-            ->when($this->tag !== '', fn ($entries) => $entries->filter(fn (Item $entry) => $entry->tags->contains('name', $this->tag)))
-            ->pipe(fn ($entries) => EntryFilters::apply($entries, EntryFilters::sanitize($this->filters, $properties), $properties, (int) Auth::id(), $this->filterMatch === 'any' ? 'or' : 'and'))
-            ->when($this->search !== '', fn ($entries) => $entries->filter(
-                fn (Item $entry) => str_contains(mb_strtolower($entry->title), mb_strtolower(trim($this->search)))
-            ))
-            ->when($this->hideDone && $collection->isTasks(), fn ($entries) => $entries->reject(fn (Item $entry) => $entry->done));
+        $entries = $this->shownEntries($collection);
 
-        if ($this->sort !== '') {
-            $sortProperty = $properties->firstWhere('id', (int) $this->sort);
-            $key = function (Item $entry) use ($sortProperty) {
-                if (! $sortProperty) {
-                    return mb_strtolower($entry->title);
-                }
-
-                $value = $entry->propertyValue($sortProperty);
-
-                return match ($sortProperty->type) {
-                    CollectionProperty::TYPE_SELECT => collect($sortProperty->selectOptions())->search(fn ($option) => $option['id'] === $value),
-                    CollectionProperty::TYPE_MULTI_SELECT => collect($sortProperty->selectOptions())->search(fn ($option) => $option['id'] === ((array) $value)[0] ?? null),
-                    CollectionProperty::TYPE_RELATION => is_array($value) ? count($value) : null,
-                    default => is_string($value) ? mb_strtolower($value) : $value,
-                };
-            };
-
-            // Empty values always go last, whatever the direction.
-            [$filled, $empty] = $entries->partition(fn (Item $entry) => $key($entry) !== null && $key($entry) !== false);
-            $entries = ($this->direction === 'desc' ? $filled->sortByDesc($key) : $filled->sortBy($key))->concat($empty);
-        }
+        $colorRules = ColorRules::sanitize($collection->color_rules ?? [], $properties);
 
         $openEntry = $this->openEntryId !== '' && ctype_digit($this->openEntryId)
             ? $this->entries()->with('creator', 'tags', 'attachments')->find((int) $this->openEntryId)
             : null;
 
-        // Formula columns compute from the entry's collection; share the already-loaded collection
-        // with its properties so no extra query is needed per entry.
-        $entries->each(fn (Item $entry) => $entry->setRelation('collection', $collection));
         $openEntry?->setRelation('collection', $collection);
 
         return [
@@ -1656,8 +2299,24 @@ new #[Layout('layouts.app')] class extends Component
             'dateProperty' => $dateProperty,
             'dateProperties' => $properties->where('type', CollectionProperty::TYPE_DATE)->values(),
             'calendar' => $view === 'calendar' ? $this->calendarData($entries->values(), $dateProperty, $collection->isTasks() ? $collection->systemProperty('repeat') : null) : null,
+            'addressProperty' => $addressProperty,
+            'canChart' => EntryChart::dividers($properties->toBase())->isNotEmpty(),
+            'hasPictures' => $view === 'gallery' || $properties->contains(fn (CollectionProperty $property): bool => $property->type === CollectionProperty::TYPE_IMAGE),
+            'drawn' => $view === 'chart' ? EntryChart::of($entries->values()->toBase(), $properties->toBase(), $this->chart ?: $collection->chart, \App\Models\User::whereIn('id', $this->memberIds())->pluck('name', 'id')->all()) : null,
+            'covers' => $view === 'gallery' ? EntryCovers::of($entries->values()->toBase(), $properties->toBase()) : [],
+            'map' => $view === 'map' && $collection->map_enabled ? EntryMap::of($entries->values()->toBase(), $addressProperty, $colorRules === [] ? [] : ColorRules::colors($entries, $properties, $colorRules, (int) Auth::id())) : null,
+            'dependsColumns' => $view === 'timeline' ? EntryDependencies::columns($properties->toBase()) : collect(),
             'timeline' => $view === 'timeline' ? $this->timelineData($entries->values(), $dateProperty, $endDateProperty) : null,
             'groupProperty' => $groupProperty,
+            'tableGroupProperty' => $this->groupBy === '' ? null : $properties->first(fn (CollectionProperty $property) => $property->id === (int) $this->groupBy && in_array($property->type, EntryList::GROUPABLE, true)),
+            'groupProperties' => $properties->filter(fn (CollectionProperty $property) => in_array($property->type, EntryList::GROUPABLE, true))->values(),
+            'sortSteps' => $this->sorts($properties),
+            'colorRules' => $colorRules,
+            'cellColors' => $colorRules === [] || $view !== 'table' ? [] : ColorRules::cells($entries, $properties, $colorRules, (int) Auth::id()),
+            'entryColors' => $colorRules === [] ? [] : ColorRules::colors($entries, $properties, $colorRules, (int) Auth::id()),
+            'entryTemplates' => EntryCopies::templates($collection),
+            'openChildren' => $openEntry ? $this->entries()->where('parent_id', $openEntry->id)->orderBy('position')->orderBy('id')->get() : collect(),
+            'parentChoices' => $openEntry ? $this->entries()->whereKeyNot($openEntry->id)->orderBy('title')->limit(500)->get(['id', 'title', 'parent_id', 'collection_id']) : collect(),
             'selectProperties' => $properties->where('type', CollectionProperty::TYPE_SELECT)->values(),
             'members' => \App\Models\User::whereIn('id', $this->memberIds())->orderBy('name')->get(['id', 'name']),
             'openEntry' => $openEntry,
@@ -1676,24 +2335,8 @@ new #[Layout('layouts.app')] class extends Component
                 ->orderBy('name')
                 ->pluck('name'),
             'openEntryHtml' => $openEntry ? NoteMarkdown::toHtml($openEntry, Auth::user(), interactiveTasks: true) : null,
-            'propertyTypes' => [
-                CollectionProperty::TYPE_TEXT => __('Text (single line)'),
-                CollectionProperty::TYPE_LONG_TEXT => __('Text (multi-line)'),
-                CollectionProperty::TYPE_NUMBER => __('Number'),
-                CollectionProperty::TYPE_DATE => __('Date'),
-                CollectionProperty::TYPE_SELECT => __('Select'),
-                CollectionProperty::TYPE_MULTI_SELECT => __('Multi-select'),
-                CollectionProperty::TYPE_RELATION => __('Relation'),
-                CollectionProperty::TYPE_CHECKBOX => __('Checkbox'),
-                CollectionProperty::TYPE_PERSON => __('Person'),
-                CollectionProperty::TYPE_URL => __('Link'),
-                CollectionProperty::TYPE_RATING => __('Rating (stars)'),
-                CollectionProperty::TYPE_PROGRESS => __('Progress (%)'),
-                CollectionProperty::TYPE_FORMULA => __('Formula (calculated)'),
-                CollectionProperty::TYPE_ROLLUP => __('Rollup (from relations)'),
-                CollectionProperty::TYPE_IMAGE => __('Images'),
-                CollectionProperty::TYPE_FILE => __('Files / attachments'),
-            ],
+            'propertyTypes' => PropertyTypes::labels(),
+            'typeIcons' => PropertyTypes::ICONS,
             'pageTitles' => $this->editingBody
                 ? Item::query()->forHousehold((int) $this->householdId)->visibleTo(Auth::user())->ofType(Item::TYPE_NOTE)->orderBy('title')->pluck('title')->unique()->values()->all()
                 : [],
@@ -1701,26 +2344,24 @@ new #[Layout('layouts.app')] class extends Component
     }
 }; ?>
 
-<div>
-    <x-slot name="header">
-        <x-page-header :title="__('Collections')" />
-    </x-slot>
+<div @class(['page-live' => $embed !== null]) @if ($collection->protected) data-vault-content @endif>
+    @if ($embed === null)
+        <x-slot name="header">
+            <x-page-header :title="__('Collections')" />
+        </x-slot>
+    @endif
 
-    <div class="py-6 sm:py-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+    <div @class(['py-6 sm:py-8' => $embed === null])>
+        <div @class(['space-y-4', 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8' => $embed === null, 'p-3' => $embed !== null])>
 
-            @if ($collection->system_key === null)
-                <details class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
-                    <summary class="cursor-pointer text-sm font-medium text-gray-800 dark:text-gray-100">👥 {{ __('Who sees this collection?') }}</summary>
-                    <div class="mt-3"><livewire:sharing.panel type="collection" :id="$collection->id" :wire:key="'share-collection-'.$collection->id" /></div>
-                </details>
-            @endif
-
+            @if ($embed !== null)
+                @include('collections.partials.embed-bar')
+            @else
             {{-- Title bar --}}
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                <h1 class="flex min-w-0 max-w-full items-center gap-2 text-2xl font-bold text-gray-900 dark:text-gray-100">
                     <span aria-hidden="true">{{ $collection->displayIcon() }}</span>
-                    {{ $collection->name }}
+                    <x-inline-title :value="$collection->name" save="$wire.renameCollection(name)" :max="100" :label="__('Name of the collection')" />
                     @if ($collection->system_key === null)
                         <x-audience-badge :model="$collection->loadMissing('shareGroups')" class="text-sm" />
                     @elseif ($collection->isPrivate())
@@ -1737,10 +2378,19 @@ new #[Layout('layouts.app')] class extends Component
                             'board' => $selectProperties->isNotEmpty() ? '▥ '.__('Board') : null,
                             'calendar' => $dateProperty ? '📅 '.__('Calendar') : null,
                             'timeline' => $dateProperty ? '📊 '.__('Timeline') : null,
+                            'map' => $addressProperty ? '🗺️ '.__('Map') : null,
+                            'chart' => $canChart ? '📈 '.__('Diagram') : null,
+                            'gallery' => $hasPictures ? '🖼️ '.__('Gallery') : null,
                         ]);
                     @endphp
                     @if (count($views) > 1)
-                        <div class="inline-flex rounded-md border border-gray-300 dark:border-gray-600 overflow-hidden text-sm" role="group" aria-label="{{ __('View') }}">
+                        {{-- On phones one field instead of a row of buttons that does not fit. --}}
+                        <select wire:change="$set('viewMode', $event.target.value)" aria-label="{{ __('View') }}" class="min-w-0 rounded-full border-gray-300 py-2 text-sm font-medium dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 sm:hidden">
+                            @foreach ($views as $viewKey => $viewLabel)
+                                <option value="{{ $viewKey }}" @selected($currentView === $viewKey)>{{ $viewLabel }}</option>
+                            @endforeach
+                        </select>
+                        <div class="hidden rounded-md border border-gray-300 dark:border-gray-600 overflow-hidden text-sm sm:inline-flex" role="group" aria-label="{{ __('View') }}">
                             @if ($collection->isTasks())
                                 <a href="{{ route('tasks.index') }}" wire:navigate class="bg-white px-3 py-1.5 text-gray-700 dark:bg-gray-800 dark:text-gray-300">✅ {{ __('Task list') }}</a>
                             @endif
@@ -1749,30 +2399,44 @@ new #[Layout('layouts.app')] class extends Component
                             @endforeach
                         </div>
                     @endif
-                    @if (in_array($currentView, ['table', 'cards', 'list'], true) && $properties->isNotEmpty())
+                    @if (in_array($currentView, ['table', 'cards', 'list', 'gallery'], true) && $properties->isNotEmpty())
                         <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.stop="open = false">
                             <x-secondary-button type="button" x-on:click="open = ! open" ::aria-expanded="open">👁 {{ __('Fields') }}{{ $hiddenProperties !== [] ? ' ('.$visibleProperties->count().'/'.$properties->count().')' : '' }}</x-secondary-button>
                             <div x-show="open" x-cloak class="absolute end-0 z-30 mt-1 w-60 rounded-lg bg-white dark:bg-gray-800 p-2 shadow-lg ring-1 ring-gray-200 dark:ring-gray-700">
                                 <p class="px-2 pb-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Shown in this view') }}</p>
                                 @foreach ($properties as $property)
-                                    <label wire:key="field-toggle-{{ $property->id }}" class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700">
+                                    <div wire:key="field-toggle-{{ $property->id }}" class="flex items-center">
+                                    <label class="flex min-w-0 flex-1 items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700">
                                         <input type="checkbox" @checked(! in_array($property->id, array_map('intval', $hiddenProperties), true)) wire:click="toggleHiddenProperty({{ $property->id }})" class="rounded-sm border-gray-300 dark:border-gray-600 text-indigo-600" />
-                                        <span class="text-gray-700 dark:text-gray-200">{{ $property->name }}</span>
+                                        <span class="truncate text-gray-700 dark:text-gray-200">{{ $property->name }}</span>
                                     </label>
+                                    <button type="button" x-on:click="open = false" wire:click="openColumn('{{ $property->id }}')" class="p-2 text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200" aria-label="{{ __('Edit column') }}: {{ $property->name }}"><x-icon name="pencil" class="h-4 w-4" /></button>
+                                    </div>
                                 @endforeach
                             </div>
                         </div>
                     @endif
-                    <x-secondary-button type="button" wire:click="$set('showImport', true)" title="{{ __('Import CSV or Excel') }}">⬆ <span class="ms-1 hidden sm:inline">{{ __('Import') }}</span></x-secondary-button>
-                    <x-secondary-button type="button" wire:click="downloadReport" wire:loading.attr="disabled" wire:target="downloadReport" title="{{ __('Download report as PDF') }}">📄 <span class="ms-1 hidden sm:inline">{{ __('Report') }}</span></x-secondary-button>
-                    <x-secondary-button type="button" wire:click="$toggle('showSettings')">⚙ {{ __('Properties') }}</x-secondary-button>
+                    <x-dropdown width="w-60">
+                        <x-slot name="trigger">
+                            <x-secondary-button type="button" title="{{ __('More') }}" aria-label="{{ __('More') }}"><x-icon name="ellipsis-horizontal" class="h-5 w-5" /></x-secondary-button>
+                        </x-slot>
+                        <x-slot name="content">
+                            <button type="button" wire:click="$toggle('showSettings')" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">⚙ {{ __('Settings') }}</button>
+                            <button type="button" wire:click="$set('showColors', true)" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">🎨 {{ __('Colour by rule') }}@if ($colorRules !== []) ({{ count($colorRules) }})@endif</button>
+                            <button type="button" wire:click="$set('showImport', true)" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">⬆ {{ __('Import CSV or Excel') }}</button>
+                            <button type="button" wire:click="downloadCsv" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">⬇ {{ __('Export for Excel (CSV)') }}</button>
+                            <button type="button" wire:click="downloadReport" wire:loading.attr="disabled" wire:target="downloadReport" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">📄 {{ __('Download report as PDF') }}</button>
+                        </x-slot>
+                    </x-dropdown>
                 </div>
             </div>
 
             @include('collections.partials.settings')
+            @endif
 
+            @if ($embed === null || $showTools)
             {{-- Saved views and filters --}}
-            <div class="flex flex-wrap items-center gap-1 border-b border-gray-200 dark:border-gray-700 pb-2" role="tablist" aria-label="{{ __('Views') }}">
+            <div class="flex items-center gap-1 overflow-x-auto border-b border-gray-200 pb-2 pt-1 [scrollbar-width:none] dark:border-gray-700 sm:flex-wrap [&>*]:shrink-0" role="tablist" aria-label="{{ __('Views') }}">
                 <button type="button" role="tab" aria-selected="{{ $activeView === '' ? 'true' : 'false' }}" wire:click="clearView" @class(['rounded-md px-3 py-1 text-sm', 'bg-indigo-600 text-white dark:bg-indigo-500' => $activeView === '', 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700' => $activeView !== ''])>{{ __('All') }}</button>
                 @foreach ($savedViews as $savedView)
                     <span wire:key="view-{{ $savedView->id }}" class="group inline-flex items-center">
@@ -1784,66 +2448,24 @@ new #[Layout('layouts.app')] class extends Component
                 <button type="button" wire:click="$toggle('showFilters')" @class(['rounded-md px-3 py-1 text-sm ring-1', 'bg-indigo-50 text-indigo-700 ring-indigo-300 dark:bg-indigo-900/40 dark:text-indigo-200' => $filterRows !== [], 'text-gray-600 dark:text-gray-300 ring-gray-300 dark:ring-gray-600' => $filterRows === []]) aria-expanded="{{ $showFilters ? 'true' : 'false' }}">
                     ⚲ {{ __('Filter') }}@if ($filterRows !== []) ({{ count($filterRows) }})@endif
                 </button>
+                <button type="button" wire:click="$toggle('showSorts')" @class(['rounded-md px-3 py-1 text-sm ring-1', 'bg-indigo-50 text-indigo-700 ring-indigo-300 dark:bg-indigo-900/40 dark:text-indigo-200' => $sortSteps !== [], 'text-gray-600 dark:text-gray-300 ring-gray-300 dark:ring-gray-600' => $sortSteps === []]) aria-expanded="{{ $showSorts ? 'true' : 'false' }}">
+                    ↕ {{ __('Sort entries') }}@if ($sortSteps !== []) ({{ count($sortSteps) }})@endif
+                </button>
+                @if ($currentView === 'table')
+                    <button type="button" wire:click="toggleSelecting" @class(['rounded-md px-3 py-1 text-sm ring-1', 'bg-indigo-600 text-white ring-indigo-600' => $selecting, 'text-gray-600 dark:text-gray-300 ring-gray-300 dark:ring-gray-600' => ! $selecting]) aria-pressed="{{ $selecting ? 'true' : 'false' }}">☑ {{ __('Choose entries') }}</button>
+                @endif
                 @if ($activeViewModel)
                     <button type="button" wire:click="updateView" class="rounded-md px-3 py-1 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700">💾 {{ __('Update view') }}</button>
                 @endif
                 <button type="button" x-data x-on:click="const name = window.prompt(@js(__('Name of the view, e.g. “My tasks this week”:'))); if (name && name.trim()) { $wire.saveView(name.trim()) }" class="rounded-md px-3 py-1 text-sm text-indigo-600 dark:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700">+ {{ __('Save as view') }}</button>
             </div>
 
+            @if ($showSorts)
+                @include('collections.partials.sorts')
+            @endif
+
             @if ($showFilters || $filterRows !== [])
-                <div class="rounded-lg bg-white dark:bg-gray-800 p-3 shadow-xs space-y-2" aria-label="{{ __('Filter') }}">
-                    @if (count($filterRows) > 1)
-                        <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                            <span>{{ __('Match') }}</span>
-                            <select wire:model.live="filterMatch" class="rounded-md border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-900" aria-label="{{ __('Match all or any filter') }}">
-                                <option value="all">{{ __('all filters (AND)') }}</option>
-                                <option value="any">{{ __('any filter (OR)') }}</option>
-                            </select>
-                        </div>
-                    @endif
-                    @foreach ($filterRows as $index => $row)
-                        <div wire:key="filter-{{ $index }}" class="flex flex-wrap items-center gap-2 text-sm">
-                            <span class="w-10 text-xs text-gray-500">{{ $index === 0 ? __('Where') : ($filterMatch === 'any' ? __('or') : __('and')) }}</span>
-                            <select wire:change="setFilterProperty({{ $index }}, $event.target.value)" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm" aria-label="{{ __('Property') }}">
-                                <option value="title" @selected($row['property'] === null)>{{ __('Title') }}</option>
-                                @foreach ($properties as $property)
-                                    <option value="{{ $property->id }}" @selected($row['property']?->id === $property->id)>{{ $property->name }}</option>
-                                @endforeach
-                            </select>
-                            <select wire:model.live="filters.{{ $index }}.operator" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm" aria-label="{{ __('Condition') }}">
-                                @foreach ($row['operators'] as $operator => $operatorLabel)
-                                    <option value="{{ $operator }}">{{ $operatorLabel }}</option>
-                                @endforeach
-                            </select>
-                            @if (\App\Support\EntryFilters::needsValue($row['filter']['operator'] ?? ''))
-                                @if ($row['property'] && $row['property']->hasOptions())
-                                    <select wire:model.live="filters.{{ $index }}.value" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm" aria-label="{{ __('Value') }}">
-                                        <option value="">—</option>
-                                        @foreach ($row['property']->selectOptions() as $option)
-                                            <option value="{{ $option['id'] }}">{{ $option['name'] }}</option>
-                                        @endforeach
-                                    </select>
-                                @elseif ($row['property'] && $row['property']->type === \App\Models\CollectionProperty::TYPE_PERSON)
-                                    <select wire:model.live="filters.{{ $index }}.value" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm" aria-label="{{ __('Value') }}">
-                                        <option value="">—</option>
-                                        @foreach ($members as $member)
-                                            <option value="{{ $member->id }}">{{ $member->name }}</option>
-                                        @endforeach
-                                    </select>
-                                @else
-                                    <input
-                                        type="{{ $row['property']?->type === \App\Models\CollectionProperty::TYPE_DATE ? 'date' : ($row['property']?->type === \App\Models\CollectionProperty::TYPE_NUMBER ? 'number' : 'text') }}"
-                                        wire:model.live.debounce.400ms="filters.{{ $index }}.value"
-                                        class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm"
-                                        aria-label="{{ __('Value') }}"
-                                    />
-                                @endif
-                            @endif
-                            <button type="button" wire:click="removeFilter({{ $index }})" class="text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove filter') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
-                        </div>
-                    @endforeach
-                    <button type="button" wire:click="addFilter" class="text-sm text-indigo-600 dark:text-indigo-400 underline">+ {{ __('Add filter') }}</button>
-                </div>
+                @include('collections.partials.filters')
             @endif
 
             @if ($collectionTags->isNotEmpty())
@@ -1856,13 +2478,20 @@ new #[Layout('layouts.app')] class extends Component
 
             {{-- Toolbar --}}
             <div class="flex flex-wrap items-center gap-3">
-                <x-primary-button type="button" wire:click="newEntry" class="shrink-0">＋ {{ $collection->isTasks() ? __('New task') : __('New entry') }}</x-primary-button>
-                <form wire:submit="addEntry()" class="flex flex-1 min-w-[14rem] gap-2">
+                @if ($embed === null)
+                <div class="flex shrink-0 items-center gap-1">
+                    <x-primary-button type="button" wire:click="newEntry">＋ {{ $collection->isTasks() ? __('New task') : __('New entry') }}</x-primary-button>
+                    @if ($entryTemplates !== [])
+                        @include('collections.partials.entry-templates')
+                    @endif
+                </div>
+                <form wire:submit="addEntry()" class="hidden flex-1 min-w-[14rem] gap-2 sm:flex">
                     <x-text-input id="new-entry-title" wire:model="newTitle" class="block w-full" placeholder="{{ __('Quick add: just type a title … (#tags optional)') }}" aria-label="{{ __('Quick add') }}" />
                     <x-voice-button for="new-entry-title" :submit="true" />
                     <x-secondary-button type="submit" class="shrink-0">{{ __('Add') }}</x-secondary-button>
                 </form>
-                <x-text-input wire:model.live.debounce.300ms="search" type="search" class="block w-48" placeholder="{{ __('Filter...') }}" aria-label="{{ __('Filter') }}" />
+                @endif
+                <x-text-input wire:model.live.debounce.300ms="search" type="search" class="block w-40 min-w-0 flex-1 sm:w-48 sm:flex-none" placeholder="{{ __('Filter...') }}" aria-label="{{ __('Filter') }}" />
                 @if ($collection->isTasks())
                     <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                         <input type="checkbox" wire:model.live="hideDone" class="rounded-sm border-gray-300 dark:border-gray-600 text-indigo-600" />
@@ -1878,18 +2507,19 @@ new #[Layout('layouts.app')] class extends Component
                             @endforeach
                         </select>
                     </label>
-                @elseif ($currentView === 'table' && $selectProperties->isNotEmpty())
+                @elseif ($currentView === 'table' && $groupProperties->isNotEmpty())
                     <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                         {{ __('Group by') }}
                         <select wire:model.live="groupBy" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm">
                             <option value="">{{ __('No grouping') }}</option>
-                            @foreach ($selectProperties as $selectProperty)
+                            @foreach ($groupProperties as $selectProperty)
                                 <option value="{{ $selectProperty->id }}">{{ $selectProperty->name }}</option>
                             @endforeach
                         </select>
                     </label>
                 @endif
             </div>
+            @endif
             <x-input-error :messages="$errors->get('newTitle')" />
 
             @php
@@ -1912,7 +2542,7 @@ new #[Layout('layouts.app')] class extends Component
                     <span>{{ trans_choice(':count entry|:count entries', $entries->count()) }}</span>
                     @foreach ($sumProperties as $sumProperty)
                         @php $sum = $entries->sum(fn ($entry) => is_numeric($entry->propertyValue($sumProperty)) ? (float) $entry->propertyValue($sumProperty) : 0) @endphp
-                        <span wire:key="sum-{{ $sumProperty->id }}">Σ {{ $sumProperty->name }}: <strong class="text-gray-800 dark:text-gray-100">{{ \App\Support\PropertyDisplay::number($sum, \App\Support\PropertyDisplay::isCurrency($sumProperty)) }}</strong></span>
+                        <span wire:key="sum-{{ $sumProperty->id }}">Σ {{ $sumProperty->name }}: <strong class="text-gray-800 dark:text-gray-100">{{ \App\Support\Collections\PropertyFormat::number($sumProperty, (float) $sum) }}</strong></span>
                     @endforeach
                 </div>
             @endif
@@ -1931,7 +2561,7 @@ new #[Layout('layouts.app')] class extends Component
                                 ->take(5);
                             $isDone = $collection->isTasks() && $entry->done;
                         @endphp
-                        <button type="button" wire:key="card-{{ $entry->id }}" wire:click="openEntry({{ $entry->id }})" class="group flex flex-col gap-3 rounded-2xl bg-white p-4 text-start shadow-xs ring-1 ring-gray-200 transition hover:shadow-md hover:ring-indigo-300 dark:bg-gray-800 dark:ring-gray-700 dark:hover:ring-indigo-500">
+                        <button type="button" wire:key="card-{{ $entry->id }}" wire:click="openEntry({{ $entry->id }})" class="group flex flex-col gap-3 rounded-2xl bg-white p-4 text-start {{ isset($entryColors[$entry->id]) ? 'e11-tint-'.$entryColors[$entry->id] : '' }} shadow-xs ring-1 ring-gray-200 transition hover:shadow-md hover:ring-indigo-300 dark:bg-gray-800 dark:ring-gray-700 dark:hover:ring-indigo-500">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
                                     <p @class(['font-semibold leading-snug break-words', 'line-through text-gray-500 dark:text-gray-400' => $isDone, 'text-gray-900 dark:text-gray-100' => ! $isDone])>{{ $entry->title }}</p>
@@ -2000,7 +2630,7 @@ new #[Layout('layouts.app')] class extends Component
                                 ->take(3);
                             $isDone = $collection->isTasks() && $entry->done;
                         @endphp
-                        <li wire:key="list-{{ $entry->id }}">
+                        <li wire:key="list-{{ $entry->id }}" @class(['e11-tint-'.($entryColors[$entry->id] ?? '') => isset($entryColors[$entry->id])])>
                             <button type="button" wire:click="openEntry({{ $entry->id }})" class="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-gray-50 dark:hover:bg-gray-700/40">
                                 <div class="min-w-0 flex-1">
                                     <p @class(['truncate font-medium', 'line-through text-gray-500 dark:text-gray-400' => $isDone, 'text-gray-900 dark:text-gray-100' => ! $isDone])>{{ $entry->title }}{{ $entry->attachments_count > 0 ? ' 📎' : '' }}</p>
@@ -2032,95 +2662,102 @@ new #[Layout('layouts.app')] class extends Component
                 </ul>
             @elseif ($currentView === 'table')
                 {{-- Table --}}
-                <div class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl overflow-x-auto">
+                <div class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl overflow-x-auto {{ $embed !== null ? 'max-h-[70vh] overflow-y-auto ring-1 ring-gray-200 dark:ring-gray-700' : '' }}" x-data="{ closed: [], toggle(id) { this.closed = this.closed.includes(id) ? this.closed.filter((other) => other !== id) : [...this.closed, id] } }">
                     <table class="min-w-full text-sm">
                         <thead class="border-b border-gray-200 dark:border-gray-700 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
                             <tr>
+                                @if ($selecting)
+                                    <th class="w-10 px-3 py-2"><input type="checkbox" wire:click.prevent="selectAll" @checked($entries->isNotEmpty() && count($selected) >= $entries->count()) wire:key="select-all-{{ count($selected) }}" class="h-5 w-5 rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600" aria-label="{{ __('Choose all') }}" /></th>
+                                @endif
                                 @if ($collection->isTasks())
                                     <th class="w-10 px-3 py-2"><span class="sr-only">{{ __('Done') }}</span></th>
                                 @endif
-                                <th class="px-3 py-2 min-w-[14rem]">
-                                    <button type="button" wire:click="sortBy('title')" class="uppercase hover:text-gray-800 dark:hover:text-gray-200">
-                                        {{ __('Title') }} {{ $sort === 'title' ? ($direction === 'asc' ? '↑' : '↓') : '' }}
+                                <th class="sticky start-0 z-10 min-w-[9rem] bg-white px-3 py-2 dark:bg-gray-800 sm:min-w-[14rem]">
+                                    <button type="button" wire:click="openColumn('title')" title="{{ __('Edit column') }}" class="group -ms-2 flex items-center whitespace-nowrap gap-1.5 rounded-lg px-2 py-1 text-sm font-medium normal-case tracking-normal text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-100">
+                                        <span class="shrink-0 text-gray-400" aria-hidden="true">🔤</span>
+                                        <span class="max-w-[14rem] truncate">{{ $collection->titleName() }}</span>
+                                        @if ($sort === 'title')<span class="text-indigo-600 dark:text-indigo-400" title="{{ $direction === 'asc' ? __('Ascending') : __('Descending') }}">{{ $direction === 'asc' ? '↑' : '↓' }}</span>@endif
+                                        <x-icon name="chevron-down" class="h-4 w-4 shrink-0 text-gray-400 group-hover:text-gray-700 dark:group-hover:text-gray-200" stroke-width="2" />
                                     </button>
                                 </th>
                                 @foreach ($visibleProperties as $property)
-                                    <th class="px-3 py-2 min-w-[10rem]" wire:key="th-{{ $property->id }}">
-                                        <button type="button" wire:click="sortBy('{{ $property->id }}')" class="uppercase hover:text-gray-800 dark:hover:text-gray-200">
-                                            {{ $property->name }} {{ $sort === (string) $property->id ? ($direction === 'asc' ? '↑' : '↓') : '' }}
+                                    <th class="relative px-3 py-2 {{ $property->width() ? '' : 'min-w-[10rem]' }}" @if ($property->width()) style="width: {{ $property->width() }}px; min-width: {{ $property->width() }}px; max-width: {{ $property->width() }}px" @endif wire:key="th-{{ $property->id }}-{{ $property->width() }}">
+                                        <span x-data="e11ColumnWidth((width) => $wire.setColumnWidth({{ $property->id }}, String(width)))" x-on:pointerdown.stop.prevent="start($event)" class="absolute inset-y-1 end-0 hidden w-1.5 cursor-col-resize rounded-full hover:bg-indigo-400 sm:block" title="{{ __('Pull to change the width') }}" aria-hidden="true"></span>
+                                        <button type="button" wire:click="openColumn('{{ $property->id }}')" title="{{ __('Edit column') }}" class="group -ms-2 flex items-center whitespace-nowrap gap-1.5 rounded-lg px-2 py-1 text-sm font-medium normal-case tracking-normal text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-100">
+                                            <span class="shrink-0 text-gray-400" aria-hidden="true">{!! \App\Support\Symbols::html($typeIcons[$property->type] ?? '') !!}</span>
+                                            <span class="max-w-[14rem] truncate">{{ $property->name }}</span>
+                                            @if ($sort === (string) $property->id)<span class="text-indigo-600 dark:text-indigo-400" title="{{ $direction === 'asc' ? __('Ascending') : __('Descending') }}">{{ $direction === 'asc' ? '↑' : '↓' }}</span>@endif
+                                            <x-icon name="chevron-down" class="h-4 w-4 shrink-0 text-gray-400 group-hover:text-gray-700 dark:group-hover:text-gray-200" stroke-width="2" />
                                         </button>
                                     </th>
                                 @endforeach
                                 @if ($collection->system_key === null)
                                     <th class="w-10 px-3 py-2">
-                                        <div x-data="{ open: false }" class="relative">
-                                            <button type="button" x-on:click="open = !open" class="rounded-md px-1.5 text-base leading-none text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" title="{{ __('Add column') }}" aria-label="{{ __('Add column') }}">+</button>
-                                            <div x-show="open" x-cloak x-on:click.outside="open = false" x-transition class="absolute end-0 z-20 mt-1 w-60 rounded-lg bg-white p-3 text-start shadow-lg ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
-                                                <form wire:submit="addProperty" x-on:submit="open = false" class="space-y-2">
-                                                    <x-text-input wire:model="newPropertyName" class="block w-full text-sm" placeholder="{{ __('e.g. Priority') }}" aria-label="{{ __('New property') }}" />
-                                                    <select wire:model="newPropertyType" class="block w-full rounded-md border-gray-300 py-1 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200" aria-label="{{ __('Type') }}">
-                                                        @foreach ($propertyTypes as $type => $typeLabel)
-                                                            <option value="{{ $type }}">{{ $typeLabel }}</option>
-                                                        @endforeach
-                                                    </select>
-                                                    <x-primary-button type="submit" class="w-full justify-center">{{ __('Add column') }}</x-primary-button>
-                                                </form>
-                                                <x-input-error :messages="$errors->get('newPropertyName')" class="mt-1 normal-case" />
-                                            </div>
-                                        </div>
+                                        <button type="button" wire:click="openColumn('new')" title="{{ __('Add column') }}" class="whitespace-nowrap rounded-lg px-2 py-1 text-sm font-medium normal-case tracking-normal text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200">＋ {{ __('Column') }}</button>
                                     </th>
                                 @endif
                                 <th class="w-10 px-3 py-2"><span class="sr-only">{{ __('Actions') }}</span></th>
                             </tr>
                         </thead>
                         @php $undoFiles = \App\Support\UndoDelete::withFiles($entries); @endphp
-                        @php $tableColspan = $visibleProperties->count() + ($collection->isTasks() ? 3 : 2) + ($collection->system_key === null ? 1 : 0); @endphp
-                        <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
-                            @if ($entries->isEmpty())
+                        @php $tableColspan = $visibleProperties->count() + ($collection->isTasks() ? 3 : 2) + ($collection->system_key === null ? 1 : 0) + ($selecting ? 1 : 0); @endphp
+                        @if ($entries->isEmpty())
+                            <tbody>
                                 <tr>
                                     <td colspan="{{ $tableColspan }}" class="px-3 py-6 text-center text-gray-500 dark:text-gray-400">
                                         {{ $search !== '' ? __('No entries match your filter.') : __('No entries yet.') }}
                                     </td>
                                 </tr>
-                            @elseif ($groupBy !== '' && $groupProperty)
-                                @php $tableGroups = collect($groupProperty->selectOptions())->map(fn ($option) => ['id' => (string) $option['id'], 'option' => $option])->push(['id' => '', 'option' => null]); @endphp
-                                @foreach ($tableGroups as $tableGroup)
-                                    @php $groupEntries = $entries->filter(fn ($entry) => (string) $entry->propertyValue($groupProperty) === $tableGroup['id']); @endphp
-                                    @continue($groupEntries->isEmpty())
-                                    <tr wire:key="group-{{ $groupProperty->id }}-{{ $tableGroup['id'] ?: 'none' }}" class="bg-gray-50 dark:bg-gray-900/40">
-                                        <td colspan="{{ $tableColspan }}" class="px-3 py-1.5">
-                                            <span class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300">
-                                                @if ($tableGroup['option'])
-                                                    <x-option-badge :option="$tableGroup['option']" />
-                                                @else
-                                                    {{ __('No :name', ['name' => $groupProperty->name]) }}
-                                                @endif
-                                                <span class="font-normal text-gray-500 dark:text-gray-400">{{ $groupEntries->count() }}</span>
-                                            </span>
+                            </tbody>
+                        @elseif ($tableGroupProperty)
+                            @foreach (\App\Support\Collections\EntryList::groups($entries, $tableGroupProperty, $memberNames) as $tableGroup)
+                                @php $groupKey = 'group-'.$tableGroupProperty->id.'-'.($tableGroup['id'] ?: 'none'); @endphp
+                                <tbody wire:key="{{ $groupKey }}" class="divide-y divide-gray-100 border-t border-gray-100 dark:divide-gray-700 dark:border-gray-700">
+                                    <tr class="bg-gray-50 dark:bg-gray-900/40">
+                                        <td colspan="{{ $tableColspan }}" class="px-3 py-1">
+                                            <button type="button" x-on:click="toggle('{{ $groupKey }}')" :aria-expanded="! closed.includes('{{ $groupKey }}')" class="sticky start-3 inline-flex min-h-[2rem] items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
+                                                <span class="transition-transform" :class="closed.includes('{{ $groupKey }}') && '-rotate-90'"><x-icon name="chevron-down" class="h-4 w-4" stroke-width="2" /></span>
+                                                @if ($tableGroup['option'])<x-option-badge :option="$tableGroup['option']" />@else{{ $tableGroup['label'] }}@endif
+                                                <span class="font-normal text-gray-500 dark:text-gray-400">{{ $tableGroup['entries']->count() }}@if (($groupLine = \App\Support\Collections\ColumnSummary::line($tableGroup['entries'], $visibleProperties, $properties)) !== '') · {{ $groupLine }}@endif</span>
+                                            </button>
                                         </td>
                                     </tr>
-                                    @foreach ($groupEntries as $entry)
-                                        @include('collections.partials.table-row')
+                                    @foreach (\App\Support\Collections\EntryList::tree($tableGroup['entries']) as $row)
+                                        @include('collections.partials.table-row', ['entry' => $row['entry'], 'above' => [$groupKey, ...$row['above']]])
                                     @endforeach
+                                </tbody>
+                            @endforeach
+                        @else
+                            <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                                @foreach (\App\Support\Collections\EntryList::tree($entries) as $row)
+                                    @include('collections.partials.table-row', ['entry' => $row['entry'], 'above' => $row['above']])
                                 @endforeach
-                            @else
-                                @foreach ($entries as $entry)
-                                    @include('collections.partials.table-row')
-                                @endforeach
-                            @endif
-                        </tbody>
-                        @if ($entries->isNotEmpty() && $visibleProperties->contains(fn ($property) => in_array($property->type, [\App\Models\CollectionProperty::TYPE_NUMBER, \App\Models\CollectionProperty::TYPE_CHECKBOX], true)))
+                            </tbody>
+                        @endif
+                        @if ($entries->isNotEmpty() && $visibleProperties->isNotEmpty())
                             <tfoot class="border-t-2 border-gray-200 dark:border-gray-700 text-xs text-gray-600 dark:text-gray-300">
                                 <tr>
+                                    @if ($selecting)
+                                        <td></td>
+                                    @endif
                                     @if ($collection->isTasks())
                                         <td></td>
                                     @endif
-                                    <td class="px-3 py-2 font-medium">{{ trans_choice(':count entry|:count entries', $entries->count()) }}</td>
+                                    <td class="sticky start-0 z-10 bg-white px-3 py-2 font-medium dark:bg-gray-800">{{ trans_choice(':count entry|:count entries', $entries->count()) }}</td>
                                     @foreach ($visibleProperties as $property)
-                                        <td class="px-3 py-2 font-semibold" wire:key="tf-{{ $property->id }}">
-                                            @if (($aggregate = $property->aggregate($entries)) !== null)
-                                                {{ $property->type === \App\Models\CollectionProperty::TYPE_NUMBER ? $property->summaryPrefix() : '' }}{{ $aggregate }}
-                                            @endif
+                                        @if ($property->type === \App\Models\CollectionProperty::TYPE_BUTTON)
+                                            <td wire:key="tf-{{ $property->id }}"></td>
+                                            @continue
+                                        @endif
+                                        @php $summary = \App\Support\Collections\ColumnSummary::text($property, $entries, $properties); $summaryKey = \App\Support\Collections\ColumnSummary::current($property); @endphp
+                                        <td class="relative px-3 py-2" wire:key="tf-{{ $property->id }}-{{ $summaryKey }}">
+                                            {{-- The native list lies invisibly on top, so one tap opens it everywhere. --}}
+                                            <span class="flex items-center gap-1 whitespace-nowrap {{ $summary === null ? 'text-gray-400 dark:text-gray-500' : 'font-semibold' }}">{{ $summary ?? __('Calculate') }}<x-icon name="chevron-down" class="h-3 w-3 text-gray-400" stroke-width="2" /></span>
+                                            <select wire:change="setPropertySummary({{ $property->id }}, $event.target.value)" aria-label="{{ __('Below the column :name', ['name' => $property->name]) }}" class="absolute inset-0 h-full w-full cursor-pointer opacity-0">
+                                                @foreach (\App\Support\Collections\ColumnSummary::choices($property) as $choice => $choiceLabel)
+                                                    <option value="{{ $choice }}" @selected($summaryKey === $choice)>{{ $choiceLabel }}</option>
+                                                @endforeach
+                                            </select>
                                         </td>
                                     @endforeach
                                     <td></td>
@@ -2133,7 +2770,7 @@ new #[Layout('layouts.app')] class extends Component
                 {{-- Calendar --}}
                 <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-3 sm:p-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <button type="button" wire:click="changeMonth(-1)" class="rounded-md border border-gray-300 dark:border-gray-600 px-2 py-1 text-sm" aria-label="{{ $calendar['isWeek'] ? __('Previous week') : __('Previous month') }}">‹</button>
                             <h2 class="min-w-[10rem] text-center font-semibold text-gray-900 dark:text-gray-100">
                                 @if ($calendar['isWeek'])
@@ -2145,7 +2782,7 @@ new #[Layout('layouts.app')] class extends Component
                             </h2>
                             <button type="button" wire:click="changeMonth(1)" class="rounded-md border border-gray-300 dark:border-gray-600 px-2 py-1 text-sm" aria-label="{{ $calendar['isWeek'] ? __('Next week') : __('Next month') }}">›</button>
                             <button type="button" wire:click="currentMonth" class="text-sm text-indigo-600 dark:text-indigo-400 underline">{{ __('Today') }}</button>
-                            <div class="ms-2 inline-flex rounded-md ring-1 ring-gray-300 dark:ring-gray-600 text-sm" role="group" aria-label="{{ __('Calendar range') }}">
+                            <div class="inline-flex rounded-md ring-1 ring-gray-300 dark:ring-gray-600 text-sm" role="group" aria-label="{{ __('Calendar range') }}">
                                 <button type="button" wire:click="setCalendarRange('month')" aria-pressed="{{ $calendar['isWeek'] ? 'false' : 'true' }}" @class(['rounded-s-md px-2 py-1', 'bg-indigo-600 text-white' => ! $calendar['isWeek'], 'text-gray-700 dark:text-gray-300' => $calendar['isWeek']])>{{ __('Month') }}</button>
                                 <button type="button" wire:click="setCalendarRange('week')" aria-pressed="{{ $calendar['isWeek'] ? 'true' : 'false' }}" @class(['rounded-e-md px-2 py-1', 'bg-indigo-600 text-white' => $calendar['isWeek'], 'text-gray-700 dark:text-gray-300' => ! $calendar['isWeek']])>{{ __('Week') }}</button>
                             </div>
@@ -2226,6 +2863,12 @@ new #[Layout('layouts.app')] class extends Component
                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Drag entries onto a day to give them a date.') }}</p>
                     </div>
                 </section>
+            @elseif ($currentView === 'map')
+                @include('collections.partials.map')
+            @elseif ($currentView === 'chart')
+                @include('collections.partials.chart')
+            @elseif ($currentView === 'gallery')
+                @include('collections.partials.gallery')
             @elseif ($currentView === 'timeline')
                 {{-- Timeline / Gantt --}}
                 <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-3 sm:p-4 space-y-3">
@@ -2249,7 +2892,24 @@ new #[Layout('layouts.app')] class extends Component
                                 </select>
                             </label>
                         @endif
+                        @if ($dependsColumns->isNotEmpty())
+                            <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                                {{ __('Waits for') }}
+                                <select wire:model.live="dependsBy" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm">
+                                    <option value="">{{ __('nothing') }}</option>
+                                    @foreach ($dependsColumns as $candidate)
+                                        <option value="{{ $candidate->id }}">{{ $candidate->name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        @endif
                     </div>
+                    @if (($timeline['early'] ?? []) !== [])
+                        <div class="flex flex-wrap items-center gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-900/30 dark:text-red-200" role="status">
+                            <span class="min-w-0 flex-1">{{ trans_choice(':count entry begins before what it waits for is over.|:count entries begin before what they wait for is over.', count($timeline['early'])) }}</span>
+                            <x-secondary-button type="button" wire:click="settleTimeline">{{ __('Move them back') }}</x-secondary-button>
+                        </div>
+                    @endif
 
                     @if (! $timeline || $timeline['rows'] === [])
                         <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">{{ __('No entries with a date in this view yet.') }}</p>
@@ -2261,17 +2921,28 @@ new #[Layout('layouts.app')] class extends Component
                                         <div class="shrink-0 border-s border-gray-100 ps-1 dark:border-gray-700" style="width: {{ $month['width'] }}%">{{ $month['label'] }}</div>
                                     @endforeach
                                 </div>
-                                <ul class="mt-1 space-y-1">
+                                <div class="relative mt-1">
+                                @if ($timeline['lines'] !== [])
+                                    <svg viewBox="0 0 100 {{ count($timeline['rows']) * 36 }}" preserveAspectRatio="none" class="pointer-events-none absolute inset-x-0 top-0 w-full" style="height: {{ count($timeline['rows']) * 36 }}px" aria-hidden="true">
+                                        @foreach ($timeline['lines'] as $line)
+                                            <path d="M{{ $line['x1'] }} {{ $line['y1'] }}V{{ $line['y2'] }}H{{ $line['x2'] }}" fill="none" stroke="{{ $line['early'] ? 'var(--color-red-500)' : 'var(--color-gray-400)' }}" stroke-width="2" vector-effect="non-scaling-stroke" />
+                                        @endforeach
+                                    </svg>
+                                @endif
+                                <ul class="space-y-1">
                                     @foreach ($timeline['rows'] as $row)
                                         <li wire:key="tl-{{ $row['entry']->id }}" class="relative h-8">
                                             <div class="absolute inset-y-0 flex items-center" style="left: {{ $row['left'] }}%; width: {{ $row['width'] }}%">
-                                                <button type="button" wire:click="openEntry({{ $row['entry']->id }})" class="flex h-6 w-full items-center gap-1 overflow-hidden rounded-md bg-indigo-500/90 px-2 text-xs font-medium text-white hover:bg-indigo-600" title="{{ $row['entry']->title }} · {{ $row['startLabel'] }}{{ $row['endLabel'] ? ' – '.$row['endLabel'] : '' }}">
-                                                    <span class="truncate">{{ $row['entry']->title }}</span>
+                                                <button type="button" wire:click="openEntry({{ $row['entry']->id }})" class="flex h-6 w-full items-center gap-1 overflow-hidden rounded-md {{ in_array($row['entry']->id, $timeline['early'], true) ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-500/90 hover:bg-indigo-600' }} px-2 text-xs font-medium text-white" title="{{ $row['entry']->title }} · {{ $row['startLabel'] }}{{ $row['endLabel'] ? ' – '.$row['endLabel'] : '' }}">
+                                                    @if ($row['width'] >= 12)<span class="truncate">{{ $row['entry']->title }}</span>@else<span class="sr-only">{{ $row['entry']->title }}</span>@endif
                                                 </button>
+                                                {{-- Too narrow for its title: it stands next to the bar, on the side with room. --}}
+                                                @if ($row['width'] < 12)<span aria-hidden="true" @class(['pointer-events-none absolute whitespace-nowrap rounded-sm bg-white/80 px-1.5 text-xs font-medium text-gray-700 dark:bg-gray-800/80 dark:text-gray-200', 'start-full ms-1' => $row['left'] + $row['width'] < 80, 'end-full me-1' => $row['left'] + $row['width'] >= 80])>{{ $row['entry']->title }}</span>@endif
                                             </div>
                                         </li>
                                     @endforeach
                                 </ul>
+                                </div>
                             </div>
                         </div>
                     @endif
@@ -2348,7 +3019,7 @@ new #[Layout('layouts.app')] class extends Component
                                                         @break
                                                     @case(\App\Models\CollectionProperty::TYPE_DATE)
                                                         <span @class(['rounded-sm bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5', 'text-red-600 dark:text-red-400 font-medium' => $property->system_key === 'due' && ! $card->done && $value < now()->toDateString()])>
-                                                            📅 {{ \Illuminate\Support\Carbon::parse($value)->translatedFormat('j. M') }}
+                                                            📅 {{ isset($property->options['date_format']) || $card->propertyTime($property) !== null || $card->propertyEnd($property) !== null ? \App\Support\Collections\PropertyFormat::entryDate($property, $card) : \Illuminate\Support\Carbon::parse($value)->translatedFormat('j. M') }}
                                                         </span>
                                                         @break
                                                     @case(\App\Models\CollectionProperty::TYPE_PERSON)
@@ -2358,7 +3029,7 @@ new #[Layout('layouts.app')] class extends Component
                                                         <span>☑ {{ $property->name }}</span>
                                                         @break
                                                     @default
-                                                        <span class="truncate max-w-full">{{ $property->name }}: {{ $value }}</span>
+                                                        <span class="truncate max-w-full">{{ $property->name }}: {{ \App\Support\PropertyDisplay::format($property, $card)['text'] ?? '' }}</span>
                                                 @endswitch
                                             @endforeach
                                         </div>
@@ -2381,7 +3052,7 @@ new #[Layout('layouts.app')] class extends Component
     @if ($openEntry && ! $showEntryForm)
         @php
             $fileProperties = $properties->filter(fn ($property) => $property->isFiles())->values();
-            $details = $properties->reject(fn ($property) => $property->isFiles())
+            $details = $properties->reject(fn ($property) => $property->isFiles() || $property->type === \App\Models\CollectionProperty::TYPE_BUTTON)
                 ->map(fn ($property) => ['property' => $property, 'display' => \App\Support\PropertyDisplay::format($property, $openEntry, $memberNames, $relationNodes)]);
             $filled = $details->filter(fn ($row) => $row['display'] !== null);
             $emptyCount = $details->count() - $filled->count();
@@ -2411,14 +3082,20 @@ new #[Layout('layouts.app')] class extends Component
                             'border-gray-300 hover:bg-green-50 dark:border-gray-500' => ! $openEntry->done,
                         ])>{{ $openEntry->done ? '✓' : '' }}</button>
                     @endif
-                    <h2 @class(['text-2xl font-bold leading-tight break-words', 'line-through text-gray-500 dark:text-gray-400' => $collection->isTasks() && $openEntry->done, 'text-gray-900 dark:text-gray-100' => ! ($collection->isTasks() && $openEntry->done)])>{{ $openEntry->title }}</h2>
+                    <h2 @class(['text-2xl font-bold leading-tight break-words', 'line-through text-gray-500 dark:text-gray-400' => $collection->isTasks() && $openEntry->done, 'text-gray-900 dark:text-gray-100' => ! ($collection->isTasks() && $openEntry->done)])><x-inline-title :value="$openEntry->title" :save="'$wire.updateTitle('.$openEntry->id.', name)'" :label="$collection->titleName()" wire:key="title-{{ $openEntry->id }}" /></h2>
                 </div>
+
+                @if (($entryButtons = $properties->where('type', \App\Models\CollectionProperty::TYPE_BUTTON))->isNotEmpty())
+                    <div class="flex flex-wrap gap-2">
+                        @foreach ($entryButtons as $property)<x-property-input :property="$property" :item="$openEntry" :members="$members" wire:key="detail-button-{{ $property->id }}" />@endforeach
+                    </div>
+                @endif
 
                 @if ($filled->isNotEmpty())
                     <dl class="grid gap-3 sm:grid-cols-2">
                         @foreach ($filled as $row)
                             <div wire:key="detail-{{ $row['property']->id }}" @class(['rounded-xl bg-gray-50 px-4 py-3 dark:bg-gray-900/40', 'sm:col-span-2' => in_array($row['property']->type, [\App\Models\CollectionProperty::TYPE_MULTI_SELECT, \App\Models\CollectionProperty::TYPE_RELATION, \App\Models\CollectionProperty::TYPE_TEXT, \App\Models\CollectionProperty::TYPE_LONG_TEXT], true) && mb_strlen($row['display']['text']) > 40])>
-                                <dt class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $row['property']->name }}</dt>
+                                <dt class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"><button type="button" wire:click="openColumn('{{ $row['property']->id }}')" title="{{ __('Edit column') }}" class="uppercase hover:text-indigo-600 hover:underline dark:hover:text-indigo-400">{{ $row['property']->name }}</button></dt>
                                 <dd class="mt-1 {{ $detailTones[$row['display']['tone']] ?? '' }}">
                                     @if ($row['display']['options'] !== [])
                                         <span class="inline-flex flex-wrap gap-1.5">@foreach ($row['display']['options'] as $option)<x-option-badge :option="$option" />@endforeach</span>
@@ -2441,6 +3118,8 @@ new #[Layout('layouts.app')] class extends Component
                         @endforeach
                     </dl>
                 @endif
+                @include('collections.partials.entry-children')
+
                 @if ($emptyCount > 0)
                     <button type="button" wire:click="editEntry({{ $openEntry->id }})" class="-mt-3 text-sm text-gray-500 dark:text-gray-400 hover:text-indigo-600">{{ trans_choice(':count empty field – fill in|:count empty fields – fill in', $emptyCount) }} →</button>
                 @endif
@@ -2606,34 +3285,7 @@ new #[Layout('layouts.app')] class extends Component
                 <section class="border-t border-gray-100 dark:border-gray-700 pt-4">
                     @if ($editingBody)
                         <form wire:submit="saveBody" class="space-y-3">
-                            <div
-                                x-data="pageEditor(@js([
-                                    'pageTitles' => $pageTitles,
-                                    'translations' => \App\Support\EditorTranslations::all(__('Notes')),
-                                ]))"
-                                wire:key="entry-editor-{{ $openEntry->id }}"
-                            >
-                                <div class="mb-1 flex justify-end">
-                                    <button type="button" x-show="mode === 'rich'" x-on:click="openListPicker()" class="me-3 text-xs text-gray-500 dark:text-gray-400 underline">📋 {{ __('Insert list') }}</button>
-                                    <button type="button" x-show="mode !== 'loading'" x-on:click="pickFile()" class="text-xs text-gray-500 dark:text-gray-400 underline">📎 {{ __('Image or file') }}</button>
-                                    <input type="file" x-ref="file" class="hidden" x-on:change="uploadFiles($event.target.files); $event.target.value = ''" accept=".{{ implode(',.', \App\Models\Attachment::EXTENSIONS) }}" />
-                                    <x-editor-list-picker />
-                                </div>
-                                <div wire:ignore x-show="mode !== 'markdown'">
-                                    <div x-ref="bubble" class="editor-bubble" style="visibility: hidden" role="toolbar" aria-label="{{ __('Formatting') }}">
-                                        <button type="button" x-on:click="run('toggleBold')" :class="isActive('bold') && 'is-active'" title="{{ __('Bold') }}"><strong>B</strong></button>
-                                        <button type="button" x-on:click="run('toggleItalic')" :class="isActive('italic') && 'is-active'" title="{{ __('Italic') }}"><em>I</em></button>
-                                        <button type="button" x-on:click="run('toggleStrike')" :class="isActive('strike') && 'is-active'" title="{{ __('Strikethrough') }}"><s>S</s></button>
-                                        <button type="button" x-on:click="setLink()" :class="isActive('link') && 'is-active'" title="{{ __('Link') }}">🔗</button>
-                                        <button type="button" x-on:click="run('toggleTaskList')" :class="isActive('taskList') && 'is-active'" title="{{ __('Checklist') }}">☐</button>
-                                    </div>
-                                    <div x-ref="editor" class="editor-frame">
-                                        <p x-show="mode === 'loading'" class="p-3 text-sm text-gray-500 dark:text-gray-400">{{ __('Loading editor …') }}</p>
-                                    </div>
-                                </div>
-                                <p x-show="uploadStatus" x-cloak x-text="uploadStatus" class="mt-1 text-xs text-gray-500 dark:text-gray-400" role="status"></p>
-                                <textarea x-show="mode === 'markdown'" x-cloak wire:model="body" rows="10" class="block w-full font-mono text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md shadow-xs" aria-label="{{ __('Notes') }}"></textarea>
-                            </div>
+                            <x-body-editor :page-titles="$pageTitles" :label="__('Notes')" wire:key="entry-editor-{{ $openEntry->id }}" />
                             <div class="flex items-center gap-3">
                                 <x-primary-button>{{ __('Save') }}</x-primary-button>
                                 <button type="button" wire:click="cancelBody" class="text-sm text-gray-500 dark:text-gray-400 underline">{{ __('Cancel') }}</button>
@@ -2668,6 +3320,8 @@ new #[Layout('layouts.app')] class extends Component
                 <x-primary-button type="button" wire:click="editEntry({{ $openEntry->id }})">✎ {{ __('Edit') }}</x-primary-button>
                 <x-secondary-button type="button" wire:click="addToShoppingList({{ $openEntry->id }})" title="{{ __('Add to shopping list') }}">🛒 <span class="hidden sm:inline ms-1">{{ __('Shopping list') }}</span></x-secondary-button>
                 <x-secondary-button type="button" wire:click="convertEntryToTask({{ $openEntry->id }})" wire:confirm="{{ __('Turn this entry into a task? It leaves this collection.') }}" title="{{ __('Turn into a task') }}">✅ <span class="hidden sm:inline ms-1">{{ __('Task') }}</span></x-secondary-button>
+                <x-secondary-button type="button" wire:click="duplicateEntry({{ $openEntry->id }})" title="{{ __('Duplicate') }}"><x-icon name="document-duplicate" class="h-4 w-4" /> <span class="hidden sm:inline ms-1">{{ __('Duplicate') }}</span></x-secondary-button>
+                <x-secondary-button type="button" x-data x-on:click="const name = window.prompt({{ \Illuminate\Support\Js::from(__('Name of the template (everybody who sees this collection can use it):')) }}, {{ \Illuminate\Support\Js::from($openEntry->title) }}); if (name && name.trim()) { $wire.saveEntryTemplate({{ $openEntry->id }}, name.trim()) }" title="{{ __('Save as template') }}">📋 <span class="hidden sm:inline ms-1">{{ __('Template') }}</span></x-secondary-button>
                 <button type="button" wire:click="deleteEntry({{ $openEntry->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question(\App\Models\Item::find($openEntry->id), __('Delete this entry?'))) wire:confirm="{{ $undoQuestion }}" @endif class="ms-auto rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30">🗑 {{ __('Delete') }}</button>
             </x-slot:footer>
         </x-sheet>
@@ -2683,9 +3337,9 @@ new #[Layout('layouts.app')] class extends Component
 
             <form id="entry-form" wire:submit="saveEntryForm" @if (! $formEntryId) data-draft="entry-{{ $collection->id }}" data-draft-restored="{{ __('Draft restored') }}" @endif class="space-y-5">
                 <div>
-                    <label for="form-title" class="sr-only">{{ __('Title') }}</label>
+                    <label for="form-title" class="sr-only">{{ $collection->titleName() }}</label>
                     <div class="flex gap-2">
-                        <input id="form-title" type="text" wire:model="form.title" autofocus x-init="$nextTick(() => $el.focus())" placeholder="{{ __('Title') }}" class="block w-full rounded-lg border-gray-300 text-lg font-semibold shadow-xs focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" />
+                        <input id="form-title" type="text" wire:model="form.title" autofocus x-init="$nextTick(() => $el.focus())" placeholder="{{ $collection->titleName() }}" class="block w-full rounded-lg border-gray-300 text-lg font-semibold shadow-xs focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" />
                         <x-voice-button for="form-title" />
                     </div>
                     <x-input-error :messages="$errors->get('form.title')" class="mt-1" />
@@ -2693,7 +3347,7 @@ new #[Layout('layouts.app')] class extends Component
 
                 @if ($properties->isNotEmpty())
                     <div class="grid gap-4 sm:grid-cols-2">
-                        @foreach ($properties as $property)
+                        @foreach ($properties->reject(fn ($property) => $property->isAutomatic()) as $property)
                             <x-property-field :property="$property" :members="$members" :nodes="$relationNodes" wire:key="form-field-{{ $property->id }}" />
                         @endforeach
                     </div>
@@ -2754,6 +3408,13 @@ new #[Layout('layouts.app')] class extends Component
             </x-slot:footer>
         </x-sheet>
     @endif
+    @if ($showColors)
+        @include('collections.partials.colors')
+    @endif
+    @if ($selecting)
+        @include('collections.partials.bulk')
+    @endif
+    @include('collections.partials.column')
     @if ($showImport)
         <x-sheet close="closeImport" :label="__('Import entries')" wire:key="import-sheet">
             <x-slot:header>

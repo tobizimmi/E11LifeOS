@@ -7,7 +7,10 @@ use App\Models\CollectionProperty;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\Space;
+use App\Support\Collections\EntryCopies;
+use App\Support\Collections\EntryList;
 use App\Support\Security\ApiTaskLens;
+use App\Support\Security\ProtectedCollections;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,14 +21,20 @@ use Illuminate\Http\Request;
  */
 class CollectionController extends ApiController
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $household = $this->household();
 
+        $closed = ProtectedCollections::areClosed($this->user());
+
+        // Older apps do not know closed collections: there they are missing until the areas are open.
         return $this->ok(
             Collection::query()->visibleTo($this->user(), $household->id)
+                ->when($closed && ! $request->boolean('locked'), fn ($query) => $query->where('protected', false))
                 ->withCount('items')->orderBy('name')->get()
-                ->map(fn (Collection $collection) => $this->collectionData($collection))
+                ->map(fn (Collection $collection) => $collection->protected && $closed
+                    ? ['item_count' => 0, 'locked' => true] + $this->collectionData($collection)
+                    : $this->collectionData($collection))
                 ->all()
         );
     }
@@ -64,6 +73,7 @@ class CollectionController extends ApiController
         $item = new Item([
             'household_id' => $collection->household_id,
             'collection_id' => $collection->id,
+            'parent_id' => isset($data['parent_id']) ? $this->sibling($collection->id, $data['parent_id'])->id : null,
             'type' => $collection->isTasks() ? Item::TYPE_TODO : Item::TYPE_ENTRY,
             'visibility' => $collection->isPrivate() ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED,
             'title' => $data['title'],
@@ -75,6 +85,10 @@ class CollectionController extends ApiController
         $item->save();
 
         $this->applyProperties($item, $collection, $data['properties'] ?? []);
+
+        if (isset($data['tags'])) {
+            $item->syncTagNames($data['tags']);
+        }
 
         return $this->ok($this->itemData($item->fresh()), 201);
     }
@@ -90,6 +104,12 @@ class CollectionController extends ApiController
             'content' => $data['content'] ?? null,
         ], fn ($value) => $value !== null));
 
+        if (array_key_exists('parent_id', $data)) {
+            $parent = $data['parent_id'] === null ? null : $this->sibling((int) $item->collection_id, $data['parent_id']);
+            abort_if($parent !== null && ! EntryList::mayBelongTo($item, $parent), 422);
+            $item->parent_id = $parent?->id;
+        }
+
         if ($request->has('done')) {
             $item->done = (bool) $request->boolean('done');
         }
@@ -100,6 +120,22 @@ class CollectionController extends ApiController
         return $this->ok($this->itemData($item->fresh()));
     }
 
+    public function duplicateItem(Item $item): JsonResponse
+    {
+        $this->authorizeItem($item);
+        abort_if($item->collection_id === null, 404);
+
+        return $this->ok($this->itemData(EntryCopies::duplicate($item, $this->user())->refresh()), 201);
+    }
+
+    /**
+     * An entry of the collection the member can see.
+     */
+    private function sibling(int $collectionId, int $id): Item
+    {
+        return Item::query()->forHousehold($this->household()->id)->visibleTo($this->user())->where('collection_id', $collectionId)->findOrFail($id);
+    }
+
     public function destroyItem(Item $item): JsonResponse
     {
         $this->authorizeItem($item);
@@ -108,7 +144,7 @@ class CollectionController extends ApiController
     }
 
     /**
-     * @return array{title?: string, icon?: ?string, content?: array<string, mixed>|null, properties?: array<int|string, mixed>}
+     * @return array{title?: string, icon?: ?string, content?: array<string, mixed>|null, properties?: array<int|string, mixed>, parent_id?: ?int, tags?: array<int, string>}
      */
     private function validateItem(Request $request, bool $required = true): array
     {
@@ -117,6 +153,9 @@ class CollectionController extends ApiController
             'icon' => ['nullable', 'string', 'max:16'],
             'content' => ['nullable', 'array'],
             'properties' => ['nullable', 'array'],
+            'parent_id' => ['sometimes', 'nullable', 'integer'],
+            'tags' => ['sometimes', 'array', 'max:50'],
+            'tags.*' => ['string', 'max:50'],
         ]);
     }
 
@@ -136,7 +175,18 @@ class CollectionController extends ApiController
         $members = $this->household()->members()->pluck('user_id')->map(fn (mixed $id): int => (int) $id)->all();
 
         foreach ($values as $propertyId => $value) {
-            $property = $properties->get((int) $propertyId);
+            // "12:time" is the time of field 12, see below.
+            $property = ctype_digit((string) $propertyId) ? $properties->get((int) $propertyId) : null;
+            $time = $propertyId.':time';
+
+            if (is_string($value) && $value !== '' && ! str_contains($value, 'T') && $property instanceof CollectionProperty && $property->type === CollectionProperty::TYPE_DATE && array_key_exists($time, $values)) {
+                $value .= 'T'.(is_string($values[$time]) ? $values[$time] : '');
+            }
+
+            // "12:end" is where a period of field 12 ends.
+            if (is_string($value) && $value !== '' && ! str_contains($value, '/') && $property instanceof CollectionProperty && $property->type === CollectionProperty::TYPE_DATE && array_key_exists($propertyId.':end', $values)) {
+                $value .= '/'.(is_string($values[$propertyId.':end']) ? $values[$propertyId.':end'] : '');
+            }
 
             // Computed fields have no value of their own, files are attached in the web version.
             if ($property instanceof CollectionProperty && ! $property->isComputed() && ! $property->isFiles()) {
@@ -148,7 +198,7 @@ class CollectionController extends ApiController
     }
 
     /**
-     * @return array{id: int, name: string, icon: string, is_tasks: bool, item_count: int}
+     * @return array{id: int, name: string, icon: string, is_tasks: bool, protected: bool, item_count: int}
      */
     private function collectionData(Collection $collection): array
     {
@@ -157,23 +207,27 @@ class CollectionController extends ApiController
             'name' => $collection->name,
             'icon' => $collection->icon ?: Collection::DEFAULT_ICON,
             'is_tasks' => $collection->isTasks(),
+            'protected' => (bool) $collection->protected,
             'item_count' => (int) ($collection->items_count ?? $collection->items()->count()),
         ];
     }
 
     /**
-     * @return array{id: int, collection_id: int, title: string, icon: ?string, content: array<string, mixed>|null, done: bool, properties: array<int, mixed>, position: int}
+     * @return array{id: int, collection_id: int, parent_id: ?int, title: string, icon: ?string, content: array<string, mixed>|null, done: bool, properties: array<int, mixed>, position: int}
      */
     private function itemData(Item $item): array
     {
         return [
             'id' => $item->id,
             'collection_id' => (int) $item->collection_id,
+            'parent_id' => $item->parent_id !== null ? (int) $item->parent_id : null,
             'title' => $item->title,
             'icon' => $item->icon,
             'content' => $item->content,
             'done' => (bool) $item->done,
-            'properties' => $item->properties ?? [],
+            'properties' => ($item->properties ?? []),
+            'created_at' => $item->created_at?->toIso8601String(),
+            'updated_at' => $item->updated_at?->toIso8601String(),
             'position' => (int) $item->position,
         ];
     }

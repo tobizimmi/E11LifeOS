@@ -3,6 +3,172 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.300.1] – 2026-12-28
+
+### Behoben
+- **Aufgaben auf dem iPhone**: Die Seite passt wieder auf den Bildschirm und lässt sich nicht mehr in alle Richtungen verschieben. Das Antippen eines Feldes im Querformat und schnelles doppeltes Tippen vergrößern die Seite nicht mehr; mit zwei Fingern geht es weiterhin.
+- **Listen bei den Aufgaben**: „Heute“, „Geplant“, „Alle“, „Meine“ und „Erledigt“ sind auf dem Handy alle auf einmal zu sehen, ohne seitliches Wischen.
+- **Kalender einer Sammlung**: Die Knöpfe oben ragen auf dem Handy nicht mehr über den Rand.
+
+## [1.300.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Einzelne Zellen einfärben**: Eine Farbregel gilt auf Wunsch nur für die eine Zelle, zum Beispiel alle Preise über 200 € in Rot.
+- **Neue Spaltenart „Dokumente & Mails“**: Zeigt, wie viel an einem Eintrag hängt. Titel erscheinen dort nicht, sie bleiben im geschützten Bereich.
+
+### Neu (Seiten)
+- **Wochenplan einfügen**: Was es heute und in den nächsten Tagen zu essen gibt.
+- **Kalender mit wählbarem Zeitraum**: Heute, 7, 14 oder 30 Tage.
+- **Smart Home einfügen**: Ein Licht oder Gerät schalten oder eine Szene starten, direkt in der Seite. Schlösser, Tore und die Alarmanlage gibt es dort nicht.
+
+### Neu (App 1.10)
+- **@ beim Tippen**: Beim Schreiben einer Seite schlägt @ und ein Name passende Seiten, Personen, Reisen und mehr vor.
+- **Zeitstrahl**: Was zu früh beginnt, schiebst du jetzt auch in der App nach hinten.
+- Alle neuen Bausteine, Farben und Spalten gibt es auch in der App.
+
+## [1.299.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Automationen für Sammlungen**: „Wenn ein Eintrag angelegt wird“ und „wenn sich ein Feld ändert“ sind neue Auslöser. Neu als Aktion: einen Eintrag anlegen oder ein Feld des Eintrags setzen, zum Beispiel bei Status „Fertig“ das Datum von heute. Private Einträge und geschützte Sammlungen bleiben außen vor, denn das Protokoll sieht der ganze Haushalt.
+- **Wiederkehrende Einträge**: Eine Vorlage legt ihren Eintrag täglich, wöchentlich, monatlich oder jährlich von selbst an, zum Beispiel „Zählerstand ablesen“. Einzustellen neben „Neuer Eintrag“ unter „…“.
+- **Standard-Vorlage**: Neue Einträge beginnen auf Wunsch immer mit derselben Vorlage.
+- **Zeitstrahl mit Reihenfolge**: „Wartet auf“ zeigt mit Linien, was nach was kommt. Beginnt etwas zu früh, wird es rot, und mit einem Tipp rutscht alles dahinter nach hinten.
+- **Fortschritt aus Untereinträgen**: Eine „Zusammenfassung“ kann jetzt auch die Untereinträge zählen, zum Beispiel wie viel Prozent erledigt sind.
+
+### Neu (App 1.10)
+- Alles davon gibt es auch in der App. Verschieben im Zeitstrahl geht vorerst nur im Web, die App zeigt zu frühe Einträge rot an.
+
+## [1.298.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Formeln können mehr**: Neben Zahlen rechnen sie jetzt mit Texten und Datumsangaben, zum Beispiel `WENN({Menge} > 10; "viel"; "wenig")` oder `{Fällig} - HEUTE()`. Spalten und Beispiele setzt du mit einem Tipp ein. Stimmt etwas nicht, steht darunter, was fehlt, sonst gleich das Ergebnis für den ersten Eintrag.
+- **Neue Spaltenart „Knopf“**: Ein Tipp ändert mehrere Felder auf einmal, zum Beispiel „Bezahlt am“ auf heute und den Status auf „Fertig“. Auf Wunsch legt er dazu eine Aufgabe an oder fragt vorher nach.
+- **Filtern nach Berechnetem**: Formeln, Zusammenfassungen und Werte aus Verknüpfungen lassen sich jetzt filtern und richtig sortieren.
+- Diagramme lassen sich auch nach dem Ergebnis einer Formel aufteilen.
+
+### Neu (App 1.10)
+- Formeln, Knöpfe und die neuen Filter gibt es auch in der App. Zum Drücken eines Knopfs braucht sie Internet.
+
+## [1.297.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Diagramm**: Eine Sammlung zeigst du jetzt auch als Balken, Linie oder Anteile. Du wählst, wonach aufgeteilt wird und was zählt, zum Beispiel die Summe der Preise je Art oder die Einträge je Monat. Tippst du auf einen Balken, siehst du seine Einträge.
+- **Galerie**: Sammlungen mit einer Bild-Spalte zeigst du als Bilder mit Titel.
+- Beides geht auch in Seiten und lässt sich als Ansicht speichern.
+
+### Neu (Seiten)
+- **Vorlage „Startseite“**: Heutige Aufgaben, Termine, Demnächst und Unterseiten nebeneinander. Weitere Listen, Diagramme und Karten fügst du dazu.
+
+### Behoben
+- Beim Tippen in ein Textfeld bot der Browser Passkey und Passwort an, zum Beispiel beim Anlegen einer Spalte. Das Passwortfeld ist jetzt nur noch da, wenn ein geschützter Bereich wirklich danach fragt.
+- Die Leiste unten blieb nach dem Drehen des iPhones mitten im Bild hängen. Sie rückt jetzt wieder an den Rand.
+- Leere Zellen einer Tabelle in Seiten sind wieder so hoch wie eine Zeile.
+
+### Neu (App 1.10)
+- Diagramm und Galerie gibt es auch in der App, das Diagramm auch ohne Internet. Unter „Einfügen“ findest du neu „Zwei Spalten“.
+
+## [1.296.0] – 2026-12-28
+
+### Neu (alles mit allem verknüpfen)
+- **@ findet alles**: Tippe in einer Seite @ und den Namen. Du findest Seiten, Aufgaben, Einträge, Rezepte, Personen, Orte, Reisen, Fahrzeuge, Immobilien und deine Mails. Mit @ und einem Tag legst du eine Erinnerung an.
+- **„Verknüpft mit“ in mehr Bereichen**: Auch Personen, Orte, Reisen, Fahrzeuge und Immobilien zeigen, womit sie verbunden sind und welche Seiten sie erwähnen.
+- **Verknüpfung mit festem Ziel**: Eine Spalte „Verknüpfung“ kann nur Personen, nur Aufgaben oder nur Einträge einer bestimmten Sammlung anbieten.
+- **Neue Spaltenart „Wert aus Verknüpfung“**: Zeigt zum Beispiel die Telefonnummer der verknüpften Person oder den nächsten TÜV des Fahrzeugs. Ändert sich der Wert dort, ändert er sich auch hier.
+- **Karte in Seiten**: Füge eine Person, einen Ort, eine Reise, ein Fahrzeug oder eine Immobilie als Karte mit den wichtigsten Angaben ein.
+- Jeder sieht nur, was er im jeweiligen Bereich sehen darf. Löschst du etwas, verschwinden seine Verknüpfungen, „Rückgängig“ holt sie zurück.
+
+### Neu (App 1.10)
+- Alles davon gibt es auch in der App. „Link“ beim Bearbeiten einer Seite sucht jetzt im ganzen Tool statt nur in Seiten.
+
+## [1.295.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Formular für andere**: In den Einstellungen einer Sammlung schaltest du ein Formular per Link ein. Wer den Link hat, füllt es ohne Konto aus, daraus wird ein Eintrag. Von der Sammlung selbst ist nichts zu sehen. Das Formular hat immer ein Enddatum und eine Höchstzahl an Einträgen, und du bestimmst die Felder. Bei geschützten Sammlungen gibt es kein Formular.
+- **Neue Spaltenart „Ort mit Adresse“**: Ein Tipp auf das Symbol öffnet die Adresse in Karten.
+- **Karte**: Hat eine Sammlung Adressen, kannst du die Einträge auf einer Karte zeigen, auch in einer Seite. Die Karte ist aus, bis du sie für die Sammlung einschaltest, denn dafür gehen die Adressen an OpenStreetMap. Titel und andere Felder bleiben hier.
+
+### Sicherheit
+- Der Baustein, der Seitentext in HTML umwandelt, ist auf dem neuesten Stand (league/commonmark 2.12.0). Die gemeldete Lücke steckte in einer Funktion, die E11LifeOS nicht nutzt.
+
+## [1.294.0] – 2026-12-28
+
+### Sicherheit
+- **Sammlungen mit Verträgen sind geschützt**: Sie öffnen sich erst nach Face ID oder Passwort, genau wie die Vertragsübersicht. Solange sie zu sind, fehlen ihre Einträge auch in Suche, Seiten und App, und Benachrichtigungen nennen keinen Namen. Im Kalender bleibt nur das Datum stehen.
+- **Jede eigene Sammlung schützen**: In den Einstellungen der Sammlung unter „Geschützter Bereich“. Dort nimmst du den Schutz auch wieder weg.
+
+### Neu (Seiten)
+- **Finanzen, Depot und Gesundheit in Seiten**: Vermögen, Einnahmen und Ausgaben, Budgets, Depot, Verträge und Gesundheitstermine lassen sich einfügen. Das klappt nur in privaten Seiten ohne öffentlichen Link und nur, solange der geschützte Bereich entsperrt ist.
+
+## [1.293.0] – 2026-12-28
+
+### Neu (Seiten)
+- **Sammlungen in Seiten bedienen**: Eine eingebettete Sammlung zeigst du jetzt als Tabelle, Liste, Karten, Board, Kalender oder Zeitstrahl. Werte ändern, Einträge anlegen, suchen und filtern geht direkt in der Seite. Die gewählte Ansicht merkt sich die Seite.
+- **Aufgaben in Seiten**: Neben den Aufgaben der Seite kannst du auch heutige, kommende, deine oder alle offenen Aufgaben einfügen. Abhaken und Ergänzen klappt an Ort und Stelle.
+- **Einkaufsliste in Seiten**: Abhaken und ergänzen, ohne die Seite zu verlassen.
+- **Inhalt einer anderen Seite einfügen**: Einmal schreiben, auf mehreren Seiten zeigen. Eine Änderung erscheint überall, auch wenn du sie direkt im eingefügten Block machst.
+
+### Neu (App 1.10)
+- **„Einfügen“ beim Bearbeiten einer Seite**: Tabelle, Hinweis, Ausklapper, Aufgaben, Kalender, Sammlung, Einkaufsliste oder der Inhalt einer anderen Seite.
+- **Tabellen in Seiten bearbeiten**: Zellen antippen und schreiben, Zeilen und Spalten hinzufügen oder löschen.
+- Sammlungen, Aufgaben und Einkaufslisten in Seiten lassen sich auch in der App direkt bedienen.
+
+## [1.292.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Filter in Gruppen**: Fasse mehrere Filter zusammen, zum Beispiel „offen“ und dazu „heute fällig oder überfällig“. Je Gruppe wählst du, ob einer oder alle Filter zutreffen müssen.
+- **Mehr unter der Tabelle**: Tippe unten in einer Spalte und wähle, was dort steht: Summe, Durchschnitt, Median, kleinster und größter Wert, wie viele ausgefüllt oder leer sind, Prozent, frühestes oder spätestes Datum. Geht jetzt bei jeder Spaltenart.
+- **Summen je Gruppe**: Gruppierst du eine Tabelle, stehen die Summen neben jeder Gruppe.
+
+### Neu (App 1.10)
+- **Auswählen**: Mehrere Einträge anhaken, dann ein Feld ändern, kopieren oder löschen.
+- **Gruppieren** in Liste, Tabelle und Karten. Gruppen und Untereinträge lassen sich zuklappen.
+- **Einfärben nach Regel**, Filter in Gruppen und die Auswertungen unter der Tabelle lassen sich jetzt auch in der App einstellen.
+
+### Behoben
+- Eine in der App gespeicherte Ansicht vergisst die zweite Sortierung nicht mehr.
+
+## [1.291.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Neue Spaltenarten**: Telefon und E-Mail öffnen mit einem Tipp Anruf oder Mail. „Laufende Nummer“ zählt von selbst hoch, auf Wunsch mit Kürzel wie „RE-12“. „Angelegt am“, „Angelegt von“ und „Zuletzt geändert“ füllt die App aus.
+- **Zeitraum**: Ein Datum kann ein Ende haben, zum Beispiel 28.12. bis 02.01. Im Kalender steht der Eintrag an jedem dieser Tage, im Zeitstrahl als Balken. Verschiebst du ihn, wandert das Ende mit.
+- **Einfärben nach Regel**: Unter „…“ legst du fest, welche Einträge eine Farbe bekommen, zum Beispiel überfällige rot. Das gilt in Tabelle, Liste und Karten.
+- **Spaltenbreite**: Am Computer ziehst du den rechten Rand einer Spalte, sonst wählst du die Breite bei der Spalte. Lange Texte zeigst du auf Wunsch ganz.
+
+## [1.290.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Untereinträge**: Ein Eintrag kann zu einem anderen gehören, zum Beispiel „Fliesen“ zu „Küche“. In der Tabelle stehen sie eingerückt darunter und lassen sich zuklappen. Löschst du den oberen, rücken die unteren auf und gehen nicht verloren.
+- **Vorlagen für Einträge**: Speichere einen Eintrag als Vorlage. Neue Einträge beginnen dann mit seinen Feldern, Notizen und Checklisten.
+- **Duplizieren**: Kopiert einen Eintrag mit Feldern, Notizen, Schlagwörtern und Untereinträgen. Dateien bleiben beim Original.
+- **Mehrere Einträge zugleich ändern**: „Auswählen“ antippen, Einträge anhaken, dann ein Feld ändern, kopieren oder löschen. Das Löschen lässt sich rückgängig machen.
+- **Nach mehreren Spalten sortieren**, zum Beispiel erst nach Stand, dann nach Datum. Gespeicherte Ansichten merken es sich.
+- **Nach mehr gruppieren**: auch nach Person, Datum, Haken und Sternen. Gruppen lassen sich zuklappen.
+- **Export für Excel** als CSV, genau mit den Einträgen, die du gerade siehst.
+
+### Verbessert
+- Das Suchfeld einer Sammlung findet jetzt auch Text in Feldern, Notizen und Schlagwörtern.
+- „Kapitel 2“ steht beim Sortieren vor „Kapitel 10“.
+
+## [1.289.0] – 2026-12-28
+
+### Verbessert
+- **Sammlungen am Handy**: Statt mehrerer Knopfreihen steht oben nur noch das Nötigste. Die Ansicht wählst du in einem Feld, Einstellungen, Import und Bericht liegen hinter „…“. Beim Wischen durch eine Tabelle bleibt die erste Spalte stehen.
+- „Wer sieht diese Sammlung?“ steht jetzt in den Einstellungen der Sammlung.
+
+## [1.288.0] – 2026-12-28
+
+### Neu (Sammlungen & Seiten)
+- **Spalten direkt in der Tabelle bearbeiten**: Tippe auf den Namen einer Spalte. Dort änderst du Name, Art, Darstellung, Sortierung und Reihenfolge, blendest sie aus oder löschst sie. „＋ Spalte“ steht am rechten Ende der Tabelle.
+- **Zahlen so, wie sie gemeint sind**: Zahl, Zahl ohne Tausenderpunkt, Euro, Franken, Dollar, Pfund, Prozent oder eine eigene Einheit wie kg oder km, dazu die Nachkommastellen. Summen nutzen dieselbe Darstellung.
+- **Datum nach Wahl**: kurz, mit Wochentag, ausgeschrieben, nur Monat und Jahr oder nur das Jahr. Auf Wunsch mit Uhrzeit.
+- **Art einer Spalte ändern**: Aus Text wird eine Zahl, ein Datum oder eine Auswahl, die Werte ziehen mit um. Passt etwas nicht, sagt die App vorher, wie viele Werte das betrifft.
+- **Umbenennen, wo es steht**: Die erste Spalte heißt nicht mehr zwingend „Titel“. Auch Namen von Sammlungen, Einträgen und Seiten änderst du durch Antippen.
+- **Space direkt an der Seite wählen**, ohne die Seite erst zu bearbeiten.
+
+### Verbessert
+- Wird eine Spalte umbenannt, rechnen Formeln mit ihr weiter.
+
 ## [1.287.1] – 2026-12-28
 
 ### Behoben

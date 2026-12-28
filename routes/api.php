@@ -71,6 +71,7 @@ use App\Http\Controllers\Api\V1\NotificationSettingsController;
 use App\Http\Controllers\Api\V1\OdysseyController;
 use App\Http\Controllers\Api\V1\OffersController;
 use App\Http\Controllers\Api\V1\PageActionsController;
+use App\Http\Controllers\Api\V1\PageBlocksController;
 use App\Http\Controllers\Api\V1\PageController;
 use App\Http\Controllers\Api\V1\PageHelpController;
 use App\Http\Controllers\Api\V1\PantryController;
@@ -160,6 +161,7 @@ use App\Http\Controllers\RentalDocumentController;
 use App\Http\Controllers\SmartHomeWebhookController;
 use App\Http\Controllers\TripCoverController;
 use App\Http\Controllers\TripExportController;
+use App\Support\LinkTargets;
 use App\Support\Sharing;
 use Illuminate\Support\Facades\Route;
 
@@ -496,11 +498,23 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('collections/{collection}/share', [CollectionSetupController::class, 'unshare'])->whereNumber('collection')->name('collections.unshare');
         Route::post('collections/{collection}/properties', [CollectionSetupController::class, 'addProperty'])->whereNumber('collection')->name('collections.properties.store');
         Route::put('collections/{collection}/properties/{property}', [CollectionSetupController::class, 'updateProperty'])->whereNumber(['collection', 'property'])->name('collections.properties.update');
+        Route::get('collections/{collection}/properties/{property}/choices', [CollectionSetupController::class, 'propertyChoices'])->whereNumber(['collection', 'property'])->name('collections.properties.choices');
+        Route::post('collections/{collection}/properties/{property}/press/{item}', [CollectionSetupController::class, 'pressButton'])->whereNumber(['collection', 'property', 'item'])->middleware('throttle:api-60')->name('collections.properties.press');
+        Route::post('collections/{collection}/properties/{property}/type', [CollectionSetupController::class, 'changeType'])->whereNumber(['collection', 'property'])->middleware('throttle:api-20')->name('collections.properties.type');
         Route::delete('collections/{collection}/properties/{property}', [CollectionSetupController::class, 'destroyProperty'])->whereNumber(['collection', 'property'])->name('collections.properties.destroy');
         Route::post('collections/{collection}/properties/{property}/options', [CollectionSetupController::class, 'addOption'])->whereNumber(['collection', 'property'])->name('collections.options.store');
         Route::delete('collections/{collection}/properties/{property}/options/{option}', [CollectionSetupController::class, 'destroyOption'])->whereNumber(['collection', 'property'])->where('option', '[A-Za-z0-9_-]+')->name('collections.options.destroy');
         Route::put('collections/{collection}/properties/{property}/options/{option}', [CollectionSetupController::class, 'renameOption'])->whereNumber(['collection', 'property'])->where('option', '[A-Za-z0-9_-]+')->name('collections.options.update');
 
+        Route::post('collections/{collection}/entry-templates', [CollectionSetupController::class, 'saveEntryTemplate'])->whereNumber('collection')->name('collections.entry-templates.store');
+        Route::put('collections/{collection}/entry-templates/{template}', [CollectionSetupController::class, 'updateEntryTemplate'])->whereNumber('collection')->where('template', '[a-z0-9]+')->name('collections.entry-templates.update');
+        Route::delete('collections/{collection}/entry-templates/{template}', [CollectionSetupController::class, 'destroyEntryTemplate'])->whereNumber('collection')->where('template', '[a-z0-9]+')->name('collections.entry-templates.destroy');
+        Route::post('items/{item}/duplicate', [CollectionController::class, 'duplicateItem'])->whereNumber('item')->name('items.duplicate');
+        Route::post('collections/{collection}/settle', [CollectionSetupController::class, 'settle'])->whereNumber('collection')->middleware('throttle:api-30')->name('collections.settle');
+        Route::get('collections/{collection}/map', [CollectionViewsController::class, 'map'])->whereNumber('collection')->middleware('throttle:api-60')->name('collections.map');
+        Route::get('collections/{collection}/form', [CollectionSetupController::class, 'form'])->whereNumber('collection')->name('collections.form.show');
+        Route::put('collections/{collection}/form', [CollectionSetupController::class, 'saveForm'])->whereNumber('collection')->name('collections.form.update');
+        Route::delete('collections/{collection}/form', [CollectionSetupController::class, 'destroyForm'])->whereNumber('collection')->name('collections.form.destroy');
         Route::get('collections/{collection}/facts', [CollectionViewsController::class, 'facts'])->whereNumber('collection')->name('collections.facts');
         Route::post('collections/{collection}/views', [CollectionViewsController::class, 'store'])->whereNumber('collection')->name('collections.views.store');
         Route::put('collections/{collection}/views/{view}', [CollectionViewsController::class, 'update'])->whereNumber(['collection', 'view'])->name('collections.views.update');
@@ -519,10 +533,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('items/{item}/comments', [EntryCommentsController::class, 'index'])->whereNumber('item')->name('items.comments');
         Route::post('items/{item}/comments', [EntryCommentsController::class, 'store'])->whereNumber('item')->middleware('throttle:api-60')->name('items.comments.store');
         Route::delete('items/{item}/comments/{comment}', [EntryCommentsController::class, 'destroy'])->whereNumber(['item', 'comment'])->name('items.comments.destroy');
-        Route::get('links/{type}/{id}', [LinksController::class, 'index'])->whereIn('type', ['item', 'recipe'])->whereNumber('id')->name('links.index');
-        Route::get('links/{type}/{id}/search', [LinksController::class, 'search'])->whereIn('type', ['item', 'recipe'])->whereNumber('id')->name('links.search');
-        Route::post('links/{type}/{id}', [LinksController::class, 'store'])->whereIn('type', ['item', 'recipe'])->whereNumber('id')->name('links.store');
-        Route::delete('links/{type}/{id}', [LinksController::class, 'destroy'])->whereIn('type', ['item', 'recipe'])->whereNumber('id')->name('links.destroy');
+        Route::get('link-targets', [LinksController::class, 'targets'])->middleware('throttle:api-240')->name('links.targets');
+        Route::get('link-cards/{type}/{id}', [LinksController::class, 'card'])->whereIn('type', LinkTargets::TYPES)->whereNumber('id')->name('links.card');
+        Route::get('links/{type}/{id}', [LinksController::class, 'index'])->whereIn('type', ['item', 'recipe', ...LinkTargets::TYPES])->whereNumber('id')->name('links.index');
+        Route::get('links/{type}/{id}/search', [LinksController::class, 'search'])->whereIn('type', ['item', 'recipe', ...LinkTargets::TYPES])->whereNumber('id')->name('links.search');
+        Route::post('links/{type}/{id}', [LinksController::class, 'store'])->whereIn('type', ['item', 'recipe', ...LinkTargets::TYPES])->whereNumber('id')->name('links.store');
+        Route::delete('links/{type}/{id}', [LinksController::class, 'destroy'])->whereIn('type', ['item', 'recipe', ...LinkTargets::TYPES])->whereNumber('id')->name('links.destroy');
         Route::get('sharing/{type}/{id}', [SharingController::class, 'show'])->whereIn('type', Sharing::TYPES)->whereNumber('id')->name('sharing.show');
         Route::post('sharing/{type}/{id}/groups/{group}', [SharingController::class, 'store'])->whereIn('type', Sharing::TYPES)->whereNumber(['id', 'group'])->name('sharing.store');
         Route::delete('sharing/{type}/{id}/groups/{group}', [SharingController::class, 'destroy'])->whereIn('type', Sharing::TYPES)->whereNumber(['id', 'group'])->name('sharing.destroy');
@@ -544,6 +560,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('pages/{page}/attachments', [AttachmentController::class, 'store'])->whereNumber('page')->name('pages.attachments.store');
         Route::get('pages/bookmarks', [PageActionsController::class, 'bookmarks'])->name('pages.bookmarks');
         Route::get('pages/{page}/state', [PageActionsController::class, 'show'])->whereNumber('page')->name('pages.state');
+        Route::get('pages/{page}/blocks/health', [PageBlocksController::class, 'health'])->whereNumber('page')->name('health.page-block');
+        Route::get('pages/{page}/blocks/{kind}', [PageBlocksController::class, 'finance'])->whereNumber('page')->where('kind', '[a-z_]+')->name('finance.page-block');
         Route::post('pages/{page}/favorite', [PageActionsController::class, 'favorite'])->whereNumber('page')->name('pages.favorite');
         Route::post('pages/{page}/share', [PageActionsController::class, 'share'])->whereNumber('page')->name('pages.share');
         Route::delete('pages/{page}/share', [PageActionsController::class, 'unshare'])->whereNumber('page')->name('pages.unshare');
@@ -1255,6 +1273,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::middleware('addon:smart_home')->group(function () {
             Route::get('smart-home', [SmartHomeController::class, 'index'])->name('smart-home.index');
+            Route::get('smart-home/buttons', [SmartHomeController::class, 'buttons'])->name('smart-home.buttons');
             Route::post('smart-home/mute', [SmartHomeController::class, 'mute'])->name('smart-home.mute');
             Route::get('smart-home/devices/{entity}/story', [SmartHomeController::class, 'story'])->whereNumber('entity')->name('smart-home.story');
             Route::post('smart-home/devices/{entity}/press', [SmartHomeController::class, 'press'])->whereNumber('entity')->name('smart-home.press');

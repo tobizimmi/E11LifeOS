@@ -104,7 +104,7 @@ new #[Layout('layouts.app')] class extends Component
      */
     public function insertableLists(): array
     {
-        return \App\Support\InsertableLists::options(Auth::user(), (int) $this->householdId, withNewDatabase: true);
+        return \App\Support\InsertableLists::options(Auth::user(), (int) $this->householdId, withNewDatabase: true, exceptPageId: $this->editingId);
     }
 
     /**
@@ -380,6 +380,28 @@ new #[Layout('layouts.app')] class extends Component
         $this->showForm = true;
     }
 
+    public function renamePage(int $id, string $title): void
+    {
+        $title = mb_substr(trim($title), 0, 255);
+
+        if ($title === '') {
+            return;
+        }
+
+        $page = $this->findVisibleItem(Item::TYPE_NOTE, $id);
+        PageRevisions::record($page, Auth::user(), $title, $page->body());
+        $page->update(['title' => $title]);
+        // The page tree in the sidebar shows the title, too.
+        $this->js('Livewire.navigate(window.location.href)');
+    }
+
+    public function movePageToSpace(int $id, string $space): void
+    {
+        $page = $this->findVisibleItem(Item::TYPE_NOTE, $id);
+        $page->update(['space_id' => ctype_digit($space) ? ($this->findSpace((int) $space)->id ?? abort(404)) : null]);
+        $this->dispatch('toast', message: __('Changes saved'));
+    }
+
     public function delete(int $id): void
     {
         $page = $this->findVisibleItem(Item::TYPE_NOTE, $id);
@@ -442,6 +464,41 @@ new #[Layout('layouts.app')] class extends Component
 
         if ($body !== null) {
             $page->update(['content' => ['body' => $body]]);
+        }
+    }
+
+    /**
+     * "@tomorrow" in the editor: a task on that day that leads back to the page.
+     *
+     * @return array{title: string, url: string}
+     */
+    public function remindFromPage(string $date): array
+    {
+        $page = $this->findVisibleItem(Item::TYPE_NOTE, $this->editingId ?? abort(422));
+        $day = rescue(fn () => \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $date), null, false) ?? abort(422);
+        $task = \App\Support\QuickCapture::task(Auth::user(), (int) $this->householdId, __('Page'), $day->toDateString()) ?? abort(422);
+        // Set afterwards, so that words in the title of the page are not taken for a date or a person.
+        $task->forceFill(['title' => __('Think of “:page”', ['page' => \Illuminate\Support\Str::limit((string) $page->title, 200)]), 'space_id' => $page->space_id, 'visibility' => $page->visibility])->save();
+        \App\Support\Links::addManual(\App\Support\Links::ITEM, $page->id, \App\Support\Links::ITEM, $task->id, (int) $this->householdId, Auth::id());
+
+        return ['title' => $day->translatedFormat('j. M Y'), 'url' => route('items.show', $task)];
+    }
+
+    /**
+     * A collection in the page is shown in another way: the page keeps it for everybody.
+     */
+    #[On('embed-view-chosen')]
+    public function rememberEmbeddedView(int $index, int $collection, string $view, string $mode): void
+    {
+        if ($this->selectedId === null || $this->showForm) {
+            return;
+        }
+
+        $page = $this->findVisibleItem(Item::TYPE_NOTE, $this->selectedId);
+        $body = NoteMarkdown::changeCollectionEmbed($page->body(), $index, $collection, $view, $mode);
+
+        if ($body !== null && $body !== $page->body()) {
+            $page->update(['content' => ['body' => $body] + ($page->content ?? [])]);
         }
     }
 
@@ -613,7 +670,7 @@ new #[Layout('layouts.app')] class extends Component
                 'selectedPage' => $page,
                 'breadcrumbs' => $page ? $tree->ancestors($page->id) : [],
                 'subpages' => $page ? $tree->children($page->id) : [],
-                'pageHtml' => $page ? NoteMarkdown::toHtml($page, Auth::user(), interactiveTasks: true, taskButtons: true) : null,
+                'pageParts' => $page ? NoteMarkdown::parts($page, Auth::user()) : [],
                 'pageTasks' => $page ? TaskPages::tasksOf($page, Auth::user()) : collect(),
             ] + $data;
         }
@@ -634,7 +691,7 @@ new #[Layout('layouts.app')] class extends Component
     }
 }; ?>
 
-<div x-on:page-primary.window="if (! $wire.showForm) $wire.create()">
+<div x-on:page-primary.window="if (! $wire.showForm) $wire.create()" x-on:vault-opened.window="if (! $wire.showForm) $wire.$refresh()">
     <x-slot name="header">
         <x-page-header :title="__('Pages')" :action="__('New page')" />
     </x-slot>
@@ -827,12 +884,20 @@ new #[Layout('layouts.app')] class extends Component
                             <div>
                                 <h1 class="text-3xl font-bold text-gray-900 dark:text-gray-100 flex flex-wrap items-center gap-3">
                                     <span aria-hidden="true">{{ $selectedPage->displayIcon() }}</span>
-                                    {{ $selectedPage->title }}
+                                    <x-inline-title :value="$selectedPage->title" :save="'$wire.renamePage('.$selectedPage->id.', name)'" :label="__('Title')" />
                                     <x-audience-badge :model="$selectedPage" class="text-sm" />
                                 </h1>
                                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                                    @if ($spaces->isNotEmpty())
+                                        <select wire:change="movePageToSpace({{ $selectedPage->id }}, $event.target.value)" aria-label="{{ __('Space of this page') }}" title="{{ __('Space of this page') }}" class="me-1 max-w-[14rem] rounded-full border-0 bg-gray-100 py-1 pe-8 ps-3 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                                            <option value="">{{ __('＋ Choose a space') }}</option>
+                                            @foreach ($spaces as $spaceOption)
+                                                <option value="{{ $spaceOption->id }}" @selected($selectedPage->space_id === $spaceOption->id)>{{ $spaceOption->icon }} {{ $spaceOption->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    @endif
                                     @if ($pageSpace = $spaces->get($selectedPage->space_id))
-                                        <a href="{{ route('spaces.show', $pageSpace) }}" wire:navigate class="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700 hover:underline dark:bg-gray-700 dark:text-gray-200">{{ $pageSpace->icon }} {{ $pageSpace->name }}</a> ·
+                                        <a href="{{ route('spaces.show', $pageSpace) }}" wire:navigate class="underline">{{ __('Open space') }}</a> ·
                                     @endif
                                     {{ __('Updated :time', ['time' => $selectedPage->updated_at->diffForHumans()]) }}
                                     @if ($selectedPage->creator)
@@ -885,11 +950,13 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
 
                         @if ($selectedPage->body() !== '')
-                            <div class="note-content">{!! $pageHtml !!}</div>
+                            @include('pages.partials.live', ['parts' => $pageParts, 'pageId' => $selectedPage->id])
                         @else
                             <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('This page has no content yet.') }}</p>
                         @endif
 
+                        {{-- Not twice, when the page shows its tasks itself. --}}
+                        @unless (collect($pageParts)->contains(fn ($part) => is_array($part) && $part['type'] === 'tasks' && $part['scope'] === 'page'))
                         <section class="border-t border-gray-100 dark:border-gray-700 pt-4" aria-labelledby="page-tasks-heading">
                             <div class="flex items-center justify-between gap-3">
                                 <h2 id="page-tasks-heading" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Tasks') }}</h2>
@@ -913,6 +980,7 @@ new #[Layout('layouts.app')] class extends Component
                             </form>
                             <x-input-error :messages="$errors->get('newTask')" class="mt-1" />
                         </section>
+                        @endunless
 
                         <section class="border-t border-gray-100 dark:border-gray-700 pt-4">
                             <div class="flex items-center justify-between gap-3">

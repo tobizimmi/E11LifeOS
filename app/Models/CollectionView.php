@@ -17,7 +17,7 @@ class CollectionView extends Model
     /**
      * Component properties a view stores and restores.
      */
-    public const SETTINGS = ['viewMode', 'search', 'tag', 'sort', 'direction', 'groupBy', 'hideDone', 'calendarRange', 'dateBy', 'endDateBy', 'filters', 'filterMatch', 'hiddenProperties'];
+    public const SETTINGS = ['viewMode', 'search', 'tag', 'sort', 'direction', 'moreSorts', 'groupBy', 'hideDone', 'calendarRange', 'dateBy', 'endDateBy', 'dependsBy', 'filters', 'filterMatch', 'filterGroups', 'hiddenProperties', 'chart'];
 
     protected function casts(): array
     {

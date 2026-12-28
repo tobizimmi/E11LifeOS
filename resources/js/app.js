@@ -6,6 +6,7 @@ import { unlockMethod } from './unlock-method';
 import './echo';
 import 'leaflet/dist/leaflet.css';
 import tripMap from './trip-map';
+import entryMap from './entry-map';
 
 const isAuthenticated = !!document.querySelector('meta[name="e11-authenticated"]');
 const baseUrl = () => document.querySelector('meta[name="app-base-url"]')?.content?.replace(/\/$/, '') ?? '';
@@ -145,6 +146,7 @@ document.addEventListener('alpine:init', () => {
 
     // Trip map with pins per day (Leaflet is loaded only there, see trip-map.js).
     window.Alpine.data('tripMap', tripMap);
+    window.Alpine.data('entryMap', entryMap);
 
     /**
      * Page editor (Tiptap) bound to the Livewire "body" property as Markdown.
@@ -181,7 +183,8 @@ document.addEventListener('alpine:init', () => {
                         onPickFile: () => this.pickFile(),
                         onPickList: () => this.openListPicker(),
                         searchLinks: (term) => this.$wire.linkTargets(term),
-                        searchMentions: (term) => this.$wire.mentionTargets(term),
+                        searchMentions: (term) => this.$wire.atTargets(term),
+                        remind: (date) => this.$wire.remindFromPage(date),
                     });
                     editor.on('selectionUpdate', () => this.selectionTick++);
                     editor.on('transaction', () => this.selectionTick++);
@@ -1326,6 +1329,70 @@ window.E11Motion = Motion;
 
 document.addEventListener('alpine:init', () => {
     /**
+     * The date of a collection column (components/date-value): "2026-12-28", with a time
+     * "2026-12-28T14:30". Years and months keep the first day; what is not touched stays as it is.
+     */
+    window.Alpine.data('e11DateValue', (value, timed, ranged = false) => ({
+        value,
+        get from() { return (this.value || '').split('/')[0]; },
+        get to() { return (this.value || '').split('/')[1] || ''; },
+        get day() { return this.from.slice(0, 10); },
+        get clock() { return this.from.split('T')[1] || ''; },
+        get endDay() { return this.to.slice(0, 10); },
+        get endClock() { return this.to.split('T')[1] || ''; },
+        get year() { return this.from.slice(0, 4); },
+        get month() { return this.from.slice(5, 7); },
+        put(from, to = this.to) {
+            this.value = from && ranged ? `${from}/${to}` : from;
+            this.$dispatch('date-value', this.value);
+        },
+        today() {
+            const now = new Date();
+            return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+        },
+        setDay(day) { this.put(day && timed ? `${day}T${this.clock}` : day); },
+        setClock(clock) { this.put(`${this.day || this.today()}T${clock}`); },
+        setEndDay(day) { this.put(this.from || day, day && timed && this.endClock ? `${day}T${this.endClock}` : day); },
+        setEndClock(clock) {
+            const day = this.endDay || this.day || this.today();
+            this.put(this.from || day, clock ? `${day}T${clock}` : this.endDay);
+        },
+        setYear(year) {
+            if (year === '') {
+                this.put('');
+            } else if (/^[1-9]\d{3}$/.test(year)) {
+                this.put(`${year}-${this.month || '01'}-01`);
+            }
+        },
+        setMonth(month) { this.put(month ? `${this.year || new Date().getFullYear()}-${month}-01` : ''); },
+    }));
+
+    /** Pulls the edge of a table column to make it wider or narrower. */
+    window.Alpine.data('e11ColumnWidth', (save) => ({
+        start(event) {
+            const head = this.$el.closest('th');
+            const from = event.clientX;
+            const width = head.offsetWidth;
+            let next = width;
+            const move = (moved) => {
+                next = Math.max(80, Math.min(800, Math.round(width + moved.clientX - from)));
+                Object.assign(head.style, { width: `${next}px`, minWidth: `${next}px`, maxWidth: `${next}px` });
+            };
+            const stop = () => {
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', stop);
+                window.removeEventListener('pointercancel', stop);
+                if (next !== width) {
+                    save(next);
+                }
+            };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', stop);
+            window.addEventListener('pointercancel', stop);
+        },
+    }));
+
+    /**
      * Sheet (components/sheet): springs in from the bottom on phones, scales in on larger
      * screens, closes at once on tap (the server follows), and can be dragged down by its
      * grabber or header; a flick is projected to decide between closing and snapping back.
@@ -2190,6 +2257,8 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('vaultLock', (config) => ({
         ...config,
         mailed: false,
+        /** In a sheet only while it is open (vaultSheet). */
+        visible: config.next !== null,
         method: unlockMethod(window.navigator, window.screen),
         supported: browserSupportsWebAuthn(),
         typing: false,
@@ -2399,7 +2468,8 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             this.check = () => {
-                if (armed && !this.shown && Date.now() / 1000 >= this.until) {
+                // Also what an open page shows of a protected area.
+                if ((armed || document.querySelector('[data-vault-content]')) && !this.shown && Date.now() / 1000 >= this.until) {
                     this.cover();
                 }
             };
@@ -2430,6 +2500,7 @@ document.addEventListener('alpine:init', () => {
         async cover() {
             this.shown = true;
             const lock = this.lock();
+            lock.visible = true;
             let proving = false;
             await lock.send(lock.urls.state).then((state) => {
                 lock.provable = state.provable;
@@ -2448,11 +2519,50 @@ document.addEventListener('alpine:init', () => {
             return window.Alpine.$data(this.$root.querySelector('[data-vault-lock]'));
         },
 
+        /** What the page still shows of a protected area must not come back to light: the server leaves it out. */
+        cancel() {
+            if (document.querySelector('[data-vault-content]') && Date.now() / 1000 >= this.until) {
+                window.location.reload();
+            } else {
+                this.shown = false;
+                this.lock().visible = false;
+            }
+        },
+
         opened(state) {
             this.until = Date.now() / 1000 + (state?.seconds ?? 900);
             this.shown = false;
+            this.lock().visible = false;
         },
     }));
+});
+
+/*
+ * Safari on the iPhone sometimes leaves the fixed bars where the edge of the screen was before it was
+ * turned: they then hang in the middle of the page and scroll along. Laid out anew once the turn is
+ * over (its animation takes a moment), they are back at the edge.
+ */
+let turnTimers = [];
+
+function settleFixedBars() {
+    document.querySelectorAll('.e11-material.fixed').forEach((bar) => {
+        const before = bar.style.display;
+        bar.style.display = 'none';
+        void bar.offsetHeight;
+        bar.style.display = before;
+    });
+
+    // Without a movement Safari keeps the old position; never while something is typed.
+    if (!document.activeElement?.matches?.('input, textarea, [contenteditable]')) {
+        const top = window.scrollY;
+        window.scrollTo({ top: top > 0 ? top - 1 : 1, behavior: 'instant' });
+        window.scrollTo({ top, behavior: 'instant' });
+    }
+}
+
+window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
+    turnTimers.forEach(clearTimeout);
+    turnTimers = [50, 400, 900].map((wait) => setTimeout(settleFixedBars, wait));
 });
 
 // Ctrl/⌘ + Enter in a text field sends its form (like in mail apps).

@@ -6,6 +6,7 @@ use App\Models\Household;
 use App\Models\Item;
 use App\Models\PageRevision;
 use App\Models\ShoppingList;
+use App\Models\Space;
 use App\Support\ConvertsToTask;
 use App\Support\NoteMarkdown;
 use App\Support\PageBookmarks;
@@ -178,6 +179,8 @@ class PageActionsController extends ApiController
             'id' => $page->id,
             'favorite' => in_array($page->id, PageBookmarks::favoriteIds($this->user()), true),
             'private' => $page->isPrivate(),
+            'space_id' => $page->space_id !== null ? (int) $page->space_id : null,
+            'spaces' => Space::query()->visibleTo($this->user(), (int) $page->household_id)->get()->map(fn (Space $space): array => ['id' => $space->id, 'name' => $space->name, 'icon' => $space->icon])->all(),
             'share_url' => $page->public_token ? route('pages.public', $page->public_token) : null,
             'share_expires_at' => $this->moment($page->public_expires_at),
             'revisions' => PageRevision::where('item_id', $page->id)->count(),

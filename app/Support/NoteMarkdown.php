@@ -2,12 +2,21 @@
 
 namespace App\Support;
 
+use App\Http\Middleware\RequireVault;
 use App\Models\Collection;
 use App\Models\CollectionProperty;
 use App\Models\CollectionView;
 use App\Models\Item;
+use App\Models\MealPlan;
+use App\Models\Recipe;
 use App\Models\ShoppingList;
 use App\Models\User;
+use App\Support\Collections\PropertyFormat;
+use App\Support\Modules\ModuleAccess;
+use App\Support\Pages\ProtectedBlocks;
+use App\Support\Security\ProtectedCollections;
+use App\Support\Security\Vault;
+use App\Support\SmartHome\DeviceButtons;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -53,15 +62,24 @@ class NoteMarkdown
 
     public const EMBED_TYPES = ['tasks', 'calendar', 'subpages'];
 
+    /** Task lists a page can show besides its own tasks. */
+    public const TASK_SCOPES = [TaskLists::TODAY, TaskLists::UPCOMING, TaskLists::MINE, TaskLists::ALL];
+
+    /** Where an embed that works in place belongs; raw HTML of a page is stripped, so nobody can write one. */
+    private const LIVE = '/<div data-e11-live="([A-Za-z0-9+\/=]+)"><\/div>/';
+
     /**
      * Wiki links resolve against the notes the viewer can see: existing ones open
      * the note, missing ones offer to create a note with that title.
      *
      * With $interactiveTasks, checklist boxes become clickable and call the
      * Livewire action toggleTask(n), n being the box's position in the page. With $taskButtons,
-     * each item also gets a button for checklistToTask(n).
+     * each item also gets a button for checklistToTask(n). $nested: the page is itself shown inside
+     * another one, so pages embedded in it are only linked (no endless circles).
+     *
+     * @param  ?Closure(array<string, string>): ?string  $live  see parts()
      */
-    public static function toHtml(Item $note, User $viewer, bool $interactiveTasks = false, bool $taskButtons = false): string
+    public static function toHtml(Item $note, User $viewer, bool $interactiveTasks = false, bool $taskButtons = false, bool $nested = false, ?Closure $live = null): string
     {
         $noteIdsByTitle = self::visibleNoteIdsByTitle($note->household_id, $viewer);
         $links = [];
@@ -90,7 +108,7 @@ class NoteMarkdown
             return $placeholder;
         }, $note->body());
 
-        $embed = fn (array $attributes): string => self::embed($note, $viewer, (string) ($attributes['type'] ?? ''), $interactiveTasks, $attributes);
+        $embed = fn (array $attributes): string => ($live ? $live($attributes) : null) ?? self::embed($note, $viewer, (string) ($attributes['type'] ?? ''), $interactiveTasks && ! $nested, $attributes, $nested);
         $html = strtr(self::sizes(self::colours(self::highlight(self::renderBlocks((string) $markdown, $embed)))), $links);
 
         // After decorateChecklists so its "@Name" person pattern never fires inside an "@[id:Name]"
@@ -128,6 +146,103 @@ class NoteMarkdown
         }
 
         return self::headingsAndToc($html);
+    }
+
+    /**
+     * The page for its reading view: HTML, and in between the embeds that work in place (ticking,
+     * adding, changing). What the viewer may not see stays HTML, saying so.
+     *
+     * @return list<string|array{type: string, index: int, id: int, view: string, mode: string, scope: string}>
+     */
+    public static function parts(Item $page, User $viewer): array
+    {
+        $index = -1;
+        $live = function (array $attributes) use (&$index, $page, $viewer): ?string {
+            $index++;
+            $part = self::livePart($page, $viewer, $attributes, $index);
+
+            return $part === null ? null : '<div data-e11-live="'.base64_encode((string) json_encode($part)).'"></div>';
+        };
+
+        $pieces = preg_split(self::LIVE, self::toHtml($page, $viewer, interactiveTasks: true, taskButtons: true, live: $live), -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
+
+        return array_values(array_filter(array_map(
+            fn (string $piece, int $at): string|array => $at % 2 === 1 ? json_decode((string) base64_decode($piece), true) : $piece,
+            $pieces,
+            array_keys($pieces),
+        ), fn (string|array $piece): bool => $piece !== ''));
+    }
+
+    /**
+     * @param  array<string, string>  $attributes
+     * @return array{type: string, index: int, id: int, view: string, mode: string, scope: string}|null
+     */
+    private static function livePart(Item $page, User $viewer, array $attributes, int $index): ?array
+    {
+        $type = $attributes['type'] ?? '';
+        $id = (int) ($attributes[['shopping' => 'list', 'collection' => 'collection', 'page' => 'page', 'device' => 'show'][$type] ?? ''] ?? 0);
+        $works = match ($type) {
+            'tasks' => true,
+            'shopping' => ModuleAccess::allows($viewer, 'shopping') && ShoppingList::where('household_id', $page->household_id)->whereKey($id)->exists(),
+            'collection' => ($collection = self::visibleCollection($viewer, $page->household_id, $id)) !== null && ! ($collection->protected && ProtectedCollections::areClosed($viewer)),
+            'page' => $id !== $page->id && self::visiblePage($page, $viewer, $id) !== null,
+            'device' => DeviceButtons::isAllowed($viewer, $page->household_id),
+            default => false,
+        };
+
+        return $works ? ['type' => $type, 'index' => $index, 'id' => $id, 'view' => $attributes['view'] ?? '', 'mode' => $attributes['mode'] ?? '', 'scope' => self::taskScope($attributes)] : null;
+    }
+
+    /**
+     * The page with other settings for its n-th embed (null when that is no longer this collection).
+     */
+    public static function changeCollectionEmbed(string $markdown, int $index, int $collectionId, string $view, string $mode): ?string
+    {
+        $lines = explode("\n", $markdown);
+        $fence = null;
+        $at = -1;
+
+        foreach ($lines as $number => $line) {
+            if (self::togglesFence($line, $fence) || $fence !== null || ! preg_match(self::EMBED, $line, $match) || ++$at !== $index) {
+                continue;
+            }
+
+            $attributes = self::attributes($match[1] ?? '');
+
+            if (($attributes['type'] ?? '') !== 'collection' || (int) ($attributes['collection'] ?? 0) !== $collectionId) {
+                return null;
+            }
+
+            $lines[$number] = ':::embed {type="collection" collection="'.$collectionId.'"'.($view === '' ? '' : ' view="'.(int) $view.'"').(in_array($mode, Collection::VIEWS, true) ? ' mode="'.$mode.'"' : '').'} :::';
+
+            return implode("\n", $lines);
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, string>  $attributes
+     */
+    private static function taskScope(array $attributes): string
+    {
+        return in_array($attributes['scope'] ?? '', self::TASK_SCOPES, true) ? $attributes['scope'] : 'page';
+    }
+
+    public static function taskTitle(string $scope): string
+    {
+        return match ($scope) {
+            TaskLists::TODAY => '☀️ '.__('Tasks due today'),
+            TaskLists::UPCOMING => '📅 '.__('Upcoming tasks'),
+            TaskLists::MINE => '👤 '.__('My tasks'),
+            TaskLists::ALL => '🗂️ '.__('All open tasks'),
+            default => '✅ '.__('Tasks of this page'),
+        };
+    }
+
+    private static function visiblePage(Item $page, User $viewer, int $id): ?Item
+    {
+        return Item::query()->forHousehold($page->household_id)->visibleTo($viewer)->ofType(Item::TYPE_NOTE)->find($id);
     }
 
     /**
@@ -590,11 +705,16 @@ class NoteMarkdown
      *
      * @param  array<string, string>  $attributes
      */
-    private static function embed(Item $page, User $viewer, string $type, bool $interactive, array $attributes = []): string
+    private static function embed(Item $page, User $viewer, string $type, bool $interactive, array $attributes = [], bool $nested = false): string
     {
         return match ($type) {
-            'tasks' => self::embedTasks($page, $viewer, $interactive && $page->collection_id === null),
-            'calendar' => self::embedCalendar($page, $viewer),
+            'tasks' => self::embedTasks($page, $viewer, $interactive && $page->collection_id === null, self::taskScope($attributes)),
+            'card' => self::embedCard($page, $viewer, $attributes['node'] ?? ''),
+            'protected' => self::embedProtected($page, $viewer, $attributes['show'] ?? ''),
+            'page' => self::embedPage($page, $viewer, (int) ($attributes['page'] ?? 0), $nested),
+            'calendar' => self::embedCalendar($page, $viewer, (int) ($attributes['scope'] ?? 14)),
+            'meals' => self::embedMeals($page, $viewer),
+            'device' => self::embedFrame('💡 '.__('Smart Home'), '<p class="page-embed-empty">'.e(__('This device is no longer available.')).'</p>'),
             'subpages' => self::embedSubpages($page, $viewer),
             'shopping' => self::embedShopping($page, (int) ($attributes['list'] ?? 0)),
             'collection' => self::embedCollection($page, $viewer, (int) ($attributes['collection'] ?? 0), isset($attributes['view']) ? (int) $attributes['view'] : null),
@@ -612,6 +732,10 @@ class NoteMarkdown
     {
         $collection = self::visibleCollection($viewer, $page->household_id, $collectionId);
 
+        if ($collection?->protected && ProtectedCollections::areClosed($viewer)) {
+            return self::embedLocked($collection->displayIcon().' '.$collection->name);
+        }
+
         if (! $collection) {
             return self::embedFrame('🗂️ '.__('Collection'), '<p class="page-embed-empty">'.e(__('This collection is no longer available.')).'</p>');
         }
@@ -626,7 +750,7 @@ class NoteMarkdown
         $settings = $view ? $view->settings : [];
 
         if (! empty($settings['filters'])) {
-            $entries = EntryFilters::apply($entries, EntryFilters::sanitize($settings['filters'], $properties), $properties, $viewer->id, ($settings['filterMatch'] ?? 'all') === 'any' ? 'or' : 'and');
+            $entries = EntryFilters::apply($entries, EntryFilters::sanitize($settings['filters'], $properties), $properties, $viewer->id, ($settings['filterMatch'] ?? 'all') === 'any' ? 'or' : 'and', EntryFilters::sanitizeGroups($settings['filterGroups'] ?? []));
         }
 
         if (! empty($settings['hideDone']) && $collection->isTasks()) {
@@ -694,7 +818,7 @@ class NoteMarkdown
      */
     private static function personNames($columns, $entries): array
     {
-        $personColumns = $columns->where('type', CollectionProperty::TYPE_PERSON);
+        $personColumns = $columns->whereIn('type', [CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_CREATED_BY]);
 
         if ($personColumns->isEmpty()) {
             return [];
@@ -717,13 +841,15 @@ class NoteMarkdown
 
         return match ($property->type) {
             CollectionProperty::TYPE_CHECKBOX => $value ? '✓' : '–',
-            CollectionProperty::TYPE_DATE => $value ? (self::parseDue((string) $value)?->format('d.m.Y') ?? (string) $value) : '',
+            CollectionProperty::TYPE_DATE => $value ? (isset($property->options['date_format']) || $entry->propertyTime($property) !== null || $entry->propertyEnd($property) !== null ? (string) PropertyFormat::entryDate($property, $entry) : (self::parseDue((string) $value)?->format('d.m.Y') ?? (string) $value)) : '',
             CollectionProperty::TYPE_SELECT => $property->option((string) $value)['name'] ?? '',
             CollectionProperty::TYPE_MULTI_SELECT => collect((array) $value)
                 ->map(fn ($id) => $property->option((string) $id)['name'] ?? null)->filter()->implode(', '),
             CollectionProperty::TYPE_PERSON => $value !== null ? ($memberNames[(int) $value] ?? '') : '',
+            CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_UPDATED_AT, CollectionProperty::TYPE_AUTO_NUMBER => PropertyDisplay::format($property, $entry)['text'] ?? '',
+            CollectionProperty::TYPE_CREATED_BY => $value !== null ? ($memberNames[(int) $value] ?? '') : '',
             CollectionProperty::TYPE_URL => $value ? (string) (parse_url((string) $value, PHP_URL_HOST) ?: $value) : '',
-            CollectionProperty::TYPE_NUMBER => $value === null ? '' : rtrim(rtrim(number_format((float) $value, 2, ',', '.'), '0'), ','),
+            CollectionProperty::TYPE_NUMBER => $value === null ? '' : PropertyFormat::number($property, (float) $value),
             default => (string) ($value ?? ''),
         };
     }
@@ -748,9 +874,30 @@ class NoteMarkdown
             : '<ul class="page-embed-subpages">'.$rows->implode('').'</ul>').$link);
     }
 
-    private static function embedTasks(Item $page, User $viewer, bool $interactive): string
+    /**
+     * The content of another page; inside an embedded page only a link to it.
+     */
+    private static function embedPage(Item $page, User $viewer, int $id, bool $nested): string
     {
-        $rows = TaskPages::tasksOf($page, $viewer)->map(fn (Item $task) => sprintf(
+        $source = $id === $page->id ? null : self::visiblePage($page, $viewer, $id);
+
+        if (! $source) {
+            return self::embedFrame('📄 '.__('Page'), '<p class="page-embed-empty">'.e(__('This page is no longer available.')).'</p>');
+        }
+
+        $link = sprintf('<p class="page-embed-empty"><a href="%s">%s</a></p>', e(route('pages.index', ['item' => $source->id])), e(__('Open page')));
+
+        return self::embedFrame($source->displayIcon().' '.$source->title, ($nested ? '' : self::toHtml($source, $viewer, nested: true)).$link);
+    }
+
+    private static function embedTasks(Item $page, User $viewer, bool $interactive, string $scope = 'page'): string
+    {
+        $tasks = $scope === 'page'
+            ? collect(TaskPages::tasksOf($page, $viewer))
+            : collect((new TaskLists(Collection::tasksFor($page->household_id)->load('properties'), $viewer))->groups($scope))->flatMap(fn (array $group) => $group['tasks'])->take(15);
+        $interactive = $interactive && $scope === 'page';
+
+        $rows = $tasks->map(fn (Item $task) => sprintf(
             '<li><input type="checkbox" %s%s aria-label="%s"> <a href="%s"%s>%s</a></li>',
             $task->done ? 'checked="" ' : '',
             $interactive ? sprintf('wire:key="embed-task-%d-%d" wire:click.prevent="togglePageTask(%d)"', $task->id, (int) $task->done, $task->id) : 'disabled=""',
@@ -760,25 +907,59 @@ class NoteMarkdown
             e($task->title),
         ));
 
-        return self::embedFrame('✅ '.__('Tasks of this page'), $rows->isEmpty()
-            ? '<p class="page-embed-empty">'.e(__('No linked tasks yet – add them below the page.')).'</p>'
+        return self::embedFrame(self::taskTitle($scope), $rows->isEmpty()
+            ? '<p class="page-embed-empty">'.e($scope === 'page' ? __('No linked tasks yet – add them below the page.') : __('No tasks here.')).'</p>'
             : '<ul class="page-embed-tasks">'.$rows->implode('').'</ul>');
     }
 
-    private static function embedCalendar(Item $page, User $viewer): string
+    /** Periods the calendar can show in a page. */
+    public const CALENDAR_DAYS = [1, 7, 14, 30];
+
+    private static function embedCalendar(Item $page, User $viewer, int $days): string
     {
+        $days = in_array($days, self::CALENDAR_DAYS, true) ? $days : 14;
         $from = Carbon::today();
-        $events = collect(CalendarEvents::between($viewer, $page->household_id, $from, $from->copy()->addDays(13), array_keys(CalendarEvents::sources($viewer))))->take(25);
+        $events = collect(CalendarEvents::between($viewer, $page->household_id, $from, $from->copy()->addDays($days - 1), array_keys(CalendarEvents::sources($viewer))))->take(40);
         $rows = $events->groupBy('date')->map(fn ($day, string $date) => sprintf(
             '<li><span class="page-embed-date">%s</span><ul>%s</ul></li>',
             e(Carbon::parse($date)->translatedFormat('D, d.m.')),
             $day->map(fn (array $event) => sprintf('<li>%s<a href="%s">%s</a></li>', $event['time'] ? '<span class="page-embed-time">'.e($event['time']).'</span> ' : '', e($event['url']), e($event['title'])))->implode(''),
         ));
 
-        return self::embedFrame('📅 '.__('Next 14 days'), ($rows->isEmpty()
-            ? '<p class="page-embed-empty">'.e(__('Nothing planned for the next 14 days.')).'</p>'
+        return self::embedFrame('📅 '.self::calendarTitle($days), ($rows->isEmpty()
+            ? '<p class="page-embed-empty">'.e(__('Nothing planned.')).'</p>'
             : '<ul class="page-embed-calendar">'.$rows->implode('').'</ul>')
             .sprintf('<p class="page-embed-more"><a href="%s">%s</a></p>', e(route('calendar.index')), e(__('Open calendar'))));
+    }
+
+    public static function calendarTitle(int $days): string
+    {
+        return $days === 1 ? __('Today') : __('Next :days days', ['days' => $days]);
+    }
+
+    /**
+     * What is planned to eat, today and the next six days.
+     */
+    private static function embedMeals(Item $page, User $viewer): string
+    {
+        if (! ModuleAccess::allowsUrl($viewer, route('recipes.plan'))) {
+            return self::embedFrame('🍽️ '.__('Meal plan'), '<p class="page-embed-empty">'.e(__('This is no longer available.')).'</p>');
+        }
+
+        $recipes = Recipe::query()->visibleTo($viewer, $page->household_id);
+        $meals = MealPlan::query()->visibleTo($viewer, $page->household_id)->whereBetween('date', [today()->toDateString(), today()->addDays(6)->toDateString()])->orderBy('date')->orderBy('id')->get();
+        $known = $recipes->whereIn('recipes.id', $meals->pluck('recipe_id')->filter())->pluck('recipes.id')->flip();
+        $rows = $meals->groupBy(fn (MealPlan $meal): string => $meal->date->toDateString())->map(fn ($day, string $date): string => sprintf(
+            '<li><span class="page-embed-date">%s</span><ul>%s</ul></li>',
+            e(Carbon::parse($date)->translatedFormat('D, d.m.')),
+            $day->sortBy(fn (MealPlan $meal): int => (int) array_search($meal->meal_type, MealPlan::MEAL_TYPES, true))->map(fn (MealPlan $meal): string => '<li><span class="page-embed-time">'.e(MealPlan::mealTypeLabel($meal->meal_type)).'</span> '
+                .($meal->recipe_id !== null && $known->has($meal->recipe_id) ? sprintf('<a href="%s">%s</a>', e(route('recipes.show', $meal->recipe_id)), e($meal->title)) : e($meal->title)).'</li>')->implode(''),
+        ));
+
+        return self::embedFrame('🍽️ '.__('Meal plan'), ($rows->isEmpty()
+            ? '<p class="page-embed-empty">'.e(__('Nothing planned.')).'</p>'
+            : '<ul class="page-embed-calendar">'.$rows->implode('').'</ul>')
+            .sprintf('<p class="page-embed-more"><a href="%s">%s</a></p>', e(route('recipes.plan')), e(__('Open meal plan'))));
     }
 
     private static function embedSubpages(Item $page, User $viewer): string
@@ -790,6 +971,67 @@ class NoteMarkdown
         return self::embedFrame('📄 '.__('Subpages'), $rows->isEmpty()
             ? '<p class="page-embed-empty">'.e(__('No subpages yet.')).'</p>'
             : '<ul class="page-embed-subpages">'.$rows->implode('').'</ul>');
+    }
+
+    /**
+     * What is known about a person, place, trip, vehicle or property.
+     */
+    private static function embedCard(Item $page, User $viewer, string $key): string
+    {
+        $ref = Links::parseKey($key);
+        $record = $ref === null ? null : LinkTargets::query($ref[0], $viewer, $page->household_id)?->find($ref[1]);
+
+        if ($ref === null || $record === null) {
+            return self::embedFrame('🪪', '<p class="page-embed-empty">'.e(__('This is no longer available.')).'</p>');
+        }
+
+        $node = LinkTargets::node($ref[0], $record);
+        $rows = array_map(fn (array $row): string => sprintf('<li><span>%s</span><strong>%s</strong></li>', e($row['label']), e($row['value'])), LinkTargets::card($ref[0], $record));
+
+        return self::embedFrame($node['icon'].' '.$node['title'], ($rows === [] ? '' : '<ul class="page-embed-figures">'.implode('', $rows).'</ul>')
+            .sprintf('<p class="page-embed-more"><a href="%s">%s</a></p>', e($node['url']), e(__('Open area'))));
+    }
+
+    /**
+     * Money, portfolio or health (ProtectedBlocks): only in a private page and while the areas are open.
+     */
+    private static function embedProtected(Item $page, User $viewer, string $kind): string
+    {
+        $choice = ProtectedBlocks::choices($viewer)[$kind] ?? null;
+
+        if ($choice === null) {
+            return '';
+        }
+
+        $title = $choice['icon'].' '.$choice['title'];
+
+        if (! ProtectedBlocks::fits($page, $viewer)) {
+            return self::embedFrame('🔒 '.$choice['title'], '<p class="page-embed-empty">'.e(__('This is shown only in private pages without a public link.')).'</p>');
+        }
+
+        $block = ProtectedBlocks::data($viewer, $page->household_id, $kind);
+
+        if ($block === null) {
+            return self::embedLocked($title);
+        }
+
+        if (Vault::on($viewer)) {
+            request()->attributes->set(RequireVault::SHOWN, true);
+        }
+
+        $rows = array_map(fn (array $row): string => sprintf('<li><span>%s%s</span><strong>%s</strong></li>', e($row['label']), $row['hint'] ? ' <span class="page-embed-meta">'.e($row['hint']).'</span>' : '', e($row['value'])), $block['rows']);
+
+        return '<div data-vault-content>'.self::embedFrame($title, ($block['value'] ? '<p class="page-embed-value">'.e($block['value']).'</p>' : '')
+            .($rows === [] ? ($block['value'] ? '' : '<p class="page-embed-empty">'.e(__('Nothing here yet.')).'</p>') : '<ul class="page-embed-figures">'.implode('', $rows).'</ul>')
+            .sprintf('<p class="page-embed-more"><a href="%s">%s</a></p>', e($block['url']), e(__('Open area')))).'</div>';
+    }
+
+    /**
+     * In place of something protected while the areas are closed; the button brings up the lock (x-vault-sheet).
+     */
+    private static function embedLocked(string $title): string
+    {
+        return self::embedFrame('🔒 '.$title, sprintf('<p class="page-embed-empty">%s</p><button type="button" class="page-embed-unlock" x-on:click="$dispatch(\'vault-needed\')">%s</button>', e(__('Protected. Shown after Face ID or your password.')), e(__('Unlock'))));
     }
 
     private static function embedFrame(string $title, string $body): string

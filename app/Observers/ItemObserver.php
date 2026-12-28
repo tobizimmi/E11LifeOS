@@ -3,9 +3,11 @@
 namespace App\Observers;
 
 use App\Events\HouseholdItemsChanged;
+use App\Models\CollectionProperty;
 use App\Models\Item;
 use App\Models\User;
 use App\Support\ActivityLog;
+use App\Support\Automation\EntryEvents;
 use App\Support\Life\HouseholdAreas;
 use App\Support\Links;
 use App\Support\Today\TaskHandover;
@@ -17,6 +19,21 @@ class ItemObserver
     public function creating(Item $item): void
     {
         HouseholdAreas::assign($item);
+        $this->number($item);
+    }
+
+    /**
+     * Gives a new entry of a collection its running number.
+     */
+    private function number(Item $item): void
+    {
+        if ($item->collection_id === null) {
+            return;
+        }
+
+        foreach (CollectionProperty::where('collection_id', $item->collection_id)->where('type', CollectionProperty::TYPE_AUTO_NUMBER)->get() as $column) {
+            $item->setPropertyValue($column, $column->takeNumber());
+        }
     }
 
     public function created(Item $item): void
@@ -24,6 +41,7 @@ class ItemObserver
         $this->syncLinks($item, true);
         ActivityLog::record($item, true);
         $this->broadcast($item);
+        EntryEvents::noticed($item, true);
         // Last: it saves once more, and the steps above look at what changed.
         $this->notifyNewAssignee($item, true);
     }
@@ -33,6 +51,7 @@ class ItemObserver
         $this->syncLinks($item, false);
         ActivityLog::record($item, false);
         $this->broadcast($item);
+        EntryEvents::noticed($item, false);
         $this->notifyNewAssignee($item, false);
     }
 

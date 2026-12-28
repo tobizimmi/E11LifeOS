@@ -534,7 +534,7 @@ const Embed = Node.create({
     },
 
     addAttributes() {
-        return { type: { default: 'tasks' }, list: { default: null }, collection: { default: null }, view: { default: null } };
+        return { type: { default: 'tasks' }, list: { default: null }, collection: { default: null }, view: { default: null }, node: { default: null }, mode: { default: null }, scope: { default: null }, page: { default: null }, show: { default: null } };
     },
 
     parseHTML() {
@@ -545,18 +545,24 @@ const Embed = Node.create({
                 list: element.getAttribute('data-list'),
                 collection: element.getAttribute('data-collection'),
                 view: element.getAttribute('data-view'),
+                mode: element.getAttribute('data-mode'),
+                scope: element.getAttribute('data-scope'),
+                page: element.getAttribute('data-page'),
+                show: element.getAttribute('data-show'),
+                node: element.getAttribute('data-node'),
             }),
         }];
     },
 
     renderHTML({ node }) {
         const t = this.options.translations;
-        const labels = { tasks: `✅ ${t.embedTasks}`, calendar: `📅 ${t.embedCalendar}`, subpages: `📄 ${t.embedSubpages}`, shopping: `🛒 ${t.embedShopping}`, collection: `🗂️ ${t.embedCollection}` };
+        const labels = { tasks: `✅ ${t.embedTasks}`, calendar: `📅 ${t.embedCalendar}`, subpages: `📄 ${t.embedSubpages}`, shopping: `🛒 ${t.embedShopping}`, collection: `🗂️ ${t.embedCollection}`, page: `📄 ${t.embedPage}`, protected: `🔒 ${t.embedProtected}`, card: `🪪 ${t.embedCard}`, meals: `🍽️ ${t.embedMeals}`, device: `💡 ${t.embedDevice}` };
+        const label = node.attrs.type === 'tasks' && node.attrs.scope ? t.embedTaskList : labels[node.attrs.type];
 
-        return ['div', { 'data-embed': node.attrs.type, 'data-list': node.attrs.list, 'data-collection': node.attrs.collection, 'data-view': node.attrs.view, class: 'editor-embed' }, `${labels[node.attrs.type] ?? node.attrs.type} – ${t.embedHint}`];
+        return ['div', { 'data-embed': node.attrs.type, 'data-list': node.attrs.list, 'data-collection': node.attrs.collection, 'data-view': node.attrs.view, 'data-mode': node.attrs.mode, 'data-scope': node.attrs.scope, 'data-page': node.attrs.page, 'data-show': node.attrs.show, 'data-node': node.attrs.node, class: 'editor-embed' }, `${label ?? node.attrs.type} – ${t.embedHint}`];
     },
 
-    ...createAtomBlockMarkdownSpec({ nodeName: 'embed', defaultAttributes: { type: 'tasks' }, allowedAttributes: ['type', 'list', 'collection', 'view'] }),
+    ...createAtomBlockMarkdownSpec({ nodeName: 'embed', defaultAttributes: { type: 'tasks' }, allowedAttributes: ['type', 'list', 'collection', 'view', 'mode', 'scope', 'page', 'show', 'node'] }),
 });
 
 /**
@@ -854,52 +860,68 @@ const PageLinkAutocomplete = Extension.create({
 });
 
 /**
- * "@" autocomplete that mentions a household member. Members are fetched on the server
+ * "@" finds everything: members (mentioned), pages, tasks, people, trips, mails … (linked) and a day
+ * ("@morgen": a task that leads back here). Members are fetched on the server
  * (searchMentions), and the chosen one is inserted as a Mention node ("@[id:Name]" in Markdown).
  */
 const MentionAutocomplete = Extension.create({
     name: 'mentionAutocomplete',
 
     addOptions() {
-        return { translations: {}, searchMentions: null };
+        return { translations: {}, searchMentions: null, remind: null };
     },
 
     addProseMirrorPlugins() {
-        const { searchMentions } = this.options;
+        const { searchMentions, remind } = this.options;
 
         return [
             Suggestion({
                 editor: this.editor,
                 pluginKey: new PluginKey('mentionAutocomplete'),
                 char: '@',
-                allowSpaces: false,
+                // Titles have several words; without a hit the list closes by itself.
+                allowSpaces: true,
                 items: async ({ query }) => {
-                    if (!searchMentions) {
+                    if (!searchMentions || query.length > 40) {
                         return [];
                     }
 
                     try {
-                        return (await searchMentions(query.trim())).slice(0, 6);
+                        return (await searchMentions(query.trim())).slice(0, 14);
                     } catch (error) {
                         return [];
                     }
                 },
-                command: ({ editor, range, props }) => {
-                    editor
-                        .chain()
-                        .focus()
-                        .insertContentAt({ from: range.from, to: range.to }, [
-                            { type: 'mention', attrs: { id: String(props.id), label: props.name } },
-                            { type: 'text', text: ' ' },
-                        ])
-                        .run();
+                command: async ({ editor, range, props }) => {
+                    const put = (node, at) => editor.chain().focus().insertContentAt(at, [node, { type: 'text', text: ' ' }]).run();
+                    const link = (text, href) => ({ type: 'text', text, marks: [{ type: 'link', attrs: { href } }] });
+
+                    if (props.remind) {
+                        // The words go at once; the link follows when the task exists.
+                        editor.chain().focus().deleteRange(range).run();
+                        const task = await remind(props.remind);
+                        put(link(`⏰ ${task.title}`, task.url), editor.state.selection.from);
+                    } else if (props.member) {
+                        put({ type: 'mention', attrs: { id: String(props.id), label: props.name } }, range);
+                    } else if (props.page) {
+                        put({ type: 'wikiLink', attrs: { target: props.title } }, range);
+                    } else {
+                        put(link(`${props.icon} ${props.title}`, props.url), range);
+                    }
                 },
                 render: () =>
                     suggestionPopup((button, item) => {
                         const hint = document.createElement('span');
                         hint.className = 'editor-popup-hint';
-                        hint.textContent = '@';
-                        button.append(hint, document.createTextNode(item.name));
+                        hint.textContent = item.member ? '@' : item.icon;
+                        button.append(hint, document.createTextNode(item.member ? item.name : item.title));
+
+                        if (item.kind) {
+                            const kind = document.createElement('span');
+                            kind.className = 'editor-popup-kind';
+                            kind.textContent = item.kind;
+                            button.append(kind);
+                        }
                     }),
             }),
         ];
@@ -1113,7 +1135,7 @@ function injectColwidthHints(markdown, widthsByTable) {
  * @param {HTMLElement} bubbleMenu  Toolbar shown above selected text.
  * @param {object} options          { markdown, pageTitles, translations, onChange(markdown), onFiles(files), onPickFile(), onPickList(), searchLinks(term) }
  */
-export function createPageEditor(element, bubbleMenu, { markdown, pageTitles, translations, onChange, onFiles, onPickFile, onPickList, searchLinks, searchMentions }) {
+export function createPageEditor(element, bubbleMenu, { markdown, pageTitles, translations, onChange, onFiles, onPickFile, onPickList, searchLinks, searchMentions, remind }) {
     const { markdown: cleanedMarkdown, widthsByTable } = extractColwidthHints(markdown);
     // The bubble menu plugin attaches the toolbar itself when text is selected
     // (and only ever hides it after having shown it), so start detached.
@@ -1149,7 +1171,7 @@ export function createPageEditor(element, bubbleMenu, { markdown, pageTitles, tr
             SlashMenu.configure({ translations, onPickFile, onPickList }),
             PageLinkAutocomplete.configure({ pageTitles, translations, searchLinks }),
             Mention,
-            MentionAutocomplete.configure({ translations, searchMentions }),
+            MentionAutocomplete.configure({ translations, searchMentions, remind }),
         ],
         content: cleanedMarkdown,
         contentType: 'markdown',

@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Household;
 use App\Models\Item;
-use App\Models\Recipe;
 use App\Support\Links;
+use App\Support\LinkTargets;
 use App\Support\Security\ApiTaskLens;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,6 +32,31 @@ class LinksController extends ApiController
         $hidden = array_map(fn (int $task): string => Links::key(Links::ITEM, $task), $this->workTasks());
 
         return $this->ok($this->nodes(Links::search($term, $this->user(), $this->household()->id, [Links::key($type, $id), ...$known, ...$hidden], 12)));
+    }
+
+    /**
+     * Everything that can be linked by its title, for relation columns and links in pages; "only" limits
+     * it to one kind (LinkTargets::relationTargets()) or, with "card", to what can stand in a page as a card.
+     */
+    public function targets(Request $request): JsonResponse
+    {
+        $data = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'only' => ['nullable', 'string', 'max:40']]);
+        $hidden = array_map(fn (int $task): string => Links::key(Links::ITEM, $task), $this->workTasks());
+        $found = Links::search((string) ($data['q'] ?? ''), $this->user(), $this->household()->id, $hidden, 15, (string) ($data['only'] ?? ''));
+
+        // Work tasks are left out of $found already, so both lists are the same length.
+        return $this->ok(array_map(fn (array $node, array $full): array => $node + ['path' => (string) parse_url($full['url'], PHP_URL_PATH)], $this->nodes($found), $found));
+    }
+
+    /**
+     * What is known about a person, place, trip, vehicle or property, for a card in a page.
+     */
+    public function card(string $type, int $id): JsonResponse
+    {
+        $record = LinkTargets::query($type, $this->user(), $this->household()->id)?->find($id) ?? abort(404);
+        $node = LinkTargets::node($type, $record);
+
+        return $this->ok(['title' => $node['title'], 'icon' => $node['icon'], 'kind' => $node['kind'], 'path' => (string) parse_url($node['url'], PHP_URL_PATH), 'rows' => LinkTargets::card($type, $record)]);
     }
 
     public function store(Request $request, string $type, int $id): JsonResponse
@@ -103,8 +128,8 @@ class LinksController extends ApiController
 
     private function assertVisible(string $type, int $id): void
     {
-        if ($type === Links::RECIPE) {
-            abort_unless(Recipe::query()->visibleTo($this->user(), $this->household()->id)->whereKey($id)->exists(), 404);
+        if ($type !== Links::ITEM) {
+            abort_if(Links::nodes([[$type, $id]], $this->user(), $this->household()->id) === [], 404);
 
             return;
         }

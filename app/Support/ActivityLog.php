@@ -52,9 +52,13 @@ class ActivityLog
             foreach ($properties as $property) {
                 $old = $before[$property->id] ?? null;
                 $new = $after[$property->id] ?? null;
+                $oldTime = $before[$property->id.':time'] ?? null;
+                $newTime = $after[$property->id.':time'] ?? null;
+                $oldEnd = $before[$property->id.':end'] ?? null;
+                $newEnd = $after[$property->id.':end'] ?? null;
 
                 // Status changes of tasks are already logged as completed/reopened.
-                if ($old == $new || ($property->system_key === 'status' && $item->wasChanged('done'))) {
+                if (($old == $new && $oldTime === $newTime && $oldEnd === $newEnd) || ($property->system_key === 'status' && $item->wasChanged('done'))) {
                     continue;
                 }
 
@@ -62,8 +66,8 @@ class ActivityLog
 
                 self::add($item, 'changed', [
                     'property' => $property->name,
-                    'from' => self::text($property, $old, $members),
-                    'to' => self::text($property, $new, $members),
+                    'from' => self::text($property, $old, $members, $oldTime, $oldEnd),
+                    'to' => self::text($property, $new, $members, $newTime, $newEnd),
                 ]);
             }
         }
@@ -103,13 +107,13 @@ class ActivityLog
     /**
      * @param  array<int, string>  $members
      */
-    private static function text(CollectionProperty $property, mixed $value, array $members): ?string
+    private static function text(CollectionProperty $property, mixed $value, array $members, ?string $time = null, ?string $end = null): ?string
     {
         if ($value === null) {
             return null;
         }
 
-        $formatted = PropertyDisplay::format($property, (new Item)->forceFill(['properties' => [$property->id => $value]]), $members);
+        $formatted = PropertyDisplay::format($property, (new Item)->forceFill(['properties' => [$property->id => $value, $property->id.':time' => $time, $property->id.':end' => $end]]), $members);
 
         return $formatted === null ? null : mb_substr($formatted['text'], 0, 200);
     }

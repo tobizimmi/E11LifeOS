@@ -92,8 +92,10 @@ class FocusImpulsesTest extends TestCase
         [$user] = $this->memberWithHousehold();
         $this->actingAs($user);
 
-        Volt::test('reflect.index')->set('tab', 'gratitude')->set('gratitude.g1', 'Sonne')->call('saveGratitude')->assertHasNoErrors();
-        $this->assertSame(['Sonne'], ReflectionEntry::where('kind', ReflectionEntry::KIND_GRATITUDE)->sole()->data['items']);
+        // The three good things have moved to the success journal; old ones stay readable.
+        Volt::test('reflect.index')->assertDontSee('Drei gute Dinge');
+        ReflectionEntry::create(['user_id' => $user->id, 'household_id' => $user->currentHousehold()->id, 'kind' => ReflectionEntry::KIND_GRATITUDE, 'title' => '01.12.2026', 'data' => ['items' => ['Sonne']]]);
+        Volt::test('reflect.index')->assertSee('Drei gute Dinge')->set('tab', 'gratitude')->assertSee('Sonne')->assertSee('Erfolgsjournal öffnen');
 
         Volt::test('reflect.index')->set('tab', 'retro')->set('retro.good', 'Viel geschafft')->call('saveRetro')->assertHasNoErrors();
         $this->assertSame('Viel geschafft', ReflectionEntry::where('kind', ReflectionEntry::KIND_RETRO)->sole()->data['good']);

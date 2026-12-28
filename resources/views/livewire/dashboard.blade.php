@@ -412,7 +412,6 @@ new #[Layout('layouts.app')] class extends Component
             'energyNow' => $shows('energy') && $this->householdId ? \App\Support\SmartHome\EnergyRecorder::latest($this->householdId) : [],
             'homeBoard' => $shows('smart_home_board') ? \App\Models\SmartHomeDashboard::query()->visibleTo($this->currentUser(), $this->householdId)->find($this->currentUser()->nav_preferences['board'] ?? 0) : null,
             'favoriteDevices' => $shows('smart_home') && $this->householdId ? \App\Models\SmartHomeEntity::where('household_id', $this->householdId)->where('favorite', true)->orderBy('position')->get() : collect(),
-            'todayMood' => in_array('habits', $widgets, true) ? \App\Models\JournalEntry::where('user_id', $this->currentUser()->id)->whereDate('date', today()->toDateString())->value('mood') : null,
         ];
     }
 
@@ -858,7 +857,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @endforeach
                             </ul>
                         @endif
-                        <a href="{{ route('journal.index') }}" wire:navigate class="mt-3 block text-xs text-gray-500 hover:underline dark:text-gray-400">{{ $todayMood ? \App\Support\Life\Journal::moods()[$todayMood]['icon'].' '.__('Mood noted') : '📔 '.__('How is your day? Write in your journal') }} →</a>
+                        <x-success-line class="mt-3 border-t border-gray-100 pt-3 dark:border-gray-700" />
                     </section>
                                 @break
                             @case('shopping')

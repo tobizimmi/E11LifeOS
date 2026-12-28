@@ -46,6 +46,7 @@ Schedule::command('emergency:grant-access')->everyFifteenMinutes();
 Schedule::command('health:medication-reminders')->everyMinute()->withoutOverlapping();
 Schedule::command('reminders:timed')->everyMinute()->withoutOverlapping();
 Schedule::command('habits:remind')->everyMinute()->withoutOverlapping();
+Schedule::command('successes:remind')->everyMinute()->withoutOverlapping();
 Schedule::command('automations:run')->everyMinute()->withoutOverlapping(5);
 Schedule::command('smart-home:energy')->everyFiveMinutes()->withoutOverlapping(5);
 Schedule::command('smart-home:energy --close')->dailyAt('00:10')->withoutOverlapping();

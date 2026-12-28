@@ -93,7 +93,7 @@ class FocusWay
         $logs = HabitTracker::logs($habits);
         $kept = $habits->filter(fn (Habit $habit): bool => $habit->isFulfilledBy($logs[$habit->id][$today] ?? 0))->count();
         $break = HabitBreak::covering($this->user->id, today());
-        $mood = JournalEntry::where('user_id', $this->user->id)->whereDate('date', $today)->value('mood');
+        $success = SuccessJournal::status($this->user);
 
         return [
             ['key' => 'tidy', 'module' => 'routine', 'icon' => '🧹', 'title' => __('Clear what is overdue'), 'hint' => $overdue > 0 ? trans_choice(':count thing is overdue|:count things are overdue', $overdue) : __('Nothing is overdue'), 'url' => route('routine.index'), 'done' => $overdue === 0],
@@ -104,7 +104,7 @@ class FocusWay
                 $habits->isEmpty() => __('No habits for today.'),
                 default => __(':done of :total done', ['done' => $kept, 'total' => $habits->count()]),
             }, 'url' => route('journal.index'), 'done' => $break !== null || ($habits->isNotEmpty() && $kept === $habits->count())],
-            ['key' => 'mood', 'module' => 'journal', 'icon' => $mood ? Journal::moods()[$mood]['icon'] : '📔', 'title' => __('Close the day with a sentence'), 'hint' => $mood ? __('Mood noted') : __('How was your day?'), 'url' => route('journal.index'), 'done' => $mood !== null],
+            ['key' => 'success', 'module' => 'journal', 'icon' => '🏆', 'title' => __('Write your success journal'), 'hint' => $success['line'], 'url' => route('journal.index').'#erfolge', 'done' => $success['done']],
         ];
     }
 
@@ -114,12 +114,13 @@ class FocusWay
     private function week(): array
     {
         $since = now()->startOfWeek();
-        $written = ReflectionEntry::query()->forUser($this->user)->where('created_at', '>=', $since)->whereIn('kind', [ReflectionEntry::KIND_RETRO, ReflectionEntry::KIND_GRATITUDE])->pluck('kind');
+        $written = ReflectionEntry::query()->forUser($this->user)->where('created_at', '>=', $since)->where('kind', ReflectionEntry::KIND_RETRO)->pluck('kind');
+        $good = JournalEntry::where('user_id', $this->user->id)->where('date', '>=', $since->toDateString())->where('success_done', true)->count();
         $steps = $this->nextSteps();
         $touched = OdysseyPlan::where('user_id', $this->user->id)->where('updated_at', '>=', $since)->exists();
 
         return [
-            ['key' => 'good', 'module' => 'reflect', 'icon' => '🙏', 'title' => __('Write down three good things'), 'hint' => __('Once a week is enough to begin with.'), 'url' => route('reflect.index', ['tab' => 'gratitude']), 'done' => $written->contains(ReflectionEntry::KIND_GRATITUDE)],
+            ['key' => 'good', 'module' => 'journal', 'icon' => '🏆', 'title' => __('Read your successes of the week'), 'hint' => trans_choice(':count day complete|:count days complete', $good), 'url' => route('journal.index', ['tab' => 'successes']), 'done' => $good >= 5],
             ['key' => 'retro', 'module' => 'reflect', 'icon' => '🔄', 'title' => __('Look back on the week'), 'hint' => __('What went well, what will you do differently?'), 'url' => route('reflect.index', ['tab' => 'retro']), 'done' => $written->contains(ReflectionEntry::KIND_RETRO)],
             ['key' => 'step', 'module' => 'odyssey', 'icon' => '👣', 'title' => __('Set the next small step'), 'hint' => $steps[0]['step'] ?? __('No next step set. Define one in your goal plan.'), 'url' => route('odyssey.index'), 'done' => $steps !== [] && $touched],
         ];

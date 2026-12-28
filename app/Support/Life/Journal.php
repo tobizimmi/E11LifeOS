@@ -63,7 +63,7 @@ class Journal
             'grateful' => ['label' => __('I am grateful for …'), 'placeholder' => __('three things, big or small'), 'part' => 'morning'],
             'great_day' => ['label' => __('What would make today great?'), 'placeholder' => __('one thing you can influence'), 'part' => 'morning'],
             'highlights' => ['label' => __('What was good today?'), 'placeholder' => __('moments, successes, encounters'), 'part' => 'evening'],
-            'better' => ['label' => __('What did I learn – what will I do better?'), 'placeholder' => __('one thought for tomorrow'), 'part' => 'evening'],
+            'better' => ['label' => __('What will I do better tomorrow?'), 'placeholder' => __('one thought for tomorrow'), 'part' => 'evening'],
         ];
     }
 

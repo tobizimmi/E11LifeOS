@@ -49,7 +49,7 @@ class GrowthController extends ApiController
                 ->orderByRaw('start_minute is null')->orderBy('start_minute')->orderBy('position')->get()
                 ->map(fn (FocusEntry $entry) => ['id' => $entry->id, 'title' => $entry->title, 'time_range' => $entry->timeRange(), 'done' => (bool) $entry->done])->values()->all(),
             'journal' => JournalEntry::where('user_id', $user->id)->orderByDesc('date')->limit(3)->get()
-                ->map(fn (JournalEntry $entry) => ['date' => $entry->date->toDateString(), 'mood' => $entry->mood, 'text' => mb_substr((string) ($entry->highlights ?: $entry->grateful ?: $entry->notes), 0, 160)])->values()->all(),
+                ->map(fn (JournalEntry $entry) => ['date' => $entry->date->toDateString(), 'mood' => $entry->mood, 'text' => mb_substr((string) (implode(' · ', array_filter($entry->successes ?? [])) ?: $entry->highlights ?: $entry->grateful ?: $entry->notes), 0, 160)])->values()->all(),
             'values' => $this->strings($user, 'values'),
             'reflections' => ReflectionEntry::query()->forUser($user)
                 ->whereIn('kind', [ReflectionEntry::KIND_AUFREGER, ReflectionEntry::KIND_GRATITUDE, ReflectionEntry::KIND_RETRO, ReflectionEntry::KIND_ABC])

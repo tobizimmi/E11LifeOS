@@ -77,7 +77,7 @@
         <div class="space-y-6">
             <div>
                 <x-input-label for="column-name" :value="__('Name')" />
-                <x-text-input id="column-name" class="mt-1 block w-full" maxlength="100" value="{{ $property->name }}" wire:change="renameProperty({{ $property->id }}, $event.target.value)" x-on:keydown.enter="$el.blur()" />
+                <x-text-input id="column-name" class="mt-1 block w-full" maxlength="100" autocomplete="off" value="{{ $property->name }}" wire:change="renameProperty({{ $property->id }}, $event.target.value)" x-on:keydown.enter="$el.blur()" />
             </div>
 
             <div>
@@ -104,6 +104,8 @@
                     </div>
                 @endif
             </div>
+
+            @includeWhen($property->type === CollectionProperty::TYPE_FORMULA, 'collections.partials.column-formula')
 
             @if ($isNumeric)
                 <section>
@@ -212,6 +214,7 @@
                         <input type="checkbox" @checked($property->wraps()) wire:change="setColumnWrap({{ $property->id }}, $event.target.checked)" class="h-5 w-5 rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600" />
                         {{ __('Show long texts in full') }}
                     </label>
+                    @if ($property->type !== CollectionProperty::TYPE_BUTTON)
                     <label class="flex items-center gap-2">{{ __('Below the column') }}
                         <select wire:change="setPropertySummary({{ $property->id }}, $event.target.value)" class="rounded-lg border-gray-300 py-1.5 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
                             @foreach (\App\Support\Collections\ColumnSummary::choices($property) as $choice => $choiceLabel)
@@ -219,6 +222,7 @@
                             @endforeach
                         </select>
                     </label>
+                    @endif
                 </div>
             </section>
 

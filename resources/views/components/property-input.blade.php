@@ -221,6 +221,11 @@
         </div>
         @break
 
+    @case(CollectionProperty::TYPE_BUTTON)
+        @php $button = \App\Support\Collections\EntryButton::config($property); @endphp
+        <button type="button" wire:click="pressButton({{ $item->id }}, {{ $property->id }})" @if ($button['confirm']) wire:confirm="{{ __('“:button” for “:title”?', ['button' => $button['label'], 'title' => $item->title]) }}" @endif wire:loading.attr="disabled" wire:target="pressButton({{ $item->id }}, {{ $property->id }})" @disabled($button['steps'] === [] && $button['task'] === '') class="m-1 inline-flex min-h-8 max-w-full items-center rounded-full bg-indigo-50 px-3 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 dark:bg-indigo-900/40 dark:text-indigo-200 dark:hover:bg-indigo-900/70"><span class="truncate">{{ $button['label'] }}</span></button>
+        @break
+
     @case(CollectionProperty::TYPE_LOOKUP)
         {{-- Belongs to what is linked and is changed there; read-only here. --}}
         <span class="block px-2 py-1 text-sm text-gray-700 dark:text-gray-200">{{ \App\Support\PropertyDisplay::format($property, $item)['text'] ?? '—' }}</span>

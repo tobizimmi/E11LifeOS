@@ -23,6 +23,7 @@ use App\Support\ConvertsToTask;
 use App\Support\Collections\AutoNumbers;
 use App\Support\Collections\ColorRules;
 use App\Support\Collections\ColumnSummary;
+use App\Support\Collections\EntryButton;
 use App\Support\Collections\EntryChart;
 use App\Support\Collections\EntryCopies;
 use App\Support\Collections\EntryCovers;
@@ -1725,9 +1726,40 @@ new #[Layout('layouts.app')] class extends Component
         abort_unless($property->type === CollectionProperty::TYPE_FORMULA, 422);
 
         $options = $property->options ?? [];
-        $options['formula'] = mb_substr(trim($expression), 0, 500);
+        $options['formula'] = mb_substr(trim($expression), 0, 1000);
         $property->update(['options' => $options]);
         $this->schemaChanged();
+    }
+
+    /**
+     * One setting of a button column: "label", "task", "confirm", or all its "steps".
+     */
+    public function setButton(int $propertyId, string $key, mixed $value): void
+    {
+        $property = $this->findProperty($propertyId);
+        abort_unless($property->type === CollectionProperty::TYPE_BUTTON && in_array($key, ['label', 'task', 'confirm', 'steps'], true), 422);
+
+        $options = EntryButton::options($property, [$key => $value], $this->memberIds());
+
+        if ($options === null) {
+            $this->dispatch('toast', message: __('This value does not fit the column.'));
+
+            return;
+        }
+
+        $property->update(['options' => $options ?: null]);
+        $this->schemaChanged();
+    }
+
+    public function pressButton(int $entryId, int $propertyId): void
+    {
+        $property = $this->findProperty($propertyId);
+        abort_unless($property->type === CollectionProperty::TYPE_BUTTON, 422);
+        $entry = $this->findEntry($entryId);
+        $message = EntryButton::press($property, $entry, Auth::user(), $this->memberIds());
+
+        $this->announceReschedule($entry);
+        $this->dispatch('toast', message: $message);
     }
 
     /**
@@ -2657,6 +2689,10 @@ new #[Layout('layouts.app')] class extends Component
                                     @endif
                                     <td class="sticky start-0 z-10 bg-white px-3 py-2 font-medium dark:bg-gray-800">{{ trans_choice(':count entry|:count entries', $entries->count()) }}</td>
                                     @foreach ($visibleProperties as $property)
+                                        @if ($property->type === \App\Models\CollectionProperty::TYPE_BUTTON)
+                                            <td wire:key="tf-{{ $property->id }}"></td>
+                                            @continue
+                                        @endif
                                         @php $summary = \App\Support\Collections\ColumnSummary::text($property, $entries, $properties); $summaryKey = \App\Support\Collections\ColumnSummary::current($property); @endphp
                                         <td class="relative px-3 py-2" wire:key="tf-{{ $property->id }}-{{ $summaryKey }}">
                                             {{-- The native list lies invisibly on top, so one tap opens it everywhere. --}}
@@ -2932,7 +2968,7 @@ new #[Layout('layouts.app')] class extends Component
     @if ($openEntry && ! $showEntryForm)
         @php
             $fileProperties = $properties->filter(fn ($property) => $property->isFiles())->values();
-            $details = $properties->reject(fn ($property) => $property->isFiles())
+            $details = $properties->reject(fn ($property) => $property->isFiles() || $property->type === \App\Models\CollectionProperty::TYPE_BUTTON)
                 ->map(fn ($property) => ['property' => $property, 'display' => \App\Support\PropertyDisplay::format($property, $openEntry, $memberNames, $relationNodes)]);
             $filled = $details->filter(fn ($row) => $row['display'] !== null);
             $emptyCount = $details->count() - $filled->count();
@@ -2964,6 +3000,12 @@ new #[Layout('layouts.app')] class extends Component
                     @endif
                     <h2 @class(['text-2xl font-bold leading-tight break-words', 'line-through text-gray-500 dark:text-gray-400' => $collection->isTasks() && $openEntry->done, 'text-gray-900 dark:text-gray-100' => ! ($collection->isTasks() && $openEntry->done)])><x-inline-title :value="$openEntry->title" :save="'$wire.updateTitle('.$openEntry->id.', name)'" :label="$collection->titleName()" wire:key="title-{{ $openEntry->id }}" /></h2>
                 </div>
+
+                @if (($entryButtons = $properties->where('type', \App\Models\CollectionProperty::TYPE_BUTTON))->isNotEmpty())
+                    <div class="flex flex-wrap gap-2">
+                        @foreach ($entryButtons as $property)<x-property-input :property="$property" :item="$openEntry" :members="$members" wire:key="detail-button-{{ $property->id }}" />@endforeach
+                    </div>
+                @endif
 
                 @if ($filled->isNotEmpty())
                     <dl class="grid gap-3 sm:grid-cols-2">

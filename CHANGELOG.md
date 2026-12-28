@@ -3,6 +3,17 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.298.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Formeln können mehr**: Neben Zahlen rechnen sie jetzt mit Texten und Datumsangaben, zum Beispiel `WENN({Menge} > 10; "viel"; "wenig")` oder `{Fällig} - HEUTE()`. Spalten und Beispiele setzt du mit einem Tipp ein. Stimmt etwas nicht, steht darunter, was fehlt, sonst gleich das Ergebnis für den ersten Eintrag.
+- **Neue Spaltenart „Knopf“**: Ein Tipp ändert mehrere Felder auf einmal, zum Beispiel „Bezahlt am“ auf heute und den Status auf „Fertig“. Auf Wunsch legt er dazu eine Aufgabe an oder fragt vorher nach.
+- **Filtern nach Berechnetem**: Formeln, Zusammenfassungen und Werte aus Verknüpfungen lassen sich jetzt filtern und richtig sortieren.
+- Diagramme lassen sich auch nach dem Ergebnis einer Formel aufteilen.
+
+### Neu (App 1.10)
+- Formeln, Knöpfe und die neuen Filter gibt es auch in der App. Zum Drücken eines Knopfs braucht sie Internet.
+
 ## [1.297.0] – 2026-12-28
 
 ### Neu (Sammlungen)

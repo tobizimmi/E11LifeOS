@@ -25,6 +25,7 @@ class ColumnSummary
         $always = ['none' => __('Nothing'), 'count' => __('Filled in'), 'empty' => __('Empty'), 'percent' => __('Filled in, in percent'), 'unique' => __('Different values')];
 
         return match (true) {
+            $property->type === CollectionProperty::TYPE_BUTTON => ['none' => __('Nothing')],
             $property->type === CollectionProperty::TYPE_CHECKBOX => ['ticked' => __('Ticked of all'), 'ticked_percent' => __('Ticked, in percent'), 'unticked' => __('Not ticked'), 'none' => __('Nothing')],
             in_array($property->type, self::NUMBERS, true) => ['sum' => __('Sum'), 'avg' => __('Average'), 'median' => __('Median'), 'min' => __('Minimum'), 'max' => __('Maximum')] + $always,
             in_array($property->type, self::DATES, true) => ['earliest' => __('Earliest'), 'latest' => __('Latest')] + $always,
@@ -130,7 +131,8 @@ class ColumnSummary
     public static function value(CollectionProperty $property, Item $entry, SupportCollection $columns): mixed
     {
         return match ($property->type) {
-            CollectionProperty::TYPE_FORMULA => FormulaEvaluator::forItem($property, $entry, $columns),
+            CollectionProperty::TYPE_FORMULA => ($result = FormulaEvaluator::result($property, $entry, $columns)) instanceof Carbon ? $result->toDateString() : $result,
+            CollectionProperty::TYPE_BUTTON => null,
             CollectionProperty::TYPE_ROLLUP => RollupResolver::forItem($property, $entry, $columns),
             CollectionProperty::TYPE_LOOKUP => LookupResolver::forItem($property, $entry, $columns),
             default => $entry->propertyValue($property),

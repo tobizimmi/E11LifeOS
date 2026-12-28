@@ -60,4 +60,11 @@ class FormulaEvaluatorTest extends TestCase
         $this->assertNull(FormulaEvaluator::evaluate('{a} & {b}', ['a' => 1.0, 'b' => 2.0]));
         $this->assertNull(FormulaEvaluator::evaluate('{unterminated', []));
     }
+
+    public function test_decimal_commas_and_signs_from_phones(): void
+    {
+        $this->assertSame(3.0, FormulaEvaluator::evaluate('1,5 × 2', []));
+        $this->assertSame(2.0, FormulaEvaluator::evaluate('4 ÷ 2', []));
+        $this->assertSame(2.5, FormulaEvaluator::evaluate('MAX(1,5; 2,5)', []));
+    }
 }

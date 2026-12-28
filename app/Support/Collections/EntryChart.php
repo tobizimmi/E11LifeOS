@@ -36,7 +36,7 @@ class EntryChart
      */
     public static function dividers(SupportCollection $properties): SupportCollection
     {
-        return $properties->filter(fn (CollectionProperty $property): bool => in_array($property->type, [...EntryList::GROUPABLE, CollectionProperty::TYPE_MULTI_SELECT, CollectionProperty::TYPE_LOOKUP], true))->values();
+        return $properties->filter(fn (CollectionProperty $property): bool => in_array($property->type, [...EntryList::GROUPABLE, CollectionProperty::TYPE_MULTI_SELECT, CollectionProperty::TYPE_LOOKUP, CollectionProperty::TYPE_FORMULA], true))->values();
     }
 
     /**
@@ -158,8 +158,8 @@ class EntryChart
             foreach ($by->selectOptions() as $option) {
                 $groups[] = ['key' => $option['id'], 'label' => $option['name'], 'color' => $option['color'], 'entries' => $entries->filter(fn (Item $entry): bool => in_array($option['id'], (array) $entry->propertyValue($by), true))->values()];
             }
-        } elseif ($by->type === CollectionProperty::TYPE_LOOKUP) {
-            foreach ($entries->groupBy(fn (Item $entry): string => (string) LookupResolver::forItem($by, $entry, $properties)) as $text => $own) {
+        } elseif (in_array($by->type, [CollectionProperty::TYPE_LOOKUP, CollectionProperty::TYPE_FORMULA], true)) {
+            foreach ($entries->groupBy(fn (Item $entry): string => (string) ($by->type === CollectionProperty::TYPE_LOOKUP ? LookupResolver::forItem($by, $entry, $properties) : FormulaEvaluator::display($by, $entry, $properties))) as $text => $own) {
                 $groups[] = ['key' => 'text:'.md5((string) $text), 'label' => (string) $text === '' ? __('No :name', ['name' => $by->name]) : (string) $text, 'color' => null, 'entries' => $own->values()];
             }
         } else {

@@ -29,6 +29,10 @@ class PropertyDisplay
 
         // Formula and rollup columns store no value; they are computed from the entry's other columns
         // (or its linked entries) on display, so they are handled before the "empty value" guard below.
+        if ($property->type === CollectionProperty::TYPE_BUTTON) {
+            return null;
+        }
+
         if ($property->isComputed() && ! $property->isAutomatic()) {
             $collection = $item->relationLoaded('collection') ? $item->collection : null;
 
@@ -45,16 +49,20 @@ class PropertyDisplay
                 return $text === null ? null : ['text' => $text] + $result;
             }
 
-            $computed = $property->type === CollectionProperty::TYPE_ROLLUP
-                ? RollupResolver::forItem($property, $item, $columns)
-                : FormulaEvaluator::forItem($property, $item, $columns);
+            if ($property->type === CollectionProperty::TYPE_FORMULA) {
+                $text = FormulaEvaluator::display($property, $item, $columns);
+
+                return $text === null ? null : ['text' => $text] + $result;
+            }
+
+            $computed = RollupResolver::forItem($property, $item, $columns);
 
             if ($computed === null) {
                 return null;
             }
 
             // A "count" rollup is a whole number; other computed values keep their decimals.
-            $result['text'] = $property->type === CollectionProperty::TYPE_ROLLUP && $property->rollupConfig()['aggregate'] === 'count'
+            $result['text'] = $property->rollupConfig()['aggregate'] === 'count'
                 ? (string) (int) $computed
                 : PropertyFormat::number($property, $computed);
 

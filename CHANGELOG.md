@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.289.0] – 2026-12-28
+
+### Verbessert
+- **Sammlungen am Handy**: Statt mehrerer Knopfreihen steht oben nur noch das Nötigste. Die Ansicht wählst du in einem Feld, Einstellungen, Import und Bericht liegen hinter „…“. Beim Wischen durch eine Tabelle bleibt die erste Spalte stehen.
+- „Wer sieht diese Sammlung?“ steht jetzt in den Einstellungen der Sammlung.
+
 ## [1.288.0] – 2026-12-28
 
 ### Neu (Sammlungen & Seiten)

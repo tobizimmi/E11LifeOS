@@ -5,8 +5,9 @@
             <input type="checkbox" wire:key="done-{{ $entry->id }}-{{ $entry->updated_at?->timestamp }}-{{ (int) $entry->done }}" wire:click="toggleDone({{ $entry->id }})" @checked($entry->done) aria-label="{{ __('Mark as done') }}" class="rounded-sm border-gray-300 dark:border-gray-600 text-indigo-600" />
         </td>
     @endif
-    <td class="px-3 py-1.5">
-        <div class="flex items-center gap-2">
+    {{-- The first column stays while the others move sideways. --}}
+    <td class="sticky start-0 z-10 max-w-[45vw] border-e border-gray-100 bg-white px-3 py-1.5 dark:border-gray-700 dark:bg-gray-800 sm:max-w-none sm:border-e-0">
+        <div class="flex flex-wrap items-center gap-x-2">
             <button type="button" wire:click="openEntry({{ $entry->id }})" @class(['text-start font-medium hover:underline', 'line-through text-gray-500 dark:text-gray-400' => $collection->isTasks() && $entry->done, 'text-gray-900 dark:text-gray-100' => ! ($collection->isTasks() && $entry->done)])>
                 {{ $entry->title }}
             </button>

@@ -64,6 +64,9 @@ class CollectionProperty extends Model
     /** Shows a value of what a relation column points to (LookupResolver); never stored. */
     public const TYPE_LOOKUP = 'lookup';
 
+    /** One tap changes other columns of the entry (EntryButton); stores nothing itself. */
+    public const TYPE_BUTTON = 'button';
+
     /**
      * Aggregate functions a rollup column can use.
      */
@@ -126,6 +129,7 @@ class CollectionProperty extends Model
         self::TYPE_FORMULA,
         self::TYPE_ROLLUP,
         self::TYPE_LOOKUP,
+        self::TYPE_BUTTON,
         self::TYPE_FILE,
         self::TYPE_IMAGE,
         self::TYPE_PHONE,
@@ -171,11 +175,11 @@ class CollectionProperty extends Model
     }
 
     /**
-     * Columns nobody fills in: formula, rollup and what the app notes itself.
+     * Columns nobody fills in: formula, rollup, button and what the app notes itself.
      */
     public function isComputed(): bool
     {
-        return in_array($this->type, [self::TYPE_FORMULA, self::TYPE_ROLLUP, self::TYPE_LOOKUP], true) || $this->isAutomatic();
+        return in_array($this->type, [self::TYPE_FORMULA, self::TYPE_ROLLUP, self::TYPE_LOOKUP, self::TYPE_BUTTON], true) || $this->isAutomatic();
     }
 
     public function isAutomatic(): bool

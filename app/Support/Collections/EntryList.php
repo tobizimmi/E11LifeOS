@@ -139,7 +139,14 @@ class EntryList
         }
 
         if ($property->isComputed() && ! $property->isAutomatic()) {
-            return $property->type === CollectionProperty::TYPE_ROLLUP ? RollupResolver::forItem($property, $entry, $columns) : FormulaEvaluator::forItem($property, $entry, $columns);
+            $worked = ColumnSummary::value($property, $entry, $columns);
+
+            return match (true) {
+                $worked === null, $worked === '' => null,
+                is_bool($worked) => (int) $worked,
+                is_string($worked) => self::plain($worked),
+                default => (float) $worked,
+            };
         }
 
         $value = match ($property->type) {

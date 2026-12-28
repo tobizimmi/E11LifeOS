@@ -499,6 +499,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('collections/{collection}/properties', [CollectionSetupController::class, 'addProperty'])->whereNumber('collection')->name('collections.properties.store');
         Route::put('collections/{collection}/properties/{property}', [CollectionSetupController::class, 'updateProperty'])->whereNumber(['collection', 'property'])->name('collections.properties.update');
         Route::get('collections/{collection}/properties/{property}/choices', [CollectionSetupController::class, 'propertyChoices'])->whereNumber(['collection', 'property'])->name('collections.properties.choices');
+        Route::post('collections/{collection}/properties/{property}/press/{item}', [CollectionSetupController::class, 'pressButton'])->whereNumber(['collection', 'property', 'item'])->middleware('throttle:api-60')->name('collections.properties.press');
         Route::post('collections/{collection}/properties/{property}/type', [CollectionSetupController::class, 'changeType'])->whereNumber(['collection', 'property'])->middleware('throttle:api-20')->name('collections.properties.type');
         Route::delete('collections/{collection}/properties/{property}', [CollectionSetupController::class, 'destroyProperty'])->whereNumber(['collection', 'property'])->name('collections.properties.destroy');
         Route::post('collections/{collection}/properties/{property}/options', [CollectionSetupController::class, 'addOption'])->whereNumber(['collection', 'property'])->name('collections.options.store');

@@ -13,8 +13,10 @@ use App\Models\ShoppingList;
 use App\Support\Collections\AutoNumbers;
 use App\Support\Collections\ColorRules;
 use App\Support\Collections\ColumnSummary;
+use App\Support\Collections\EntryButton;
 use App\Support\Collections\EntryChart;
 use App\Support\Collections\EntryCopies;
+use App\Support\Collections\FormulaEvaluator;
 use App\Support\Collections\LookupResolver;
 use App\Support\Collections\PropertyConversion;
 use App\Support\Collections\PropertyFormat;
@@ -38,7 +40,7 @@ class CollectionSetupController extends ApiController
     private const TYPES = [
         CollectionProperty::TYPE_TEXT, CollectionProperty::TYPE_LONG_TEXT, CollectionProperty::TYPE_NUMBER, CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_SELECT,
         CollectionProperty::TYPE_MULTI_SELECT, CollectionProperty::TYPE_CHECKBOX, CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_URL, CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_PROGRESS,
-        CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP, CollectionProperty::TYPE_LOOKUP, CollectionProperty::TYPE_FILE, CollectionProperty::TYPE_IMAGE,
+        CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP, CollectionProperty::TYPE_LOOKUP, CollectionProperty::TYPE_BUTTON, CollectionProperty::TYPE_FILE, CollectionProperty::TYPE_IMAGE,
         CollectionProperty::TYPE_PHONE, CollectionProperty::TYPE_EMAIL, CollectionProperty::TYPE_ADDRESS, ...CollectionProperty::AUTOMATIC,
     ];
 
@@ -207,7 +209,12 @@ class CollectionSetupController extends ApiController
             'remind_days' => ['sometimes', 'nullable', 'integer', 'between:0,365'],
             'create_task' => ['sometimes', 'boolean'],
             'summary' => ['sometimes', Rule::in(array_keys(ColumnSummary::choices($field)))],
-            'formula' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'formula' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'button' => ['sometimes', 'array'],
+            'button.label' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'button.task' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'button.confirm' => ['sometimes', 'boolean'],
+            'button.steps' => ['sometimes', 'array', 'max:'.EntryButton::MOST_STEPS],
             'relation' => ['sometimes', 'nullable', 'integer'],
             'target' => ['sometimes', 'nullable', 'string', 'max:100'],
             'aggregate' => ['sometimes', Rule::in(CollectionProperty::ROLLUP_AGGREGATES)],
@@ -229,6 +236,12 @@ class CollectionSetupController extends ApiController
             $target = (string) $data['link_target'];
             abort_unless($field->type === CollectionProperty::TYPE_RELATION && array_key_exists($target, LinkTargets::relationTargets($this->user(), $model->household_id)), 422);
             $field->update(['options' => array_filter([...($field->options ?? []), 'target' => $target]) ?: null]);
+        }
+
+        if (isset($data['button'])) {
+            abort_unless($field->type === CollectionProperty::TYPE_BUTTON, 422);
+            $options = EntryButton::options($field, array_map(fn (mixed $value): mixed => $value ?? '', $data['button']), $this->memberIds()) ?? abort(422, __('This value does not fit the column.'));
+            $field->update(['options' => $options ?: null]);
         }
 
         foreach (['lookup_relation' => 'relation', 'lookup_field' => 'field'] as $key => $setting) {
@@ -431,7 +444,7 @@ class CollectionSetupController extends ApiController
             $value === null, $value === '', $value === [] => null,
             $field->type === CollectionProperty::TYPE_DATE && is_string($value) && preg_match('/^today(\+\d{1,3})?$/', $value) === 1,
             $field->type === CollectionProperty::TYPE_PERSON && $value === 'me' => $value,
-            default => $field->normalizeValue($value, $this->household()->members()->pluck('user_id')->map(fn (mixed $id): int => (int) $id)->all()),
+            default => $field->normalizeValue($value, $this->memberIds()),
         };
     }
 
@@ -512,6 +525,27 @@ class CollectionSetupController extends ApiController
     }
 
     /**
+     * Presses a button column for one entry.
+     */
+    public function pressButton(int $collection, int $property, int $item): JsonResponse
+    {
+        $model = $this->find($collection);
+        $field = $this->property($model, $property);
+        abort_unless($field->type === CollectionProperty::TYPE_BUTTON, 422);
+        $entry = Item::query()->forHousehold($model->household_id)->visibleTo($this->user())->where('collection_id', $model->id)->findOrFail($item);
+
+        return $this->ok(['message' => EntryButton::press($field, $entry, $this->user(), $this->memberIds())]);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function memberIds(): array
+    {
+        return $this->household()->members()->pluck('user_id')->map(fn (mixed $id): int => (int) $id)->values()->all();
+    }
+
+    /**
      * @return \Illuminate\Support\Collection<int, CollectionProperty>
      */
     private function columns(Collection $collection): \Illuminate\Support\Collection
@@ -538,6 +572,7 @@ class CollectionSetupController extends ApiController
             'protected' => (bool) $collection->protected,
             'map_enabled' => (bool) $collection->map_enabled,
             'lookups' => true,
+            'buttons' => true,
             'chart' => EntryChart::sanitize($collection->chart, $this->columns($collection)),
             'system' => $collection->system_key !== null,
             'share_url' => $collection->public_token ? route('collections.public', $collection->public_token) : null,
@@ -550,9 +585,11 @@ class CollectionSetupController extends ApiController
             'default_view' => $collection->default_view,
             'start_view' => $collection->startView(),
             'views' => CollectionView::listOf($collection->id),
-            'properties' => CollectionProperty::where('collection_id', $collection->id)->orderBy('position')->orderBy('id')->get()->map(fn (CollectionProperty $property): array => [
+            'properties' => ($columns = $this->columns($collection))->map(fn (CollectionProperty $property): array => [
                 'id' => $property->id, 'name' => $property->name, 'type' => $property->type, 'options' => $property->options, 'system_key' => $property->system_key, 'required' => (bool) $property->required, 'help' => $property->help, 'default' => $property->default_value,
                 'layout' => $property->layout, 'summary' => ColumnSummary::current($property), 'format' => PropertyFormat::numberFormat($property), 'types' => PropertyConversion::targets($property),
+                'problem' => $property->type === CollectionProperty::TYPE_FORMULA ? FormulaEvaluator::problem($property->formulaExpression(), $columns, $collection->titleName()) : null,
+                'button' => $property->type === CollectionProperty::TYPE_BUTTON ? EntryButton::config($property) : null,
             ])->all(),
         ];
     }

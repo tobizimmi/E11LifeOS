@@ -4,6 +4,9 @@ namespace App\Support;
 
 use App\Models\CollectionProperty;
 use App\Models\Item;
+use App\Support\Collections\ColumnSummary;
+use App\Support\Collections\FormulaEvaluator;
+use App\Support\Collections\LookupResolver;
 use Illuminate\Support\Collection as SupportCollection;
 
 /**
@@ -28,6 +31,7 @@ class EntryFilters
             CollectionProperty::TYPE_MULTI_SELECT => ['has' => __('contains'), 'has_not' => __('does not contain'), 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
             CollectionProperty::TYPE_CHECKBOX => ['checked' => __('is checked'), 'unchecked' => __('is not checked')],
             CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_CREATED_BY => ['me' => __('is me'), 'is' => __('is'), 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
+            CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP, CollectionProperty::TYPE_LOOKUP => ['contains' => __('contains'), 'not_contains' => __('does not contain'), 'eq' => '=', 'gt' => '>', 'lt' => '<', 'empty' => __('is empty'), 'not_empty' => __('is not empty')],
             CollectionProperty::TYPE_RELATION => ['not_empty' => __('is not empty'), 'empty' => __('is empty')],
             default => [],
         };
@@ -118,6 +122,8 @@ class EntryFilters
             return $entries->values();
         }
 
+        LookupResolver::prepare($properties->whereIn('id', array_map(intval(...), array_column($active, 'property')))->where('type', CollectionProperty::TYPE_LOOKUP)->values(), $entries);
+
         // Each filter on its own, and each group as one step.
         $steps = [];
 
@@ -126,13 +132,13 @@ class EntryFilters
             $steps[$group === '' ? '#'.$index : $group][] = [$filter, $filter['property'] === 'title' ? null : $properties->firstWhere('id', (int) $filter['property'])];
         }
 
-        return $entries->filter(function (Item $entry) use ($steps, $groups, $conjunction, $userId): bool {
+        return $entries->filter(function (Item $entry) use ($steps, $groups, $conjunction, $userId, $properties): bool {
             foreach ($steps as $group => $filters) {
                 $any = ($groups[$group] ?? 'any') === 'any';
                 $fits = ! $any;
 
                 foreach ($filters as [$filter, $property]) {
-                    if (self::matches($entry, $property, $filter['operator'], $filter['value'], $userId) === $any) {
+                    if (self::matches($entry, $property, $filter['operator'], $filter['value'], $userId, $properties) === $any) {
                         $fits = $any;
                         break;
                     }
@@ -147,9 +153,14 @@ class EntryFilters
         })->values();
     }
 
-    private static function matches(Item $entry, ?CollectionProperty $property, string $operator, string $value, int $userId): bool
+    /**
+     * @param  SupportCollection<int, CollectionProperty>  $properties
+     */
+    private static function matches(Item $entry, ?CollectionProperty $property, string $operator, string $value, int $userId, SupportCollection $properties): bool
     {
-        $raw = $property ? $entry->propertyValue($property) : $entry->title;
+        $raw = $property ? ColumnSummary::value($property, $entry, $properties) : $entry->title;
+        // What is worked out is read as it is shown: "3,5", "Ja".
+        $shown = $property?->type === CollectionProperty::TYPE_FORMULA ? (FormulaEvaluator::display($property, $entry, $properties) ?? '') : $raw;
         $isEmpty = $raw === null || $raw === '' || $raw === [] || $raw === false;
         $today = now()->toDateString();
         $end = $property ? $entry->propertyEnd($property) : null;
@@ -158,8 +169,8 @@ class EntryFilters
         return match ($operator) {
             'empty' => $isEmpty,
             'not_empty' => ! $isEmpty,
-            'contains' => str_contains(mb_strtolower((string) $raw), mb_strtolower(trim($value))),
-            'not_contains' => ! str_contains(mb_strtolower((string) $raw), mb_strtolower(trim($value))),
+            'contains' => str_contains(mb_strtolower((string) $shown), mb_strtolower(trim($value))),
+            'not_contains' => ! str_contains(mb_strtolower((string) $shown), mb_strtolower(trim($value))),
             'eq' => is_numeric($raw) && is_numeric(str_replace(',', '.', $value)) && (float) $raw == (float) str_replace(',', '.', $value),
             'gt' => is_numeric($raw) && is_numeric(str_replace(',', '.', $value)) && (float) $raw > (float) str_replace(',', '.', $value),
             'lt' => is_numeric($raw) && is_numeric(str_replace(',', '.', $value)) && (float) $raw < (float) str_replace(',', '.', $value),

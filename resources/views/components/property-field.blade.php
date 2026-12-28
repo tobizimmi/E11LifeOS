@@ -138,6 +138,10 @@
                 </p>
                 @break
 
+            @case(CollectionProperty::TYPE_BUTTON)
+                <p class="rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-500 dark:text-gray-400 dark:border-gray-600">{{ __('The button is in the table and in the opened entry.') }}</p>
+                @break
+
             @case(CollectionProperty::TYPE_LOOKUP)
                 <p class="rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-500 dark:text-gray-400 dark:border-gray-600">🔎 {{ __('Comes from what is linked') }}</p>
                 @break

@@ -335,7 +335,7 @@ class CollectionColumnsTest extends TestCase
         $this->entry($pages, 90, 'Dünn');
 
         $page = $this->page()->call('setColumnWidth', $pages->id, '5000')->call('setColumnWrap', $pages->id, true)->assertSee('max-width: 800px', false);
-        $this->assertSame(['width' => 800, 'wrap' => true], $pages->fresh()->layout);
+        $this->assertEquals(['width' => 800, 'wrap' => true], $pages->fresh()->layout); // MySQL orders the keys itself
         $page->call('setColumnWidth', $pages->id, '')->call('setColumnWrap', $pages->id, false);
         $this->assertNull($pages->fresh()->layout);
 

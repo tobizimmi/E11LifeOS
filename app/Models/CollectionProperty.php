@@ -82,6 +82,9 @@ class CollectionProperty extends Model
 
     public const TYPE_EMAIL = 'email';
 
+    /** A postal address; entries with one can stand on a map (EntryMap). */
+    public const TYPE_ADDRESS = 'address';
+
     /**
      * Filled in by the app itself: when and by whom the entry was made or last changed.
      */
@@ -123,6 +126,7 @@ class CollectionProperty extends Model
         self::TYPE_IMAGE,
         self::TYPE_PHONE,
         self::TYPE_EMAIL,
+        self::TYPE_ADDRESS,
         ...self::AUTOMATIC,
     ];
 
@@ -399,6 +403,7 @@ class CollectionProperty extends Model
 
         return match ($this->type) {
             self::TYPE_TEXT => mb_substr(trim((string) $value), 0, 1000) ?: null,
+            self::TYPE_ADDRESS => mb_substr(trim((string) preg_replace('/\s*\R\s*/u', ', ', trim((string) $value))), 0, 250) ?: null,
             self::TYPE_LONG_TEXT => mb_substr(trim((string) $value), 0, 20000) ?: null,
             self::TYPE_NUMBER => is_numeric($value) ? $value + 0 : null,
             self::TYPE_RATING => is_numeric($value) ? max(1, min(5, (int) round((float) $value))) : null,

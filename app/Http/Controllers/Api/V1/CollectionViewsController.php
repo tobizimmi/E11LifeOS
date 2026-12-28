@@ -11,6 +11,7 @@ use App\Models\Item;
 use App\Models\Space;
 use App\Models\User;
 use App\Support\Collections\EntryList;
+use App\Support\Collections\EntryMap;
 use App\Support\EntryFilters;
 use App\Support\Import\CollectionImporter;
 use App\Support\Import\TableFileReader;
@@ -69,6 +70,21 @@ class CollectionViewsController extends ApiController
     /**
      * Tags, and the fields the server works out (formulas, rollups, relations), as text per entry.
      */
+    /**
+     * Where the entries stand on the map; looks up at most one new address per call.
+     */
+    public function map(int $collection): JsonResponse
+    {
+        $model = $this->find($collection);
+        abort_unless($model->map_enabled, 409, __('The map is switched off for this collection.'));
+        $property = CollectionProperty::where('collection_id', $model->id)->where('type', CollectionProperty::TYPE_ADDRESS)->orderBy('position')->orderBy('id')->first() ?? abort(404);
+        $entries = Item::query()->forHousehold($model->household_id)->visibleTo($this->user())->where('collection_id', $model->id)->orderBy('id')->get()->toBase();
+        $answers = EntryMap::locateNext($entries, $property);
+        $map = EntryMap::of($entries, $property);
+
+        return $this->ok(['property' => $property->id, 'pins' => array_map(fn (array $pin): array => ['id' => $pin['id'], 'lat' => $pin['lat'], 'lng' => $pin['lng']], $map['pins']), 'waiting' => $map['waiting'], 'unknown' => array_map(fn (Item $entry): int => $entry->id, $map['unknown']), 'failed' => ! $answers]);
+    }
+
     public function facts(int $collection): JsonResponse
     {
         $model = $this->find($collection);

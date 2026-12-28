@@ -22,8 +22,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property ?array<int, mixed> $entry_templates
  * @property ?array<int, mixed> $color_rules
  * @property bool $protected
+ * @property bool $map_enabled
  */
-#[Fillable(['public_expires_at', 'household_id', 'name', 'icon', 'title_name', 'entry_templates', 'color_rules', 'protected', 'default_view', 'visibility', 'created_by', 'system_key'])]
+#[Fillable(['public_expires_at', 'household_id', 'name', 'icon', 'title_name', 'entry_templates', 'color_rules', 'protected', 'map_enabled', 'default_view', 'visibility', 'created_by', 'system_key'])]
 #[Hidden(['public_token', 'public_token_encrypted'])]
 class Collection extends Model
 {
@@ -34,7 +35,7 @@ class Collection extends Model
 
     public const DEFAULT_ICON = '🗂️';
 
-    public const VIEWS = ['table', 'board', 'calendar', 'cards', 'list', 'timeline'];
+    public const VIEWS = ['table', 'board', 'calendar', 'cards', 'list', 'timeline', 'map'];
 
     /**
      * Status option ids of the tasks collection; "done" mirrors items.done.
@@ -231,7 +232,7 @@ class Collection extends Model
 
     protected function casts(): array
     {
-        return ['public_expires_at' => 'datetime', 'entry_templates' => 'array', 'color_rules' => 'array', 'protected' => 'boolean'];
+        return ['public_expires_at' => 'datetime', 'entry_templates' => 'array', 'color_rules' => 'array', 'protected' => 'boolean', 'map_enabled' => 'boolean'];
     }
 
     /**

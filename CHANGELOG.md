@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.295.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Formular für andere**: In den Einstellungen einer Sammlung schaltest du ein Formular per Link ein. Wer den Link hat, füllt es ohne Konto aus, daraus wird ein Eintrag. Von der Sammlung selbst ist nichts zu sehen. Das Formular hat immer ein Enddatum und eine Höchstzahl an Einträgen, und du bestimmst die Felder. Bei geschützten Sammlungen gibt es kein Formular.
+- **Neue Spaltenart „Ort mit Adresse“**: Ein Tipp auf das Symbol öffnet die Adresse in Karten.
+- **Karte**: Hat eine Sammlung Adressen, kannst du die Einträge auf einer Karte zeigen, auch in einer Seite. Die Karte ist aus, bis du sie für die Sammlung einschaltest, denn dafür gehen die Adressen an OpenStreetMap. Titel und andere Felder bleiben hier.
+
 ## [1.294.0] – 2026-12-28
 
 ### Sicherheit

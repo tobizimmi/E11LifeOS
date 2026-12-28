@@ -54,6 +54,7 @@ class EntryAi extends StructuredAi
             CollectionProperty::TYPE_URL => 'URL starting with https://',
             CollectionProperty::TYPE_EMAIL => 'e-mail address',
             CollectionProperty::TYPE_PHONE => 'phone number',
+            CollectionProperty::TYPE_ADDRESS => 'postal address in one line',
             CollectionProperty::TYPE_SELECT => 'one of: '.implode(', ', array_column($property->selectOptions(), 'name')),
             CollectionProperty::TYPE_MULTI_SELECT => 'comma-separated, from: '.implode(', ', array_column($property->selectOptions(), 'name')),
             default => 'text',

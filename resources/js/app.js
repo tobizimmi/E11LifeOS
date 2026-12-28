@@ -6,6 +6,7 @@ import { unlockMethod } from './unlock-method';
 import './echo';
 import 'leaflet/dist/leaflet.css';
 import tripMap from './trip-map';
+import entryMap from './entry-map';
 
 const isAuthenticated = !!document.querySelector('meta[name="e11-authenticated"]');
 const baseUrl = () => document.querySelector('meta[name="app-base-url"]')?.content?.replace(/\/$/, '') ?? '';
@@ -145,6 +146,7 @@ document.addEventListener('alpine:init', () => {
 
     // Trip map with pins per day (Leaflet is loaded only there, see trip-map.js).
     window.Alpine.data('tripMap', tripMap);
+    window.Alpine.data('entryMap', entryMap);
 
     /**
      * Page editor (Tiptap) bound to the Livewire "body" property as Markdown.

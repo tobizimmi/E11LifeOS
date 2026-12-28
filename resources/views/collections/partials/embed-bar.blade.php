@@ -7,6 +7,7 @@
         'board' => $selectProperties->isNotEmpty() ? '▥ '.__('Board') : null,
         'calendar' => $dateProperty ? '📅 '.__('Calendar') : null,
         'timeline' => $dateProperty ? '📊 '.__('Timeline') : null,
+        'map' => $addressProperty ? '🗺️ '.__('Map') : null,
     ]);
     $embedSelect = 'min-w-0 max-w-[11rem] rounded-full border-gray-300 py-1.5 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
 @endphp

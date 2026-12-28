@@ -15,7 +15,7 @@
                             <x-input-label for="collectionDefaultView" :value="__('Default view')" />
                             <select wire:model="collectionDefaultView" id="collectionDefaultView" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 shadow-xs">
                                 <option value="">{{ __('Automatic') }}</option>
-                                @foreach (['cards' => __('Cards'), 'list' => __('List'), 'table' => __('Table'), 'board' => __('Board'), 'calendar' => __('Calendar')] as $viewKey => $viewLabel)
+                                @foreach (['cards' => __('Cards'), 'list' => __('List'), 'table' => __('Table'), 'board' => __('Board'), 'calendar' => __('Calendar'), 'map' => __('Map')] as $viewKey => $viewLabel)
                                     <option value="{{ $viewKey }}">{{ $viewLabel }}</option>
                                 @endforeach
                             </select>
@@ -43,6 +43,10 @@
                             </div>
                             <x-secondary-button type="button" wire:click="toggleProtection">{{ $collection->protected ? __('Remove protection') : __('Protect') }}</x-secondary-button>
                         </div>
+                    @endif
+
+                    @if ($collection->system_key === null)
+                        <livewire:collections.form-link :collection-id="$collection->id" :wire:key="'form-link-'.$collection->id" />
                     @endif
 
                     @unless ($collection->isTasks())

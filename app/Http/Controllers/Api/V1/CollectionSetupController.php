@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Collection;
+use App\Models\CollectionForm;
 use App\Models\CollectionProperty;
 use App\Models\CollectionTemplate;
 use App\Models\CollectionView;
@@ -15,6 +16,7 @@ use App\Support\Collections\ColumnSummary;
 use App\Support\Collections\EntryCopies;
 use App\Support\Collections\PropertyConversion;
 use App\Support\Collections\PropertyFormat;
+use App\Support\Collections\PublicForms;
 use App\Support\CollectionTemplates;
 use App\Support\ConvertsToTask;
 use App\Support\Security\ApiTaskLens;
@@ -34,7 +36,7 @@ class CollectionSetupController extends ApiController
         CollectionProperty::TYPE_TEXT, CollectionProperty::TYPE_LONG_TEXT, CollectionProperty::TYPE_NUMBER, CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_SELECT,
         CollectionProperty::TYPE_MULTI_SELECT, CollectionProperty::TYPE_CHECKBOX, CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_URL, CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_PROGRESS,
         CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP, CollectionProperty::TYPE_FILE, CollectionProperty::TYPE_IMAGE,
-        CollectionProperty::TYPE_PHONE, CollectionProperty::TYPE_EMAIL, ...CollectionProperty::AUTOMATIC,
+        CollectionProperty::TYPE_PHONE, CollectionProperty::TYPE_EMAIL, CollectionProperty::TYPE_ADDRESS, ...CollectionProperty::AUTOMATIC,
     ];
 
     public function templates(): JsonResponse
@@ -81,7 +83,7 @@ class CollectionSetupController extends ApiController
     public function update(Request $request, int $collection): JsonResponse
     {
         $model = $this->find($collection);
-        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'icon' => ['sometimes', 'nullable', 'string', 'max:16'], 'default_view' => ['sometimes', 'nullable', Rule::in(Collection::VIEWS)], 'title_name' => ['sometimes', 'nullable', 'string', 'max:100'], 'color_rules' => ['sometimes', 'nullable', 'array', 'max:10'], 'protected' => ['sometimes', 'boolean']]);
+        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'icon' => ['sometimes', 'nullable', 'string', 'max:16'], 'default_view' => ['sometimes', 'nullable', Rule::in(Collection::VIEWS)], 'title_name' => ['sometimes', 'nullable', 'string', 'max:100'], 'color_rules' => ['sometimes', 'nullable', 'array', 'max:10'], 'protected' => ['sometimes', 'boolean'], 'map_enabled' => ['sometimes', 'boolean']]);
         abort_if(isset($data['protected']) && $model->system_key !== null, 422);
 
         $model->update($data);
@@ -130,6 +132,33 @@ class CollectionSetupController extends ApiController
         $model->forceFill(['public_token' => $model->public_token ?: Str::random(40), 'public_expires_at' => $this->linkExpiry($data['days'])])->save();
 
         return $this->ok($this->setup($model));
+    }
+
+    /**
+     * The form for people without an account.
+     */
+    public function form(int $collection): JsonResponse
+    {
+        return $this->ok(PublicForms::describe($this->find($collection)));
+    }
+
+    public function saveForm(Request $request, int $collection): JsonResponse
+    {
+        $model = $this->find($collection);
+        PublicForms::save($model, $this->user(), $request->validate([
+            'title' => ['sometimes', 'nullable', 'string', 'max:150'], 'intro' => ['sometimes', 'nullable', 'string', 'max:2000'], 'fields' => ['sometimes', 'array', 'max:100'], 'fields.*' => ['integer'],
+            'days' => ['sometimes', 'integer', Rule::in(PublicForms::DAYS)], 'max_entries' => ['sometimes', 'integer', Rule::in(PublicForms::LIMITS)],
+        ]));
+
+        return $this->ok(PublicForms::describe($model));
+    }
+
+    public function destroyForm(int $collection): JsonResponse
+    {
+        $model = $this->find($collection);
+        CollectionForm::where('collection_id', $model->id)->delete();
+
+        return $this->ok(PublicForms::describe($model));
     }
 
     public function unshare(int $collection): JsonResponse
@@ -460,6 +489,7 @@ class CollectionSetupController extends ApiController
             'icon' => $collection->icon ?: Collection::DEFAULT_ICON,
             'private' => $collection->isPrivate(),
             'protected' => (bool) $collection->protected,
+            'map_enabled' => (bool) $collection->map_enabled,
             'system' => $collection->system_key !== null,
             'share_url' => $collection->public_token ? route('collections.public', $collection->public_token) : null,
             'share_expires_at' => $this->moment($collection->getAttribute('public_expires_at')),

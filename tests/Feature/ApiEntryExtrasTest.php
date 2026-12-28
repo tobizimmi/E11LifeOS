@@ -160,4 +160,29 @@ class ApiEntryExtrasTest extends TestCase
         $this->postJson("{$path}/report", ['ids' => [$first->id]], $strange)->assertNotFound();
         $this->post("{$path}/read-document", ['file' => UploadedFile::fake()->image('x.jpg')], $strange + ['Accept' => 'application/json'])->assertNotFound();
     }
+
+    public function test_an_entry_is_kept_to_oneself_and_entries_become_a_table(): void
+    {
+        [$user, $collection, $headers] = $this->setUpCollection();
+        $price = $this->field($collection, 'Preis', 'number');
+        $entry = $this->entry($collection, $user, 'Müller');
+        $entry->update(['properties' => [$price->id => 9.5]]);
+        $partner = $this->addMemberTo($collection->household);
+        $theirs = $this->headersFor($partner);
+
+        // Only the author decides.
+        $this->getJson("/api/v1/items/{$entry->id}/extras", $theirs)->assertOk()->assertJsonPath('data.private', null);
+        $this->putJson("/api/v1/items/{$entry->id}/extras", ['private' => true], $theirs)->assertForbidden();
+        $this->assertFalse($entry->fresh()->isPrivate());
+
+        $this->app['auth']->forgetGuards();
+        $this->putJson("/api/v1/items/{$entry->id}/extras", ['private' => true], $headers)->assertOk()->assertJsonPath('data.private', true);
+        $csv = $this->postJson("/api/v1/collections/{$collection->id}/report", ['ids' => [$entry->id], 'format' => 'csv'], $headers)->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8')->getContent();
+        $this->assertStringContainsString('Müller', $csv);
+        $this->assertStringContainsString('Preis', $csv);
+
+        $this->app['auth']->forgetGuards();
+        $this->getJson("/api/v1/items/{$entry->id}/extras", $theirs)->assertNotFound();
+        $this->assertStringNotContainsString('Müller', (string) $this->postJson("/api/v1/collections/{$collection->id}/report", ['ids' => [$entry->id], 'format' => 'csv'], $theirs)->assertOk()->getContent());
+    }
 }

@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Support\Collections\ColumnSummary;
 use App\Support\Collections\FormulaEvaluator;
 use App\Support\Collections\LookupResolver;
+use App\Support\Collections\TitleColumn;
 use Illuminate\Support\Collection as SupportCollection;
 
 /**
@@ -39,6 +40,16 @@ class EntryFilters
     }
 
     /**
+     * The first column can hold texts, numbers or dates, see TitleColumn; one that does not fit finds nothing.
+     *
+     * @return array<string, string>
+     */
+    private static function titleOperators(): array
+    {
+        return self::operators(null) + self::operators(new CollectionProperty(['type' => CollectionProperty::TYPE_NUMBER])) + self::operators(new CollectionProperty(['type' => CollectionProperty::TYPE_DATE]));
+    }
+
+    /**
      * Operators that need a value typed or picked by the user.
      */
     public static function needsValue(string $operator): bool
@@ -64,9 +75,13 @@ class EntryFilters
                 ...(self::groupOf($filter) === '' ? [] : ['group' => self::groupOf($filter)]),
             ])
             ->filter(function (array $filter) use ($properties) {
-                $property = $filter['property'] === 'title' ? null : $properties->firstWhere('id', (int) $filter['property']);
+                if ($filter['property'] === 'title') {
+                    return array_key_exists($filter['operator'], self::titleOperators());
+                }
 
-                return ($filter['property'] === 'title' || $property) && array_key_exists($filter['operator'], self::operators($property));
+                $property = $properties->firstWhere('id', (int) $filter['property']);
+
+                return $property && array_key_exists($filter['operator'], self::operators($property));
             })
             ->take(20)
             ->values()
@@ -159,7 +174,7 @@ class EntryFilters
      */
     private static function matches(Item $entry, ?CollectionProperty $property, string $operator, string $value, int $userId, SupportCollection $properties): bool
     {
-        $raw = $property ? ColumnSummary::value($property, $entry, $properties) : $entry->title;
+        $raw = $property ? ColumnSummary::value($property, $entry, $properties) : (in_array($operator, ['contains', 'not_contains', 'empty', 'not_empty'], true) ? $entry->title : TitleColumn::value($entry));
         // What is worked out is read as it is shown: "3,5", "Ja".
         $shown = $property?->type === CollectionProperty::TYPE_FORMULA ? (FormulaEvaluator::display($property, $entry, $properties) ?? '') : $raw;
         $isEmpty = $raw === null || $raw === '' || $raw === [] || $raw === false;

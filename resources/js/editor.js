@@ -4,7 +4,7 @@ import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
-import { PluginKey, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import { Suggestion } from '@tiptap/suggestion';
 
@@ -682,7 +682,7 @@ function suggestionPopup(renderItem) {
     };
 }
 
-function slashCommands(t, onPickFile, onPickList, onLinkCard) {
+function slashCommands(t, onPickFile, onPickList, onLinkCard, newSubpage) {
     return [
         { title: t.text, hint: '¶', run: (c) => c.setParagraph() },
         { title: t.heading1, hint: 'H1', run: (c) => c.setHeading({ level: 1 }) },
@@ -708,6 +708,7 @@ function slashCommands(t, onPickFile, onPickList, onLinkCard) {
         { title: t.embedCalendar, hint: '📅', run: (c) => c.insertContent({ type: 'embed', attrs: { type: 'calendar' } }) },
         { title: t.embedSubpages, hint: '📄', run: (c) => c.insertContent({ type: 'embed', attrs: { type: 'subpages' } }) },
         { title: t.pageLink, hint: '[[ ]]', run: (c) => c.insertContent('[[') },
+        ...(newSubpage ? [{ title: t.newSubpage, hint: '📄', run: (c) => { newSubpage(); return c; } }] : []),
         ...(onLinkCard ? [{ title: t.linkPreview, hint: '🔗', run: (c) => { onLinkCard(); return c; } }] : []),
         ...(onPickList ? [{ title: t.database, hint: '🗂️', run: (c) => { onPickList(); return c; } }] : []),
         ...(onPickList ? [{ title: t.insertList, hint: '📋', run: (c) => { onPickList(); return c; } }] : []),
@@ -768,15 +769,412 @@ const BlockMove = Extension.create({
     },
 });
 
+/**
+ * The handle next to a block (⠿): drag it to another place, or tap it to turn the block into
+ * something else, copy, move or delete it, or to make a page of its own from it. Only for writing
+ * right on a page; on phones the same menu opens from the toolbar.
+ */
+const BlockHandle = Extension.create({
+    name: 'blockHandle',
+
+    addOptions() {
+        return { translations: {}, addPage: null };
+    },
+
+    addStorage() {
+        return { openAtCursor: () => {} };
+    },
+
+    addProseMirrorPlugins() {
+        const { editor, storage } = this;
+        const { translations: t, addPage } = this.options;
+        let menu = null;
+
+        const close = () => {
+            menu?.remove();
+            menu = null;
+            document.removeEventListener('mousedown', outside, true);
+            document.removeEventListener('keydown', escape, true);
+        };
+        const outside = (event) => { if (! menu?.contains(event.target)) close(); };
+        const escape = (event) => {
+            if (event.key === 'Escape') {
+                event.stopPropagation();
+                close();
+            }
+        };
+
+        /** The outermost block at a position of the document. */
+        const blockAt = (pos) => {
+            const $pos = editor.state.doc.resolve(Math.max(0, Math.min(pos, editor.state.doc.content.size)));
+            const start = $pos.depth > 0 ? $pos.before(1) : pos;
+            const node = editor.state.doc.nodeAt(start);
+
+            return node ? { start, node } : null;
+        };
+
+        const act = (start, change) => {
+            const node = editor.state.doc.nodeAt(start);
+            close();
+
+            if (node) {
+                change(node);
+            }
+        };
+
+        /** The cursor stands in the block, then it is turned into something else. */
+        const turn = (start, command) => act(start, (node) => {
+            if (node.isAtom) {
+                return;
+            }
+
+            command(editor.chain().focus().setTextSelection(start + 1).clearNodes()).run();
+        });
+
+        const wrap = (start, type, attrs) => act(start, (node) => {
+            const inner = ['callout', 'toggle', 'blockquote'].includes(node.type.name) ? node.content.toJSON() : [node.type.name === 'heading' ? { type: 'paragraph', content: node.content.toJSON() ?? undefined } : node.toJSON()];
+            editor.chain().focus().insertContentAt({ from: start, to: start + node.nodeSize }, { type, attrs, content: inner }).run();
+        });
+
+        /** A heading takes everything along up to the next heading of its kind. */
+        const toPage = async (start) => {
+            const doc = editor.state.doc;
+            const first = doc.nodeAt(start);
+            close();
+
+            if (! first) {
+                return;
+            }
+
+            let end = start + first.nodeSize;
+            const parts = [];
+            const isHeading = first.type.name === 'heading';
+
+            if (isHeading) {
+                for (let node = doc.nodeAt(end); node && ! (node.type.name === 'heading' && node.attrs.level <= first.attrs.level); node = doc.nodeAt(end)) {
+                    parts.push(node.toJSON());
+                    end += node.nodeSize;
+                }
+            } else {
+                parts.push(first.toJSON());
+            }
+
+            const suggested = (first.textContent.split('\n')[0] ?? '').trim().slice(0, 80);
+            const title = isHeading && suggested ? suggested : window.prompt(t.newSubpageAsk, suggested);
+
+            if (! title?.trim()) {
+                return;
+            }
+
+            const body = parts.length ? editor.storage.markdown.manager.serialize({ type: 'doc', content: parts }) : '';
+            const before = editor.state.doc;
+            const page = await addPage(title.trim(), body);
+
+            // Nothing is taken out of the page unless it stands in the new one and is still where it was.
+            if (page?.title && editor.state.doc.eq(before)) {
+                editor.chain().focus().insertContentAt({ from: start, to: end }, { type: 'paragraph', content: [{ type: 'wikiLink', attrs: { target: page.title } }] }).run();
+            }
+        };
+
+        const open = (start, rect) => {
+            close();
+            const button = (label, hint, run) => {
+                const element = document.createElement('button');
+                element.type = 'button';
+                element.className = 'editor-popup-item';
+                const sign = document.createElement('span');
+                sign.className = 'editor-popup-hint';
+                sign.textContent = hint;
+                element.append(sign, document.createTextNode(label));
+                element.addEventListener('mousedown', (event) => event.preventDefault());
+                element.addEventListener('click', run);
+
+                return element;
+            };
+            const heading = document.createElement('p');
+            heading.className = 'editor-popup-title';
+            heading.textContent = t.turnInto;
+            const line = document.createElement('hr');
+            line.className = 'my-1 border-gray-200 dark:border-gray-700';
+            const isAtom = editor.state.doc.nodeAt(start)?.isAtom;
+
+            menu = document.createElement('div');
+            menu.className = 'editor-popup';
+            menu.setAttribute('role', 'menu');
+            menu.append(
+                ...(isAtom ? [] : [
+                    heading,
+                    button(t.text, '¶', () => turn(start, (c) => c.setParagraph())),
+                    ...[1, 2, 3].map((level) => button(t[`heading${level}`], `H${level}`, () => turn(start, (c) => c.setHeading({ level })))),
+                    button(t.bulletList, '•', () => turn(start, (c) => c.toggleBulletList())),
+                    button(t.orderedList, '1.', () => turn(start, (c) => c.toggleOrderedList())),
+                    button(t.taskList, '☐', () => turn(start, (c) => c.toggleTaskList())),
+                    button(t.quote, '❝', () => turn(start, (c) => c.toggleBlockquote())),
+                    button(t.codeBlock, '</>', () => turn(start, (c) => c.toggleCodeBlock())),
+                    button(t.calloutTip, '💡', () => wrap(start, 'callout', { type: 'tip' })),
+                    button(t.toggle, '▾', () => wrap(start, 'toggle', { title: '' })),
+                    line,
+                ]),
+                ...(addPage && ! isAtom ? [button(t.toSubpage, '📄', () => toPage(start))] : []),
+                button(t.duplicate, '⧉', () => act(start, (node) => editor.chain().focus().insertContentAt(start + node.nodeSize, node.toJSON()).run())),
+                button(t.moveUp, '↑', () => act(start, () => editor.chain().focus().setTextSelection(start + 1).moveBlock(-1).run())),
+                button(t.moveDown, '↓', () => act(start, () => editor.chain().focus().setTextSelection(start + 1).moveBlock(1).run())),
+                button(t.delete, '🗑', () => act(start, (node) => editor.chain().focus().deleteRange({ from: start, to: start + node.nodeSize }).run())),
+            );
+            document.body.appendChild(menu);
+            menu.style.top = `${Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - menu.offsetHeight - 8))}px`;
+            menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+            document.addEventListener('mousedown', outside, true);
+            document.addEventListener('keydown', escape, true);
+        };
+
+        storage.openAtCursor = (rect) => {
+            const block = blockAt(editor.state.selection.from);
+
+            if (block) {
+                open(block.start, rect);
+            }
+        };
+
+        return [
+            new Plugin({
+                key: new PluginKey('blockHandle'),
+                view: (view) => {
+                    const handle = document.createElement('div');
+                    let start = null;
+                    handle.className = 'editor-handle';
+                    handle.draggable = true;
+                    handle.hidden = true;
+                    handle.textContent = '⠿';
+                    handle.title = t.handle;
+                    handle.setAttribute('aria-hidden', 'true');
+                    document.body.appendChild(handle);
+
+                    const hide = () => { handle.hidden = true; };
+                    // Without a mouse the handle stands next to the block the cursor is in.
+                    const isTouch = window.matchMedia('(pointer: coarse)').matches;
+                    const stand = () => {
+                        const block = isTouch && view.hasFocus() && ! menu ? blockAt(view.state.selection.from) : null;
+                        const dom = block ? view.nodeDOM(block.start) : null;
+
+                        if (! (dom instanceof HTMLElement)) {
+                            return hide();
+                        }
+
+                        const box = dom.getBoundingClientRect();
+                        start = block.start;
+                        handle.hidden = false;
+                        handle.style.top = `${box.top + Math.min(2, Math.max(0, (box.height - 28) / 2))}px`;
+                        handle.style.left = `${Math.max(0, view.dom.getBoundingClientRect().left - 28)}px`;
+                    };
+
+                    // Pulling with the finger: a line shows where the block will stand, the page rolls along at its edges.
+                    let pull = null;
+                    const line = document.createElement('div');
+                    line.className = 'editor-drop-line';
+                    line.hidden = true;
+                    document.body.appendChild(line);
+                    const aim = (y) => {
+                        const frame = view.dom.getBoundingClientRect();
+                        const blocks = [...view.dom.children].filter((child) => child.getBoundingClientRect().height > 0);
+                        const next = blocks.find((child) => { const box = child.getBoundingClientRect(); return y < box.top + box.height / 2; });
+                        const edge = next ? next.getBoundingClientRect().top - 3 : (blocks.at(-1)?.getBoundingClientRect().bottom ?? frame.top) + 3;
+                        pull.to = next ? blockAt(view.posAtDOM(next, 0))?.start ?? null : view.state.doc.content.size;
+                        line.hidden = false;
+                        line.style.top = `${edge}px`;
+                        line.style.left = `${frame.left}px`;
+                        line.style.width = `${frame.width}px`;
+                        handle.style.top = `${y - 14}px`;
+                    };
+                    const letGo = () => {
+                        clearInterval(pull?.roll);
+                        pull = null;
+                        line.hidden = true;
+                    };
+                    handle.addEventListener('touchstart', (event) => {
+                        const y = event.touches[0].clientY;
+                        pull = { from: start, to: null, y, at: y, moved: false, roll: null };
+                    }, { passive: true });
+                    handle.addEventListener('touchmove', (event) => {
+                        if (! pull) {
+                            return;
+                        }
+
+                        event.preventDefault();
+                        pull.y = event.touches[0].clientY;
+
+                        if (! pull.moved && Math.abs(pull.y - pull.at) < 6) {
+                            return;
+                        }
+
+                        if (! pull.moved) {
+                            pull.moved = true;
+                            pull.roll = setInterval(() => {
+                                const by = pull.y < 120 ? -10 : (pull.y > window.innerHeight - 110 ? 10 : 0);
+
+                                if (by) {
+                                    window.scrollBy(0, by);
+                                    aim(pull.y);
+                                }
+                            }, 16);
+                        }
+
+                        aim(pull.y);
+                    }, { passive: false });
+                    handle.addEventListener('touchend', (event) => {
+                        const { from, to, moved } = pull ?? {};
+                        letGo();
+                        // No click afterwards, so the keyboard stays.
+                        event.preventDefault();
+
+                        if (! moved) {
+                            open(start, handle.getBoundingClientRect());
+                            return;
+                        }
+
+                        const node = view.state.doc.nodeAt(from);
+
+                        if (node && to !== null && (to < from || to > from + node.nodeSize)) {
+                            const target = to > from ? to - node.nodeSize : to;
+                            const tr = view.state.tr.delete(from, from + node.nodeSize).insert(target, node);
+                            view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(target + 1))));
+                        }
+
+                        stand();
+                    }, { passive: false });
+                    handle.addEventListener('touchcancel', () => { letGo(); stand(); });
+
+                    const moved = () => { if (! pull) (isTouch ? stand : hide)(); };
+                    const follow = (event) => {
+                        if (isTouch) {
+                            return;
+                        }
+
+                        if (menu || event.buttons !== 0 || handle.contains(event.target)) {
+                            return;
+                        }
+
+                        const frame = view.dom.getBoundingClientRect();
+
+                        if (event.clientX < frame.left - 48 || event.clientX > frame.right || event.clientY < frame.top || event.clientY > frame.bottom) {
+                            hide();
+                            return;
+                        }
+
+                        const element = [...view.dom.children].find((child) => { const box = child.getBoundingClientRect(); return event.clientY >= box.top - 4 && event.clientY <= box.bottom + 4; });
+
+                        if (! element) {
+                            hide();
+                            return;
+                        }
+
+                        const block = blockAt(view.posAtDOM(element, 0));
+
+                        if (! block) {
+                            hide();
+                            return;
+                        }
+
+                        const box = element.getBoundingClientRect();
+                        start = block.start;
+                        handle.hidden = false;
+                        handle.style.top = `${box.top + Math.min(4, Math.max(0, (box.height - 28) / 2))}px`;
+                        handle.style.left = `${Math.max(2, frame.left - 28)}px`;
+                    };
+
+                    handle.addEventListener('click', () => open(start, handle.getBoundingClientRect()));
+                    handle.addEventListener('dragstart', (event) => {
+                        const node = view.state.doc.nodeAt(start);
+
+                        if (! node) {
+                            return;
+                        }
+
+                        view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, start)));
+                        const dom = view.nodeDOM(start);
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', node.textContent);
+
+                        if (dom instanceof HTMLElement) {
+                            event.dataTransfer.setDragImage(dom, 0, 0);
+                        }
+
+                        // ProseMirror takes it from here, as with anything dragged inside the text.
+                        view.dragging = { slice: view.state.selection.content(), move: true };
+                    });
+                    handle.addEventListener('dragend', () => { hide(); view.dragging = null; });
+                    document.addEventListener('mousemove', follow);
+                    window.addEventListener('scroll', moved, true);
+                    view.dom.addEventListener('focus', () => setTimeout(stand, 50));
+                    view.dom.addEventListener('blur', () => { if (isTouch && ! pull) setTimeout(() => { if (! view.hasFocus() && ! menu) hide(); }, 200); });
+
+                    return {
+                        update: (current, previous) => {
+                            if (isTouch) {
+                                if (! pull) stand();
+                            } else if (! previous.doc.eq(current.state.doc)) {
+                                hide();
+                            }
+                        },
+                        destroy: () => {
+                            close();
+                            letGo();
+                            line.remove();
+                            handle.remove();
+                            document.removeEventListener('mousemove', follow);
+                            window.removeEventListener('scroll', moved, true);
+                        },
+                    };
+                },
+            }),
+        ];
+    },
+});
+
+/**
+ * Puts the cursor where the text was tapped before the editor opened; otherwise to the end, or
+ * nowhere when the title comes first.
+ */
+export function placeCursor(editor, place, titleFirst) {
+    if (titleFirst) {
+        return;
+    }
+
+    let found = null;
+
+    if (place?.text) {
+        editor.state.doc.descendants((node, pos) => {
+            if (found === null && node.isTextblock && node.textContent.trim() !== '' && place.text.includes(node.textContent.trim())) {
+                found = pos + 1 + Math.min(place.offset, node.content.size);
+            }
+
+            return found === null;
+        });
+    }
+
+    // Without scrolling: the text stands where it stood before.
+    editor.commands.focus(found ?? 'end', { scrollIntoView: found === null && editor.state.doc.textContent !== '' });
+}
+
 const SlashMenu = Extension.create({
     name: 'slashMenu',
 
     addOptions() {
-        return { translations: {}, onPickFile: null, onPickList: null, onLinkCard: null };
+        return { translations: {}, onPickFile: null, onPickList: null, onLinkCard: null, addPage: null };
     },
 
     addProseMirrorPlugins() {
-        const commands = slashCommands(this.options.translations, this.options.onPickFile, this.options.onPickList, this.options.onLinkCard);
+        const { translations, addPage } = this.options;
+        // After the menu has closed and taken its text away.
+        const newSubpage = addPage ? () => setTimeout(async () => {
+            const title = window.prompt(translations.newSubpageAsk, '');
+            const page = title?.trim() ? await addPage(title.trim()) : null;
+
+            if (page?.title) {
+                this.editor.chain().focus().insertContent([{ type: 'wikiLink', attrs: { target: page.title } }, { type: 'text', text: ' ' }]).run();
+            }
+        }, 50) : null;
+        const commands = slashCommands(translations, this.options.onPickFile, this.options.onPickList, this.options.onLinkCard, newSubpage);
 
         return [
             Suggestion({
@@ -802,11 +1200,11 @@ const PageLinkAutocomplete = Extension.create({
     name: 'pageLinkAutocomplete',
 
     addOptions() {
-        return { pageTitles: [], translations: {}, searchLinks: null };
+        return { pageTitles: [], translations: {}, searchLinks: null, addPage: null };
     },
 
     addProseMirrorPlugins() {
-        const { pageTitles, translations, searchLinks } = this.options;
+        const { pageTitles, translations, searchLinks, addPage } = this.options;
 
         return [
             Suggestion({
@@ -851,6 +1249,11 @@ const PageLinkAutocomplete = Extension.create({
                         .focus()
                         .insertContentAt({ from: range.from, to }, [link, { type: 'text', text: ' ' }])
                         .run();
+
+                    // A link to a page that does not exist yet makes it, below this one.
+                    if (props.isNew && addPage) {
+                        addPage(props.title).then((page) => page?.title && pageTitles.push(page.title)).catch(() => {});
+                    }
                 },
                 render: () =>
                     suggestionPopup((button, item) => {
@@ -1147,7 +1550,7 @@ function injectColwidthHints(markdown, widthsByTable) {
  * @param {HTMLElement} bubbleMenu  Toolbar shown above selected text.
  * @param {object} options          { markdown, pageTitles, translations, onChange(markdown), onFiles(files), onPickFile(), onPickList(), onLinkCard(), searchLinks(term) }
  */
-export function createPageEditor(element, bubbleMenu, { markdown, pageTitles, translations, onChange, onFiles, onPickFile, onPickList, onLinkCard, searchLinks, searchMentions, remind }) {
+export function createPageEditor(element, bubbleMenu, { markdown, pageTitles, translations, onChange, onFiles, onPickFile, onPickList, onLinkCard, searchLinks, searchMentions, remind, addPage = null, handles = false }) {
     const { markdown: cleanedMarkdown, widthsByTable } = extractColwidthHints(markdown);
     // The bubble menu plugin attaches the toolbar itself when text is selected
     // (and only ever hides it after having shown it), so start detached.
@@ -1180,8 +1583,9 @@ export function createPageEditor(element, bubbleMenu, { markdown, pageTitles, tr
             Toggle.configure({ translations }),
             Embed.configure({ translations }),
             BlockMove,
-            SlashMenu.configure({ translations, onPickFile, onPickList, onLinkCard }),
-            PageLinkAutocomplete.configure({ pageTitles, translations, searchLinks }),
+            SlashMenu.configure({ translations, onPickFile, onPickList, onLinkCard, addPage }),
+            ...(handles ? [BlockHandle.configure({ translations, addPage })] : []),
+            PageLinkAutocomplete.configure({ pageTitles, translations, searchLinks, addPage }),
             Mention,
             MentionAutocomplete.configure({ translations, searchMentions, remind }),
         ],

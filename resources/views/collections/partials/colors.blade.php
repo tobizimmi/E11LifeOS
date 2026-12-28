@@ -22,7 +22,7 @@
                         @endforeach
                     </select>
                     <select wire:change="setColorRule({{ $index }}, 'operator', $event.target.value)" class="{{ $colorField }}" aria-label="{{ __('Condition') }}">
-                        @foreach (EntryFilters::operators($ruleProperty) as $operator => $operatorLabel)
+                        @foreach (EntryFilters::operators($ruleProperty ?? $titleColumn) as $operator => $operatorLabel)
                             <option value="{{ $operator }}" @selected($rule['operator'] === $operator)>{{ $operatorLabel }}</option>
                         @endforeach
                     </select>
@@ -36,7 +36,7 @@
                             @endforeach
                         </select>
                     @else
-                        <input type="{{ in_array($ruleProperty?->type, [CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_UPDATED_AT], true) ? 'date' : 'text' }}" value="{{ $rule['value'] }}" wire:change="setColorRule({{ $index }}, 'value', $event.target.value)" class="{{ $colorField }}" aria-label="{{ __('Value') }}" />
+                        <input type="{{ in_array(($ruleProperty ?? $titleColumn)->type, [CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_UPDATED_AT], true) ? 'date' : 'text' }}" value="{{ $rule['value'] }}" wire:change="setColorRule({{ $index }}, 'value', $event.target.value)" class="{{ $colorField }}" aria-label="{{ __('Value') }}" />
                     @endif
                 @endif
                 <label class="flex min-h-8 items-center gap-2 text-sm text-gray-700 dark:text-gray-200"><input type="checkbox" @checked($rule['cell']) wire:change="setColorRule({{ $index }}, 'cell', $event.target.checked ? '1' : '')" class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900"> {{ __('Only this cell of the table') }}</label>

@@ -129,7 +129,10 @@ class EntryList
     private static function sortKey(Item $entry, ?CollectionProperty $property, Collection $columns): string|int|float|null
     {
         if ($property === null) {
-            return self::plain($entry->title);
+            $value = TitleColumn::value($entry);
+
+            // What does not fit the kind of the column stands at the end, like an empty field.
+            return is_string($value) ? self::plain($value) : $value;
         }
 
         if ($property->type === CollectionProperty::TYPE_LOOKUP) {

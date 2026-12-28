@@ -42,6 +42,7 @@
                 [__('Put texts together'), __('{Title} & ", " & {Place}')],
                 [__('Check several things'), __('IF(AND({Paid}; NOT(EMPTY({Date}))); "done"; "open")')],
                 [__('Round, smallest, largest'), __('ROUND({Price} / 3; 2)')],
+                [__('Round up or down'), __('ROUNDUP({Price}; 0)')],
             ] as [$what, $example])
                 <li><button type="button" x-on:mousedown.prevent x-on:click="put(@js($example))" class="flex min-h-10 w-full flex-wrap items-center justify-between gap-x-3 rounded-lg px-2 text-start hover:bg-gray-50 dark:hover:bg-gray-700"><span class="text-gray-600 dark:text-gray-300">{{ $what }}</span><code class="text-xs text-gray-800 dark:text-gray-200">{{ $example }}</code></button></li>
             @endforeach

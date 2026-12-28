@@ -6,13 +6,10 @@ use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Collection;
 use App\Models\Household;
 use App\Models\Item;
-use App\Models\Space;
 use App\Models\SupportTicket;
 use App\Support\AppVersion;
 use App\Support\InAppNotifications;
 use App\Support\Navigation;
-use App\Support\PageMover;
-use App\Support\PageTree;
 use App\Support\TaskLists;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -67,18 +64,6 @@ new class extends Component
     }
 
     /**
-     * Drag & drop in the page tree: new parent (null = top level) and index among its children.
-     */
-    public function movePage(int $pageId, ?int $parentId, int $index): void
-    {
-        $page = $this->findVisibleItem(Item::TYPE_NOTE, $pageId);
-
-        if (! PageMover::move($page, $parentId, $index, Auth::user())) {
-            $this->dispatch('toast', message: __('This page cannot be moved there.'));
-        }
-    }
-
-    /**
      * Log the current user out of the application.
      */
     public function logout(Logout $logout): void
@@ -123,36 +108,20 @@ new class extends Component
     public function with(): array
     {
         if ($this->householdId === null) {
-            return $this->navigation() + ['tree' => null, 'sharedRoots' => [], 'privateRoots' => [], 'openIds' => [], 'inboxCount' => 0, 'shoppingCount' => 0, 'tasksCollection' => null, 'todayTaskCount' => 0, 'collections' => collect(), 'spaces' => collect(), 'unreadNotifications' => InAppNotifications::unreadCount(Auth::user())];
+            return $this->navigation() + ['inboxCount' => 0, 'shoppingCount' => 0, 'tasksCollection' => null, 'todayTaskCount' => 0, 'unreadNotifications' => InAppNotifications::unreadCount(Auth::user())];
         }
 
-        $tree = new PageTree(
-            $this->visibleItems(Item::TYPE_NOTE)->get(['id', 'parent_id', 'title', 'icon', 'visibility', 'created_by', 'position'])
-        );
-        $roots = collect($tree->roots());
         $tasksCollection = Collection::tasksFor($this->householdId)->load('properties');
         $inboxCount = $this->visibleItems(Item::TYPE_INBOX)->count();
         $shoppingCount = \App\Models\ShoppingListEntry::where('household_id', $this->householdId)->where('checked', false)->count();
         $todayTaskCount = (new TaskLists($tasksCollection, Auth::user()))->counts()[TaskLists::TODAY];
 
         return $this->navigation($todayTaskCount, $inboxCount, $shoppingCount, $tasksCollection->id) + [
-            'tree' => $tree,
-            'sharedRoots' => $roots->reject(fn (Item $page) => $page->isPrivate())->values()->all(),
-            'privateRoots' => $roots->filter(fn (Item $page) => $page->isPrivate())->values()->all(),
-            'openIds' => $this->currentPageId
-                ? collect($tree->ancestors($this->currentPageId))->pluck('id')->push($this->currentPageId)->all()
-                : [],
             'inboxCount' => $inboxCount,
             'shoppingCount' => $shoppingCount,
             'tasksCollection' => $tasksCollection,
             'unreadNotifications' => InAppNotifications::unreadCount(Auth::user()),
             'todayTaskCount' => $todayTaskCount,
-            'collections' => Collection::query()
-                ->visibleTo(Auth::user(), $this->householdId)
-                ->whereNull('system_key')
-                ->orderBy('name')
-                ->get(['id', 'name', 'icon', 'visibility']),
-            'spaces' => Space::query()->visibleTo(Auth::user(), $this->householdId)->get(['id', 'name', 'icon']),
         ];
     }
 }; ?>
@@ -205,7 +174,7 @@ new class extends Component
 
     {{-- Sidebar: always there on larger screens, a drawer behind the menu button on phones --}}
     <aside id="e11-sidebar"
-        x-data="e11Drawer"
+        x-data="e11Drawer(@js($householdId !== null && Str::is(['pages.*', 'collections.*', 'spaces.*'], $currentRoute)))"
         x-on:pointerdown="drawerStart($event)"
         x-on:pointermove="drawerMove($event)"
         x-on:pointerup="drawerEnd()"
@@ -233,7 +202,17 @@ new class extends Component
             </button>
         </div>
 
-        <nav class="flex-1 touch-pan-y space-y-4 overflow-y-auto overscroll-contain px-3 pb-4" aria-label="{{ __('Areas') }}" x-data x-init="$nextTick(() => $el.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest' }))">
+        @if ($householdId !== null)
+            <div class="mx-3 mb-3 grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 text-sm dark:bg-gray-800" role="tablist" aria-label="{{ __('Menu') }}">
+                <button type="button" role="tab" x-on:click="show('areas')" :aria-selected="part === 'areas'" :class="part === 'areas' ? 'bg-white text-gray-900 shadow-xs dark:bg-gray-700 dark:text-white' : 'text-gray-600 dark:text-gray-300'" class="min-h-9 rounded-md px-2 font-medium">{{ __('Areas') }}</button>
+                <button type="button" role="tab" x-on:click="show('library')" :aria-selected="part === 'library'" :class="part === 'library' ? 'bg-white text-gray-900 shadow-xs dark:bg-gray-700 dark:text-white' : 'text-gray-600 dark:text-gray-300'" class="min-h-9 rounded-md px-2 font-medium">{{ __('Pages') }}</button>
+            </div>
+            <div x-show="part === 'library'" x-cloak class="flex-1 touch-pan-y overflow-y-auto overscroll-contain px-3 pb-4" aria-label="{{ __('Pages & tables') }}" role="navigation">
+                <livewire:layout.library :current-page-id="$currentPageId" :current-collection-id="$currentCollectionId" wire:key="library" />
+            </div>
+        @endif
+
+        <nav x-show="part === 'areas'" class="flex-1 touch-pan-y space-y-4 overflow-y-auto overscroll-contain px-3 pb-4" aria-label="{{ __('Areas') }}" x-data x-init="$nextTick(() => $el.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest' }))">
             <div class="space-y-0.5">
                 @foreach ($navModules as $key => $module)
                     @if ($module['group'] === 'start' && ! in_array($key, $navHidden, true))
@@ -268,41 +247,6 @@ new class extends Component
 
                 <x-sidebar-link :href="route('navigation.settings')" icon="squares-2x2" :active="$currentRoute === 'navigation.settings'" wire:navigate>{{ __('All areas') }}</x-sidebar-link>
 
-                <div class="space-y-4 border-t border-gray-100 pt-4 dark:border-gray-800">
-                    @if ($spaces->isNotEmpty())
-                        <x-sidebar-section :title="__('Spaces')" :add-href="route('spaces.index', ['create' => 1])" :all-href="route('spaces.index')" :add-label="__('New space')">
-                            @foreach ($spaces as $sidebarSpace)
-                                <x-sidebar-link :href="route('spaces.show', $sidebarSpace)" :active="$currentRoute === 'spaces.show' && (int) request()->route('space')?->id === $sidebarSpace->id" wire:navigate wire:key="sidebar-space-{{ $sidebarSpace->id }}">
-                                    {{ $sidebarSpace->icon }} {{ $sidebarSpace->name }}
-                                </x-sidebar-link>
-                            @endforeach
-                        </x-sidebar-section>
-                    @endif
-
-                    <x-sidebar-section :title="__('Pages')" :add-href="route('pages.index', ['create' => 1])" :all-href="route('pages.index')">
-                        @if ($sharedRoots !== [])
-                            <x-page-tree :tree="$tree" :pages="$sharedRoots" :current-id="$currentPageId" :open-ids="$openIds" sort-group="pages-shared" />
-                        @else
-                            <p class="px-2 text-xs text-gray-500 dark:text-gray-400">{{ __('No shared pages yet.') }}</p>
-                        @endif
-                    </x-sidebar-section>
-
-                    @if ($privateRoots !== [])
-                        <x-sidebar-section :title="__('Private')" :add-href="route('pages.index', ['create' => 1, 'private' => 1])">
-                            <x-page-tree :tree="$tree" :pages="$privateRoots" :current-id="$currentPageId" :open-ids="$openIds" :private-section="true" sort-group="pages-private" />
-                        </x-sidebar-section>
-                    @endif
-
-                    <x-sidebar-section :title="__('Collections')" :add-href="route('collections.index', ['create' => 1])" :all-href="route('collections.index')" :add-label="__('New collection')">
-                        @forelse ($collections as $sidebarCollection)
-                            <x-sidebar-link :href="route('collections.show', $sidebarCollection)" :active="$currentCollectionId === $sidebarCollection->id" wire:navigate wire:key="sidebar-collection-{{ $sidebarCollection->id }}">
-                                {{ $sidebarCollection->displayIcon() }} {{ $sidebarCollection->name }}
-                            </x-sidebar-link>
-                        @empty
-                            <p class="px-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Tables and boards with your own properties.') }}</p>
-                        @endforelse
-                    </x-sidebar-section>
-                </div>
             @endif
         </nav>
 

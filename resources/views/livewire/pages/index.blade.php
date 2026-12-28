@@ -6,7 +6,6 @@ use App\Livewire\Concerns\ProvidesLinkTargets;
 use App\Livewire\Concerns\StoresAttachments;
 use App\Livewire\Concerns\SuggestsTags;
 use App\Models\Attachment;
-use App\Models\ChecklistTemplate;
 use App\Models\Item;
 use App\Models\PageRevision;
 use App\Models\ShoppingList;
@@ -16,6 +15,7 @@ use App\Support\BrainAi;
 use App\Support\ConvertsToTask;
 use App\Support\NoteMarkdown;
 use App\Support\PageBookmarks;
+use App\Support\PageLook;
 use App\Support\PageMover;
 use App\Support\PageRevisions;
 use App\Support\PageTemplates;
@@ -63,6 +63,9 @@ new #[Layout('layouts.app')] class extends Component
     public bool $showForm = false;
 
     public ?int $editingId = null;
+
+    /** Writing right on the page: title and text save themselves, a new page with its first words. */
+    public bool $writing = false;
 
     public string $title = '';
 
@@ -171,7 +174,100 @@ new #[Layout('layouts.app')] class extends Component
             }
 
             $this->title = mb_substr($newTitle, 0, 255);
+            $this->showForm = false;
+            $this->writing = true;
         }
+    }
+
+    /** A blank page to write on; nothing is saved before the first words. */
+    public function compose(): void
+    {
+        $this->create();
+        $this->selectedId = null;
+        $this->showForm = false;
+        $this->writing = true;
+    }
+
+    /** Tapped into the text of the open page. */
+    public function write(): void
+    {
+        $this->edit((int) $this->selectedId);
+        $this->showForm = false;
+        $this->writing = true;
+    }
+
+    /**
+     * Back to reading; what was typed last comes along.
+     */
+    public function finishWriting(string $title, string $body): void
+    {
+        abort_unless($this->writing, 422);
+        $this->autosave($title, $body);
+        $id = $this->editingId;
+        $this->resetForm();
+        $this->dispatch('navigation-changed');
+
+        if ($id === null) {
+            $this->redirectRoute('pages.index', navigate: true);
+        }
+    }
+
+    /** What the page belongs to and who sees it, in the form. */
+    public function showDetails(string $title, string $body): void
+    {
+        abort_unless($this->writing, 422);
+        $this->autosave($title, $body);
+
+        if ($this->editingId !== null) {
+            $this->edit($this->editingId);
+        } else {
+            $this->writing = false;
+            $this->showForm = true;
+        }
+    }
+
+    /**
+     * A new page below this one while writing: from "[[Name", "/" or a block that grew too long.
+     *
+     * @return array{title: string}|null
+     */
+    public function addSubpage(string $title, string $body = ''): ?array
+    {
+        $title = mb_substr(trim($title), 0, 255);
+        $parent = $this->editingId === null ? null : $this->findVisibleItem(Item::TYPE_NOTE, $this->editingId);
+
+        if ($title === '' || mb_strlen($body) > 100000 || ! $this->writing) {
+            return null;
+        }
+
+        // Links find a page by its name, so the name must be its own.
+        $taken = $this->visibleItems(Item::TYPE_NOTE)->where('title', 'like', addcslashes($title, '%_\\').'%')->pluck('title')->map(fn ($name): string => mb_strtolower((string) $name))->all();
+        $name = $title;
+
+        for ($number = 2; in_array(mb_strtolower($name), $taken, true); $number++) {
+            $name = mb_substr($title, 0, 245).' '.$number;
+        }
+
+        $page = Item::create([
+            'household_id' => $this->householdId, 'type' => Item::TYPE_NOTE, 'title' => $name, 'parent_id' => $parent?->id, 'space_id' => $parent?->space_id, 'created_by' => Auth::id(),
+            'visibility' => $parent !== null ? $parent->visibility : ($this->isPrivate ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED),
+            'position' => PageMover::positionForNewChild((int) $this->householdId, $parent?->id), 'content' => ['body' => $body],
+        ]);
+        Attachment::attachReferencedTo($page, Auth::user());
+        $this->dispatch('navigation-changed');
+        $this->skipRender();
+
+        return ['title' => $name];
+    }
+
+    /**
+     * How the page looks: a colour above it and the full width.
+     */
+    public function setLook(string $key, string $value): void
+    {
+        $page = $this->findVisibleItem(Item::TYPE_NOTE, (int) ($this->editingId ?? $this->selectedId));
+        abort_unless(PageLook::isValid($key, $value), 422);
+        $page->update(['content' => ['look' => array_filter([...PageLook::of($page), $key => $value])] + ($page->content ?? [])]);
     }
 
     public function create(): void
@@ -187,22 +283,29 @@ new #[Layout('layouts.app')] class extends Component
      */
     public function createFromTemplate(string $key): void
     {
-        if (str_starts_with($key, 'page:')) {
-            $source = PageTemplates::own(Auth::user(), (int) $this->householdId)->firstWhere('id', (int) substr($key, 5)) ?? abort(404);
-            [$title, $icon, $body] = [$source->title, (string) $source->icon, $source->body()];
-        } elseif (str_starts_with($key, 'checklist:')) {
-            $checklist = ChecklistTemplate::query()->visibleTo(Auth::user(), (int) $this->householdId)->find((int) substr($key, 10)) ?? abort(404);
-            [$title, $icon, $body] = [$checklist->name, (string) $checklist->icon, $checklist->toMarkdown()];
-        } else {
-            $template = PageTemplates::builtIn()[$key] ?? abort(404);
-            [$title, $icon, $body] = [$template['title'], $template['icon'], $template['body']];
-        }
-
+        $start = PageTemplates::start($key, Auth::user(), (int) $this->householdId) ?? abort(404);
         $this->create();
-        $this->title = mb_substr($title.' '.now()->format('d.m.Y'), 0, 255);
-        $this->icon = $icon;
-        $this->body = PageTemplates::fill($body);
+        ['title' => $this->title, 'icon' => $this->icon, 'body' => $this->body] = $start;
+        $this->tagsInput = implode(', ', $start['tags']);
         $this->showTemplates = false;
+        $this->showForm = false;
+        $this->writing = true;
+        $this->startPage($this->title, $this->body);
+    }
+
+    public function saveAsTemplate(int $id): void
+    {
+        PageTemplates::saveFrom($this->findVisibleItem(Item::TYPE_NOTE, $id), Auth::user());
+        $this->dispatch('navigation-changed');
+        $this->dispatch('toast', message: __('Saved as a template. You find it under “Templates” in the overview of the pages.'));
+    }
+
+    /** The page stays, it is only no template any more. */
+    public function removeTemplate(int $id): void
+    {
+        $page = $this->findVisibleItem(Item::TYPE_NOTE, $id);
+        $page->syncTagNames($page->tags->pluck('name')->reject(fn ($name) => in_array($name, PageTemplates::TAGS, true))->all());
+        $this->dispatch('toast', message: __('It is an ordinary page again.'));
     }
 
     /**
@@ -231,16 +334,53 @@ new #[Layout('layouts.app')] class extends Component
      */
     public function autosave(string $title, string $body): string
     {
-        if (! $this->editingId || trim($title) === '' || mb_strlen($body) > 100000) {
+        if (mb_strlen($body) > 100000 || (! $this->writing && (! $this->editingId || trim($title) === ''))) {
             return '';
         }
 
+        if (! $this->editingId) {
+            return $this->startPage(trim($title), $body);
+        }
+
+        $title = trim($title) === '' ? __('Untitled') : $title;
         $page = $this->findVisibleItem(Item::TYPE_NOTE, $this->editingId);
         PageRevisions::record($page, Auth::user(), mb_substr(trim($title), 0, 255), $body);
         $page->update(['title' => mb_substr(trim($title), 0, 255), 'content' => ['body' => $body] + ($page->content ?? [])]);
         Attachment::attachReferencedTo($page, Auth::user());
 
         return now()->format('H:i');
+    }
+
+    /** The first words of a new page: from now on it exists. */
+    private function startPage(string $title, string $body): string
+    {
+        if ($title === '' && trim($body) === '') {
+            return '';
+        }
+
+        $parentId = $this->parentIsAllowed($this->parentId) ? $this->parentId : null;
+        $page = Item::create([
+            'household_id' => $this->householdId, 'type' => Item::TYPE_NOTE, 'title' => mb_substr($title === '' ? __('Untitled') : $title, 0, 255), 'icon' => mb_substr(trim($this->icon), 0, 16) ?: null,
+            'parent_id' => $parentId, 'space_id' => $this->findSpace($this->spaceId)?->id, 'content' => ['body' => $body], 'created_by' => Auth::id(),
+            'visibility' => $this->isPrivate ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED, 'position' => PageMover::positionForNewChild((int) $this->householdId, $parentId),
+        ]);
+        $page->syncTagNames(explode(',', $this->tagsInput));
+        Attachment::attachReferencedTo($page, Auth::user());
+        $this->editingId = $this->selectedId = $page->id;
+        $this->dispatch('navigation-changed');
+        $this->js("history.replaceState(history.state, '', ".json_encode(route('pages.index', ['item' => $page->id])).')');
+
+        return now()->format('H:i');
+    }
+
+    public function setIcon(string $icon): void
+    {
+        $this->icon = mb_substr(trim($icon), 0, 16);
+
+        if ($this->editingId !== null) {
+            $this->findVisibleItem(Item::TYPE_NOTE, $this->editingId)->update(['icon' => $this->icon ?: null]);
+            $this->dispatch('navigation-changed');
+        }
     }
 
     public function save(): void
@@ -264,7 +404,7 @@ new #[Layout('layouts.app')] class extends Component
             'title' => $validated['title'],
             'icon' => trim((string) ($validated['icon'] ?? '')) ?: null,
             'parent_id' => $validated['parentId'] ?? null,
-            'content' => ['body' => $validated['body'] ?? ''],
+            'content' => ['body' => $validated['body'] ?? ''] + ($this->editingId ? $this->findVisibleItem(Item::TYPE_NOTE, $this->editingId)->content ?? [] : []),
             'space_id' => $this->findSpace($validated['spaceId'] ?? null)?->id,
         ];
         $visibility = $this->isPrivate ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED;
@@ -490,7 +630,7 @@ new #[Layout('layouts.app')] class extends Component
     #[On('embed-view-chosen')]
     public function rememberEmbeddedView(int $index, int $collection, string $view, string $mode): void
     {
-        if ($this->selectedId === null || $this->showForm) {
+        if ($this->selectedId === null || $this->showForm || $this->writing) {
             return;
         }
 
@@ -623,7 +763,7 @@ new #[Layout('layouts.app')] class extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['title', 'icon', 'parentId', 'body', 'tagsInput', 'isPrivate', 'spaceId', 'editingId', 'showForm', 'tagSuggestions']);
+        $this->reset(['title', 'icon', 'parentId', 'body', 'tagsInput', 'isPrivate', 'spaceId', 'editingId', 'showForm', 'writing', 'tagSuggestions']);
         $this->resetValidation();
     }
 
@@ -645,7 +785,7 @@ new #[Layout('layouts.app')] class extends Component
             'favoriteIds' => PageBookmarks::favoriteIds(Auth::user()),
         ];
 
-        if ($this->showForm) {
+        if ($this->showForm || $this->writing) {
             $excludedIds = $this->editingId ? [$this->editingId, ...$tree->descendantIds($this->editingId)] : [];
 
             $data['parentOptions'] = array_values(array_filter(
@@ -670,7 +810,8 @@ new #[Layout('layouts.app')] class extends Component
                 'selectedPage' => $page,
                 'breadcrumbs' => $page ? $tree->ancestors($page->id) : [],
                 'subpages' => $page ? $tree->children($page->id) : [],
-                'pageParts' => $page ? NoteMarkdown::parts($page, Auth::user()) : [],
+                'subtables' => $page ? \App\Models\Collection::query()->visibleTo(Auth::user(), (int) $this->householdId)->whereNull('system_key')->where('parent_id', $page->id)->orderBy('position')->orderBy('name')->get() : collect(),
+                'pageParts' => $page && ! $this->writing ? NoteMarkdown::parts($page, Auth::user()) : [],
                 'pageTasks' => $page ? TaskPages::tasksOf($page, Auth::user()) : collect(),
             ] + $data;
         }
@@ -691,13 +832,13 @@ new #[Layout('layouts.app')] class extends Component
     }
 }; ?>
 
-<div x-on:page-primary.window="if (! $wire.showForm) $wire.create()" x-on:vault-opened.window="if (! $wire.showForm) $wire.$refresh()">
+<div x-on:page-primary.window="if (! $wire.showForm && ! $wire.writing) $wire.compose()" x-on:vault-opened.window="if (! $wire.showForm && ! $wire.writing) $wire.$refresh()">
     <x-slot name="header">
         <x-page-header :title="__('Pages')" :action="__('New page')" />
     </x-slot>
 
     <div class="py-4 sm:py-6">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        <div @class(['mx-auto px-4 sm:px-6 lg:px-8 space-y-6', 'max-w-4xl' => ! ($selectedPage && ! $showForm && \App\Support\PageLook::isWide($selectedPage))])>
 
             @if ($showForm)
                 {{-- Create / edit --}}
@@ -780,29 +921,7 @@ new #[Layout('layouts.app')] class extends Component
                             </div>
 
                             <div wire:ignore x-show="mode !== 'markdown'" class="mt-1">
-                                <div x-ref="bubble" class="editor-bubble" style="visibility: hidden" role="toolbar" aria-label="{{ __('Formatting') }}">
-                                    <button type="button" x-on:click="run('toggleBold')" :class="isActive('bold') && 'is-active'" title="{{ __('Bold') }}"><strong>B</strong></button>
-                                    <button type="button" x-on:click="run('toggleItalic')" :class="isActive('italic') && 'is-active'" title="{{ __('Italic') }}"><em>I</em></button>
-                                    <button type="button" x-on:click="run('toggleStrike')" :class="isActive('strike') && 'is-active'" title="{{ __('Strikethrough') }}"><s>S</s></button>
-                                    <button type="button" x-on:click="run('toggleMark', 'highlight')" :class="isActive('highlight') && 'is-active'" title="{{ __('Highlight') }}"><mark class="rounded-sm bg-yellow-200 px-0.5 text-inherit dark:bg-yellow-500/40">A</mark></button>
-                                    <button type="button" x-on:click="run('toggleCode')" :class="isActive('code') && 'is-active'" title="{{ __('Code') }}"><code>&lt;/&gt;</code></button>
-                                    <button type="button" x-on:click="setLink()" :class="isActive('link') && 'is-active'" title="{{ __('Link') }}">🔗</button>
-                                    <span class="editor-bubble-divider" aria-hidden="true"></span>
-                                    <button type="button" x-on:click="run('toggleHeading', { level: 1 })" :class="isActive('heading', { level: 1 }) && 'is-active'" title="{{ __('Heading 1') }}">H1</button>
-                                    <button type="button" x-on:click="run('toggleHeading', { level: 2 })" :class="isActive('heading', { level: 2 }) && 'is-active'" title="{{ __('Heading 2') }}">H2</button>
-                                    <button type="button" x-on:click="run('toggleHeading', { level: 3 })" :class="isActive('heading', { level: 3 }) && 'is-active'" title="{{ __('Heading 3') }}">H3</button>
-                                    <button type="button" x-on:click="run('toggleTaskList')" :class="isActive('taskList') && 'is-active'" title="{{ __('Checklist') }}">☐</button>
-                                    <span class="editor-bubble-divider" aria-hidden="true"></span>
-                                    @foreach (['gray','red','orange','yellow','green','blue','purple','pink'] as $tc)
-                                        <button type="button" x-on:click="setTextColor('{{ $tc }}')" class="tc-swatch tc-{{ $tc }}" title="{{ __('Text colour') }}">A</button>
-                                    @endforeach
-                                    <button type="button" x-on:click="setTextColor('')" title="{{ __('Remove colour') }}">A̶</button>
-                                    <span class="editor-bubble-divider" aria-hidden="true"></span>
-                                    <button type="button" x-on:click="setTextSize('small')" class="text-xs" title="{{ __('Small text') }}">A</button>
-                                    <button type="button" x-on:click="setTextSize('large')" class="text-lg" title="{{ __('Large text') }}">A</button>
-                                    <button type="button" x-on:click="setTextSize('xl')" class="text-2xl leading-none" title="{{ __('Extra large text') }}">A</button>
-                                    <button type="button" x-on:click="setTextSize('')" title="{{ __('Reset size') }}">A↺</button>
-                                </div>
+                                @include('pages.partials.editor-bubble')
                                 <div x-ref="editor" class="editor-frame">
                                     <p x-show="mode === 'loading'" class="p-3 text-sm text-gray-500 dark:text-gray-400">{{ __('Loading editor …') }}</p>
                                 </div>
@@ -866,10 +985,13 @@ new #[Layout('layouts.app')] class extends Component
                         </div>
                     </form>
                 </div>
+            @elseif ($writing)
+                @include('pages.partials.writing')
             @elseif ($selectedId)
                 {{-- Single page --}}
                 @if ($selectedPage)
-                    <article class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6 sm:p-8 space-y-6">
+                    <article class="relative overflow-hidden bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-6 sm:p-8 space-y-6">
+                        @include('pages.partials.cover', ['page' => $selectedPage])
                         <nav aria-label="{{ __('Breadcrumb') }}" class="flex flex-wrap items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
                             <a href="{{ route('pages.index') }}" wire:navigate class="hover:underline">{{ __('Pages') }}</a>
                             @foreach ($breadcrumbs as $ancestor)
@@ -908,8 +1030,10 @@ new #[Layout('layouts.app')] class extends Component
                             <div class="flex flex-wrap gap-x-3 gap-y-2 text-sm sm:shrink-0">
                                 @php($isFavorite = in_array($selectedPage->id, $favoriteIds, true))
                                 <button type="button" wire:click="toggleFavorite({{ $selectedPage->id }})" class="{{ $isFavorite ? 'text-amber-500' : 'text-gray-500 dark:text-gray-400' }} underline" aria-pressed="{{ $isFavorite ? 'true' : 'false' }}" title="{{ $isFavorite ? __('Remove from favourites') : __('Add to favourites') }}">{{ $isFavorite ? '★' : '☆' }} {{ __('Favourite') }}</button>
-                                <button type="button" wire:click="edit({{ $selectedPage->id }})" class="text-indigo-600 dark:text-indigo-400 underline">{{ __('Edit') }}</button>
+                                <button type="button" wire:click="write" class="text-indigo-600 dark:text-indigo-400 underline">✏️ {{ __('Write') }}</button>
+                                <button type="button" wire:click="edit({{ $selectedPage->id }})" class="text-gray-600 dark:text-gray-300 underline">{{ __('Details') }}</button>
                                 @php($revisionCount = \App\Models\PageRevision::where('item_id', $selectedPage->id)->count())
+                                <button type="button" wire:click="saveAsTemplate({{ $selectedPage->id }})" class="text-gray-600 dark:text-gray-300 underline">📄 {{ __('As template') }}</button>
                                 @if ($revisionCount > 0)
                                     <button type="button" wire:click="showHistory({{ $selectedPage->id }})" class="text-gray-600 dark:text-gray-300 underline" aria-expanded="{{ $historyFor === $selectedPage->id ? 'true' : 'false' }}">🕓 {{ trans_choice(':count version|:count versions', $revisionCount) }}</button>
                                 @endif
@@ -949,11 +1073,15 @@ new #[Layout('layouts.app')] class extends Component
                             </div>
                         @endif
 
-                        @if ($selectedPage->body() !== '')
-                            @include('pages.partials.live', ['parts' => $pageParts, 'pageId' => $selectedPage->id])
-                        @else
-                            <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('This page has no content yet.') }}</p>
-                        @endif
+                        {{-- A tap into the text starts writing at that place; links, boxes and lists in the page keep working. --}}
+                        <div x-data x-on:click="window.e11WriteAt($event) && $wire.write()" class="e11-writable cursor-text" title="{{ __('Tap into the text to write') }}">
+                            @if ($selectedPage->body() !== '')
+                                @include('pages.partials.live', ['parts' => $pageParts, 'pageId' => $selectedPage->id])
+                            @else
+                                <p class="py-2 text-gray-400 dark:text-gray-500">{{ __('Tap here and write …') }}</p>
+                            @endif
+                            <div class="h-10" aria-hidden="true"></div>
+                        </div>
 
                         {{-- Not twice, when the page shows its tasks itself. --}}
                         @unless (collect($pageParts)->contains(fn ($part) => is_array($part) && $part['type'] === 'tasks' && $part['scope'] === 'page'))
@@ -989,6 +1117,9 @@ new #[Layout('layouts.app')] class extends Component
                                     + {{ __('Add subpage') }}
                                 </button>
                             </div>
+                            @foreach ($subtables as $subtable)
+                                <a href="{{ route('collections.show', $subtable) }}" wire:navigate wire:key="subtable-{{ $subtable->id }}" class="mt-1 flex items-center gap-2 rounded-md px-2 py-1.5 text-gray-900 hover:bg-gray-50 dark:text-gray-100 dark:hover:bg-gray-700/50"><span aria-hidden="true">{{ $subtable->displayIcon() }}</span><span class="underline decoration-gray-300 dark:decoration-gray-600">{{ $subtable->name }}</span><span class="text-xs text-gray-500 dark:text-gray-400">{{ __('Table') }}</span></a>
+                            @endforeach
                             @if ($subpages !== [])
                                 <ul class="mt-2 space-y-1">
                                     @foreach ($subpages as $subpage)
@@ -1053,10 +1184,14 @@ new #[Layout('layouts.app')] class extends Component
                                     </button>
                                 @endforeach
                                 @foreach (\App\Support\PageTemplates::own(Auth::user(), (int) $this->householdId) as $ownTemplate)
-                                    <button type="button" wire:click="createFromTemplate('page:{{ $ownTemplate->id }}')" wire:key="template-page-{{ $ownTemplate->id }}" class="flex items-start gap-3 rounded-xl bg-white p-3 text-left shadow-xs ring-1 ring-indigo-200 hover:ring-indigo-400 dark:bg-gray-800 dark:ring-indigo-800">
-                                        <span class="text-2xl" aria-hidden="true">{{ $ownTemplate->displayIcon() }}</span>
-                                        <span><span class="block text-sm font-medium text-gray-900 dark:text-gray-100">{{ $ownTemplate->title }}</span><span class="block text-xs text-indigo-600 dark:text-indigo-400">{{ __('Your template') }}</span></span>
-                                    </button>
+                                    <div wire:key="template-page-{{ $ownTemplate->id }}" class="flex items-start gap-1 rounded-xl bg-white p-3 shadow-xs ring-1 ring-indigo-200 hover:ring-indigo-400 dark:bg-gray-800 dark:ring-indigo-800">
+                                        <button type="button" wire:click="createFromTemplate('page:{{ $ownTemplate->id }}')" class="flex min-w-0 flex-1 items-start gap-3 text-left">
+                                            <span class="text-2xl" aria-hidden="true">{{ $ownTemplate->displayIcon() }}</span>
+                                            <span class="min-w-0"><span class="block truncate text-sm font-medium text-gray-900 dark:text-gray-100">{{ $ownTemplate->title }}</span><span class="block text-xs text-indigo-600 dark:text-indigo-400">{{ __('Your template') }}</span></span>
+                                        </button>
+                                        <a href="{{ route('pages.index', ['item' => $ownTemplate->id, 'edit' => 1]) }}" wire:navigate class="p-2 text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-100" aria-label="{{ __('Edit template') }}" title="{{ __('Edit template') }}"><x-icon name="pencil" class="h-4 w-4" /></a>
+                                        <button type="button" wire:click="removeTemplate({{ $ownTemplate->id }})" class="p-2 text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-100" aria-label="{{ __('No longer a template') }}" title="{{ __('No longer a template') }}"><x-icon name="x-mark" class="h-4 w-4" /></button>
+                                    </div>
                                 @endforeach
                                 @foreach (\App\Models\ChecklistTemplate::query()->visibleTo(Auth::user(), (int) $this->householdId)->orderBy('name')->limit(30)->get() as $checklistTemplate)
                                     <button type="button" wire:click="createFromTemplate('checklist:{{ $checklistTemplate->id }}')" wire:key="template-checklist-{{ $checklistTemplate->id }}" class="flex items-start gap-3 rounded-xl bg-white p-3 text-left shadow-xs ring-1 ring-indigo-200 hover:ring-indigo-400 dark:bg-gray-800 dark:ring-indigo-800">
@@ -1065,7 +1200,7 @@ new #[Layout('layouts.app')] class extends Component
                                     </button>
                                 @endforeach
                             </div>
-                            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Tag any page with #vorlage to make it a template for your household.') }}</p>
+                            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Open a page and tap “As template”, or tag it with #vorlage. Words in double braces are filled in when a page is made from it:') }} <code>@{{datum}}</code> <code>@{{morgen}}</code> <code>@{{wochentag}}</code> <code>@{{woche}}</code> <code>@{{monat}}</code> <code>@{{jahr}}</code> <code>@{{uhrzeit}}</code> <code>@{{ich}}</code></p>
                         </section>
                     @endif
 

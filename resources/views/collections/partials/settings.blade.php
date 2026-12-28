@@ -70,7 +70,7 @@
                         <ul class="divide-y divide-gray-100 dark:divide-gray-700">
                             <li>
                                 <button type="button" wire:click="openColumn('title')" class="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-start text-sm hover:bg-gray-50 dark:hover:bg-gray-700">
-                                    <span class="w-5 text-center text-gray-500 dark:text-gray-400">🔤</span>
+                                    <span class="w-5 text-center text-gray-500 dark:text-gray-400">{!! \App\Support\Symbols::html($typeIcons[$titleColumn->type] ?? '🔤') !!}</span>
                                     <span class="min-w-0 flex-1 truncate font-medium text-gray-900 dark:text-gray-100">{{ $collection->titleName() }}</span>
                                     <span class="text-xs text-gray-500 dark:text-gray-400">{{ __('First column') }}</span>
                                     <x-icon name="chevron-right" class="h-4 w-4 text-gray-400" />

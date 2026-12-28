@@ -26,7 +26,8 @@ class FormulaEvaluator
         'HEUTE' => ['today', 0, 0], 'TODAY' => ['today', 0, 0], 'DATUM' => ['date', 1, 1], 'DATE' => ['date', 1, 1],
         'JAHR' => ['year', 1, 1], 'YEAR' => ['year', 1, 1], 'MONAT' => ['month', 1, 1], 'MONTH' => ['month', 1, 1], 'TAG' => ['day', 1, 1], 'DAY' => ['day', 1, 1],
         'PLUSMONATE' => ['addmonths', 2, 2], 'ADDMONTHS' => ['addmonths', 2, 2],
-        'RUNDEN' => ['round', 1, 2], 'ROUND' => ['round', 1, 2], 'ABS' => ['abs', 1, 1], 'MIN' => ['min', 1, 20], 'MAX' => ['max', 1, 20],
+        'RUNDEN' => ['round', 1, 2], 'ROUND' => ['round', 1, 2], 'AUFRUNDEN' => ['roundup', 1, 2], 'ROUNDUP' => ['roundup', 1, 2], 'ABRUNDEN' => ['rounddown', 1, 2], 'ROUNDDOWN' => ['rounddown', 1, 2],
+        'ABS' => ['abs', 1, 1], 'MIN' => ['min', 1, 20], 'MAX' => ['max', 1, 20],
         'ENTHÄLT' => ['contains', 2, 2], 'CONTAINS' => ['contains', 2, 2], 'GROSS' => ['upper', 1, 1], 'UPPER' => ['upper', 1, 1], 'KLEIN' => ['lower', 1, 1], 'LOWER' => ['lower', 1, 1],
         'LÄNGE' => ['length', 1, 1], 'LENGTH' => ['length', 1, 1],
     ];
@@ -186,7 +187,7 @@ class FormulaEvaluator
             $collection = $item->relationLoaded('collection') ? $item->collection : null;
             $title = $collection instanceof Collection ? $collection->titleName() : __('Title');
 
-            return in_array($name, [mb_strtolower($title), mb_strtolower(__('Title'))], true) ? $item->title : null;
+            return in_array($name, [mb_strtolower($title), mb_strtolower(__('Title'))], true) ? self::title($item) : null;
         }
 
         if (! self::isUsable($property)) {
@@ -210,6 +211,13 @@ class FormulaEvaluator
             CollectionProperty::TYPE_AUTO_NUMBER => PropertyDisplay::format($property, $item)['text'] ?? '',
             default => is_scalar($value) ? (string) $value : '',
         };
+    }
+
+    private static function title(Item $item): float|string|Carbon
+    {
+        $value = TitleColumn::value($item);
+
+        return is_string($value) && TitleColumn::typeOf($item->collection_id) === CollectionProperty::TYPE_DATE ? Carbon::parse($value) : ($value ?? $item->title);
     }
 
     private static function person(int $id): string
@@ -344,7 +352,7 @@ class FormulaEvaluator
             'month' => (float) self::date($values[0]())->month,
             'day' => (float) self::date($values[0]())->day,
             'addmonths' => self::date($values[0]())->addMonthsNoOverflow((int) max(-1200, min(1200, self::number($values[1]())))),
-            'round' => round(self::number($values[0]()), (int) max(0, min(6, isset($values[1]) ? self::number($values[1]()) : 0))),
+            'round', 'roundup', 'rounddown' => ColumnSummary::round(self::number($values[0]()), ['round' => 'near', 'roundup' => 'up', 'rounddown' => 'down'][$function], (int) max(-6, min(6, isset($values[1]) ? self::number($values[1]()) : 0))),
             'abs' => abs(self::number($values[0]())),
             'min', 'max' => self::extreme($all(), $function === 'max'),
             'contains' => ($part = mb_strtolower(self::text($values[1]()))) !== '' && str_contains(mb_strtolower(self::text($values[0]())), $part),

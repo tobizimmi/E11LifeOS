@@ -36,6 +36,16 @@ class InsertableLists
         $options = [];
 
         if ($withNewDatabase) {
+            foreach (PageTemplates::own($user, $householdId) as $template) {
+                $options[] = ['key' => 'pagetemplate:page:'.$template->id, 'group' => __('Templates'), 'icon' => $template->displayIcon(), 'name' => (string) $template->title, 'count' => 0, 'live' => false];
+            }
+
+            foreach (PageTemplates::builtIn() as $key => $template) {
+                $options[] = ['key' => 'pagetemplate:'.$key, 'group' => __('Templates'), 'icon' => $template['icon'], 'name' => $template['title'], 'count' => 0, 'live' => false];
+            }
+        }
+
+        if ($withNewDatabase) {
             foreach (self::databaseTemplates() as $key => $template) {
                 $options[] = ['key' => 'newdb:'.$key, 'group' => __('New database'), 'icon' => $template['icon'], 'name' => $template['label'], 'count' => 0, 'live' => false];
             }
@@ -168,6 +178,10 @@ class InsertableLists
      */
     public static function markdown(User $user, int $householdId, string $key, bool $live = false): ?string
     {
+        if (str_starts_with($key, 'pagetemplate:')) {
+            return PageTemplates::start(substr($key, 13), $user, $householdId)['body'] ?? null;
+        }
+
         $sections = self::sections($user, $householdId, $key);
 
         // Task lists and pages exist only live.

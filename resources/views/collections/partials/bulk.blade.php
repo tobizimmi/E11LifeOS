@@ -38,6 +38,9 @@
                 <x-primary-button type="button" wire:click="applyBulk">{{ __('Apply') }}</x-primary-button>
             @endif
             <span class="flex-1"></span>
+            @if (count($selected) > 1 && count($selected) <= \App\Support\Collections\EntryCompare::MOST_ENTRIES)
+                <a href="{{ route('collections.compare', ['collection' => $collection, 'mode' => 'entries', 'ids' => implode(',', $selected)]) }}" wire:navigate class="rounded-lg px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-gray-100 dark:text-indigo-300 dark:hover:bg-gray-700">⇄ {{ __('Compare') }}</a>
+            @endif
             <x-secondary-button type="button" wire:click="duplicateSelected" title="{{ __('Duplicate') }}" aria-label="{{ __('Duplicate') }}"><x-icon name="document-duplicate" class="h-5 w-5" /></x-secondary-button>
             <x-danger-button type="button" wire:click="deleteSelected" wire:confirm="{{ trans_choice('Delete :count entry? Files are gone for good.|Delete :count entries? Files are gone for good.', count($selected)) }}">{{ __('Delete') }}</x-danger-button>
         @endif

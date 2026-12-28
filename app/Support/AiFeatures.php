@@ -35,7 +35,7 @@ class AiFeatures
     {
         return [
             self::BRAIN => ['label' => __('Ask your Second Brain & tag suggestions'), 'text' => __('Sends the matching notes, tasks and entries with the question.')],
-            self::DOCUMENTS => ['label' => __('Read documents into entries'), 'text' => __('Contracts and other documents uploaded in collections.')],
+            self::DOCUMENTS => ['label' => __('Read documents into entries'), 'text' => __('Contracts and other documents uploaded in collections, and photos, texts or web pages that become a table or page.')],
             self::RECEIPTS => ['label' => __('Read receipts and invoices'), 'text' => __('Receipt photos in finance, business, real estate and the paperless inbox.')],
             self::FINANCE => ['label' => __('Finance analysis & categorising'), 'text' => __('Sends booking texts and amounts of the report.')],
             self::PAPERLESS => ['label' => __('Sort paperless documents'), 'text' => __('Sends titles and text of new paperless documents.')],

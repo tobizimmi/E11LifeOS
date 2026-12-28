@@ -209,6 +209,7 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('pdf-design', 'pdf.editor')->name('pdf.editor');
     Volt::route('share', 'share.target')->name('share.target');
     Volt::route('ask', 'brain.ask')->name('brain.ask');
+    Volt::route('ask/convert', 'brain.convert')->name('brain.convert');
     Volt::route('pages/{item?}', 'pages.index')->whereNumber('item')->name('pages.index');
     // Quick notes area; legacy deep links (/notes?note=ID) are redirected to the page by the component.
     Volt::route('notes', 'notes.index')->name('notes.index');
@@ -225,6 +226,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('attachments/{attachment}/{name?}', AttachmentController::class)->whereNumber('attachment')->name('attachments.show');
     Volt::route('collections', 'collections.index')->name('collections.index');
     Volt::route('collections/{collection}', 'collections.show')->whereNumber('collection')->name('collections.show');
+    Volt::route('collections/{collection}/compare', 'collections.compare')->whereNumber('collection')->name('collections.compare');
     // Old task URL: the list views moved to the tasks page, board/calendar stay with the collection.
     Route::get('todos', function (Request $request) {
         $household = $request->user()->currentHousehold();

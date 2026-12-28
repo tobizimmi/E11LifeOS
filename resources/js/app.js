@@ -154,7 +154,30 @@ document.addEventListener('alpine:init', () => {
      * The editor instance lives in the closure, not in Alpine's reactive state:
      * wrapping it in a proxy breaks ProseMirror.
      */
-    window.Alpine.data('pageEditor', ({ pageTitles, translations, autosave = false }) => {
+    window.e11WriteAt = (event) => {
+        // Links, boxes, buttons and the living lists in the page do what they always do.
+        if (event.target.closest('a, button, input, select, textarea, summary, label, video, audio, .page-live, .note-embed, [wire\\:id] [wire\\:id]') || ! window.getSelection()?.isCollapsed) {
+            return false;
+        }
+
+        const spot = document.caretPositionFromPoint?.(event.clientX, event.clientY) ?? document.caretRangeFromPoint?.(event.clientX, event.clientY);
+        const node = spot?.offsetNode ?? spot?.startContainer;
+        const block = (node?.nodeType === 3 ? node.parentElement : node)?.closest?.('p, h1, h2, h3, h4, li, blockquote, td, th, pre');
+        writeAt = { text: '', offset: 0 };
+
+        if (block && event.currentTarget.contains(block) && node.nodeType === 3) {
+            const before = document.createRange();
+            before.setStart(block, 0);
+            before.setEnd(node, spot.offset ?? spot.startOffset);
+            writeAt = { text: block.textContent.trim(), offset: before.toString().trimStart().length };
+        }
+
+        return true;
+    };
+
+    let writeAt = null;
+
+    window.Alpine.data('pageEditor', ({ pageTitles, translations, autosave = false, writing = false }) => {
         let editor = null;
         let nudgeColumnWidth = null;
 
@@ -173,7 +196,7 @@ document.addEventListener('alpine:init', () => {
 
                     editor = createPageEditor(this.$refs.editor, this.$refs.bubble, {
                         markdown: this.$wire.body ?? '',
-                        pageTitles,
+                        pageTitles: writing ? JSON.parse(this.$refs.titles?.textContent || '[]') : pageTitles,
                         translations,
                         onChange: (markdown) => {
                             this.$wire.$set('body', markdown, false);
@@ -187,7 +210,16 @@ document.addEventListener('alpine:init', () => {
                         searchLinks: (term) => this.$wire.linkTargets(term),
                         searchMentions: (term) => this.$wire.atTargets(term),
                         remind: (date) => this.$wire.remindFromPage(date),
+                        // Only a page can get pages below it.
+                        addPage: writing ? (title, body = '') => this.$wire.addSubpage(title, body) : null,
+                        handles: writing,
                     });
+
+                    if (writing) {
+                        editorModule.placeCursor(editor, writeAt, ! this.$wire.title);
+                        writeAt = null;
+                    }
+
                     editor.on('selectionUpdate', () => this.selectionTick++);
                     editor.on('transaction', () => this.selectionTick++);
                     this.hasUnsupportedContent = hasUnsupportedHtml(this.$wire.body ?? '');
@@ -213,9 +245,11 @@ document.addEventListener('alpine:init', () => {
             scheduleAutosave() {
                 // Only components with an autosave() method ask for it (pages). Unknown $wire
                 // properties are callable proxies, so checking editingId alone is always true.
-                if (!autosave || typeof this.$wire.editingId !== 'number') {
+                if (!autosave || (!writing && typeof this.$wire.editingId !== 'number')) {
                     return;
                 }
+
+                this.unsaved = true;
 
                 clearTimeout(this.autosaveTimer);
                 this.autosaveTimer = setTimeout(async () => {
@@ -223,12 +257,65 @@ document.addEventListener('alpine:init', () => {
                     report({ state: 'saving' });
 
                     try {
+                        this.unsaved = false;
                         const at = await this.$wire.autosave(this.$wire.title ?? '', this.$wire.body ?? '');
                         report(at ? { state: 'saved', at } : { state: '' });
                     } catch (error) {
+                        this.unsaved = true;
                         report({ state: 'error' });
                     }
                 }, 1200);
+            },
+
+            unsaved: false,
+
+            /** Leaving through a link: what was typed in the last second is saved, too. */
+            flush() {
+                if (writing && this.unsaved) {
+                    clearTimeout(this.autosaveTimer);
+                    this.unsaved = false;
+                    this.$wire.autosave(this.$wire.title ?? '', this.$wire.body ?? '');
+                }
+            },
+
+            async finishWriting() {
+                clearTimeout(this.autosaveTimer);
+                this.unsaved = false;
+                await this.$wire.finishWriting(this.$wire.title ?? '', this.$wire.body ?? '');
+            },
+
+            openDetails() {
+                clearTimeout(this.autosaveTimer);
+                this.unsaved = false;
+                this.$wire.showDetails(this.$wire.title ?? '', this.$wire.body ?? '');
+            },
+
+            grow(field) {
+                field.style.height = 'auto';
+                field.style.height = `${field.scrollHeight}px`;
+            },
+
+            focusStart() {
+                // At once, so that not a single letter typed next is lost.
+                editor?.view.focus();
+                editor?.commands.setTextSelection(1);
+            },
+
+            /** "+" in the toolbar: the same list as "/", on a line of its own. */
+            openBlocks() {
+                const { $from } = editor.state.selection;
+                const chain = editor.chain().focus();
+
+                if ($from.parent.content.size > 0 && $from.depth > 0) {
+                    const end = $from.after(1);
+                    chain.insertContentAt(end, { type: 'paragraph' }).setTextSelection(end + 1);
+                }
+
+                chain.insertContent('/').run();
+            },
+
+            openBlockMenu(button) {
+                editor?.storage.blockHandle?.openAtCursor(button.getBoundingClientRect());
             },
 
             toggleMode() {
@@ -1593,7 +1680,32 @@ document.addEventListener('alpine:init', () => {
      * Mobile sidebar: follows the finger when swiped to the left and decides by projected
      * momentum whether to close or to spring back.
      */
-    window.Alpine.data('e11Drawer', () => ({
+    // Something folded open or closed stays that way in this browser; "force" opens it for now.
+    window.Alpine.data('e11Remember', (key, standard = false, force = false) => ({
+        open: standard,
+        init() {
+            let kept = null;
+            try { kept = localStorage.getItem(key); } catch (e) { /* not available */ }
+            this.open = force || (kept === null ? standard : kept === '1');
+        },
+        toggle() {
+            this.open = ! this.open;
+            try { localStorage.setItem(key, this.open ? '1' : '0'); } catch (e) { /* not available */ }
+        },
+    }));
+
+    window.Alpine.data('e11Drawer', (inLibrary = false) => ({
+        // The menu of the areas or the tree of pages and tables; on a page it starts with the tree.
+        part: 'areas',
+        init() {
+            let kept = null;
+            try { kept = localStorage.getItem('menu-part'); } catch (e) { /* not available */ }
+            this.part = inLibrary || kept === 'library' ? 'library' : 'areas';
+        },
+        show(part) {
+            this.part = part;
+            try { localStorage.setItem('menu-part', part); } catch (e) { /* not available */ }
+        },
         drawerDrag: null,
 
         backdrop() {

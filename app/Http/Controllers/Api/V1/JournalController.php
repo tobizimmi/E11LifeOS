@@ -115,6 +115,28 @@ class JournalController extends ApiController
         return $this->ok($this->successData());
     }
 
+    /**
+     * The successes of a week or month to read again.
+     */
+    public function successes(Request $request): JsonResponse
+    {
+        $data = $request->validate(['period' => ['required', 'in:week,month'], 'back' => ['sometimes', 'integer', 'min:0', 'max:600']]);
+        [$from, $until] = SuccessJournal::range($data['period'], (int) ($data['back'] ?? 0));
+        $days = SuccessJournal::between($this->user(), $from, $until);
+
+        return $this->ok([
+            'from' => $from->toDateString(),
+            'until' => $until->toDateString(),
+            'good' => $days->sum(fn (JournalEntry $entry): int => SuccessJournal::filled($entry)),
+            'complete' => $days->where('success_done', true)->count(),
+            'streak' => SuccessJournal::streak($this->user()),
+            'days' => $days->map(fn (JournalEntry $entry): array => [
+                'date' => $entry->date->toDateString(), 'done' => (bool) $entry->success_done, 'learned' => trim((string) $entry->learned),
+                'successes' => array_values(array_filter($entry->successes ?? [], fn (string $line): bool => $line !== '')),
+            ])->values()->all(),
+        ]);
+    }
+
     public function saveReminder(Request $request): JsonResponse
     {
         $data = $request->validate(['on' => ['required', 'boolean'], 'at' => ['required', 'date_format:H:i']]);

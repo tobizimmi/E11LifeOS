@@ -265,9 +265,7 @@ new #[Layout('layouts.app')] class extends Component
      */
     public function setLook(string $key, string $value): void
     {
-        $page = $this->findVisibleItem(Item::TYPE_NOTE, (int) ($this->editingId ?? $this->selectedId));
-        abort_unless(PageLook::isValid($key, $value), 422);
-        $page->update(['content' => ['look' => array_filter([...PageLook::of($page), $key => $value])] + ($page->content ?? [])]);
+        PageLook::set($this->findVisibleItem(Item::TYPE_NOTE, (int) ($this->editingId ?? $this->selectedId)), $key, $value);
     }
 
     public function create(): void

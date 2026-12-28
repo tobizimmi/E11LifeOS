@@ -130,8 +130,13 @@ class ApiEntryExtrasTest extends TestCase
         $this->mock(BrainAi::class, fn (MockInterface $ai) => $ai->shouldReceive('suggestTags')->once()->andReturn(['telefon', 'vertrag']));
         $this->postJson("{$path}/suggest-tags", [], $headers)->assertOk()->assertJsonPath('data', ['vertrag']);
 
+        $picture = $this->post("{$path}/attachments", ['file' => UploadedFile::fake()->image('Notiz.jpg')], $headers + ['Accept' => 'application/json'])->assertCreated()->json('data');
+        $this->assertSame($entry->id, Attachment::findOrFail($picture['id'])->item_id);
+        $this->get('/api/v1'.$picture['path'], $headers)->assertOk();
+
         [$stranger] = $this->memberWithHousehold();
         $strange = $this->headersFor($stranger);
+        $this->post("{$path}/attachments", ['file' => UploadedFile::fake()->image('x.jpg')], $strange + ['Accept' => 'application/json'])->assertNotFound();
         $this->getJson("{$path}/extras", $strange)->assertNotFound();
         $this->putJson("{$path}/extras", ['body' => 'x'], $strange)->assertNotFound();
         $this->postJson("{$path}/suggest-tags", [], $strange)->assertNotFound();

@@ -365,7 +365,7 @@ new #[Layout('layouts.app')] class extends Component
     private function rememberEmbed(): void
     {
         if ($this->embed !== null) {
-            $this->dispatch('embed-view-chosen', index: $this->embed['index'], collection: $this->collectionId, view: $this->activeView, mode: $this->viewMode)->to('pages.index');
+            $this->dispatch('embed-view-chosen', index: $this->embed['index'], collection: $this->collectionId, view: $this->activeView, mode: $this->viewMode);
         }
     }
 

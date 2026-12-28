@@ -155,6 +155,18 @@ class SuccessJournal
     }
 
     /**
+     * A whole week or month, counted back from the current one.
+     *
+     * @return array{Carbon, Carbon}
+     */
+    public static function range(string $period, int $back): array
+    {
+        $from = $period === 'month' ? today()->startOfMonth()->subMonthsNoOverflow($back) : today()->startOfWeek()->subWeeks($back);
+
+        return [$from, $period === 'month' ? $from->copy()->endOfMonth() : $from->copy()->addDays(6)];
+    }
+
+    /**
      * Everything written between two days, the newest first.
      *
      * @return Collection<int, JournalEntry>

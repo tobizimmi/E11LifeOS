@@ -170,6 +170,18 @@ class EntryExtrasController extends ApiController
     }
 
     /**
+     * A picture for the notes of an entry; the app puts it into the text.
+     */
+    public function storePicture(Request $request, int $item): JsonResponse
+    {
+        $entry = $this->entry($item);
+        $request->validate(['file' => ['required', ...Attachment::rules()]]);
+        $attachment = Attachment::storeUpload($request->file('file'), $entry->household_id, $entry->id, $this->user()->id);
+
+        return $this->ok(['id' => $attachment->id, 'is_image' => $attachment->isImage(), 'name' => $attachment->original_name, 'path' => '/attachments/'.$attachment->id], 201);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function extras(Item $entry): array

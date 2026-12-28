@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\AiException;
 use App\Support\BrainAi;
 use App\Support\CollectionReport;
+use App\Support\Collections\EntryExport;
 use App\Support\EntryAi;
 use App\Support\Links;
 use App\Support\Security\ApiTaskLens;
@@ -39,7 +40,13 @@ class EntryExtrasController extends ApiController
             'tags' => ['sometimes', 'array', 'max:50'],
             'tags.*' => ['string', 'max:60'],
             'body' => ['sometimes', 'nullable', 'string', 'max:100000'],
+            'private' => ['sometimes', 'boolean'],
         ]);
+
+        if (array_key_exists('private', $data)) {
+            abort_unless($this->mayHide($entry), 403);
+            $entry->update(['visibility' => $data['private'] ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED]);
+        }
 
         if (array_key_exists('body', $data)) {
             $entry->update(['content' => [...($entry->content ?? []), 'body' => (string) $data['body']]]);
@@ -116,12 +123,13 @@ class EntryExtrasController extends ApiController
     }
 
     /**
-     * The entries the app shows, in its order, as a PDF.
+     * The entries the app shows, in its order, as a PDF or as a table for Excel.
      */
     public function report(Request $request, int $collection): Response
     {
         $model = $this->collection($collection)->load('properties');
-        $ids = array_map(intval(...), $request->validate(['ids' => ['required', 'array', 'max:2000'], 'ids.*' => ['integer']])['ids']);
+        $data = $request->validate(['ids' => ['required', 'array', 'max:2000'], 'ids.*' => ['integer'], 'format' => ['sometimes', 'in:pdf,csv']]);
+        $ids = array_map(intval(...), $data['ids']);
         $order = array_flip($ids);
         $entries = Item::query()->forHousehold($model->household_id)->visibleTo($this->user())->where('collection_id', $model->id)->whereIn('items.id', $ids)
             ->when($model->isTasks(), fn ($query) => $query->inTaskLens(Space::CONTEXT_PERSONAL, $model->household_id))
@@ -140,9 +148,25 @@ class EntryExtrasController extends ApiController
         }
 
         $names = User::whereIn('id', $this->household()->members()->pluck('user_id'))->pluck('name', 'id')->all();
-        $pdf = CollectionReport::pdf($model, $entries, $fields, $names, Links::nodes($refs, $this->user(), $model->household_id));
+        $nodes = Links::nodes($refs, $this->user(), $model->household_id);
+
+        if (($data['format'] ?? 'pdf') === 'csv') {
+            return response(EntryExport::csv($model, $entries, $fields, $names, $nodes), 200, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
+
+        $pdf = CollectionReport::pdf($model, $entries, $fields, $names, $nodes);
 
         return response($pdf, 200, ['Content-Type' => 'application/pdf']);
+    }
+
+    /**
+     * Only the author hides an entry from the others, as in the browser.
+     */
+    private function mayHide(Item $entry): bool
+    {
+        $collection = $entry->collection;
+
+        return $collection instanceof Collection && ! $collection->isPrivate() && $entry->visibilityCanBeChangedBy($this->user());
     }
 
     /**
@@ -179,6 +203,8 @@ class EntryExtrasController extends ApiController
             'body' => $entry->body(),
             'relations' => (object) $relations,
             'files' => (object) $files,
+            // Null when it is not up to this member.
+            'private' => $this->mayHide($entry) ? $entry->isPrivate() : null,
         ];
     }
 

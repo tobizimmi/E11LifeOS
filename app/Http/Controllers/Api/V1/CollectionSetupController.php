@@ -615,6 +615,7 @@ class CollectionSetupController extends ApiController
             'buttons' => true,
             'repeats' => true,
             'cells' => true,
+            'exports' => true,
             'chart' => EntryChart::sanitize($collection->chart, $this->columns($collection)),
             'system' => $collection->system_key !== null,
             'share_url' => $collection->public_token ? route('collections.public', $collection->public_token) : null,

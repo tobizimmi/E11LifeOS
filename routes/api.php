@@ -507,6 +507,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('collections/{collection}/properties/{property}/options/{option}', [CollectionSetupController::class, 'renameOption'])->whereNumber(['collection', 'property'])->where('option', '[A-Za-z0-9_-]+')->name('collections.options.update');
 
         Route::post('collections/{collection}/entry-templates', [CollectionSetupController::class, 'saveEntryTemplate'])->whereNumber('collection')->name('collections.entry-templates.store');
+        Route::put('collections/{collection}/entry-templates/{template}', [CollectionSetupController::class, 'updateEntryTemplate'])->whereNumber('collection')->where('template', '[a-z0-9]+')->name('collections.entry-templates.update');
         Route::delete('collections/{collection}/entry-templates/{template}', [CollectionSetupController::class, 'destroyEntryTemplate'])->whereNumber('collection')->where('template', '[a-z0-9]+')->name('collections.entry-templates.destroy');
         Route::post('items/{item}/duplicate', [CollectionController::class, 'duplicateItem'])->whereNumber('item')->name('items.duplicate');
         Route::get('collections/{collection}/map', [CollectionViewsController::class, 'map'])->whereNumber('collection')->middleware('throttle:api-60')->name('collections.map');

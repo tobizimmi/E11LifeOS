@@ -142,6 +142,23 @@ class EntryButton
         });
     }
 
+    /**
+     * Sets one column and saves; false when the value does not fit.
+     *
+     * @param  list<int>  $members
+     */
+    public static function setOne(CollectionProperty $column, string $value, Item $entry, User $user, array $members): bool
+    {
+        if ($value !== '' && ! self::isMoving($column, $value) && self::fixed($column, $value, $members) === null) {
+            return false;
+        }
+
+        $entry->setPropertyValue($column, self::value($column, $value, $entry, $user, $members));
+        $entry->save();
+
+        return true;
+    }
+
     private static function isMoving(CollectionProperty $column, string $value): bool
     {
         return match ($column->type) {

@@ -198,6 +198,7 @@ class CollectionViewsController extends ApiController
             'settings.calendarRange' => ['sometimes', Rule::in(['month', 'week'])],
             'settings.dateBy' => ['sometimes', 'nullable', 'string', 'max:20'],
             'settings.endDateBy' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'settings.dependsBy' => ['sometimes', 'nullable', 'string', 'max:20'],
             'settings.filters' => ['sometimes', 'array', 'max:20'],
             'settings.filterMatch' => ['sometimes', Rule::in(['all', 'any'])],
             'settings.hiddenProperties' => ['sometimes', 'array', 'max:200'],

@@ -64,7 +64,7 @@ class PropertyDisplay
             // A "count" rollup is a whole number; other computed values keep their decimals.
             $result['text'] = $property->rollupConfig()['aggregate'] === 'count'
                 ? (string) (int) $computed
-                : PropertyFormat::number($property, $computed);
+                : ($property->rollupConfig()['aggregate'] === 'percent' ? (int) $computed.' %' : PropertyFormat::number($property, $computed));
 
             return $result;
         }

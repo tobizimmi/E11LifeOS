@@ -27,9 +27,11 @@ use App\Support\Collections\EntryButton;
 use App\Support\Collections\EntryChart;
 use App\Support\Collections\EntryCopies;
 use App\Support\Collections\EntryCovers;
+use App\Support\Collections\EntryDependencies;
 use App\Support\Collections\EntryExport;
 use App\Support\Collections\EntryList;
 use App\Support\Collections\EntryMap;
+use App\Support\Collections\EntryRepeats;
 use App\Support\Collections\LookupResolver;
 use App\Support\Collections\PropertyConversion;
 use App\Support\Collections\PropertyFormat;
@@ -142,6 +144,9 @@ new #[Layout('layouts.app')] class extends Component
     /** Optional end-date property for the timeline/Gantt bars (empty = single-day marker). */
     #[Url(as: 'date2', except: '')]
     public string $endDateBy = '';
+
+    /** Relation column that says what an entry waits for, in the timeline (EntryDependencies). */
+    public string $dependsBy = '';
 
     /**
      * How the chart is drawn (EntryChart); empty = as last chosen in this collection.
@@ -683,7 +688,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $collection = $this->findCollection();
         $template = collect(EntryCopies::templates($collection))->firstWhere('id', $templateId) ?? abort(404);
-        $this->newEntry();
+        $this->newEntry(blank: true);
 
         $values = [];
 
@@ -698,6 +703,20 @@ new #[Layout('layouts.app')] class extends Component
 
         $filled = array_filter($this->formValues($collection, $values), fn ($value, $id) => isset($values[$id]), ARRAY_FILTER_USE_BOTH);
         $this->form = ['title' => $template['title'], 'values' => array_replace($this->form['values'], $filled), 'tags' => implode(', ', $template['tags']), 'body' => $template['body']];
+    }
+
+    public function toggleStandardTemplate(string $templateId): void
+    {
+        EntryCopies::toggleStandard($this->findCollection(), $templateId);
+    }
+
+    /**
+     * Lets a template add its entry by itself, beginning with a day.
+     */
+    public function repeatTemplate(string $templateId, string $rule, string $from = ''): void
+    {
+        abort_unless(EntryRepeats::set($this->findCollection(), $templateId, $rule, $from ?: null, Auth::user()), 422);
+        $this->dispatch('toast', message: $rule === '' ? __('It no longer repeats.') : __('The entry now comes by itself.'));
     }
 
     public function deleteEntryTemplate(string $templateId): void
@@ -952,9 +971,17 @@ new #[Layout('layouts.app')] class extends Component
     /**
      * Opens the form for a new entry, optionally pre-filled (board column, calendar day).
      */
-    public function newEntry(?string $optionId = null, ?string $date = null): void
+    public function newEntry(?string $optionId = null, ?string $date = null, bool $blank = false): void
     {
         $collection = $this->findCollection();
+        $usual = $blank || $optionId !== null || $date !== null ? null : collect(EntryCopies::templates($collection))->firstWhere('standard', true);
+
+        if ($usual !== null) {
+            $this->newFromTemplate($usual['id']);
+
+            return;
+        }
+
         $values = $collection->properties
             ->mapWithKeys(fn (CollectionProperty $property) => [$property->id => $property->normalizeValue($property->resolvedDefault(Auth::id()), $this->memberIds())])
             ->filter(fn ($value) => $value !== null)->all();
@@ -1350,6 +1377,20 @@ new #[Layout('layouts.app')] class extends Component
     {
         $this->findCollection()->update(['map_enabled' => $on]);
         $this->mapFailed = false;
+    }
+
+    /**
+     * Moves entries of the timeline that begin before what they wait for is over.
+     */
+    public function settleTimeline(): void
+    {
+        $collection = $this->findCollection();
+        $properties = $collection->properties->toBase();
+        $relation = EntryDependencies::columns($properties)->firstWhere('id', (int) $this->dependsBy) ?? abort(422);
+        $start = $this->dateProperty($collection) ?? abort(422);
+        $moved = EntryDependencies::settle($this->entries()->get()->toBase(), $relation, $start, $this->endDateBy !== '' ? $properties->firstWhere('id', (int) $this->endDateBy) : null);
+
+        $this->dispatch('toast', message: $moved === 0 ? __('Nothing could be moved. Do two entries wait for each other?') : trans_choice(':count entry moved.|:count entries moved.', $moved));
     }
 
     public function setChart(string $key, string $value): void
@@ -1799,7 +1840,7 @@ new #[Layout('layouts.app')] class extends Component
             $relationIds = $this->findCollection()->properties
                 ->where('type', CollectionProperty::TYPE_RELATION)
                 ->map(fn (CollectionProperty $relation) => (string) $relation->id)->all();
-            $options['relation'] = $value !== '' && in_array($value, $relationIds, true) ? (int) $value : null;
+            $options['relation'] = $value === CollectionProperty::ROLLUP_CHILDREN ? $value : ($value !== '' && in_array($value, $relationIds, true) ? (int) $value : null);
         } elseif ($key === 'target') {
             $options['target'] = mb_substr(trim($value), 0, 100);
         } elseif ($key === 'aggregate') {
@@ -2074,7 +2115,7 @@ new #[Layout('layouts.app')] class extends Component
         $dated = $entries->filter(fn (Item $entry) => $dateAt($entry, $startProperty) !== null)->values();
 
         if ($dated->isEmpty()) {
-            return ['rows' => [], 'months' => []];
+            return ['rows' => [], 'months' => [], 'lines' => [], 'early' => []];
         }
 
         $spans = $dated->map(function (Item $entry) use ($dateAt, $startProperty, $endProperty) {
@@ -2110,7 +2151,20 @@ new #[Layout('layouts.app')] class extends Component
             $cursor->addMonthNoOverflow()->startOfMonth();
         }
 
-        return ['rows' => $rows, 'months' => $months];
+        $relation = $this->dependsBy === '' ? null : EntryDependencies::columns($this->findCollection()->properties->toBase())->firstWhere('id', (int) $this->dependsBy);
+        $waits = $relation ? EntryDependencies::of($dated->toBase(), $relation) : [];
+        $early = EntryDependencies::tooEarly($dated->toBase(), $waits, $startProperty, $endProperty);
+        $places = $dated->pluck('id')->flip();
+        $lines = [];
+
+        foreach ($waits as $id => $before) {
+            foreach ($before as $first) {
+                [$from, $to] = [$rows[$places[$first]], $rows[$places[$id]]];
+                $lines[] = ['x1' => $from['left'] + $from['width'], 'y1' => $places[$first] * 36 + 18, 'x2' => $to['left'], 'y2' => $places[$id] * 36 + 18, 'early' => in_array($id, $early, true)];
+            }
+        }
+
+        return ['rows' => $rows, 'months' => $months, 'lines' => $lines, 'early' => $early];
     }
 
     /**
@@ -2251,6 +2305,7 @@ new #[Layout('layouts.app')] class extends Component
             'drawn' => $view === 'chart' ? EntryChart::of($entries->values()->toBase(), $properties->toBase(), $this->chart ?: $collection->chart, \App\Models\User::whereIn('id', $this->memberIds())->pluck('name', 'id')->all()) : null,
             'covers' => $view === 'gallery' ? EntryCovers::of($entries->values()->toBase(), $properties->toBase()) : [],
             'map' => $view === 'map' && $collection->map_enabled ? EntryMap::of($entries->values()->toBase(), $addressProperty, $colorRules === [] ? [] : ColorRules::colors($entries, $properties, $colorRules, (int) Auth::id())) : null,
+            'dependsColumns' => $view === 'timeline' ? EntryDependencies::columns($properties->toBase()) : collect(),
             'timeline' => $view === 'timeline' ? $this->timelineData($entries->values(), $dateProperty, $endDateProperty) : null,
             'groupProperty' => $groupProperty,
             'tableGroupProperty' => $this->groupBy === '' ? null : $properties->first(fn (CollectionProperty $property) => $property->id === (int) $this->groupBy && in_array($property->type, EntryList::GROUPABLE, true)),
@@ -2836,7 +2891,24 @@ new #[Layout('layouts.app')] class extends Component
                                 </select>
                             </label>
                         @endif
+                        @if ($dependsColumns->isNotEmpty())
+                            <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                                {{ __('Waits for') }}
+                                <select wire:model.live="dependsBy" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm">
+                                    <option value="">{{ __('nothing') }}</option>
+                                    @foreach ($dependsColumns as $candidate)
+                                        <option value="{{ $candidate->id }}">{{ $candidate->name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        @endif
                     </div>
+                    @if (($timeline['early'] ?? []) !== [])
+                        <div class="flex flex-wrap items-center gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-900/30 dark:text-red-200" role="status">
+                            <span class="min-w-0 flex-1">{{ trans_choice(':count entry begins before what it waits for is over.|:count entries begin before what they wait for is over.', count($timeline['early'])) }}</span>
+                            <x-secondary-button type="button" wire:click="settleTimeline">{{ __('Move them back') }}</x-secondary-button>
+                        </div>
+                    @endif
 
                     @if (! $timeline || $timeline['rows'] === [])
                         <p class="py-6 text-center text-sm text-gray-500 dark:text-gray-400">{{ __('No entries with a date in this view yet.') }}</p>
@@ -2848,17 +2920,28 @@ new #[Layout('layouts.app')] class extends Component
                                         <div class="shrink-0 border-s border-gray-100 ps-1 dark:border-gray-700" style="width: {{ $month['width'] }}%">{{ $month['label'] }}</div>
                                     @endforeach
                                 </div>
-                                <ul class="mt-1 space-y-1">
+                                <div class="relative mt-1">
+                                @if ($timeline['lines'] !== [])
+                                    <svg viewBox="0 0 100 {{ count($timeline['rows']) * 36 }}" preserveAspectRatio="none" class="pointer-events-none absolute inset-x-0 top-0 w-full" style="height: {{ count($timeline['rows']) * 36 }}px" aria-hidden="true">
+                                        @foreach ($timeline['lines'] as $line)
+                                            <path d="M{{ $line['x1'] }} {{ $line['y1'] }}V{{ $line['y2'] }}H{{ $line['x2'] }}" fill="none" stroke="{{ $line['early'] ? 'var(--color-red-500)' : 'var(--color-gray-400)' }}" stroke-width="2" vector-effect="non-scaling-stroke" />
+                                        @endforeach
+                                    </svg>
+                                @endif
+                                <ul class="space-y-1">
                                     @foreach ($timeline['rows'] as $row)
                                         <li wire:key="tl-{{ $row['entry']->id }}" class="relative h-8">
                                             <div class="absolute inset-y-0 flex items-center" style="left: {{ $row['left'] }}%; width: {{ $row['width'] }}%">
-                                                <button type="button" wire:click="openEntry({{ $row['entry']->id }})" class="flex h-6 w-full items-center gap-1 overflow-hidden rounded-md bg-indigo-500/90 px-2 text-xs font-medium text-white hover:bg-indigo-600" title="{{ $row['entry']->title }} · {{ $row['startLabel'] }}{{ $row['endLabel'] ? ' – '.$row['endLabel'] : '' }}">
-                                                    <span class="truncate">{{ $row['entry']->title }}</span>
+                                                <button type="button" wire:click="openEntry({{ $row['entry']->id }})" class="flex h-6 w-full items-center gap-1 overflow-hidden rounded-md {{ in_array($row['entry']->id, $timeline['early'], true) ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-500/90 hover:bg-indigo-600' }} px-2 text-xs font-medium text-white" title="{{ $row['entry']->title }} · {{ $row['startLabel'] }}{{ $row['endLabel'] ? ' – '.$row['endLabel'] : '' }}">
+                                                    @if ($row['width'] >= 12)<span class="truncate">{{ $row['entry']->title }}</span>@else<span class="sr-only">{{ $row['entry']->title }}</span>@endif
                                                 </button>
+                                                {{-- Too narrow for its title: it stands next to the bar, on the side with room. --}}
+                                                @if ($row['width'] < 12)<span aria-hidden="true" @class(['pointer-events-none absolute whitespace-nowrap rounded-sm bg-white/80 px-1.5 text-xs font-medium text-gray-700 dark:bg-gray-800/80 dark:text-gray-200', 'start-full ms-1' => $row['left'] + $row['width'] < 80, 'end-full me-1' => $row['left'] + $row['width'] >= 80])>{{ $row['entry']->title }}</span>@endif
                                             </div>
                                         </li>
                                     @endforeach
                                 </ul>
+                                </div>
                             </div>
                         </div>
                     @endif

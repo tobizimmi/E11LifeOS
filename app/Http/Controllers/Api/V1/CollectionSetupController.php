@@ -16,6 +16,7 @@ use App\Support\Collections\ColumnSummary;
 use App\Support\Collections\EntryButton;
 use App\Support\Collections\EntryChart;
 use App\Support\Collections\EntryCopies;
+use App\Support\Collections\EntryRepeats;
 use App\Support\Collections\FormulaEvaluator;
 use App\Support\Collections\LookupResolver;
 use App\Support\Collections\PropertyConversion;
@@ -215,7 +216,7 @@ class CollectionSetupController extends ApiController
             'button.task' => ['sometimes', 'nullable', 'string', 'max:200'],
             'button.confirm' => ['sometimes', 'boolean'],
             'button.steps' => ['sometimes', 'array', 'max:'.EntryButton::MOST_STEPS],
-            'relation' => ['sometimes', 'nullable', 'integer'],
+            'relation' => ['sometimes', 'nullable', 'regex:/^(\d+|'.CollectionProperty::ROLLUP_CHILDREN.')$/'],
             'target' => ['sometimes', 'nullable', 'string', 'max:100'],
             'aggregate' => ['sometimes', Rule::in(CollectionProperty::ROLLUP_AGGREGATES)],
             'link_target' => ['sometimes', 'nullable', 'string', 'max:40'],
@@ -400,6 +401,27 @@ class CollectionSetupController extends ApiController
         return $this->ok($this->setup($model), 201);
     }
 
+    /**
+     * Makes a template the usual start of new entries, or lets it add its entry by itself.
+     */
+    public function updateEntryTemplate(Request $request, int $collection, string $template): JsonResponse
+    {
+        $model = $this->find($collection);
+        $known = collect(EntryCopies::templates($model))->firstWhere('id', $template) ?? abort(404);
+        $data = $request->validate(['standard' => ['sometimes', 'boolean'], 'repeat' => ['sometimes', 'nullable', Rule::in(EntryRepeats::RULES)], 'from' => ['sometimes', 'nullable', 'date_format:Y-m-d']]);
+
+        if (isset($data['standard']) && $data['standard'] !== $known['standard']) {
+            EntryCopies::toggleStandard($model, $template);
+        }
+
+        if (array_key_exists('repeat', $data)) {
+            abort_if($model->isTasks(), 422);
+            EntryRepeats::set($model, $template, (string) $data['repeat'], $data['from'] ?? null, $this->user());
+        }
+
+        return $this->ok($this->setup($model));
+    }
+
     public function destroyEntryTemplate(int $collection, string $template): JsonResponse
     {
         $model = $this->find($collection);
@@ -473,7 +495,8 @@ class CollectionSetupController extends ApiController
             $options[$key] = is_string($value) ? trim($value) : $value;
         }
 
-        if (isset($given['relation'])) {
+        if (isset($given['relation']) && $given['relation'] !== CollectionProperty::ROLLUP_CHILDREN) {
+            $options['relation'] = (int) $given['relation'];
             abort_unless($this->property($collection, (int) $given['relation'])->type === CollectionProperty::TYPE_RELATION, 422);
         }
 
@@ -573,6 +596,7 @@ class CollectionSetupController extends ApiController
             'map_enabled' => (bool) $collection->map_enabled,
             'lookups' => true,
             'buttons' => true,
+            'repeats' => true,
             'chart' => EntryChart::sanitize($collection->chart, $this->columns($collection)),
             'system' => $collection->system_key !== null,
             'share_url' => $collection->public_token ? route('collections.public', $collection->public_token) : null,

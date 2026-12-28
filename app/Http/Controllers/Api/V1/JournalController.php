@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\JournalEntry;
 use App\Support\Life\Journal;
+use App\Support\Life\SuccessJournal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -16,7 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class JournalController extends ApiController
 {
-    private const TEXT_FIELDS = ['grateful', 'great_day', 'highlights', 'better', 'notes', 'reflection'];
+    private const TEXT_FIELDS = ['grateful', 'great_day', 'highlights', 'better', 'notes', 'reflection', 'learned'];
 
     private const MAX_RANGE_DAYS = 370;
 
@@ -36,6 +37,7 @@ class JournalController extends ApiController
             'moods' => collect(Journal::moods())->map(fn (array $mood, int $value) => ['value' => $value] + $mood)->values()->all(),
             'activities' => Journal::activities($user),
             'questions' => collect(Journal::questions())->map(fn (array $question, string $key) => ['key' => $key] + $question)->values()->all(),
+            'success' => $this->successData(),
             // One question per day: day of the year (starting at 1) modulo the number of questions.
             'reflection_questions' => Journal::reflectionQuestions(),
             'entries' => JournalEntry::where('user_id', $user->id)
@@ -69,6 +71,9 @@ class JournalController extends ApiController
             'better' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'reflection' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'successes' => ['sometimes', 'array', 'max:'.SuccessJournal::LINES],
+            'successes.*' => ['nullable', 'string', 'max:'.SuccessJournal::MAX_LENGTH],
+            'learned' => ['sometimes', 'nullable', 'string', 'max:5000'],
         ]);
 
         $entry = $this->entryFor($date);
@@ -79,6 +84,10 @@ class JournalController extends ApiController
 
         if (array_key_exists('activities', $data)) {
             $entry->activities = collect($data['activities'])->map(fn (string $activity) => trim($activity))->filter()->unique()->values()->all();
+        }
+
+        if (array_key_exists('successes', $data)) {
+            $entry->successes = SuccessJournal::clean($data['successes']);
         }
 
         foreach (self::TEXT_FIELDS as $field) {
@@ -96,6 +105,42 @@ class JournalController extends ApiController
         $entry->save();
 
         return $this->ok($this->entryData($entry));
+    }
+
+    /**
+     * Where today's success journal stands, and when it reminds.
+     */
+    public function success(): JsonResponse
+    {
+        return $this->ok($this->successData());
+    }
+
+    public function saveReminder(Request $request): JsonResponse
+    {
+        $data = $request->validate(['on' => ['required', 'boolean'], 'at' => ['required', 'date_format:H:i']]);
+        SuccessJournal::saveReminder($this->user(), (bool) $data['on'], $data['at']);
+
+        return $this->ok($this->successData());
+    }
+
+    /**
+     * What was learned that day goes into the learning box.
+     */
+    public function keepLearned(string $date): JsonResponse
+    {
+        $entry = $this->entryFor($date);
+        $household = $this->user()->currentHousehold();
+        abort_unless($entry->exists && trim((string) $entry->learned) !== '' && $household !== null, 404);
+
+        return $this->ok(['added' => SuccessJournal::toLearnings($entry, $this->user(), $household->id)]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function successData(): array
+    {
+        return SuccessJournal::status($this->user()) + ['reminder' => SuccessJournal::reminder($this->user())];
     }
 
     /**
@@ -168,6 +213,9 @@ class JournalController extends ApiController
             'better' => $entry->better,
             'notes' => $entry->notes,
             'reflection' => $entry->reflection,
+            'successes' => $entry->successes ?? [],
+            'learned' => $entry->learned,
+            'success_done' => (bool) $entry->success_done,
             'photo_count' => count($entry->photos ?? []),
         ];
     }

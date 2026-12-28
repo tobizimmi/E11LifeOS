@@ -3,6 +3,18 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.303.0] – 2026-12-28
+
+### Neu
+- **Erfolgsjournal**: Jeden Tag fünf gute Dinge und eine Sache, die du gelernt hast. Es steht bei „Routinen & Tagebuch“ ganz oben. Nur du siehst es, die Texte werden verschlüsselt gespeichert.
+- **Erinnerung nach deiner Zeit**: Vorgabe ist 20:30 Uhr. Du änderst die Uhrzeit oder schaltest sie aus, direkt unter dem Erfolgsjournal. Sie kommt nur, solange etwas fehlt, und in einer eingetragenen Pause gar nicht.
+- **Tage in Folge**: Auf der Startseite und in „Mein Tag“ siehst du, ob es für heute erledigt ist und wie viele Tage du in Folge geschafft hast.
+- **Erfolge nachlesen**: Der neue Bereich „Erfolge“ zeigt eine Woche oder einen Monat auf einen Blick.
+- **Gelerntes behalten**: Mit einem Tipp liegt es bei den „Erkenntnissen“ und kommt dort zum Wiederholen zurück.
+
+### Geändert
+- „Drei gute Dinge“ in der Reflexion ist im Erfolgsjournal aufgegangen. Alte Einträge bleiben dort lesbar.
+
 ## [1.302.0] – 2026-12-28
 
 ### Neu (App 1.10, Sammlungen)

@@ -5,6 +5,7 @@ use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Collection;
 use App\Models\CollectionTemplate;
 use App\Models\Item;
+use App\Models\LibraryMark;
 use App\Models\Space;
 use App\Support\LibraryActions;
 use App\Support\LibraryTree;
@@ -77,7 +78,7 @@ new class extends Component
         $node = $this->tree()->node($key) ?? abort(404);
         $this->chosen = $key;
         $this->name = $node['title'];
-        $this->icon = $this->record()->icon ?? '';
+        $this->icon = LibraryTree::isMark($node) ? '' : (string) $this->record()->icon;
     }
 
     public function closeMenu(): void
@@ -85,9 +86,15 @@ new class extends Component
         $this->reset('chosen', 'name', 'icon');
     }
 
-    private function record(): Item|Collection
+    private function record(): Item|Collection|LibraryMark
     {
         [$type, $id] = array_pad(explode(':', $this->chosen, 2), 2, '');
+
+        if ($type === 'mark') {
+            abort_if($this->tree()->node($this->chosen) === null, 404);
+
+            return LibraryMark::findOrFail((int) $id);
+        }
 
         return $type === 'page'
             ? $this->findVisibleItem(Item::TYPE_NOTE, (int) $id)
@@ -127,6 +134,21 @@ new class extends Component
         return in_array($this->chosen, ['page:'.$this->currentPageId, 'collection:'.$this->currentCollectionId], true);
     }
 
+    /**
+     * A heading or a line: above the node whose menu is open, or first in the shared or private part.
+     */
+    public function addMark(string $kind, string $part = ''): void
+    {
+        abort_unless(in_array($kind, LibraryMark::KINDS, true) && ($part === '' || in_array($part, ['shared', 'private'], true)), 422);
+        $key = $this->tree()->addMark($kind, __('New heading'), $part !== '' ? $part : $this->chosen) ?? abort(404);
+        $this->closeMenu();
+
+        // A heading gets its name right away.
+        if ($kind === LibraryMark::HEADING) {
+            $this->openMenu($key);
+        }
+    }
+
     public function toggleFavorite(): void
     {
         $this->tree()->toggleFavorite($this->chosen);
@@ -135,6 +157,7 @@ new class extends Component
     public function duplicate(): void
     {
         $record = $this->record();
+        abort_if($record instanceof LibraryMark, 422);
 
         if (! $this->mayChange()) {
             return;
@@ -147,6 +170,7 @@ new class extends Component
     public function saveAsTemplate(): void
     {
         $record = $this->record();
+        abort_if($record instanceof LibraryMark, 422);
 
         if ($record instanceof Item) {
             PageTemplates::saveFrom($record, Auth::user());
@@ -181,6 +205,8 @@ new class extends Component
 
         if ($record instanceof Item) {
             $this->deleteWithUndo($record, __('Deleted: :title', ['title' => $record->title]), leaving: $isOpen);
+        } elseif ($record instanceof LibraryMark) {
+            $this->deleteWithUndo($record);
         } else {
             $record->delete();
             $this->dispatch('toast', message: __('Deleted.'));
@@ -271,9 +297,16 @@ new class extends Component
             @foreach ($sections as $section)
                 @continue(in_array($section, $hiddenSections, true) || ($section === 'favorites' && $favoriteKeys === []) || ($section === 'spaces' && $spaces->isEmpty()))
                 <section wire:key="section-{{ $section }}" x-data="e11Remember('tree-section:{{ $section }}', true)">
-                    <div class="flex items-center justify-between ps-1">
+                    <div class="relative flex items-center justify-between ps-1">
                         <button type="button" x-on:click="toggle()" :aria-expanded="open" class="{{ $heading }} flex min-h-9 flex-1 items-center gap-1 text-start"><x-icon name="chevron-right" class="h-3 w-3 transition-transform" stroke-width="2.5" ::class="open && 'rotate-90'" /> {{ LibraryTree::sectionNames()[$section] }}</button>
                         @if (in_array($section, ['pages', 'private'], true))
+                            <div x-data="{ more: false }">
+                                <button type="button" x-on:click="more = ! more" :aria-expanded="more" class="{{ $small }}" title="{{ __('Heading or line') }}" aria-label="{{ __('Heading or line') }}"><x-icon name="bars-3" class="h-4 w-4" /></button>
+                                <div x-show="more" x-cloak x-on:click.outside="more = false" x-on:keydown.escape.window="more = false" class="absolute end-0 top-full z-10 w-48 rounded-xl bg-white p-1 shadow-lg ring-1 ring-gray-900/5 dark:bg-gray-800 dark:ring-white/10">
+                                    <button type="button" x-on:click="more = false" wire:click="addMark('heading', '{{ $section === 'private' ? 'private' : 'shared' }}')" class="{{ $action }}">{{ __('Heading') }}</button>
+                                    <button type="button" x-on:click="more = false" wire:click="addMark('divider', '{{ $section === 'private' ? 'private' : 'shared' }}')" class="{{ $action }}">{{ __('Divider') }}</button>
+                                </div>
+                            </div>
                             <button type="button" wire:click="addTable(null, {{ $section === 'private' ? 'true' : 'false' }})" class="{{ $small }}" title="{{ __('New table') }}" aria-label="{{ __('New table') }}"><x-icon name="table-cells" class="h-4 w-4" /></button>
                             <a href="{{ route('pages.index', ['create' => 1] + ($section === 'private' ? ['private' => 1] : [])) }}" wire:navigate class="{{ $small }}" title="{{ __('New page') }}" aria-label="{{ __('New page') }}"><x-icon name="plus" class="h-4 w-4" stroke-width="2" /></a>
                         @elseif ($section === 'spaces')
@@ -299,17 +332,22 @@ new class extends Component
     @endif
 
     @if ($node)
+        @php($isMark = LibraryTree::isMark($node))
+        @php($nodeName = $node['type'] === 'divider' ? __('Divider') : $node['title'])
         @teleport('body')
         {{-- Above the drawer it was opened from. --}}
         <div class="relative z-[60]">
-        <x-sheet close="closeMenu" :label="$node['title']" size="md" wire:key="tree-menu-{{ $node['key'] }}">
-            <x-slot:header><span aria-hidden="true">{{ $node['icon'] }}</span><strong class="truncate text-gray-900 dark:text-gray-100">{{ $node['title'] }}</strong></x-slot:header>
+        <x-sheet close="closeMenu" :label="$nodeName" size="md" wire:key="tree-menu-{{ $node['key'] }}">
+            <x-slot:header><span aria-hidden="true">{{ $node['icon'] }}</span><strong class="truncate text-gray-900 dark:text-gray-100">{{ $nodeName }}</strong></x-slot:header>
+            @if ($node['type'] !== 'divider')
             <form wire:submit="rename" class="flex items-end gap-2">
-                <label class="w-16 shrink-0 text-xs text-gray-600 dark:text-gray-300">{{ __('Icon') }}<x-text-input wire:model="icon" class="mt-1 block w-full text-center text-lg" maxlength="16" /></label>
+                @unless ($isMark)<label class="w-16 shrink-0 text-xs text-gray-600 dark:text-gray-300">{{ __('Icon') }}<x-text-input wire:model="icon" class="mt-1 block w-full text-center text-lg" maxlength="16" /></label>@endunless
                 <label class="min-w-0 flex-1 text-xs text-gray-600 dark:text-gray-300">{{ __('Name') }}<x-text-input wire:model="name" class="mt-1 block w-full" maxlength="255" /></label>
                 <x-primary-button>{{ __('Save') }}</x-primary-button>
             </form>
+            @endif
             <div class="mt-4 grid gap-1 sm:grid-cols-2">
+                @unless ($isMark)
                 <a href="{{ $node['url'] }}" wire:navigate class="{{ $action }}"><x-icon name="arrow-right" class="h-5 w-5" /> {{ __('Open it') }}</a>
                 <button type="button" wire:click="toggleFavorite" class="{{ $action }}"><x-icon name="star" class="h-5 w-5" /> {{ in_array($node['key'], $favoriteKeys, true) ? __('Remove from favourites') : __('Add to favourites') }}</button>
                 @if ($node['type'] === 'page')
@@ -318,6 +356,9 @@ new class extends Component
                 @endif
                 <button type="button" wire:click="duplicate" class="{{ $action }}"><x-icon name="document-duplicate" class="h-5 w-5" /> {{ $node['type'] === 'page' ? __('Duplicate') : __('Duplicate without entries') }}</button>
                 <button type="button" wire:click="saveAsTemplate" class="{{ $action }}"><x-icon name="bookmark" class="h-5 w-5" /> {{ __('Save as template') }}</button>
+                <button type="button" wire:click="addMark('heading')" class="{{ $action }}"><x-icon name="bars-3" class="h-5 w-5" /> {{ __('Heading above it') }}</button>
+                <button type="button" wire:click="addMark('divider')" class="{{ $action }}"><span class="w-5 text-center" aria-hidden="true">—</span> {{ __('Line above it') }}</button>
+                @endunless
                 <button type="button" wire:click="shift(-1)" class="{{ $action }}"><span class="w-5 text-center" aria-hidden="true">↑</span> {{ __('Move up') }}</button>
                 <button type="button" wire:click="shift(1)" class="{{ $action }}"><span class="w-5 text-center" aria-hidden="true">↓</span> {{ __('Move down') }}</button>
             </div>
@@ -329,7 +370,7 @@ new class extends Component
             </label>
             <x-slot:footer>
                 <x-primary-button type="button" x-on:click="close()">{{ __('Close') }}</x-primary-button>
-                @php($question = $node['type'] === 'page' ? UndoDelete::question($record, __('Delete this page? Its subpages stay and move up.')) : __('Delete this table with all its entries? This cannot be undone.'))
+                @php($question = $isMark ? null : ($node['type'] === 'page' ? UndoDelete::question($record, __('Delete this page? Its subpages stay and move up.')) : __('Delete this table with all its entries? This cannot be undone.')))
                 <button type="button" wire:click="delete" @if ($question !== null) wire:confirm="{{ $question }}" @endif class="ms-auto min-h-11 rounded-lg px-3 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30">{{ __('Delete') }}</button>
             </x-slot:footer>
         </x-sheet>

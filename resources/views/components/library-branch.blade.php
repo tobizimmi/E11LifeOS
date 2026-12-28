@@ -13,6 +13,20 @@
     @foreach ($library->children($place) as $node)
         @php($hasChildren = $library->children($node['key']) !== [])
         <li wire:key="tree-{{ $node['key'] }}" x-data="e11Remember('tree:{{ $node['key'] }}', false, @js(in_array($node['key'], $openKeys, true)))" x-sort:item="'{{ $node['key'] }}'">
+            @if ($library::isMark($node))
+                {{-- Divides the list; its menu renames, moves and deletes it. --}}
+                <div class="group flex min-h-8 items-center rounded-md max-lg:min-h-11">
+                    <span x-sort:handle class="hidden cursor-grab px-0.5 text-sm text-gray-400 opacity-0 group-hover:opacity-100 lg:block" title="{{ __('Drag to move') }}" aria-hidden="true">⠿</span>
+                    @if ($node['type'] === 'heading')
+                        <span class="min-w-0 flex-1 truncate ps-2 pt-1.5 text-xs font-semibold tracking-wide text-gray-600 dark:text-gray-300" role="heading" aria-level="3">{{ $node['title'] }}</span>
+                    @else
+                        <hr class="mx-2 min-w-0 flex-1 border-gray-300 dark:border-gray-600">
+                    @endif
+                    <button type="button" wire:click="openMenu('{{ $node['key'] }}')" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-gray-500 hover:bg-gray-200 max-lg:h-11 max-lg:w-10 lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100 dark:text-gray-400 dark:hover:bg-gray-600" aria-label="{{ __('More for :title', ['title' => $node['title'] ?: __('Divider')]) }}"><x-icon name="ellipsis-horizontal" class="h-5 w-5" /></button>
+                </div>
+                </li>
+                @continue
+            @endif
             <div @class([
                 'group flex min-h-9 items-center rounded-md text-sm max-lg:min-h-11',
                 'bg-indigo-50 font-medium text-indigo-700 dark:bg-gray-700 dark:text-white' => $node['key'] === $current,

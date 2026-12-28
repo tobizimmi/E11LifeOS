@@ -2,26 +2,37 @@
 
 namespace App\Support;
 
+use App\Http\Middleware\RequireVault;
 use App\Models\Collection;
 use App\Models\CollectionProperty;
 use App\Models\Contact;
 use App\Models\HouseholdMember;
 use App\Models\Item;
 use App\Models\Place;
+use App\Models\PortfolioPosition;
 use App\Models\RealEstate;
+use App\Models\Transaction;
 use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Support\Finance\FinanceCategories;
 use App\Support\Life\VehicleStats;
 use App\Support\Modules\ModuleAccess;
+use App\Support\Portfolio\PortfolioLink;
+use App\Support\Security\Vault;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * The areas of the app whose records can be linked besides items and recipes (Links): people, places,
  * trips, vehicles and properties. Each has a stable address (/link/{type}/{id}), a node for lists and
  * facts that other places can show: lookup columns and cards in pages.
+ *
+ * PROTECTED ones (bookings, holdings) belong to one member alone: only their owner sees them, only in
+ * the browser and only while the protected areas are open. They are offered nowhere unasked and never
+ * written into a text, because others read it (see Links::search()).
  */
 class LinkTargets
 {
@@ -37,6 +48,14 @@ class LinkTargets
 
     public const TYPES = [self::CONTACT, self::PLACE, self::TRIP, self::VEHICLE, self::REAL_ESTATE];
 
+    public const TRANSACTION = 'transaction';
+
+    public const POSITION = 'position';
+
+    public const PROTECTED = [self::TRANSACTION, self::POSITION];
+
+    public const ALL = [...self::TYPES, ...self::PROTECTED];
+
     /** Direct addresses of a record in texts, by the first part of their path. */
     public const PATHS = ['trips' => self::TRIP, 'vehicles' => self::VEHICLE, 'real-estate' => self::REAL_ESTATE];
 
@@ -51,6 +70,8 @@ class LinkTargets
             self::TRIP => ['icon' => '🧳', 'kind' => __('Journey')],
             self::VEHICLE => ['icon' => '🚗', 'kind' => __('Vehicle')],
             self::REAL_ESTATE => ['icon' => '🏠', 'kind' => __('Real estate')],
+            self::TRANSACTION => ['icon' => '💶', 'kind' => __('Booking')],
+            self::POSITION => ['icon' => '📈', 'kind' => __('Holding')],
         ];
     }
 
@@ -71,6 +92,8 @@ class LinkTargets
             self::TRIP => Trip::query()->visibleTo($viewer, $householdId),
             self::VEHICLE => Vehicle::query()->visibleTo($viewer, $householdId),
             self::REAL_ESTATE => RealEstate::query()->visibleTo($viewer, $householdId),
+            self::TRANSACTION => Transaction::query()->where('user_id', $viewer->id)->where('household_id', $householdId),
+            self::POSITION => PortfolioPosition::query()->whereHas('portfolio', fn (Builder $query) => $query->where('user_id', $viewer->id)),
             default => null,
         };
     }
@@ -85,7 +108,8 @@ class LinkTargets
         $targets = ['' => __('Everything'), 'page' => __('Pages'), 'task' => __('Tasks'), 'recipe' => __('Recipes')];
 
         foreach (self::kinds() as $type => $kind) {
-            if (self::isAvailable($type, $viewer)) {
+            // The kind itself is no secret: it can be chosen while the areas are closed.
+            if (in_array($type, self::PROTECTED, true) ? self::isOffered($type, $viewer) : self::isAvailable($type, $viewer)) {
                 $targets[$type] = $kind['kind'];
             }
         }
@@ -105,13 +129,37 @@ class LinkTargets
             self::TRIP => ModuleAccess::allowsUrl($viewer, route('trips.index')),
             self::VEHICLE => ModuleAccess::allowsUrl($viewer, route('vehicles.index')),
             self::REAL_ESTATE => $viewer->canUseAddon(Addons::REAL_ESTATE),
+            self::TRANSACTION, self::POSITION => self::isOffered($type, $viewer) && Vault::allows($viewer, Vault::FINANCE),
             default => false,
         };
     }
 
+    /**
+     * Whether the member uses the area of a protected kind, open or not. The iPhone app keeps what it
+     * loads on the device and therefore gets none of it.
+     */
+    private static function isOffered(string $type, User $viewer): bool
+    {
+        return ! request()->is('api/*') && ($type === self::TRANSACTION ? $viewer->canUseAddon(Addons::FINANCE) : PortfolioLink::enabledFor($viewer));
+    }
+
+    /**
+     * This answer shows something of a protected area: it is not to be kept (RequireVault).
+     */
+    public static function noteShown(User $viewer): void
+    {
+        if (Vault::on($viewer)) {
+            request()->attributes->set(RequireVault::SHOWN, true);
+        }
+    }
+
     public static function existsInHousehold(string $type, int $id, int $householdId): bool
     {
-        $class = [self::CONTACT => Contact::class, self::PLACE => Place::class, self::TRIP => Trip::class, self::VEHICLE => Vehicle::class, self::REAL_ESTATE => RealEstate::class][$type] ?? null;
+        if ($type === self::POSITION) {
+            return PortfolioPosition::query()->whereKey($id)->whereHas('portfolio', fn (Builder $query) => $query->whereIn('user_id', HouseholdMember::where('household_id', $householdId)->select('user_id')))->exists();
+        }
+
+        $class = [self::CONTACT => Contact::class, self::PLACE => Place::class, self::TRIP => Trip::class, self::VEHICLE => Vehicle::class, self::REAL_ESTATE => RealEstate::class, self::TRANSACTION => Transaction::class][$type] ?? null;
 
         return $class !== null && $class::query()->where('household_id', $householdId)->whereKey($id)->exists();
     }
@@ -124,13 +172,55 @@ class LinkTargets
             $record instanceof Trip => self::TRIP,
             $record instanceof Vehicle => self::VEHICLE,
             $record instanceof RealEstate => self::REAL_ESTATE,
+            $record instanceof Transaction => self::TRANSACTION,
+            $record instanceof PortfolioPosition => self::POSITION,
             default => null,
         };
     }
 
     public static function titleColumn(string $type): string
     {
-        return $type === self::TRIP ? 'title' : 'name';
+        return match ($type) {
+            self::TRIP => 'title',
+            self::TRANSACTION => 'counterparty',
+            default => 'name',
+        };
+    }
+
+    private static function title(string $type, Model $record): string
+    {
+        if ($record instanceof Transaction) {
+            return implode(' · ', [trim((string) $record->counterparty) ?: (Str::limit(trim((string) $record->purpose), 40) ?: __('Booking')), PropertyDisplay::number($record->amount, true), self::date($record->booked_on)]);
+        }
+
+        return (string) ($record->getAttribute(self::titleColumn($type)) ?: $record->getAttribute('symbol'));
+    }
+
+    /**
+     * Records with the term in their name; bookings also by purpose and amount.
+     *
+     * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
+     */
+    public static function matching(Builder $query, string $type, string $term): Builder
+    {
+        $like = '%'.mb_strtolower($term).'%';
+        $columns = match ($type) {
+            self::TRANSACTION => ['counterparty', 'purpose'],
+            self::POSITION => ['name', 'symbol', 'isin'],
+            default => [self::titleColumn($type)],
+        };
+        $amount = str_replace(',', '.', trim($term, ' €-'));
+
+        return $query->where(function (Builder $query) use ($columns, $like, $type, $amount): void {
+            foreach ($columns as $column) {
+                $query->orWhereRaw('LOWER('.$column.') LIKE ?', [$like]);
+            }
+
+            if ($type === self::TRANSACTION && is_numeric($amount)) {
+                $query->orWhereBetween('amount', [(float) $amount - 0.004, (float) $amount + 0.004])->orWhereBetween('amount', [-(float) $amount - 0.004, -(float) $amount + 0.004]);
+            }
+        });
     }
 
     /**
@@ -143,17 +233,19 @@ class LinkTargets
             self::TRIP => route('trips.show', $record->getKey()),
             self::VEHICLE => route('vehicles.show', $record->getKey()),
             self::REAL_ESTATE => route('real-estate.show', $record->getKey()),
+            self::TRANSACTION => route('finance.index', ['tab' => 'transactions', 'tx' => $record->getKey()]),
+            self::POSITION => route('portfolio.security', ['symbol' => $record->getAttribute('symbol')]),
             default => route('places.index', ['q' => (string) $record->getAttribute('name')]),
         };
     }
 
     /**
-     * @return array{type: string, id: int, title: string, icon: string, kind: string, url: string, private: bool, page: bool}
+     * @return array{type: string, id: int, title: string, icon: string, kind: string, url: string, private: bool, page: bool, protected: bool}
      */
     public static function node(string $type, Model $record): array
     {
-        return ['type' => $type, 'id' => (int) $record->getKey(), 'title' => (string) $record->getAttribute(self::titleColumn($type))] + self::kinds()[$type]
-            + ['url' => route('links.open', [$type, $record->getKey()]), 'private' => $record->getAttribute('visibility') === Item::VISIBILITY_PRIVATE, 'page' => false];
+        return ['type' => $type, 'id' => (int) $record->getKey(), 'title' => self::title($type, $record)] + self::kinds()[$type]
+            + ['url' => route('links.open', [$type, $record->getKey()]), 'private' => in_array($type, self::PROTECTED, true) || $record->getAttribute('visibility') === Item::VISIBILITY_PRIVATE, 'page' => false, 'protected' => in_array($type, self::PROTECTED, true)];
     }
 
     // ── Facts for lookup columns and cards ──────────────────────────────
@@ -171,6 +263,8 @@ class LinkTargets
             self::TRIP => ['dates' => __('Travel dates'), 'destination' => __('Destination'), 'countdown' => __('Days until the trip')],
             self::VEHICLE => ['plate' => __('Number plate'), 'make_model' => __('Model'), 'next' => __('Next date'), 'inspection' => __('Inspection (TÜV)'), 'odometer' => __('Mileage')],
             self::REAL_ESTATE => ['address' => __('Address'), 'status' => __('Status'), 'area' => __('Living area')],
+            self::TRANSACTION => ['amount' => __('Amount'), 'date' => __('Date'), 'category' => __('Category'), 'purpose' => __('Purpose')],
+            self::POSITION => ['symbol' => __('Symbol'), 'quantity' => __('Quantity'), 'buy_price' => __('Purchase price')],
             'task' => ['due' => __('Due'), 'state' => __('Status'), 'assignee' => __('Assigned to')],
             default => [],
         };
@@ -214,6 +308,19 @@ class LinkTargets
                 'address' => implode(', ', array_filter([$record->getAttribute('street'), trim($record->getAttribute('postal_code').' '.$record->getAttribute('city'))])),
                 'status' => RealEstate::statusLabels()[$record->getAttribute('status')] ?? null,
                 'area' => $record->getAttribute('living_area') ? PropertyDisplay::number((float) $record->getAttribute('living_area')).' m²' : null,
+                default => null,
+            },
+            $record instanceof Transaction => match ($key) {
+                'amount' => PropertyDisplay::number($record->amount, true),
+                'date' => self::date($record->booked_on),
+                'category' => $record->category ? FinanceCategories::label($record->category) : null,
+                'purpose' => $record->purpose,
+                default => null,
+            },
+            $record instanceof PortfolioPosition => match ($key) {
+                'symbol' => $record->getAttribute('symbol'),
+                'quantity' => rtrim(rtrim(number_format((float) $record->getAttribute('quantity'), 4, ',', '.'), '0'), ','),
+                'buy_price' => number_format($record->effectiveBuyPrice(), 2, ',', '.').' '.$record->getAttribute('currency'),
                 default => null,
             },
             $record instanceof Item && $type === 'task' => self::taskFact($record, $key),

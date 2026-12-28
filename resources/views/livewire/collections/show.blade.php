@@ -2256,6 +2256,32 @@ new #[Layout('layouts.app')] class extends Component
         return Links::nodes($refs, Auth::user(), (int) $this->householdId);
     }
 
+    /**
+     * What each relation column points to, for filters and colour rules by one of them.
+     *
+     * @param  \Illuminate\Support\Collection<int, CollectionProperty>  $properties
+     * @param  list<int>  $wanted  ids of the columns
+     * @return array<int, array<string, string>>
+     */
+    private function relationChoices($properties, array $wanted): array
+    {
+        $relations = $properties->where('type', CollectionProperty::TYPE_RELATION)->whereIn('id', $wanted);
+
+        if ($relations->isEmpty()) {
+            return [];
+        }
+
+        $entries = $this->entries()->get(['items.id', 'items.properties', 'items.household_id', 'items.collection_id']);
+        $nodes = $this->relationNodes($relations, $entries);
+
+        return $relations->mapWithKeys(fn (CollectionProperty $relation): array => [$relation->id => $entries
+            ->flatMap(fn (Item $entry): array => (array) $entry->propertyValue($relation))->unique()->filter(fn (mixed $key): bool => is_string($key) && isset($nodes[$key]))
+            ->mapWithKeys(fn (string $key): array => [$key => $nodes[$key]['icon'].' '.$nodes[$key]['title']])->sortBy(fn (string $name): string => mb_strtolower($name))->all()])->all();
+    }
+
+    /** How many entries the feed shows. */
+    public int $feedLimit = 20;
+
     public function with(): array
     {
         $collection = $this->findCollection();
@@ -2279,6 +2305,13 @@ new #[Layout('layouts.app')] class extends Component
 
         $entries = $this->shownEntries($collection);
 
+        // The feed is read like news: the newest on top, unless sorted by hand.
+        if ($view === 'feed' && $this->sort === '') {
+            $entries = $entries->sortByDesc(fn (Item $entry): string => $entry->created_at.'-'.str_pad((string) $entry->id, 12, '0', STR_PAD_LEFT))->values();
+        }
+
+        $feed = $view === 'feed' ? $entries->take($this->feedLimit) : collect();
+
         $colorRules = ColorRules::sanitize($collection->color_rules ?? [], $properties);
 
         $openEntry = $this->openEntryId !== '' && ctype_digit($this->openEntryId)
@@ -2286,6 +2319,7 @@ new #[Layout('layouts.app')] class extends Component
             : null;
 
         $openEntry?->setRelation('collection', $collection);
+        $relationNodes = $this->relationNodes($properties, $entries->concat($openEntry ? [$openEntry] : []));
 
         return [
             'collection' => $collection,
@@ -2303,7 +2337,12 @@ new #[Layout('layouts.app')] class extends Component
             'canChart' => EntryChart::dividers($properties->toBase())->isNotEmpty(),
             'hasPictures' => $view === 'gallery' || $properties->contains(fn (CollectionProperty $property): bool => $property->type === CollectionProperty::TYPE_IMAGE),
             'drawn' => $view === 'chart' ? EntryChart::of($entries->values()->toBase(), $properties->toBase(), $this->chart ?: $collection->chart, \App\Models\User::whereIn('id', $this->memberIds())->pluck('name', 'id')->all()) : null,
-            'covers' => $view === 'gallery' ? EntryCovers::of($entries->values()->toBase(), $properties->toBase()) : [],
+            'covers' => match ($view) {
+                'gallery' => EntryCovers::of($entries->values()->toBase(), $properties->toBase()),
+                'feed' => EntryCovers::of($feed->toBase(), $properties->toBase()),
+                default => [],
+            },
+            'feed' => $feed,
             'map' => $view === 'map' && $collection->map_enabled ? EntryMap::of($entries->values()->toBase(), $addressProperty, $colorRules === [] ? [] : ColorRules::colors($entries, $properties, $colorRules, (int) Auth::id())) : null,
             'dependsColumns' => $view === 'timeline' ? EntryDependencies::columns($properties->toBase()) : collect(),
             'timeline' => $view === 'timeline' ? $this->timelineData($entries->values(), $dateProperty, $endDateProperty) : null,
@@ -2329,7 +2368,9 @@ new #[Layout('layouts.app')] class extends Component
 
                 return ['filter' => $filter, 'property' => $property, 'operators' => EntryFilters::operators($property)];
             })->all(),
-            'relationNodes' => $this->relationNodes($properties, $entries->concat($openEntry ? [$openEntry] : [])),
+            'relationNodes' => $relationNodes,
+            'relationChoices' => $this->relationChoices($properties, array_map(fn (array $rule): int => (int) ($rule['property'] ?? 0), [...$this->filters, ...$colorRules])),
+            'showsProtected' => $collection->protected || Links::anyProtected($relationNodes),
             'collectionTags' => \App\Models\Tag::query()
                 ->whereHas('items', fn ($items) => $items->whereIn('items.id', $this->entries()->select('items.id')))
                 ->orderBy('name')
@@ -2344,7 +2385,7 @@ new #[Layout('layouts.app')] class extends Component
     }
 }; ?>
 
-<div @class(['page-live' => $embed !== null]) @if ($collection->protected) data-vault-content @endif>
+<div @class(['page-live' => $embed !== null]) @if ($showsProtected) data-vault-content @endif>
     @if ($embed === null)
         <x-slot name="header">
             <x-page-header :title="__('Collections')" />
@@ -2381,6 +2422,7 @@ new #[Layout('layouts.app')] class extends Component
                             'map' => $addressProperty ? '🗺️ '.__('Map') : null,
                             'chart' => $canChart ? '📈 '.__('Diagram') : null,
                             'gallery' => $hasPictures ? '🖼️ '.__('Gallery') : null,
+                            'feed' => '📰 '.__('Feed'),
                         ]);
                     @endphp
                     @if (count($views) > 1)
@@ -2399,7 +2441,7 @@ new #[Layout('layouts.app')] class extends Component
                             @endforeach
                         </div>
                     @endif
-                    @if (in_array($currentView, ['table', 'cards', 'list', 'gallery'], true) && $properties->isNotEmpty())
+                    @if (in_array($currentView, ['table', 'cards', 'list', 'gallery', 'feed'], true) && $properties->isNotEmpty())
                         <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.stop="open = false">
                             <x-secondary-button type="button" x-on:click="open = ! open" ::aria-expanded="open">👁 {{ __('Fields') }}{{ $hiddenProperties !== [] ? ' ('.$visibleProperties->count().'/'.$properties->count().')' : '' }}</x-secondary-button>
                             <div x-show="open" x-cloak class="absolute end-0 z-30 mt-1 w-60 rounded-lg bg-white dark:bg-gray-800 p-2 shadow-lg ring-1 ring-gray-200 dark:ring-gray-700">
@@ -2869,6 +2911,8 @@ new #[Layout('layouts.app')] class extends Component
                 @include('collections.partials.chart')
             @elseif ($currentView === 'gallery')
                 @include('collections.partials.gallery')
+            @elseif ($currentView === 'feed')
+                @include('collections.partials.feed')
             @elseif ($currentView === 'timeline')
                 {{-- Timeline / Gantt --}}
                 <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-3 sm:p-4 space-y-3">

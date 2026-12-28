@@ -7,9 +7,12 @@
             <button type="button" x-on:click="listPicker.open = false" class="text-sm text-gray-500 dark:text-gray-400">{{ __('Cancel') }}</button>
         </div>
         <div class="px-4 pt-3">
-            <input type="search" x-model="listPicker.filter" placeholder="{{ __('Search lists') }}" aria-label="{{ __('Search lists') }}" class="block w-full rounded-md border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
+            <input type="search" x-model="listPicker.filter" placeholder="{{ __('Search or paste a web address') }}" aria-label="{{ __('Search or paste a web address') }}" class="block w-full rounded-md border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
         </div>
         <div class="overflow-y-auto px-2 pb-3 pt-1">
+            <template x-if="pickerUrl()">
+                <button type="button" x-on:click="insertLinkCard(pickerUrl())" class="mt-2 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-start text-sm text-gray-800 ring-1 ring-gray-200 hover:bg-gray-50 dark:text-gray-100 dark:ring-gray-700 dark:hover:bg-gray-700/50"><x-icon name="link" class="h-5 w-5 shrink-0" /> {{ __('Insert as a card with preview') }}</button>
+            </template>
             <p x-show="listPicker.loading" class="px-2 py-3 text-sm text-gray-500">{{ __('Loading …') }}</p>
             <template x-for="[group, options] in listGroups()" :key="group">
                 <section class="mt-2">

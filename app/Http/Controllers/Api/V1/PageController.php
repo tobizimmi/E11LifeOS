@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Models\Attachment;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\Space;
@@ -54,6 +55,8 @@ class PageController extends ApiController
             'position' => (int) Item::where('household_id', $household->id)->ofType(Item::TYPE_NOTE)->max('position') + 1,
         ]);
 
+        Attachment::attachReferencedTo($page, $this->user());
+
         return $this->ok($this->pageData($page), 201);
     }
 
@@ -78,6 +81,7 @@ class PageController extends ApiController
         }
 
         $page->save();
+        Attachment::attachReferencedTo($page, $this->user());
 
         return $this->ok($this->pageData($page->fresh()));
     }

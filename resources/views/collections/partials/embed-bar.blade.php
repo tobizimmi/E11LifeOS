@@ -10,6 +10,7 @@
         'map' => $addressProperty ? '🗺️ '.__('Map') : null,
         'chart' => $canChart ? '📈 '.__('Diagram') : null,
         'gallery' => $hasPictures ? '🖼️ '.__('Gallery') : null,
+        'feed' => '📰 '.__('Feed'),
     ]);
     $embedSelect = 'min-w-0 max-w-[11rem] rounded-full border-gray-300 py-1.5 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
 @endphp

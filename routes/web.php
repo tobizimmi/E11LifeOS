@@ -214,7 +214,7 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('notes', 'notes.index')->name('notes.index');
     Route::post('view-level', ViewLevelController::class)->name('view-level');
     Volt::route('notes/cleanup', 'notes.cleanup')->name('notes.cleanup');
-    Route::get('link/{type}/{id}', OpenLinkController::class)->whereIn('type', LinkTargets::TYPES)->whereNumber('id')->name('links.open');
+    Route::get('link/{type}/{id}', OpenLinkController::class)->whereIn('type', LinkTargets::ALL)->whereNumber('id')->name('links.open');
     Route::get('items/{item}', ItemLinkController::class)->whereNumber('item')->name('items.show');
     Route::post('push/subscriptions', [PushController::class, 'store'])->name('push.subscribe');
     Route::delete('push/subscriptions', [PushController::class, 'destroy'])->name('push.unsubscribe');

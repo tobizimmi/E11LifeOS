@@ -59,8 +59,8 @@ class LookupResolver
         $target = (string) data_get($relation->options, 'target', '');
         $choices = [];
 
-        foreach ([...LinkTargets::TYPES, 'task'] as $type) {
-            if ($target !== '' && $target !== $type) {
+        foreach ([...LinkTargets::ALL, 'task'] as $type) {
+            if (($target !== '' && $target !== $type) || ($target === '' && in_array($type, LinkTargets::PROTECTED, true))) {
                 continue;
             }
 
@@ -148,6 +148,10 @@ class LookupResolver
             $found = $type === Links::ITEM
                 ? Item::query()->forHousehold($householdId)->visibleTo($viewer)->whereIn('items.id', $wanted)->with('collection.properties')->get()->keyBy('id')
                 : LinkTargets::query($type, $viewer, $householdId)?->whereIn('id', $wanted)->get()->keyBy('id');
+
+            if ($found?->isNotEmpty() && in_array($type, LinkTargets::PROTECTED, true)) {
+                LinkTargets::noteShown($viewer);
+            }
 
             foreach ($wanted as $id) {
                 self::remember($type, $id, $viewer, $found?->get($id));

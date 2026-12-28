@@ -182,6 +182,8 @@ document.addEventListener('alpine:init', () => {
                         onFiles: (files) => this.uploadFiles(files),
                         onPickFile: () => this.pickFile(),
                         onPickList: () => this.openListPicker(),
+                        // After the menu has closed and taken its text away.
+                        onLinkCard: () => setTimeout(() => this.insertLinkCard(window.prompt(translations.linkPreviewAsk, 'https://')), 50),
                         searchLinks: (term) => this.$wire.linkTargets(term),
                         searchMentions: (term) => this.$wire.atTargets(term),
                         remind: (date) => this.$wire.remindFromPage(date),
@@ -273,6 +275,41 @@ document.addEventListener('alpine:init', () => {
                 return Object.entries(groups);
             },
 
+            /** What was just inserted is still selected: the next block goes below it instead of in its place. */
+            insertBlock(markdown) {
+                const { selection } = editor.state;
+                const chain = editor.chain().focus();
+                (selection.node ? chain.insertContentAt(selection.to, markdown, { contentType: 'markdown' }) : chain.insertContent(markdown, { contentType: 'markdown' })).run();
+            },
+
+            pickerUrl() {
+                const text = this.listPicker.filter.trim();
+
+                return /^https?:\/\/[^\s/]+\.\S+$/i.test(text) ? text : '';
+            },
+
+            /** A web address as a card: the server reads its title, text and picture once. */
+            async insertLinkCard(url) {
+                this.listPicker.open = false;
+
+                if (!url || url.trim() === 'https://') {
+                    return;
+                }
+
+                this.uploadStatus = translations.linkPreviewLoading;
+
+                try {
+                    const markdown = await this.$wire.linkCard(url.trim());
+                    this.uploadStatus = markdown ? '' : translations.linkPreviewFailed;
+
+                    if (editor && markdown) {
+                        this.insertBlock(markdown);
+                    }
+                } catch {
+                    this.uploadStatus = translations.linkPreviewFailed;
+                }
+            },
+
             async insertList(key, live = false) {
                 this.listPicker.open = false;
 
@@ -286,7 +323,7 @@ document.addEventListener('alpine:init', () => {
                     return;
                 }
 
-                editor.chain().focus().insertContent(markdown, { contentType: 'markdown' }).run();
+                this.insertBlock(markdown);
             },
 
             /**

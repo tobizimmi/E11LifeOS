@@ -97,6 +97,11 @@ class QuickCapture
             'created_by' => $user->id,
         ]);
 
+        // "Dentist 3 pm" on a chosen day: a time alone names no day, so the chosen one counts.
+        if ($defaultDue !== null && $defaultDue !== today()->toDateString() && array_intersect(['due', 'repeat'], array_column($parsed['tokens'], 'kind')) === []) {
+            $parsed['due'] = $defaultDue;
+        }
+
         $values = ['due' => $parsed['due'] ?? $defaultDue, 'repeat' => $parsed['repeat'], 'priority' => $parsed['priority'], 'assignee' => $parsed['assignee']];
 
         foreach ($values as $key => $value) {

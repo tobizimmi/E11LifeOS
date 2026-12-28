@@ -9,6 +9,8 @@
             <livewire:embeds.device :device-id="$part['id']" :key="'embed-'.$pageId.'-'.$part['index'].'-device-'.$part['id']" />
         @elseif ($part['type'] === 'shopping')
             <livewire:embeds.shopping :list-id="$part['id']" :key="'embed-'.$pageId.'-'.$part['index'].'-shopping-'.$part['id']" />
+        @elseif ($part['type'] === 'calendar')
+            <livewire:embeds.calendar :days="$part['id']" :key="'embed-'.$pageId.'-'.$part['index'].'-calendar-'.$part['id']" />
         @elseif ($part['type'] === 'tasks')
             <livewire:embeds.tasks :page-id="$pageId" :scope="$part['scope']" :key="'embed-'.$pageId.'-'.$part['index'].'-tasks-'.$part['scope']" />
         @elseif ($part['type'] === 'page')

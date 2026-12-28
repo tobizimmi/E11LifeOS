@@ -3,6 +3,26 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.301.0] – 2026-12-28
+
+### Neu (Seiten)
+- **Termine direkt in der Seite eintragen**: Der eingefügte Kalender nimmt jetzt Termine an, zum Beispiel „Zahnarzt 15 Uhr“ mit einem Tag daneben.
+- **Link als Karte mit Vorschau**: Aus einer Webadresse wird eine Karte mit Titel, Text und Bild. Tippe „/“ und wähle „Link als Karte mit Vorschau“, oder füge die Adresse bei „Liste einfügen“ ein. Die Webseite wird nur beim Einfügen gelesen, das Bild liegt danach bei dir.
+
+### Neu (Sammlungen)
+- **Feed**: Zeigt Einträge untereinander zum Durchlesen, mit Bild, Feldern und Text. Das Neueste steht oben.
+- **Filtern nach einer Verknüpfung**: Zum Beispiel nur, was mit einer bestimmten Person oder einem Fahrzeug verknüpft ist. Das geht auch bei „Einfärben nach Regel“.
+
+### Neu (Finanzen)
+- **Buchungen und Depot-Positionen verknüpfen**: Über „Verknüpfen mit …“ an Seiten, Aufgaben und Einträgen, bei einer Buchung über ihre Dokumente oder mit einer Spalte „Verknüpfung“ mit dem Ziel „Buchung“ oder „Depot-Position“. Nur du siehst sie, und nur, solange der geschützte Bereich offen ist. In der App erscheinen sie nicht.
+
+### Neu (App 1.10)
+- Feed, Karten mit Vorschau, Termine im eingefügten Kalender und Filter nach einer Verknüpfung gibt es auch in der App.
+
+### Behoben
+- **Uhrzeit an einem gewählten Tag**: „Zahnarzt 15 Uhr“ landet im Kalender jetzt am ausgewählten Tag statt heute oder morgen.
+- **Mehrere Bausteine nacheinander einfügen**: Der zweite ersetzt nicht mehr den ersten.
+
 ## [1.300.1] – 2026-12-28
 
 ### Behoben

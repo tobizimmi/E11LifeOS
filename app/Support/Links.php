@@ -51,7 +51,7 @@ class Links
      */
     public static function parseKey(mixed $key): ?array
     {
-        return is_string($key) && preg_match('/^(item|recipe|contact|place|trip|vehicle|real_estate):(\d+)$/', $key, $match) ? [$match[1], (int) $match[2]] : null;
+        return is_string($key) && preg_match('/^(item|recipe|contact|place|trip|vehicle|real_estate|transaction|position):(\d+)$/', $key, $match) ? [$match[1], (int) $match[2]] : null;
     }
 
     /**
@@ -207,12 +207,13 @@ class Links
 
     /**
      * Nodes whose title contains the term, best matches first; $only limits them to one kind: "page", "task",
-     * "recipe", a type of LinkTargets or "collection:12".
+     * "recipe", a type of LinkTargets or "collection:12". What is protected is only found when asked for,
+     * by its type or with $protected: most callers write the title into a text that others read.
      *
      * @param  array<int, string>  $excludeKeys  e.g. the node itself ("item:12")
      * @return array<int, array<string, mixed>>
      */
-    public static function search(string $term, User $viewer, int $householdId, array $excludeKeys = [], int $limit = 12, string $only = ''): array
+    public static function search(string $term, User $viewer, int $householdId, array $excludeKeys = [], int $limit = 12, string $only = '', bool $protected = false): array
     {
         $term = trim($term);
         $like = '%'.mb_strtolower($term).'%';
@@ -238,14 +239,17 @@ class Links
                 ->map(fn (Recipe $recipe) => self::recipeNode($recipe))
             : collect();
 
-        $others = collect(LinkTargets::TYPES)->filter(fn (string $type): bool => in_array($only, ['', 'card', $type], true))
+        $others = collect([...LinkTargets::TYPES, ...($protected || in_array($only, LinkTargets::PROTECTED, true) ? LinkTargets::PROTECTED : [])])->filter(fn (string $type): bool => in_array($only, ['', 'card', $type], true))
             ->flatMap(fn (string $type) => LinkTargets::query($type, $viewer, $householdId)
-                ?->when($term !== '', fn ($query) => $query->whereRaw('LOWER('.LinkTargets::titleColumn($type).') LIKE ?', [$like]))
-                ->latest('updated_at')->limit($limit)->get()->map(fn (Model $record) => LinkTargets::node($type, $record))->all() ?? []);
+                ?->when($term !== '', fn ($query) => LinkTargets::matching($query, $type, $term))
+                ->latest($type === LinkTargets::TRANSACTION ? 'booked_on' : 'updated_at')->limit($limit)->get()->map(fn (Model $record) => LinkTargets::node($type, $record))->all() ?? []);
+
+        self::noteProtected($others->all(), $viewer);
 
         return $items->toBase()->concat($recipes)->concat($others)
             ->reject(fn (array $node) => in_array(self::key($node['type'], $node['id']), $excludeKeys, true))
-            ->sortBy(fn (array $node) => [mb_strtolower($node['title']) === mb_strtolower($term) ? 0 : (str_starts_with(mb_strtolower($node['title']), mb_strtolower($term)) ? 1 : 2), mb_strtolower($node['title'])])
+            // Bookings stay in the order of their dates.
+            ->sortBy(fn (array $node) => $only === LinkTargets::TRANSACTION ? 0 : [mb_strtolower($node['title']) === mb_strtolower($term) ? 0 : (str_starts_with(mb_strtolower($node['title']), mb_strtolower($term)) ? 1 : 2), mb_strtolower($node['title'])])
             ->take($limit)
             ->values()
             ->all();
@@ -259,7 +263,7 @@ class Links
      */
     public static function nodes(iterable $refs, User $viewer, int $householdId): array
     {
-        $ids = [self::ITEM => [], self::RECIPE => []] + array_fill_keys(LinkTargets::TYPES, []);
+        $ids = [self::ITEM => [], self::RECIPE => []] + array_fill_keys(LinkTargets::ALL, []);
 
         foreach ($refs as [$type, $id]) {
             $ids[$type][] = $id;
@@ -281,7 +285,7 @@ class Links
                 });
         }
 
-        foreach (LinkTargets::TYPES as $type) {
+        foreach (LinkTargets::ALL as $type) {
             if ($ids[$type] !== []) {
                 LinkTargets::query($type, $viewer, $householdId)?->whereIn('id', array_unique($ids[$type]))->get()
                     ->each(function (Model $record) use ($type, &$nodes): void {
@@ -290,7 +294,30 @@ class Links
             }
         }
 
+        self::noteProtected($nodes, $viewer);
+
         return $nodes;
+    }
+
+    /**
+     * Whether one of the nodes comes from a protected area: the place showing it is marked with
+     * data-vault-content, so that it is covered when the time is up.
+     *
+     * @param  array<int|string, array<string, mixed>>  $nodes
+     */
+    public static function anyProtected(array $nodes): bool
+    {
+        return array_filter($nodes, fn (array $node): bool => $node['protected'] ?? false) !== [];
+    }
+
+    /**
+     * @param  array<int|string, array<string, mixed>>  $nodes
+     */
+    private static function noteProtected(array $nodes, User $viewer): void
+    {
+        if (self::anyProtected($nodes)) {
+            LinkTargets::noteShown($viewer);
+        }
     }
 
     /**

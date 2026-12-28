@@ -15,6 +15,7 @@ use App\Support\Collections\PropertyFormat;
 use App\Support\Modules\ModuleAccess;
 use App\Support\Pages\ProtectedBlocks;
 use App\Support\Security\ProtectedCollections;
+use App\Support\Security\UrlGuard;
 use App\Support\Security\Vault;
 use App\Support\SmartHome\DeviceButtons;
 use Closure;
@@ -181,7 +182,10 @@ class NoteMarkdown
     {
         $type = $attributes['type'] ?? '';
         $id = (int) ($attributes[['shopping' => 'list', 'collection' => 'collection', 'page' => 'page', 'device' => 'show'][$type] ?? ''] ?? 0);
+        // The calendar has a number of days instead.
+        $id = $type === 'calendar' ? self::calendarDays($attributes) : $id;
         $works = match ($type) {
+            'calendar' => $page->collection_id === null && ModuleAccess::allowsUrl($viewer, route('calendar.index')) && ModuleAccess::allowsUrl($viewer, route('tasks.index')),
             'tasks' => true,
             'shopping' => ModuleAccess::allows($viewer, 'shopping') && ShoppingList::where('household_id', $page->household_id)->whereKey($id)->exists(),
             'collection' => ($collection = self::visibleCollection($viewer, $page->household_id, $id)) !== null && ! ($collection->protected && ProtectedCollections::areClosed($viewer)),
@@ -270,7 +274,7 @@ class NoteMarkdown
             return $placeholder;
         }, $note->body());
 
-        $embed = fn (array $attributes): string => '';
+        $embed = fn (array $attributes): string => ($attributes['type'] ?? '') === 'link' ? self::linkCard($attributes, public: true) : '';
         $html = strtr(self::mentions(self::sizes(self::colours(self::highlight(self::renderBlocks((string) $markdown, $embed))))), $links);
 
         return self::headingsAndToc($html);
@@ -712,7 +716,8 @@ class NoteMarkdown
             'card' => self::embedCard($page, $viewer, $attributes['node'] ?? ''),
             'protected' => self::embedProtected($page, $viewer, $attributes['show'] ?? ''),
             'page' => self::embedPage($page, $viewer, (int) ($attributes['page'] ?? 0), $nested),
-            'calendar' => self::embedCalendar($page, $viewer, (int) ($attributes['scope'] ?? 14)),
+            'calendar' => self::embedCalendar($page, $viewer, self::calendarDays($attributes)),
+            'link' => self::linkCard($attributes),
             'meals' => self::embedMeals($page, $viewer),
             'device' => self::embedFrame('💡 '.__('Smart Home'), '<p class="page-embed-empty">'.e(__('This device is no longer available.')).'</p>'),
             'subpages' => self::embedSubpages($page, $viewer),
@@ -917,7 +922,6 @@ class NoteMarkdown
 
     private static function embedCalendar(Item $page, User $viewer, int $days): string
     {
-        $days = in_array($days, self::CALENDAR_DAYS, true) ? $days : 14;
         $from = Carbon::today();
         $events = collect(CalendarEvents::between($viewer, $page->household_id, $from, $from->copy()->addDays($days - 1), array_keys(CalendarEvents::sources($viewer))))->take(40);
         $rows = $events->groupBy('date')->map(fn ($day, string $date) => sprintf(
@@ -930,6 +934,42 @@ class NoteMarkdown
             ? '<p class="page-embed-empty">'.e(__('Nothing planned.')).'</p>'
             : '<ul class="page-embed-calendar">'.$rows->implode('').'</ul>')
             .sprintf('<p class="page-embed-more"><a href="%s">%s</a></p>', e(route('calendar.index')), e(__('Open calendar'))));
+    }
+
+    /**
+     * @param  array<string, string>  $attributes
+     */
+    private static function calendarDays(array $attributes): int
+    {
+        $days = (int) ($attributes['scope'] ?? 14);
+
+        return in_array($days, self::CALENDAR_DAYS, true) ? $days : 14;
+    }
+
+    /**
+     * A web address as a card (App\Support\Pages\LinkCards): title, text and picture were read when it was
+     * put in and stand in the page, so reading it asks nobody else.
+     *
+     * @param  array<string, string>  $attributes
+     */
+    private static function linkCard(array $attributes, bool $public = false): string
+    {
+        $url = $attributes['url'] ?? '';
+
+        if (! UrlGuard::hasValidShape($url)) {
+            return '';
+        }
+
+        // Only a picture stored here; public pages have no access to it.
+        $image = ! $public && preg_match('#/attachments/(\d+)#', $attributes['image'] ?? '', $match) ? route('attachments.show', ['attachment' => (int) $match[1], 'name' => 'vorschau']) : null;
+        $host = (string) preg_replace('/^www\./', '', (string) parse_url($url, PHP_URL_HOST));
+
+        return sprintf('<a href="%s" class="page-link-card" target="_blank" rel="noopener noreferrer nofollow">%s<span class="page-link-card-text"><strong>%s</strong>%s<span class="page-link-card-host">%s</span></span></a>',
+            e($url),
+            $image === null ? '' : sprintf('<img src="%s" alt="" loading="lazy" decoding="async">', e($image)),
+            e(($attributes['title'] ?? '') ?: $host),
+            ($attributes['text'] ?? '') === '' ? '' : '<span class="page-link-card-about">'.e($attributes['text']).'</span>',
+            e($host));
     }
 
     public static function calendarTitle(int $days): string

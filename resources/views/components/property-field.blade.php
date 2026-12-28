@@ -95,7 +95,7 @@
                     <div class="flex flex-wrap items-center gap-1.5">
                         <template x-for="key in (keys || [])" :key="key">
                             <span class="inline-flex items-center gap-1 rounded-full bg-indigo-50 dark:bg-indigo-900/40 px-2.5 py-1 text-sm text-indigo-700 dark:text-indigo-200">
-                                <span x-text="names[key] || key"></span>
+                                <span x-text="names[key] || (/^(transaction|position):/.test(key) ? '🔒 ' + @js(__('Protected')) : key)"></span>
                                 <button type="button" x-on:click="remove(key)" class="text-indigo-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
                             </span>
                         </template>

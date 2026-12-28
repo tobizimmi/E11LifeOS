@@ -11484,5 +11484,20 @@
     "Calendar (live)": "Kalender (live)",
     "Meal plan (live)": "Wochenplan (live)",
     "Switch a device or start a scene": "Gerät schalten oder Szene starten",
-    "Smart Home": "Smart Home"
+    "Smart Home": "Smart Home",
+    "Read on": "Weiterlesen",
+    ":title added on :date.": ":title eingetragen am :date.",
+    "Add, e.g. “Dentist 3 pm”": "Eintragen, z. B. „Zahnarzt 15 Uhr“",
+    "Link as a card with preview": "Link als Karte mit Vorschau",
+    "Web address of the page:": "Webadresse der Seite:",
+    "Reading the web page …": "Webseite wird gelesen …",
+    "is linked with": "ist verknüpft mit",
+    "is not linked with": "ist nicht verknüpft mit",
+    "Holding": "Depot-Position",
+    "Feed": "Feed",
+    "Search or paste a web address": "Suchen oder Webadresse einfügen",
+    "Insert as a card with preview": "Als Karte mit Vorschau einfügen",
+    "Protected": "Geschützt",
+    "You see one booking.": "Du siehst eine einzelne Buchung.",
+    "Show all bookings": "Alle Buchungen zeigen"
 }

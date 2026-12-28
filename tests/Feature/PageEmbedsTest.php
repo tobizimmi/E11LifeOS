@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\ApiToken;
+use App\Models\Attachment;
 use App\Models\Collection;
 use App\Models\CollectionProperty;
 use App\Models\CollectionView;
@@ -10,9 +12,13 @@ use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Models\User;
 use App\Support\NoteMarkdown;
+use App\Support\Pages\LinkCards;
 use App\Support\TaskPages;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
@@ -161,5 +167,55 @@ class PageEmbedsTest extends TestCase
         $this->assertFalse($options->contains('key', 'page:'.$page->id));
         $this->assertSame(":::embed {type=\"page\" page=\"{$source->id}\"} :::", Volt::test('pages.index')->instance()->listMarkdown('page:'.$source->id));
         $this->assertSame(':::embed {type="tasks" scope="mine"} :::', Volt::test('pages.index')->instance()->listMarkdown('tasks:mine', true));
+    }
+
+    public function test_an_appointment_is_added_in_the_calendar_of_a_page(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        $page = $this->page($user, $household->id, ':::embed {type="calendar" scope="7"} :::');
+        $this->assertSame(['type' => 'calendar', 'id' => 7], array_intersect_key(NoteMarkdown::parts($page, $user)[0], ['type' => 1, 'id' => 1]));
+
+        Volt::test('embeds.calendar', ['days' => 7])->assertSee('Nichts geplant')
+            ->set('text', 'Zahnarzt 15 Uhr')->set('day', today()->addDays(2)->toDateString())->call('add')->assertHasNoErrors()->assertSee('Zahnarzt')->assertSee('15:00')
+            ->set('text', '')->call('add')->assertHasErrors('text');
+        $task = Item::where('title', 'Zahnarzt')->firstOrFail();
+        $this->assertSame(today()->addDays(2)->toDateString(), $task->propertyValue($task->collection->systemProperty('due')));
+    }
+
+    public function test_a_web_address_becomes_a_card_that_asks_nobody_when_read(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        Storage::fake(Attachment::DISK);
+        $picture = UploadedFile::fake()->image('x.jpg', 60, 40)->getContent();
+        Http::fake(['93.184.216.34/bild.jpg' => Http::response($picture, 200, ['Content-Type' => 'image/jpeg']), '93.184.216.34/*' => Http::response('<html><head><title>x</title><meta property="og:title" content="Das &quot;beste&quot; {Haus}"><meta property="og:image" content="/bild.jpg"></head></html>')]);
+
+        $markdown = Volt::test('pages.index')->instance()->linkCard('https://93.184.216.34/artikel?a={1}');
+        $this->assertStringContainsString('title="Das ”beste” (Haus)"', $markdown);
+        $page = $this->page($user, $household->id, $markdown);
+        Attachment::attachReferencedTo($page, $user);
+        $this->assertSame($page->id, Attachment::firstOrFail()->item_id);
+
+        $sent = count(Http::recorded());
+        $html = NoteMarkdown::toHtml($page, $user);
+        $this->assertStringContainsString('href="https://93.184.216.34/artikel?a=%7B1%7D"', $html);
+        $this->assertStringContainsString('/attachments/'.Attachment::firstOrFail()->id, $html);
+        $this->assertStringNotContainsString('<img', NoteMarkdown::publicToHtml($page, 'token', []));
+        $this->assertCount($sent, Http::recorded());
+
+        // The app puts it in the same way, and the picture belongs to the page once it is saved.
+        $this->withToken(ApiToken::issue($user, 'iPhone'));
+        $line = $this->postJson(route('api.v1.links.preview'), ['url' => 'https://93.184.216.34/artikel'])->assertOk()->json('data.markdown');
+        $this->putJson(route('api.v1.pages.update', $page->id), ['body' => $line])->assertOk();
+        $this->assertSame($page->id, Attachment::latest('id')->firstOrFail()->item_id);
+        $this->postJson(route('api.v1.links.preview'), ['url' => 'ftp://x'])->assertStatus(422);
+        $sent = count(Http::recorded());
+
+        // Neither other schemes nor the own network.
+        $this->assertNull(LinkCards::markdown('javascript:alert(1)', $user, $household->id));
+        $this->assertSame(':::embed {type="link" url="http://127.0.0.1/geheim"} :::', LinkCards::markdown('http://127.0.0.1/geheim', $user, $household->id));
+        $this->assertSame('', trim(NoteMarkdown::toHtml($this->page($user, $household->id, ':::embed {type="link" url="javascript:alert(1)"} :::', 'Böse'), $user)));
+        $this->assertCount($sent, Http::recorded());
     }
 }

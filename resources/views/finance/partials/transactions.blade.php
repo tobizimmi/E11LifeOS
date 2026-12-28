@@ -5,6 +5,9 @@
 @endphp
 
 <div class="space-y-5">
+    @if ($onlyTransaction > 0)
+        <p class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-4 py-3 text-sm text-gray-700 shadow-xs dark:bg-gray-800 dark:text-gray-200">{{ __('You see one booking.') }} <button type="button" wire:click="$set('onlyTransaction', 0)" class="font-medium text-indigo-600 dark:text-indigo-300">{{ __('Show all bookings') }}</button></p>
+    @endif
     <div class="flex flex-wrap items-center gap-3">
         <input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('Search payee or purpose …') }}" aria-label="{{ __('Search') }}"
                class="w-full min-w-0 rounded-lg border-gray-300 text-sm sm:w-auto sm:grow sm:basis-64 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
@@ -195,6 +198,7 @@
                         @if ($documentsFor === $transaction->id)
                             <div class="mt-2 w-full rounded-lg bg-gray-50 p-3 dark:bg-gray-900/40">
                                 <livewire:documents-panel type="transaction" :id="$transaction->id" :wire:key="'documents-transaction-'.$transaction->id" />
+                                <div class="mt-3 border-t border-gray-200 pt-3 dark:border-gray-700"><livewire:links-panel type="transaction" :id="$transaction->id" :wire:key="'links-transaction-'.$transaction->id" /></div>
                             </div>
                         @endif
                         @if ($editingTxId === $transaction->id)

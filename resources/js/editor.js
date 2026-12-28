@@ -534,7 +534,7 @@ const Embed = Node.create({
     },
 
     addAttributes() {
-        return { type: { default: 'tasks' }, list: { default: null }, collection: { default: null }, view: { default: null } };
+        return { type: { default: 'tasks' }, list: { default: null }, collection: { default: null }, view: { default: null }, mode: { default: null }, scope: { default: null }, page: { default: null } };
     },
 
     parseHTML() {
@@ -545,18 +545,22 @@ const Embed = Node.create({
                 list: element.getAttribute('data-list'),
                 collection: element.getAttribute('data-collection'),
                 view: element.getAttribute('data-view'),
+                mode: element.getAttribute('data-mode'),
+                scope: element.getAttribute('data-scope'),
+                page: element.getAttribute('data-page'),
             }),
         }];
     },
 
     renderHTML({ node }) {
         const t = this.options.translations;
-        const labels = { tasks: `✅ ${t.embedTasks}`, calendar: `📅 ${t.embedCalendar}`, subpages: `📄 ${t.embedSubpages}`, shopping: `🛒 ${t.embedShopping}`, collection: `🗂️ ${t.embedCollection}` };
+        const labels = { tasks: `✅ ${t.embedTasks}`, calendar: `📅 ${t.embedCalendar}`, subpages: `📄 ${t.embedSubpages}`, shopping: `🛒 ${t.embedShopping}`, collection: `🗂️ ${t.embedCollection}`, page: `📄 ${t.embedPage}` };
+        const label = node.attrs.type === 'tasks' && node.attrs.scope ? t.embedTaskList : labels[node.attrs.type];
 
-        return ['div', { 'data-embed': node.attrs.type, 'data-list': node.attrs.list, 'data-collection': node.attrs.collection, 'data-view': node.attrs.view, class: 'editor-embed' }, `${labels[node.attrs.type] ?? node.attrs.type} – ${t.embedHint}`];
+        return ['div', { 'data-embed': node.attrs.type, 'data-list': node.attrs.list, 'data-collection': node.attrs.collection, 'data-view': node.attrs.view, 'data-mode': node.attrs.mode, 'data-scope': node.attrs.scope, 'data-page': node.attrs.page, class: 'editor-embed' }, `${label ?? node.attrs.type} – ${t.embedHint}`];
     },
 
-    ...createAtomBlockMarkdownSpec({ nodeName: 'embed', defaultAttributes: { type: 'tasks' }, allowedAttributes: ['type', 'list', 'collection', 'view'] }),
+    ...createAtomBlockMarkdownSpec({ nodeName: 'embed', defaultAttributes: { type: 'tasks' }, allowedAttributes: ['type', 'list', 'collection', 'view', 'mode', 'scope', 'page'] }),
 });
 
 /**

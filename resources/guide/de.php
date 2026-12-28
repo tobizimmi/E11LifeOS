@@ -171,7 +171,7 @@ return [
             ['Ziehe Seiten ineinander, um sie zu gliedern.'],
             ['Unter dem Titel wählst du den Space, zu dem die Seite gehört.'],
         ],
-        'tips' => ['Den Titel änderst du, indem du ihn antippst.', 'Unter „Privat“ liegen Seiten, die nur du siehst.', '„Verwandtes“ zeigt Passendes aus dem Haushalt, auf Wunsch auch aus Paperless und Mails.', 'Frühere Fassungen einer Seite lassen sich wiederherstellen.', 'Eine Seite kannst du mit einer Gruppe außerhalb des Haushalts teilen.'],
+        'tips' => ['Den Titel änderst du, indem du ihn antippst.', 'Mit „Liste einfügen“ holst du Sammlungen, Aufgaben oder die Einkaufsliste in die Seite. Dort hakst du ab, ergänzt und änderst direkt.', 'Text, der auf mehreren Seiten stehen soll, schreibst du auf eine eigene Seite und fügst deren Inhalt ein.', 'Unter „Privat“ liegen Seiten, die nur du siehst.', '„Verwandtes“ zeigt Passendes aus dem Haushalt, auf Wunsch auch aus Paperless und Mails.', 'Frühere Fassungen einer Seite lassen sich wiederherstellen.', 'Eine Seite kannst du mit einer Gruppe außerhalb des Haushalts teilen.'],
         'with' => ['notes', 'brain', 'groups'],
         'faq' => [],
         'words' => 'wiki seite notion nachschlagen dokumentieren',

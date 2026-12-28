@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Attributes\PageUrl as Url;
 use App\Livewire\Concerns\DeletesWithUndo;
 use App\Events\HouseholdItemsChanged;
 use App\Livewire\Concerns\InteractsWithHousehold;
@@ -41,7 +42,6 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Locked;
-use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
 
@@ -55,6 +55,17 @@ new #[Layout('layouts.app')] class extends Component
 
     #[Locked]
     public int $collectionId;
+
+    /**
+     * Set when the collection stands inside a page: which embed of the page it is, and the view
+     * kept there (see App\Support\PageEmbeds). Then only the entries and their tools are shown.
+     *
+     * @var array{index: int, view: string, mode: string}|null
+     */
+    #[Locked]
+    public ?array $embed = null;
+
+    public bool $showTools = false;
 
     /**
      * "table" or "board"; empty = the collection's default (board for tasks).
@@ -307,6 +318,44 @@ new #[Layout('layouts.app')] class extends Component
         $this->collectionName = $model->name;
         $this->collectionIcon = (string) $model->icon;
         $this->collectionDefaultView = (string) $model->default_view;
+
+        // Livewire fills $embed before this runs (a second parameter would break the route).
+        if ($this->embed !== null) {
+            if ($model->views->contains('id', (int) $this->embed['view'])) {
+                $this->applyView((int) $this->embed['view']);
+            }
+
+            $this->viewMode = in_array($this->embed['mode'], Collection::VIEWS, true) ? $this->embed['mode'] : $this->viewMode;
+        }
+    }
+
+    /**
+     * Stands in the page until the collection scrolls into sight.
+     */
+    public function placeholder(): \Illuminate\Contracts\View\View
+    {
+        return view('pages.partials.live-placeholder');
+    }
+
+    /**
+     * What is chosen inside a page stays that way: the page remembers it (pages.index).
+     */
+    private function rememberEmbed(): void
+    {
+        if ($this->embed !== null) {
+            $this->dispatch('embed-view-chosen', index: $this->embed['index'], collection: $this->collectionId, view: $this->activeView, mode: $this->viewMode)->to('pages.index');
+        }
+    }
+
+    public function updatedViewMode(): void
+    {
+        $this->rememberEmbed();
+    }
+
+    public function chooseEmbedView(string $viewId): void
+    {
+        $viewId === '' ? $this->clearView() : $this->applyView((int) $viewId);
+        $this->rememberEmbed();
     }
 
     private function findCollection(?int $id = null): Collection
@@ -2106,14 +2155,19 @@ new #[Layout('layouts.app')] class extends Component
     }
 }; ?>
 
-<div>
-    <x-slot name="header">
-        <x-page-header :title="__('Collections')" />
-    </x-slot>
+<div @class(['page-live' => $embed !== null])>
+    @if ($embed === null)
+        <x-slot name="header">
+            <x-page-header :title="__('Collections')" />
+        </x-slot>
+    @endif
 
-    <div class="py-6 sm:py-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+    <div @class(['py-6 sm:py-8' => $embed === null])>
+        <div @class(['space-y-4', 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8' => $embed === null, 'p-3' => $embed !== null])>
 
+            @if ($embed !== null)
+                @include('collections.partials.embed-bar')
+            @else
             {{-- Title bar --}}
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h1 class="flex min-w-0 max-w-full items-center gap-2 text-2xl font-bold text-gray-900 dark:text-gray-100">
@@ -2186,7 +2240,9 @@ new #[Layout('layouts.app')] class extends Component
             </div>
 
             @include('collections.partials.settings')
+            @endif
 
+            @if ($embed === null || $showTools)
             {{-- Saved views and filters --}}
             <div class="flex items-center gap-1 overflow-x-auto border-b border-gray-200 pb-2 pt-1 [scrollbar-width:none] dark:border-gray-700 sm:flex-wrap [&>*]:shrink-0" role="tablist" aria-label="{{ __('Views') }}">
                 <button type="button" role="tab" aria-selected="{{ $activeView === '' ? 'true' : 'false' }}" wire:click="clearView" @class(['rounded-md px-3 py-1 text-sm', 'bg-indigo-600 text-white dark:bg-indigo-500' => $activeView === '', 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700' => $activeView !== ''])>{{ __('All') }}</button>
@@ -2230,6 +2286,7 @@ new #[Layout('layouts.app')] class extends Component
 
             {{-- Toolbar --}}
             <div class="flex flex-wrap items-center gap-3">
+                @if ($embed === null)
                 <div class="flex shrink-0 items-center gap-1">
                     <x-primary-button type="button" wire:click="newEntry">＋ {{ $collection->isTasks() ? __('New task') : __('New entry') }}</x-primary-button>
                     @if ($entryTemplates !== [])
@@ -2241,6 +2298,7 @@ new #[Layout('layouts.app')] class extends Component
                     <x-voice-button for="new-entry-title" :submit="true" />
                     <x-secondary-button type="submit" class="shrink-0">{{ __('Add') }}</x-secondary-button>
                 </form>
+                @endif
                 <x-text-input wire:model.live.debounce.300ms="search" type="search" class="block w-40 min-w-0 flex-1 sm:w-48 sm:flex-none" placeholder="{{ __('Filter...') }}" aria-label="{{ __('Filter') }}" />
                 @if ($collection->isTasks())
                     <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -2269,6 +2327,7 @@ new #[Layout('layouts.app')] class extends Component
                     </label>
                 @endif
             </div>
+            @endif
             <x-input-error :messages="$errors->get('newTitle')" />
 
             @php
@@ -2411,7 +2470,7 @@ new #[Layout('layouts.app')] class extends Component
                 </ul>
             @elseif ($currentView === 'table')
                 {{-- Table --}}
-                <div class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl overflow-x-auto" x-data="{ closed: [], toggle(id) { this.closed = this.closed.includes(id) ? this.closed.filter((other) => other !== id) : [...this.closed, id] } }">
+                <div class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl overflow-x-auto {{ $embed !== null ? 'max-h-[70vh] overflow-y-auto ring-1 ring-gray-200 dark:ring-gray-700' : '' }}" x-data="{ closed: [], toggle(id) { this.closed = this.closed.includes(id) ? this.closed.filter((other) => other !== id) : [...this.closed, id] } }">
                     <table class="min-w-full text-sm">
                         <thead class="border-b border-gray-200 dark:border-gray-700 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
                             <tr>
@@ -2990,34 +3049,7 @@ new #[Layout('layouts.app')] class extends Component
                 <section class="border-t border-gray-100 dark:border-gray-700 pt-4">
                     @if ($editingBody)
                         <form wire:submit="saveBody" class="space-y-3">
-                            <div
-                                x-data="pageEditor(@js([
-                                    'pageTitles' => $pageTitles,
-                                    'translations' => \App\Support\EditorTranslations::all(__('Notes')),
-                                ]))"
-                                wire:key="entry-editor-{{ $openEntry->id }}"
-                            >
-                                <div class="mb-1 flex justify-end">
-                                    <button type="button" x-show="mode === 'rich'" x-on:click="openListPicker()" class="me-3 text-xs text-gray-500 dark:text-gray-400 underline">📋 {{ __('Insert list') }}</button>
-                                    <button type="button" x-show="mode !== 'loading'" x-on:click="pickFile()" class="text-xs text-gray-500 dark:text-gray-400 underline">📎 {{ __('Image or file') }}</button>
-                                    <input type="file" x-ref="file" class="hidden" x-on:change="uploadFiles($event.target.files); $event.target.value = ''" accept=".{{ implode(',.', \App\Models\Attachment::EXTENSIONS) }}" />
-                                    <x-editor-list-picker />
-                                </div>
-                                <div wire:ignore x-show="mode !== 'markdown'">
-                                    <div x-ref="bubble" class="editor-bubble" style="visibility: hidden" role="toolbar" aria-label="{{ __('Formatting') }}">
-                                        <button type="button" x-on:click="run('toggleBold')" :class="isActive('bold') && 'is-active'" title="{{ __('Bold') }}"><strong>B</strong></button>
-                                        <button type="button" x-on:click="run('toggleItalic')" :class="isActive('italic') && 'is-active'" title="{{ __('Italic') }}"><em>I</em></button>
-                                        <button type="button" x-on:click="run('toggleStrike')" :class="isActive('strike') && 'is-active'" title="{{ __('Strikethrough') }}"><s>S</s></button>
-                                        <button type="button" x-on:click="setLink()" :class="isActive('link') && 'is-active'" title="{{ __('Link') }}">🔗</button>
-                                        <button type="button" x-on:click="run('toggleTaskList')" :class="isActive('taskList') && 'is-active'" title="{{ __('Checklist') }}">☐</button>
-                                    </div>
-                                    <div x-ref="editor" class="editor-frame">
-                                        <p x-show="mode === 'loading'" class="p-3 text-sm text-gray-500 dark:text-gray-400">{{ __('Loading editor …') }}</p>
-                                    </div>
-                                </div>
-                                <p x-show="uploadStatus" x-cloak x-text="uploadStatus" class="mt-1 text-xs text-gray-500 dark:text-gray-400" role="status"></p>
-                                <textarea x-show="mode === 'markdown'" x-cloak wire:model="body" rows="10" class="block w-full font-mono text-sm border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 rounded-md shadow-xs" aria-label="{{ __('Notes') }}"></textarea>
-                            </div>
+                            <x-body-editor :page-titles="$pageTitles" :label="__('Notes')" wire:key="entry-editor-{{ $openEntry->id }}" />
                             <div class="flex items-center gap-3">
                                 <x-primary-button>{{ __('Save') }}</x-primary-button>
                                 <button type="button" wire:click="cancelBody" class="text-sm text-gray-500 dark:text-gray-400 underline">{{ __('Cancel') }}</button>

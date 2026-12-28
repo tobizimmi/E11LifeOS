@@ -321,22 +321,22 @@ form.bg-gray-50 .e11-actions {
         @apply text-gray-800 dark:text-gray-200 leading-relaxed space-y-3 break-words;
     }
 
-    .note-content h1 {
+    .note-content h1:where(:not(.page-live *), .note-content .note-content *) {
         @apply text-2xl font-semibold mt-6;
     }
 
-    .note-content h2 {
+    .note-content h2:where(:not(.page-live *), .note-content .note-content *) {
         @apply text-xl font-semibold mt-5;
     }
 
-    .note-content h3,
-    .note-content h4,
-    .note-content h5,
-    .note-content h6 {
+    .note-content h3:where(:not(.page-live *), .note-content .note-content *),
+    .note-content h4:where(:not(.page-live *), .note-content .note-content *),
+    .note-content h5:where(:not(.page-live *), .note-content .note-content *),
+    .note-content h6:where(:not(.page-live *), .note-content .note-content *) {
         @apply text-lg font-semibold mt-4;
     }
 
-    .note-content a {
+    .note-content a:where(:not(.page-live *), .note-content .note-content *) {
         @apply text-indigo-600 dark:text-indigo-400 underline;
     }
 
@@ -344,19 +344,19 @@ form.bg-gray-50 .e11-actions {
         @apply text-gray-500 dark:text-gray-400 decoration-dashed;
     }
 
-    .note-content ul {
+    .note-content ul:where(:not(.page-live *), .note-content .note-content *) {
         @apply list-disc ps-6 space-y-1;
     }
 
-    .note-content ol {
+    .note-content ol:where(:not(.page-live *), .note-content .note-content *) {
         @apply list-decimal ps-6 space-y-1;
     }
 
-    .note-content li:has(> input[type='checkbox']:checked) {
+    .note-content li:has(> input[type='checkbox']:checked):where(:not(.page-live *), .note-content .note-content *) {
         @apply text-gray-400 line-through dark:text-gray-500;
     }
 
-    .note-content li:has(> input[type='checkbox']) {
+    .note-content li:has(> input[type='checkbox']):where(:not(.page-live *), .note-content .note-content *) {
         @apply relative pe-14;
     }
 
@@ -409,44 +409,44 @@ form.bg-gray-50 .e11-actions {
         @apply bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/40 dark:text-emerald-200;
     }
 
-    .note-content li:has(> input[type='checkbox']) {
+    .note-content li:has(> input[type='checkbox']):where(:not(.page-live *), .note-content .note-content *) {
         @apply list-none -ms-6;
     }
 
-    .note-content li > input[type='checkbox'] {
+    .note-content li > input[type='checkbox']:where(:not(.page-live *), .note-content .note-content *) {
         @apply me-2 rounded-sm border-gray-300 dark:border-gray-600 text-indigo-600;
     }
 
-    .note-content blockquote {
+    .note-content blockquote:where(:not(.page-live *), .note-content .note-content *) {
         @apply border-s-4 border-gray-300 dark:border-gray-600 ps-4 italic text-gray-600 dark:text-gray-400;
     }
 
-    .note-content code {
+    .note-content code:where(:not(.page-live *), .note-content .note-content *) {
         @apply font-mono text-sm bg-gray-100 dark:bg-gray-900 rounded-sm px-1;
     }
 
-    .note-content pre {
+    .note-content pre:where(:not(.page-live *), .note-content .note-content *) {
         @apply bg-gray-100 dark:bg-gray-900 rounded-md p-3 overflow-x-auto;
     }
 
-    .note-content pre code {
+    .note-content pre code:where(:not(.page-live *), .note-content .note-content *) {
         @apply bg-transparent p-0;
     }
 
-    .note-content table {
+    .note-content table:where(:not(.page-live *), .note-content .note-content *) {
         @apply w-full text-sm border-collapse;
     }
 
-    .note-content th,
-    .note-content td {
+    .note-content th:where(:not(.page-live *), .note-content .note-content *),
+    .note-content td:where(:not(.page-live *), .note-content .note-content *) {
         @apply border border-gray-200 dark:border-gray-700 px-2 py-1 text-start;
     }
 
-    .note-content hr {
+    .note-content hr:where(:not(.page-live *), .note-content .note-content *) {
         @apply border-gray-200 dark:border-gray-700;
     }
 
-    .note-content li > input[type='checkbox']:not([disabled]) {
+    .note-content li > input[type='checkbox']:not([disabled]):where(:not(.page-live *), .note-content .note-content *) {
         @apply cursor-pointer;
     }
 
@@ -454,7 +454,7 @@ form.bg-gray-50 .e11-actions {
         @apply ms-auto ps-3 text-xs text-gray-400;
     }
 
-    .note-content img {
+    .note-content img:where(:not(.page-live *), .note-content .note-content *) {
         @apply my-2 inline-block max-h-[32rem] max-w-full rounded-md;
     }
 
@@ -628,6 +628,11 @@ form.bg-gray-50 .e11-actions {
 
     .note-content .page-toc-h3 {
         @apply pl-6;
+    }
+
+    /* Lists that work in place: no typography of the page around them. */
+    .note-content .page-live {
+        @apply overflow-hidden rounded-2xl bg-white text-base leading-normal ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700;
     }
 
     .note-content .page-embed {

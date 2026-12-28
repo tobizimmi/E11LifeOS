@@ -104,7 +104,7 @@ new #[Layout('layouts.app')] class extends Component
      */
     public function insertableLists(): array
     {
-        return \App\Support\InsertableLists::options(Auth::user(), (int) $this->householdId, withNewDatabase: true);
+        return \App\Support\InsertableLists::options(Auth::user(), (int) $this->householdId, withNewDatabase: true, exceptPageId: $this->editingId);
     }
 
     /**
@@ -468,6 +468,24 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
+     * A collection in the page is shown in another way: the page keeps it for everybody.
+     */
+    #[On('embed-view-chosen')]
+    public function rememberEmbeddedView(int $index, int $collection, string $view, string $mode): void
+    {
+        if ($this->selectedId === null || $this->showForm) {
+            return;
+        }
+
+        $page = $this->findVisibleItem(Item::TYPE_NOTE, $this->selectedId);
+        $body = NoteMarkdown::changeCollectionEmbed($page->body(), $index, $collection, $view, $mode);
+
+        if ($body !== null && $body !== $page->body()) {
+            $page->update(['content' => ['body' => $body] + ($page->content ?? [])]);
+        }
+    }
+
+    /**
      * Makes a checklist item a real task: due date ("//15.10.") and person ("@Anna") are taken over,
      * the task is linked to the page and the item gets a link to it.
      */
@@ -635,7 +653,7 @@ new #[Layout('layouts.app')] class extends Component
                 'selectedPage' => $page,
                 'breadcrumbs' => $page ? $tree->ancestors($page->id) : [],
                 'subpages' => $page ? $tree->children($page->id) : [],
-                'pageHtml' => $page ? NoteMarkdown::toHtml($page, Auth::user(), interactiveTasks: true, taskButtons: true) : null,
+                'pageParts' => $page ? NoteMarkdown::parts($page, Auth::user()) : [],
                 'pageTasks' => $page ? TaskPages::tasksOf($page, Auth::user()) : collect(),
             ] + $data;
         }
@@ -915,11 +933,13 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
 
                         @if ($selectedPage->body() !== '')
-                            <div class="note-content">{!! $pageHtml !!}</div>
+                            @include('pages.partials.live', ['parts' => $pageParts, 'pageId' => $selectedPage->id])
                         @else
                             <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('This page has no content yet.') }}</p>
                         @endif
 
+                        {{-- Not twice, when the page shows its tasks itself. --}}
+                        @unless (collect($pageParts)->contains(fn ($part) => is_array($part) && $part['type'] === 'tasks' && $part['scope'] === 'page'))
                         <section class="border-t border-gray-100 dark:border-gray-700 pt-4" aria-labelledby="page-tasks-heading">
                             <div class="flex items-center justify-between gap-3">
                                 <h2 id="page-tasks-heading" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ __('Tasks') }}</h2>
@@ -943,6 +963,7 @@ new #[Layout('layouts.app')] class extends Component
                             </form>
                             <x-input-error :messages="$errors->get('newTask')" class="mt-1" />
                         </section>
+                        @endunless
 
                         <section class="border-t border-gray-100 dark:border-gray-700 pt-4">
                             <div class="flex items-center justify-between gap-3">

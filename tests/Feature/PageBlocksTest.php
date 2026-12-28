@@ -99,7 +99,7 @@ class PageBlocksTest extends TestCase
         $task = TaskPages::createOnPage($page, $user, 'Angebot einholen morgen');
 
         Volt::test('pages.index', ['item' => $page->id])
-            ->assertSee('Aufgaben dieser Seite')->assertSee('Angebot einholen')->assertSeeHtml('togglePageTask('.$task->id.')')
+            ->assertSee('Aufgaben dieser Seite')->assertSee('Angebot einholen')->assertSeeHtml('toggle('.$task->id.')')
             ->assertSee('Nächste 14 Tage')->assertSee('Kapitel 1')
             ->call('togglePageTask', $task->id);
 

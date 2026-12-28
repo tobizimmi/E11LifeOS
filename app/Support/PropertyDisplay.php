@@ -6,6 +6,7 @@ use App\Models\Collection;
 use App\Models\CollectionProperty;
 use App\Models\Item;
 use App\Support\Collections\FormulaEvaluator;
+use App\Support\Collections\PropertyFormat;
 use App\Support\Collections\RollupResolver;
 use Illuminate\Support\Carbon;
 
@@ -48,7 +49,7 @@ class PropertyDisplay
             // A "count" rollup is a whole number; other computed values keep their decimals.
             $result['text'] = $property->type === CollectionProperty::TYPE_ROLLUP && $property->rollupConfig()['aggregate'] === 'count'
                 ? (string) (int) $computed
-                : self::number($computed, self::isCurrency($property));
+                : PropertyFormat::number($property, $computed);
 
             return $result;
         }
@@ -63,13 +64,17 @@ class PropertyDisplay
             case CollectionProperty::TYPE_DATE:
                 $date = Carbon::createFromFormat('!Y-m-d', (string) $value);
                 $days = (int) now()->startOfDay()->diffInDays($date, false);
-                $result['text'] = $date->translatedFormat('j. M Y');
-                $result['hint'] = self::countdown($days);
-                $result['tone'] = self::dateTone($property, $item, $days);
+                $result['text'] = PropertyFormat::date($property, (string) $value, $item->propertyTime($property));
+
+                // "2026" is not "in 3 days": only whole dates count down.
+                if (PropertyFormat::precision($property) === 'day') {
+                    $result['hint'] = self::countdown($days);
+                    $result['tone'] = self::dateTone($property, $item, $days);
+                }
                 break;
 
             case CollectionProperty::TYPE_NUMBER:
-                $result['text'] = self::number((float) $value, self::isCurrency($property));
+                $result['text'] = PropertyFormat::number($property, (float) $value);
                 break;
 
             case CollectionProperty::TYPE_SELECT:
@@ -147,11 +152,11 @@ class PropertyDisplay
     }
 
     /**
-     * Amounts are recognised by the property name ("Kosten (€)", "Betrag", "Preis" …).
+     * Whether the column holds euro amounts, chosen or recognised by its name ("Kosten (€)", "Betrag", "Preis" …).
      */
     public static function isCurrency(CollectionProperty $property): bool
     {
-        return (bool) preg_match('/€|eur\b|euro|kosten|betrag|preis|cost|amount|price/i', $property->name);
+        return PropertyFormat::numberFormat($property) === 'eur';
     }
 
     public static function number(float $value, bool $currency = false): string

@@ -496,6 +496,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('collections/{collection}/share', [CollectionSetupController::class, 'unshare'])->whereNumber('collection')->name('collections.unshare');
         Route::post('collections/{collection}/properties', [CollectionSetupController::class, 'addProperty'])->whereNumber('collection')->name('collections.properties.store');
         Route::put('collections/{collection}/properties/{property}', [CollectionSetupController::class, 'updateProperty'])->whereNumber(['collection', 'property'])->name('collections.properties.update');
+        Route::post('collections/{collection}/properties/{property}/type', [CollectionSetupController::class, 'changeType'])->whereNumber(['collection', 'property'])->middleware('throttle:api-20')->name('collections.properties.type');
         Route::delete('collections/{collection}/properties/{property}', [CollectionSetupController::class, 'destroyProperty'])->whereNumber(['collection', 'property'])->name('collections.properties.destroy');
         Route::post('collections/{collection}/properties/{property}/options', [CollectionSetupController::class, 'addOption'])->whereNumber(['collection', 'property'])->name('collections.options.store');
         Route::delete('collections/{collection}/properties/{property}/options/{option}', [CollectionSetupController::class, 'destroyOption'])->whereNumber(['collection', 'property'])->where('option', '[A-Za-z0-9_-]+')->name('collections.options.destroy');

@@ -8,6 +8,7 @@ use App\Models\CollectionView;
 use App\Models\Item;
 use App\Models\ShoppingList;
 use App\Models\User;
+use App\Support\Collections\PropertyFormat;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -717,13 +718,13 @@ class NoteMarkdown
 
         return match ($property->type) {
             CollectionProperty::TYPE_CHECKBOX => $value ? '✓' : '–',
-            CollectionProperty::TYPE_DATE => $value ? (self::parseDue((string) $value)?->format('d.m.Y') ?? (string) $value) : '',
+            CollectionProperty::TYPE_DATE => $value ? (isset($property->options['date_format']) || $entry->propertyTime($property) !== null ? PropertyFormat::date($property, (string) $value, $entry->propertyTime($property)) : (self::parseDue((string) $value)?->format('d.m.Y') ?? (string) $value)) : '',
             CollectionProperty::TYPE_SELECT => $property->option((string) $value)['name'] ?? '',
             CollectionProperty::TYPE_MULTI_SELECT => collect((array) $value)
                 ->map(fn ($id) => $property->option((string) $id)['name'] ?? null)->filter()->implode(', '),
             CollectionProperty::TYPE_PERSON => $value !== null ? ($memberNames[(int) $value] ?? '') : '',
             CollectionProperty::TYPE_URL => $value ? (string) (parse_url((string) $value, PHP_URL_HOST) ?: $value) : '',
-            CollectionProperty::TYPE_NUMBER => $value === null ? '' : rtrim(rtrim(number_format((float) $value, 2, ',', '.'), '0'), ','),
+            CollectionProperty::TYPE_NUMBER => $value === null ? '' : PropertyFormat::number($property, (float) $value),
             default => (string) ($value ?? ''),
         };
     }

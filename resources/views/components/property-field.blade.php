@@ -21,16 +21,14 @@
 
         @switch($property->type)
             @case(CollectionProperty::TYPE_NUMBER)
-                <div class="relative">
-                    <input id="{{ $id }}" type="number" step="any" inputmode="decimal" wire:model="{{ $model }}" class="{{ $input }} {{ \App\Support\PropertyDisplay::isCurrency($property) ? 'pe-8' : '' }}" />
-                    @if (\App\Support\PropertyDisplay::isCurrency($property))
-                        <span class="pointer-events-none absolute inset-y-0 end-3 flex items-center text-sm text-gray-500 dark:text-gray-400">€</span>
-                    @endif
-                </div>
+                @php $suffix = \App\Support\Collections\PropertyFormat::suffix($property); @endphp
+                <span @class(['e11-unit' => $suffix !== '']) @if ($suffix !== '') data-unit="{{ $suffix }}" @endif>
+                    <input id="{{ $id }}" type="number" step="any" inputmode="decimal" wire:model="{{ $model }}" class="{{ $input }}" />
+                </span>
                 @break
 
             @case(CollectionProperty::TYPE_DATE)
-                <input id="{{ $id }}" type="date" wire:model="{{ $model }}" class="{{ $input }}" />
+                <x-date-value :property="$property" :source="'$wire.entangle(\''.$model.'\')'" :field-class="$input" :id="$id" />
                 @if ($property->remindDays() !== null)
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">🔔 {{ $property->remindDays() === 0 ? __('Reminder on the day') : trans_choice('Reminder :count day before|Reminder :count days before', $property->remindDays()) }}</p>
                 @endif

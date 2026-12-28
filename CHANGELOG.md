@@ -3,6 +3,19 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.288.0] – 2026-12-28
+
+### Neu (Sammlungen & Seiten)
+- **Spalten direkt in der Tabelle bearbeiten**: Tippe auf den Namen einer Spalte. Dort änderst du Name, Art, Darstellung, Sortierung und Reihenfolge, blendest sie aus oder löschst sie. „＋ Spalte“ steht am rechten Ende der Tabelle.
+- **Zahlen so, wie sie gemeint sind**: Zahl, Zahl ohne Tausenderpunkt, Euro, Franken, Dollar, Pfund, Prozent oder eine eigene Einheit wie kg oder km, dazu die Nachkommastellen. Summen nutzen dieselbe Darstellung.
+- **Datum nach Wahl**: kurz, mit Wochentag, ausgeschrieben, nur Monat und Jahr oder nur das Jahr. Auf Wunsch mit Uhrzeit.
+- **Art einer Spalte ändern**: Aus Text wird eine Zahl, ein Datum oder eine Auswahl, die Werte ziehen mit um. Passt etwas nicht, sagt die App vorher, wie viele Werte das betrifft.
+- **Umbenennen, wo es steht**: Die erste Spalte heißt nicht mehr zwingend „Titel“. Auch Namen von Sammlungen, Einträgen und Seiten änderst du durch Antippen.
+- **Space direkt an der Seite wählen**, ohne die Seite erst zu bearbeiten.
+
+### Verbessert
+- Wird eine Spalte umbenannt, rechnen Formeln mit ihr weiter.
+
 ## [1.287.1] – 2026-12-28
 
 ### Behoben

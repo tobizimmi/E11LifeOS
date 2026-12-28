@@ -136,7 +136,13 @@ class CollectionController extends ApiController
         $members = $this->household()->members()->pluck('user_id')->map(fn (mixed $id): int => (int) $id)->all();
 
         foreach ($values as $propertyId => $value) {
-            $property = $properties->get((int) $propertyId);
+            // "12:time" is the time of field 12, see below.
+            $property = ctype_digit((string) $propertyId) ? $properties->get((int) $propertyId) : null;
+            $time = $propertyId.':time';
+
+            if (is_string($value) && $value !== '' && ! str_contains($value, 'T') && $property instanceof CollectionProperty && $property->type === CollectionProperty::TYPE_DATE && array_key_exists($time, $values)) {
+                $value .= 'T'.(is_string($values[$time]) ? $values[$time] : '');
+            }
 
             // Computed fields have no value of their own, files are attached in the web version.
             if ($property instanceof CollectionProperty && ! $property->isComputed() && ! $property->isFiles()) {

@@ -1326,6 +1326,36 @@ window.E11Motion = Motion;
 
 document.addEventListener('alpine:init', () => {
     /**
+     * The date of a collection column (components/date-value): "2026-12-28", with a time
+     * "2026-12-28T14:30". Years and months keep the first day; what is not touched stays as it is.
+     */
+    window.Alpine.data('e11DateValue', (value, timed) => ({
+        value,
+        get day() { return (this.value || '').slice(0, 10); },
+        get clock() { return (this.value || '').split('T')[1] || ''; },
+        get year() { return (this.value || '').slice(0, 4); },
+        get month() { return (this.value || '').slice(5, 7); },
+        put(next) {
+            this.value = next;
+            this.$dispatch('date-value', next);
+        },
+        setDay(day) { this.put(day && timed ? `${day}T${this.clock}` : day); },
+        setClock(clock) {
+            const now = new Date();
+            const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+            this.put(`${this.day || today}T${clock}`);
+        },
+        setYear(year) {
+            if (year === '') {
+                this.put('');
+            } else if (/^[1-9]\d{3}$/.test(year)) {
+                this.put(`${year}-${this.month || '01'}-01`);
+            }
+        },
+        setMonth(month) { this.put(month ? `${this.year || new Date().getFullYear()}-${month}-01` : ''); },
+    }));
+
+    /**
      * Sheet (components/sheet): springs in from the bottom on phones, scales in on larger
      * screens, closes at once on tap (the server follows), and can be dragged down by its
      * grabber or header; a flick is projected to decide between closing and snapping back.

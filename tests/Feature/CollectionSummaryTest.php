@@ -26,17 +26,17 @@ class CollectionSummaryTest extends TestCase
             return $entry;
         });
 
-        $this->assertSame('60', $amount->aggregate($entries)); // default sum
+        $this->assertSame('60,00 €', $amount->aggregate($entries)); // default sum
 
         $amount->update(['options' => ['summary' => 'avg']]);
-        $this->assertSame('20', $amount->fresh()->aggregate($entries));
+        $this->assertSame('20,00 €', $amount->fresh()->aggregate($entries));
         $this->assertSame('Ø ', $amount->fresh()->summaryPrefix());
 
         $amount->update(['options' => ['summary' => 'max']]);
-        $this->assertSame('30', $amount->fresh()->aggregate($entries));
+        $this->assertSame('30,00 €', $amount->fresh()->aggregate($entries));
 
         $amount->update(['options' => ['summary' => 'min']]);
-        $this->assertSame('10', $amount->fresh()->aggregate($entries));
+        $this->assertSame('10,00 €', $amount->fresh()->aggregate($entries));
 
         $amount->update(['options' => ['summary' => 'count']]);
         $this->assertSame('3', $amount->fresh()->aggregate($entries));

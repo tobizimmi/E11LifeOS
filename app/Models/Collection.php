@@ -17,8 +17,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A Notion-style database: entries (items) with typed properties, shown as
  * table or board. Tasks are the built-in collection with system_key "tasks".
+ *
+ * @property ?string $title_name
  */
-#[Fillable(['public_expires_at', 'household_id', 'name', 'icon', 'default_view', 'visibility', 'created_by', 'system_key'])]
+#[Fillable(['public_expires_at', 'household_id', 'name', 'icon', 'title_name', 'default_view', 'visibility', 'created_by', 'system_key'])]
 #[Hidden(['public_token', 'public_token_encrypted'])]
 class Collection extends Model
 {
@@ -119,6 +121,14 @@ class Collection extends Model
         }
 
         return 'table';
+    }
+
+    /**
+     * What the first column is called ("Title" unless the household named it, e.g. "Buch").
+     */
+    public function titleName(): string
+    {
+        return $this->title_name ?: __('Title');
     }
 
     public function displayIcon(): string

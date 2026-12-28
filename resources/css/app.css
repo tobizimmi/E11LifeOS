@@ -86,6 +86,11 @@
     body {
         overflow-x: clip;
     }
+
+    /* Two quick taps (e.g. ticking off tasks) must not zoom the page; pinching still works. */
+    html {
+        touch-action: manipulation;
+    }
 }
 
 [x-cloak] {
@@ -969,8 +974,11 @@ h1, h2, h3,
     mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
 }
 
-/* Phones: 16px text in fields, so iOS Safari doesn't zoom in when a field gets focus. */
-@media (max-width: 639px) {
+/*
+ * Phones and tablets, also turned sideways: 16px text in fields, otherwise iOS Safari zooms in when
+ * a field gets focus and the page can then be pushed around in every direction.
+ */
+@media (max-width: 639px), (pointer: coarse) {
     input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
     select,
     textarea {

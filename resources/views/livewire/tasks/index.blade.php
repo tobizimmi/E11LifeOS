@@ -954,7 +954,7 @@ new #[Layout('layouts.app')] class extends Component
                     </button>
                 </div>
 
-                <div class="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 -mx-4 px-4 lg:mx-0 lg:px-0">
+                <div class="flex flex-wrap gap-1.5 lg:flex-col lg:flex-nowrap">
                     @foreach (\App\Support\TaskLists::LISTS as $key)
                         <div class="shrink-0 rounded-lg" x-sort="$wire.dropOnList($item, '{{ $key }}')" x-sort:group="tasks" x-sort:config="{ sort: false, ghostClass: 'hidden' }">
                         <button

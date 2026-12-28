@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.300.1] – 2026-12-28
+
+### Behoben
+- **Aufgaben auf dem iPhone**: Die Seite passt wieder auf den Bildschirm und lässt sich nicht mehr in alle Richtungen verschieben. Das Antippen eines Feldes im Querformat und schnelles doppeltes Tippen vergrößern die Seite nicht mehr; mit zwei Fingern geht es weiterhin.
+- **Listen bei den Aufgaben**: „Heute“, „Geplant“, „Alle“, „Meine“ und „Erledigt“ sind auf dem Handy alle auf einmal zu sehen, ohne seitliches Wischen.
+- **Kalender einer Sammlung**: Die Knöpfe oben ragen auf dem Handy nicht mehr über den Rand.
+
 ## [1.300.0] – 2026-12-28
 
 ### Neu (Sammlungen)

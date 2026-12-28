@@ -6,6 +6,7 @@ use App\Models\Collection;
 use App\Models\CollectionProperty;
 use App\Models\Item;
 use App\Support\Collections\FormulaEvaluator;
+use App\Support\Collections\LookupResolver;
 use App\Support\Collections\PropertyFormat;
 use App\Support\Collections\RollupResolver;
 use Illuminate\Support\Carbon;
@@ -37,6 +38,12 @@ class PropertyDisplay
 
             /** @var \Illuminate\Database\Eloquent\Collection<int, CollectionProperty> $columns */
             $columns = $collection->properties;
+
+            if ($property->type === CollectionProperty::TYPE_LOOKUP) {
+                $text = LookupResolver::forItem($property, $item, $columns);
+
+                return $text === null ? null : ['text' => $text] + $result;
+            }
 
             $computed = $property->type === CollectionProperty::TYPE_ROLLUP
                 ? RollupResolver::forItem($property, $item, $columns)

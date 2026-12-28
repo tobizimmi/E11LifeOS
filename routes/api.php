@@ -161,6 +161,7 @@ use App\Http\Controllers\RentalDocumentController;
 use App\Http\Controllers\SmartHomeWebhookController;
 use App\Http\Controllers\TripCoverController;
 use App\Http\Controllers\TripExportController;
+use App\Support\LinkTargets;
 use App\Support\Sharing;
 use Illuminate\Support\Facades\Route;
 
@@ -497,6 +498,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('collections/{collection}/share', [CollectionSetupController::class, 'unshare'])->whereNumber('collection')->name('collections.unshare');
         Route::post('collections/{collection}/properties', [CollectionSetupController::class, 'addProperty'])->whereNumber('collection')->name('collections.properties.store');
         Route::put('collections/{collection}/properties/{property}', [CollectionSetupController::class, 'updateProperty'])->whereNumber(['collection', 'property'])->name('collections.properties.update');
+        Route::get('collections/{collection}/properties/{property}/choices', [CollectionSetupController::class, 'propertyChoices'])->whereNumber(['collection', 'property'])->name('collections.properties.choices');
         Route::post('collections/{collection}/properties/{property}/type', [CollectionSetupController::class, 'changeType'])->whereNumber(['collection', 'property'])->middleware('throttle:api-20')->name('collections.properties.type');
         Route::delete('collections/{collection}/properties/{property}', [CollectionSetupController::class, 'destroyProperty'])->whereNumber(['collection', 'property'])->name('collections.properties.destroy');
         Route::post('collections/{collection}/properties/{property}/options', [CollectionSetupController::class, 'addOption'])->whereNumber(['collection', 'property'])->name('collections.options.store');
@@ -528,10 +530,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('items/{item}/comments', [EntryCommentsController::class, 'index'])->whereNumber('item')->name('items.comments');
         Route::post('items/{item}/comments', [EntryCommentsController::class, 'store'])->whereNumber('item')->middleware('throttle:api-60')->name('items.comments.store');
         Route::delete('items/{item}/comments/{comment}', [EntryCommentsController::class, 'destroy'])->whereNumber(['item', 'comment'])->name('items.comments.destroy');
-        Route::get('links/{type}/{id}', [LinksController::class, 'index'])->whereIn('type', ['item', 'recipe'])->whereNumber('id')->name('links.index');
-        Route::get('links/{type}/{id}/search', [LinksController::class, 'search'])->whereIn('type', ['item', 'recipe'])->whereNumber('id')->name('links.search');
-        Route::post('links/{type}/{id}', [LinksController::class, 'store'])->whereIn('type', ['item', 'recipe'])->whereNumber('id')->name('links.store');
-        Route::delete('links/{type}/{id}', [LinksController::class, 'destroy'])->whereIn('type', ['item', 'recipe'])->whereNumber('id')->name('links.destroy');
+        Route::get('link-targets', [LinksController::class, 'targets'])->middleware('throttle:api-240')->name('links.targets');
+        Route::get('link-cards/{type}/{id}', [LinksController::class, 'card'])->whereIn('type', LinkTargets::TYPES)->whereNumber('id')->name('links.card');
+        Route::get('links/{type}/{id}', [LinksController::class, 'index'])->whereIn('type', ['item', 'recipe', ...LinkTargets::TYPES])->whereNumber('id')->name('links.index');
+        Route::get('links/{type}/{id}/search', [LinksController::class, 'search'])->whereIn('type', ['item', 'recipe', ...LinkTargets::TYPES])->whereNumber('id')->name('links.search');
+        Route::post('links/{type}/{id}', [LinksController::class, 'store'])->whereIn('type', ['item', 'recipe', ...LinkTargets::TYPES])->whereNumber('id')->name('links.store');
+        Route::delete('links/{type}/{id}', [LinksController::class, 'destroy'])->whereIn('type', ['item', 'recipe', ...LinkTargets::TYPES])->whereNumber('id')->name('links.destroy');
         Route::get('sharing/{type}/{id}', [SharingController::class, 'show'])->whereIn('type', Sharing::TYPES)->whereNumber('id')->name('sharing.show');
         Route::post('sharing/{type}/{id}/groups/{group}', [SharingController::class, 'store'])->whereIn('type', Sharing::TYPES)->whereNumber(['id', 'group'])->name('sharing.store');
         Route::delete('sharing/{type}/{id}/groups/{group}', [SharingController::class, 'destroy'])->whereIn('type', Sharing::TYPES)->whereNumber(['id', 'group'])->name('sharing.destroy');

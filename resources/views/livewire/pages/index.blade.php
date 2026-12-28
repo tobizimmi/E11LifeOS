@@ -468,6 +468,23 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
+     * "@tomorrow" in the editor: a task on that day that leads back to the page.
+     *
+     * @return array{title: string, url: string}
+     */
+    public function remindFromPage(string $date): array
+    {
+        $page = $this->findVisibleItem(Item::TYPE_NOTE, $this->editingId ?? abort(422));
+        $day = rescue(fn () => \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $date), null, false) ?? abort(422);
+        $task = \App\Support\QuickCapture::task(Auth::user(), (int) $this->householdId, __('Page'), $day->toDateString()) ?? abort(422);
+        // Set afterwards, so that words in the title of the page are not taken for a date or a person.
+        $task->forceFill(['title' => __('Think of “:page”', ['page' => \Illuminate\Support\Str::limit((string) $page->title, 200)]), 'space_id' => $page->space_id, 'visibility' => $page->visibility])->save();
+        \App\Support\Links::addManual(\App\Support\Links::ITEM, $page->id, \App\Support\Links::ITEM, $task->id, (int) $this->householdId, Auth::id());
+
+        return ['title' => $day->translatedFormat('j. M Y'), 'url' => route('items.show', $task)];
+    }
+
+    /**
      * A collection in the page is shown in another way: the page keeps it for everybody.
      */
     #[On('embed-view-chosen')]

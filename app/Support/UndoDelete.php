@@ -192,8 +192,10 @@ class UndoDelete
     {
         $rows = DB::table('external_links')->where('linkable_type', Str::snake(class_basename($record)))->where('linkable_id', $record->getKey())->get()->map(fn (object $row): array => ['external_links', (array) $row]);
 
-        if ($record instanceof Item) {
-            $rows = $rows->concat(DB::table('links')->where(fn ($query) => $query->where('from_type', Links::ITEM)->where('from_id', $record->id))->orWhere(fn ($query) => $query->where('to_type', Links::ITEM)->where('to_id', $record->id))->get()->map(fn (object $row): array => ['links', (array) $row]));
+        $type = $record instanceof Item ? Links::ITEM : LinkTargets::typeOf($record);
+
+        if ($type !== null) {
+            $rows = $rows->concat(DB::table('links')->where(fn ($query) => $query->where('from_type', $type)->where('from_id', $record->getKey()))->orWhere(fn ($query) => $query->where('to_type', $type)->where('to_id', $record->getKey()))->get()->map(fn (object $row): array => ['links', (array) $row]));
         }
 
         return $rows->values()->all();

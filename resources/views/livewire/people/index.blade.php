@@ -339,6 +339,8 @@ new #[Layout('layouts.app')] class extends Component
                                     <x-input-error class="sm:col-span-6" :messages="array_merge($errors->get('gift.title'), $errors->get('gift.url'), $errors->get('gift.price'))" />
                                 </form>
                             </div>
+
+                            <div class="border-t border-gray-100 pt-4 dark:border-gray-700"><livewire:links-panel type="contact" :id="$selected->id" :wire:key="'links-contact-'.$selected->id" /></div>
                         </div>
                     @else
                         <div class="rounded-2xl bg-white p-6 text-center text-sm text-gray-500 shadow-xs dark:bg-gray-800 dark:text-gray-400">{{ __('Pick a person or add a new one.') }}</div>

@@ -12,6 +12,7 @@ use App\Models\Space;
 use App\Models\User;
 use App\Support\Collections\EntryList;
 use App\Support\Collections\EntryMap;
+use App\Support\Collections\LookupResolver;
 use App\Support\EntryFilters;
 use App\Support\Import\CollectionImporter;
 use App\Support\Import\TableFileReader;
@@ -95,6 +96,7 @@ class CollectionViewsController extends ApiController
             ->when($model->isTasks(), fn ($query) => $query->inTaskLens(Space::CONTEXT_PERSONAL, $model->household_id))
             ->with('tags')->withCount('comments')->get();
 
+        LookupResolver::prepare($worked->concat($relations), $entries);
         $refs = [];
 
         foreach ($entries as $entry) {

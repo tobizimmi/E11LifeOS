@@ -293,6 +293,7 @@ new #[Layout('layouts.app')] class extends Component
                 </form>
                 @if ($editingId)
                     <livewire:sharing.panel type="place" :id="$editingId" :wire:key="'share-place-'.$editingId" />
+                    <div class="mt-5"><livewire:links-panel type="place" :id="$editingId" :wire:key="'links-place-'.$editingId" /></div>
                 @endif
             @endif
 

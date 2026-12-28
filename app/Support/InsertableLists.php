@@ -82,6 +82,13 @@ class InsertableLists
         }
 
         if ($withNewDatabase) {
+            foreach (LinkTargets::TYPES as $type) {
+                foreach (LinkTargets::query($type, $user, $householdId)?->latest('updated_at')->limit(100)->get() ?? [] as $record) {
+                    $node = LinkTargets::node($type, $record);
+                    $options[] = ['key' => 'card:'.Links::key($type, $node['id']), 'group' => __('Card: people, trips, vehicles …'), 'icon' => $node['icon'], 'name' => $node['title'], 'count' => 0, 'live' => true];
+                }
+            }
+
             foreach (Item::query()->forHousehold($householdId)->visibleTo($user)->ofType(Item::TYPE_NOTE)->when($exceptPageId, fn ($query) => $query->whereKeyNot($exceptPageId))->latest('updated_at')->limit(300)->get(['id', 'title', 'icon', 'type', 'content']) as $page) {
                 $options[] = ['key' => 'page:'.$page->id, 'group' => __('Content of another page'), 'icon' => $page->displayIcon(), 'name' => $page->title, 'count' => 0, 'live' => true];
             }
@@ -134,6 +141,7 @@ class InsertableLists
             // Collections have no static checklist form — they are always embedded live (see
             // markdown() below), so an empty-but-non-null array is enough to pass validation.
             'collection' => Collection::query()->visibleTo($user, $householdId)->whereKey((int) explode('-', $id)[0])->exists() ? [] : null,
+            'card' => ($ref = Links::parseKey($id)) !== null && LinkTargets::query($ref[0], $user, $householdId)?->whereKey($ref[1])->exists() ? [] : null,
             'protected' => isset(ProtectedBlocks::choices($user)[$id]) ? [] : null,
             'tasks' => in_array($id, NoteMarkdown::TASK_SCOPES, true) ? [] : null,
             'page' => Item::query()->forHousehold($householdId)->visibleTo($user)->ofType(Item::TYPE_NOTE)->whereKey((int) $id)->exists() ? [] : null,
@@ -149,8 +157,8 @@ class InsertableLists
         $sections = self::sections($user, $householdId, $key);
 
         // Task lists and pages exist only live.
-        if ($sections !== null && preg_match('/^(tasks|page|protected):(\w+)$/', $key, $match)) {
-            return ':::embed {type="'.$match[1].'" '.['tasks' => 'scope', 'page' => 'page', 'protected' => 'show'][$match[1]].'="'.$match[2].'"} :::';
+        if ($sections !== null && preg_match('/^(tasks|page|protected|card):([\w:]+)$/', $key, $match)) {
+            return ':::embed {type="'.$match[1].'" '.['tasks' => 'scope', 'page' => 'page', 'protected' => 'show', 'card' => 'node'][$match[1]].'="'.$match[2].'"} :::';
         }
 
         $option = collect(self::options($user, $householdId))->firstWhere('key', $key);

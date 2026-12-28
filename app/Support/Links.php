@@ -8,11 +8,12 @@ use App\Models\Item;
 use App\Models\Link;
 use App\Models\Recipe;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Links between everything in a household: pages, tasks, collection entries, inbox items
- * ("item") and recipes ("recipe"). Links come from texts ([[Page]] or internal links such
+ * ("item"), recipes ("recipe") and the records of other areas (LinkTargets). Links come from texts ([[Page]] or internal links such
  * as /items/12 or /recipes/3), relation properties and the "Link" button; every node shows
  * what it links to and what links to it.
  *
@@ -27,11 +28,15 @@ class Links
     /**
      * Internal link targets inside a text; group 1 is the type path, group 2 the id.
      */
-    public const URL_PATTERN = '#/(items|recipes)/(\d+)(?![\d/])#';
+    public const URL_PATTERN = '#/(items|recipes|trips|vehicles|real-estate|link/(?:contact|place|trip|vehicle|real_estate))/(\d+)(?![\d/])#';
 
     public static function url(string $type, int $id): string
     {
-        return $type === self::RECIPE ? route('recipes.show', $id) : route('items.show', $id);
+        return match ($type) {
+            self::RECIPE => route('recipes.show', $id),
+            self::ITEM => route('items.show', $id),
+            default => route('links.open', [$type, $id]),
+        };
     }
 
     public static function key(string $type, int $id): string
@@ -46,7 +51,7 @@ class Links
      */
     public static function parseKey(mixed $key): ?array
     {
-        return is_string($key) && preg_match('/^(item|recipe):(\d+)$/', $key, $match) ? [$match[1], (int) $match[2]] : null;
+        return is_string($key) && preg_match('/^(item|recipe|contact|place|trip|vehicle|real_estate):(\d+)$/', $key, $match) ? [$match[1], (int) $match[2]] : null;
     }
 
     /**
@@ -61,7 +66,11 @@ class Links
         preg_match_all(self::URL_PATTERN, $text, $matches, PREG_SET_ORDER);
 
         foreach ($matches as $match) {
-            $refs[] = [$match[1] === 'recipes' ? self::RECIPE : self::ITEM, (int) $match[2]];
+            $refs[] = [match (true) {
+                $match[1] === 'items' => self::ITEM,
+                $match[1] === 'recipes' => self::RECIPE,
+                default => LinkTargets::PATHS[$match[1]] ?? substr($match[1], 5),
+            }, (int) $match[2]];
         }
 
         preg_match_all(Item::WIKI_LINK_PATTERN, $text, $wikiLinks);
@@ -197,17 +206,21 @@ class Links
     }
 
     /**
-     * Nodes whose title contains the term (pages, tasks, entries, inbox, recipes), best matches first.
+     * Nodes whose title contains the term, best matches first; $only limits them to one kind: "page", "task",
+     * "recipe", a type of LinkTargets or "collection:12".
      *
      * @param  array<int, string>  $excludeKeys  e.g. the node itself ("item:12")
      * @return array<int, array<string, mixed>>
      */
-    public static function search(string $term, User $viewer, int $householdId, array $excludeKeys = [], int $limit = 12): array
+    public static function search(string $term, User $viewer, int $householdId, array $excludeKeys = [], int $limit = 12, string $only = ''): array
     {
         $term = trim($term);
         $like = '%'.mb_strtolower($term).'%';
 
-        $items = Item::query()->forHousehold($householdId)->visibleTo($viewer)
+        $items = $only !== '' && ! in_array($only, ['page', 'task'], true) && ! str_starts_with($only, 'collection:') ? collect() : Item::query()->forHousehold($householdId)->visibleTo($viewer)
+            ->when($only === 'page', fn ($query) => $query->ofType(Item::TYPE_NOTE))
+            ->when($only === 'task', fn ($query) => $query->ofType(Item::TYPE_TODO))
+            ->when(str_starts_with($only, 'collection:'), fn ($query) => $query->where('items.collection_id', (int) substr($only, 11)))
             ->when($term !== '', fn ($query) => $query->whereRaw('LOWER(items.title) LIKE ?', [$like]))
             ->with('collection')
             ->orderByRaw('LOWER(items.title) = ? DESC', [mb_strtolower($term)])
@@ -216,7 +229,7 @@ class Links
             ->get()
             ->map(fn (Item $item) => self::itemNode($item));
 
-        $recipes = self::recipesEnabled($householdId)
+        $recipes = in_array($only, ['', self::RECIPE], true) && self::recipesEnabled($householdId)
             ? Recipe::query()->visibleTo($viewer, $householdId)
                 ->when($term !== '', fn ($query) => $query->whereRaw('LOWER(recipes.title) LIKE ?', [$like]))
                 ->latest('updated_at')
@@ -225,7 +238,12 @@ class Links
                 ->map(fn (Recipe $recipe) => self::recipeNode($recipe))
             : collect();
 
-        return $items->concat($recipes)
+        $others = collect(LinkTargets::TYPES)->filter(fn (string $type): bool => in_array($only, ['', 'card', $type], true))
+            ->flatMap(fn (string $type) => LinkTargets::query($type, $viewer, $householdId)
+                ?->when($term !== '', fn ($query) => $query->whereRaw('LOWER('.LinkTargets::titleColumn($type).') LIKE ?', [$like]))
+                ->latest('updated_at')->limit($limit)->get()->map(fn (Model $record) => LinkTargets::node($type, $record))->all() ?? []);
+
+        return $items->toBase()->concat($recipes)->concat($others)
             ->reject(fn (array $node) => in_array(self::key($node['type'], $node['id']), $excludeKeys, true))
             ->sortBy(fn (array $node) => [mb_strtolower($node['title']) === mb_strtolower($term) ? 0 : (str_starts_with(mb_strtolower($node['title']), mb_strtolower($term)) ? 1 : 2), mb_strtolower($node['title'])])
             ->take($limit)
@@ -241,7 +259,7 @@ class Links
      */
     public static function nodes(iterable $refs, User $viewer, int $householdId): array
     {
-        $ids = [self::ITEM => [], self::RECIPE => []];
+        $ids = [self::ITEM => [], self::RECIPE => []] + array_fill_keys(LinkTargets::TYPES, []);
 
         foreach ($refs as [$type, $id]) {
             $ids[$type][] = $id;
@@ -261,6 +279,15 @@ class Links
                 ->each(function (Recipe $recipe) use (&$nodes) {
                     $nodes[self::key(self::RECIPE, $recipe->id)] = self::recipeNode($recipe);
                 });
+        }
+
+        foreach (LinkTargets::TYPES as $type) {
+            if ($ids[$type] !== []) {
+                LinkTargets::query($type, $viewer, $householdId)?->whereIn('id', array_unique($ids[$type]))->get()
+                    ->each(function (Model $record) use ($type, &$nodes): void {
+                        $nodes[self::key($type, (int) $record->getKey())] = LinkTargets::node($type, $record);
+                    });
+            }
         }
 
         return $nodes;
@@ -322,7 +349,7 @@ class Links
         return match ($type) {
             self::ITEM => Item::query()->forHousehold($householdId)->whereKey($id)->exists(),
             self::RECIPE => Recipe::where('household_id', $householdId)->whereKey($id)->exists(),
-            default => false,
+            default => LinkTargets::existsInHousehold($type, $id, $householdId),
         };
     }
 

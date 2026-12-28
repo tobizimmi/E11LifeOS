@@ -750,6 +750,9 @@ new #[Layout('layouts.app')] class extends Component
             ]" />
 
             @include('real-estate.partials.'.$tab)
+            @if ($tab === 'overview')
+                <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800"><livewire:links-panel type="real_estate" :id="$model->id" :wire:key="'links-real_estate-'.$model->id" /></section>
+            @endif
         </div>
     </div>
 </div>

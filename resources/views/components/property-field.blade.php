@@ -86,7 +86,7 @@
                         open: false, query: '', results: [],
                         keys: $wire.entangle('{{ $model }}'),
                         names: @js(collect($nodes)->map(fn ($node) => ($node['icon'] ?? '').' '.$node['title'])->all()),
-                        async search() { this.results = await $wire.linkTargets(this.query) },
+                        async search() { this.results = await $wire.linkTargets(this.query, @js((string) data_get($property->options, 'target', ''))) },
                         add(node) { const key = node.type + ':' + node.id; this.names[key] = node.icon + ' ' + node.title; this.keys = [...new Set([...(this.keys || []), key])]; this.open = false; this.query = '' },
                         remove(key) { this.keys = (this.keys || []).filter((other) => other !== key) },
                     }"
@@ -136,6 +136,10 @@
                 <p class="rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-500 dark:text-gray-400 dark:border-gray-600">
                     ƒ <span class="font-mono">{{ $property->formulaExpression() ?: __('not set') }}</span> · {{ __('calculated automatically') }}
                 </p>
+                @break
+
+            @case(CollectionProperty::TYPE_LOOKUP)
+                <p class="rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm text-gray-500 dark:text-gray-400 dark:border-gray-600">🔎 {{ __('Comes from what is linked') }}</p>
                 @break
 
             @case(CollectionProperty::TYPE_ROLLUP)

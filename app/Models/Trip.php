@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasShareTokens;
+use App\Models\Concerns\IsLinkTarget;
 use App\Models\Concerns\SharedWithGroups;
 use App\Support\Life\TripCovers;
 use Database\Factories\TripFactory;
@@ -45,7 +46,7 @@ use Illuminate\Support\Carbon;
 class Trip extends Model
 {
     /** @use HasFactory<TripFactory> */
-    use HasFactory, HasShareTokens, SharedWithGroups;
+    use HasFactory, HasShareTokens, IsLinkTarget, SharedWithGroups;
 
     protected static function booted(): void
     {

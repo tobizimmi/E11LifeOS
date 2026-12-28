@@ -45,6 +45,7 @@ class EditorTranslations
             'embedCalendar' => __('Calendar: next 14 days'),
             'embedSubpages' => __('List of subpages'),
             'embedShopping' => __('Shopping list (live)'),
+            'embedCard' => __('Card of a person, trip, vehicle …'),
             'embedProtected' => __('Money, portfolio or health'),
             'embedPage' => __('Content of another page'),
             'embedTaskList' => '✅ '.__('Task list (live)'),

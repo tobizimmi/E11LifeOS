@@ -1,8 +1,6 @@
 <?php
 
 use App\Livewire\Concerns\InteractsWithHousehold;
-use App\Models\Item;
-use App\Models\Recipe;
 use App\Support\Links;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
@@ -29,7 +27,7 @@ new class extends Component
     public function mount(string $type, int $id): void
     {
         $this->resolveHousehold();
-        $this->type = $type === Links::RECIPE ? Links::RECIPE : Links::ITEM;
+        $this->type = Links::parseKey(Links::key($type, $id))[0] ?? abort(404);
         $this->nodeId = $id;
         $this->assertVisible();
     }
@@ -39,11 +37,7 @@ new class extends Component
      */
     private function assertVisible(): void
     {
-        $visible = $this->type === Links::RECIPE
-            ? Recipe::query()->visibleTo(Auth::user(), (int) $this->householdId)->whereKey($this->nodeId)->exists()
-            : Item::query()->forHousehold((int) $this->householdId)->visibleTo(Auth::user())->whereKey($this->nodeId)->exists();
-
-        abort_unless($visible, 404);
+        abort_if(Links::nodes([[$this->type, $this->nodeId]], Auth::user(), (int) $this->householdId) === [], 404);
     }
 
     public function link(string $key): void
@@ -85,7 +79,7 @@ new class extends Component
 
     @if ($adding)
         <div class="rounded-md bg-gray-50 dark:bg-gray-900/50 p-2">
-            <x-text-input wire:model.live.debounce.250ms="query" type="search" class="block w-full text-sm" placeholder="{{ __('Search pages, tasks, entries, recipes …') }}" aria-label="{{ __('Search what to link') }}" autofocus />
+            <x-text-input wire:model.live.debounce.250ms="query" type="search" class="block w-full text-sm" placeholder="{{ __('Search pages, tasks, people, trips …') }}" aria-label="{{ __('Search what to link') }}" autofocus />
             <ul class="mt-1 max-h-60 overflow-y-auto">
                 @forelse ($results as $result)
                     <li wire:key="result-{{ $result['type'] }}-{{ $result['id'] }}">

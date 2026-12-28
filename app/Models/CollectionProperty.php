@@ -61,6 +61,9 @@ class CollectionProperty extends Model
      */
     public const TYPE_ROLLUP = 'rollup';
 
+    /** Shows a value of what a relation column points to (LookupResolver); never stored. */
+    public const TYPE_LOOKUP = 'lookup';
+
     /**
      * Aggregate functions a rollup column can use.
      */
@@ -122,6 +125,7 @@ class CollectionProperty extends Model
         self::TYPE_PROGRESS,
         self::TYPE_FORMULA,
         self::TYPE_ROLLUP,
+        self::TYPE_LOOKUP,
         self::TYPE_FILE,
         self::TYPE_IMAGE,
         self::TYPE_PHONE,
@@ -171,7 +175,7 @@ class CollectionProperty extends Model
      */
     public function isComputed(): bool
     {
-        return in_array($this->type, [self::TYPE_FORMULA, self::TYPE_ROLLUP], true) || $this->isAutomatic();
+        return in_array($this->type, [self::TYPE_FORMULA, self::TYPE_ROLLUP, self::TYPE_LOOKUP], true) || $this->isAutomatic();
     }
 
     public function isAutomatic(): bool

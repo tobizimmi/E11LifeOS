@@ -1942,6 +1942,7 @@ new #[Layout('layouts.app')] class extends Component
                     <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Booking confirmations, boarding passes and visas – stored encrypted.') }}</p>
                     <div class="mt-3"><livewire:documents-panel type="trip" :id="$trip->id" :wire:key="'documents-trip-'.$trip->id" /></div>
                 </section>
+                <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800"><livewire:links-panel type="trip" :id="$trip->id" :wire:key="'links-trip-'.$trip->id" /></section>
             @elseif ($tab === 'costs')
                 <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
                     <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('Costs of the trip') }}</p>

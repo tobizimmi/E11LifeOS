@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\IsLinkTarget;
 use App\Models\Concerns\SharedWithGroups;
 use Database\Factories\PlaceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -38,7 +39,7 @@ use Illuminate\Support\Carbon;
 class Place extends Model
 {
     /** @use HasFactory<PlaceFactory> */
-    use HasFactory, SharedWithGroups;
+    use HasFactory, IsLinkTarget, SharedWithGroups;
 
     protected function casts(): array
     {

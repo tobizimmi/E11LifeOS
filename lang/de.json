@@ -11659,5 +11659,10 @@
     "New heading": "Neue Überschrift",
     "Heading or line": "Überschrift oder Trennlinie",
     "Heading above it": "Überschrift darüber",
-    "Line above it": "Trennlinie darüber"
+    "Line above it": "Trennlinie darüber",
+    "There is nothing to undo.": "Es gibt nichts zum Zurücknehmen.",
+    "There is nothing to redo.": "Es gibt nichts zum Wiederholen.",
+    "Somebody has changed that in the meantime, so it stays.": "Das hat inzwischen jemand geändert, deshalb bleibt es so.",
+    "Undone.": "Rückgängig gemacht.",
+    "Done again.": "Wiederholt."
 }

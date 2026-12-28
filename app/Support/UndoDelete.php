@@ -7,6 +7,7 @@ use App\Models\Attachment;
 use App\Models\ExternalLink;
 use App\Models\Item;
 use App\Models\User;
+use App\Support\Collections\CollectionHistory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -58,6 +59,17 @@ class UndoDelete
     }
 
     /**
+     * A token for a step of a table (a deleted column) instead of a record.
+     */
+    public static function tokenForStep(User $user, int $collectionId, string $step): string
+    {
+        $token = Str::random(40);
+        Cache::put(self::key($token), Crypt::encryptString(serialize(['user' => $user->id, 'collection' => $collectionId, 'step' => $step])), now()->addMinutes(self::MINUTES));
+
+        return $token;
+    }
+
+    /**
      * Brings a deleted record back; false when it is too late or not the member's own deletion.
      */
     public static function restore(User $user, string $token): bool
@@ -70,6 +82,10 @@ class UndoDelete
         }
 
         Cache::forget(self::key($token));
+
+        if (isset($kept['step'])) {
+            return CollectionHistory::takeBack($user, $kept['collection'], $kept['step']);
+        }
 
         return DB::transaction(function () use ($kept): bool {
             [$table, $main] = $kept['rows'][0];

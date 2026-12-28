@@ -3,6 +3,17 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.302.0] – 2026-12-28
+
+### Neu (App 1.10, Sammlungen)
+- **Erste Spalte umbenennen**: Steht jetzt auch in „Sammlung einrichten“ bei den Spalten.
+- **Direkt in der Tabelle ändern**: Tippe auf ein Feld, um nur diesen Wert zu ändern. Haken setzt du mit einem Tipp, und langes Drücken auf den Namen benennt den Eintrag um.
+- **Neue Auswahl beim Ausfüllen**: Fehlt bei einem Auswahlfeld etwas, legst du es gleich dort an.
+- **Schon beim Anlegen verknüpfen**, und mit „Speichern und noch einen anlegen“ mehrere Einträge hintereinander eintragen.
+- **Notizen lesbar**: Überschriften, Listen, Bilder und Checklisten erscheinen formatiert statt als Rohtext.
+- **Als Tabelle für Excel** ausgeben, nach bis zu fünf Spalten sortieren und einzelne Einträge auf „Nur für mich“ stellen.
+- **Sammlungen in Seiten** zeigen auch Formeln, Verknüpfungen und Zusammenfassungen.
+
 ## [1.301.0] – 2026-12-28
 
 ### Neu (Seiten)

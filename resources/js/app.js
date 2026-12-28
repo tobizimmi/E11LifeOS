@@ -483,20 +483,23 @@ document.addEventListener('alpine:init', () => {
     /**
      * Scans one product after the other onto the shopping list (shopping-list/scan): the camera stays on.
      * The same code counts again only after it was out of sight for a moment. Uses the browser's
-     * BarcodeDetector, or the ZXing library where it is missing (Safari on iPhone – loaded only then).
+     * BarcodeDetector, or where it is missing (Safari on iPhone) ean.js and the ZXing library, loaded only then.
      */
     window.Alpine.data('productScanner', () => {
         const GONE_AFTER = 1500;
+        const SHARP = { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } };
         const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code', 'data_matrix'];
         const seen = new Map();
         let stream = null;
         let timer = null;
-        let controls = null;
+        let helper = null;
         let gone = false;
 
         return {
             state: 'starting',
             flash: false,
+            /** Nothing read for a while: say what helps. */
+            hint: false,
 
             async init() {
                 if (!navigator.mediaDevices?.getUserMedia) {
@@ -506,35 +509,125 @@ document.addEventListener('alpine:init', () => {
                 }
 
                 try {
-                    await ('BarcodeDetector' in window ? this.detect() : this.zxing());
+                    // Some browsers have the detector without a single format.
+                    const known = 'BarcodeDetector' in window ? await window.BarcodeDetector.getSupportedFormats().catch(() => []) : [];
+                    await (known.includes('ean_13') ? this.detect(FORMATS.filter((format) => known.includes(format))) : this.zxing());
                     this.state = gone ? 'off' : 'on';
+                    helper = setTimeout(() => (this.hint = true), 7000);
                 } catch {
                     this.state = 'failed';
                     this.stop();
                 }
             },
 
-            async detect() {
-                const known = await window.BarcodeDetector.getSupportedFormats();
-                const detector = new window.BarcodeDetector({ formats: FORMATS.filter((format) => known.includes(format)) });
-                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
+            /**
+             * Barcodes on packs are small: without asking for more, browsers deliver 640 × 480 pixels, where a
+             * bar is hardly one pixel wide.
+             */
+            async openCamera() {
+                stream = await navigator.mediaDevices.getUserMedia({ video: SHARP });
 
                 if (gone) {
                     return this.stop();
                 }
 
+                const track = stream.getVideoTracks()[0];
+                const can = track.getCapabilities?.() ?? {};
+
+                // Zoomed in, the pack stays at a distance the lens can focus on. Not every camera can do it.
+                await track.applyConstraints({ advanced: [{ ...(can.focusMode?.includes('continuous') ? { focusMode: 'continuous' } : {}), ...(can.zoom?.max >= 2 ? { zoom: 2 } : {}) }] }).catch(() => {});
                 this.$refs.video.srcObject = stream;
                 await this.$refs.video.play();
-                timer = setInterval(async () => (await detector.detect(this.$refs.video).catch(() => [])).forEach((code) => this.found(code.rawValue)), 250);
+            },
+
+            async detect(formats) {
+                const detector = new window.BarcodeDetector({ formats });
+                await this.openCamera();
+                timer = gone ? null : setInterval(async () => (await detector.detect(this.$refs.video).catch(() => [])).forEach((code) => this.found(code.rawValue)), 200);
             },
 
             async zxing() {
-                const { BrowserMultiFormatReader } = await import('@zxing/browser');
-                controls = await new BrowserMultiFormatReader().decodeFromConstraints({ video: { facingMode: 'environment' } }, this.$refs.video, (result) => result && this.found(result.getText()));
+                const libraries = await Promise.all([import('@zxing/browser'), import('@zxing/library'), import('./ean.js')]).catch(() => null);
 
-                if (gone) {
-                    this.stop();
+                // Opened before an update: the file of the old version is gone. The new page has the new one.
+                if (libraries === null && !sessionStorage.getItem('e11-scan-reloaded')) {
+                    sessionStorage.setItem('e11-scan-reloaded', '1');
+                    window.location.reload();
+
+                    return new Promise(() => {});
                 }
+
+                sessionStorage.removeItem('e11-scan-reloaded');
+                const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }, { readEan }] = libraries;
+                const reader = new BrowserMultiFormatReader(new Map([
+                    [DecodeHintType.POSSIBLE_FORMATS, FORMATS.map((format) => BarcodeFormat[format.toUpperCase()])],
+                    [DecodeHintType.TRY_HARDER, true],
+                ]));
+                const canvas = document.createElement('canvas');
+                const votes = new Map();
+                let round = 0;
+
+                // A blurred digit can look like another one: a number counts once it was read again.
+                const sure = (code) => {
+                    const now = Date.now();
+                    const read = (votes.get(code) ?? []).filter((at) => now - at < 1500);
+                    votes.set(code, [...read, now]);
+
+                    return read.length >= (code.length === 8 ? 2 : 1);
+                };
+                await this.openCamera();
+
+                const look = () => {
+                    if (gone) {
+                        return;
+                    }
+
+                    // Barcodes first (ean.js copes with blur), now and then upright; every fourth time ZXing for QR codes.
+                    const turn = round++ % 4;
+
+                    if (turn < 3 && this.draw(canvas, turn === 1 ? 0.75 : 1, turn === 2)) {
+                        const code = readEan(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+
+                        if (code && sure(code)) {
+                            this.found(code);
+                        }
+                    } else if (turn === 3 && this.draw(canvas, 0.85)) {
+                        try {
+                            this.found(reader.decodeFromCanvas(canvas).getText());
+                        } catch {
+                            // Nothing readable in this picture; the next one follows.
+                        }
+                    }
+
+                    timer = setTimeout(look, 60);
+                };
+
+                look();
+            },
+
+            /** The middle of what is seen of the camera (the video is cut to fill its box). */
+            draw(canvas, share, upright = false) {
+                const video = this.$refs.video;
+
+                if (!video.videoWidth || !video.clientWidth) {
+                    return false;
+                }
+
+                const scale = Math.max(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight);
+                const width = Math.min(video.videoWidth, (video.clientWidth / scale) * share);
+                const height = Math.min(video.videoHeight, (video.clientHeight / scale) * share);
+                const shrink = Math.min(1, 1100 / width);
+                const [w, h] = [Math.round(width * shrink), Math.round(height * shrink)];
+                [canvas.width, canvas.height] = upright ? [h, w] : [w, h];
+                const context = canvas.getContext('2d', { willReadFrequently: true });
+
+                if (upright) {
+                    context.setTransform(0, 1, -1, 0, h, 0);
+                }
+
+                context.drawImage(video, (video.videoWidth - width) / 2, (video.videoHeight - height) / 2, width, height, 0, 0, w, h);
+
+                return true;
             },
 
             found(code) {
@@ -547,6 +640,8 @@ document.addEventListener('alpine:init', () => {
                     return;
                 }
 
+                clearTimeout(helper);
+                this.hint = false;
                 navigator.vibrate?.(80);
                 this.flash = true;
                 setTimeout(() => (this.flash = false), 250);
@@ -555,9 +650,10 @@ document.addEventListener('alpine:init', () => {
 
             stop() {
                 clearInterval(timer);
-                controls?.stop();
+                clearTimeout(timer);
+                clearTimeout(helper);
                 stream?.getTracks().forEach((track) => track.stop());
-                timer = controls = stream = null;
+                timer = helper = stream = null;
             },
 
             destroy() {
@@ -603,14 +699,14 @@ document.addEventListener('alpine:init', () => {
 
                 try {
                     const { BrowserMultiFormatReader } = await import('@zxing/browser');
-                    reader = new BrowserMultiFormatReader();
+                    reader = new BrowserMultiFormatReader(undefined, { delayBetweenScanAttempts: 120 });
 
                     if (!this.visible) {
                         return;
                     }
 
                     controls = await reader.decodeFromConstraints(
-                        { video: { facingMode: 'environment' } },
+                        { video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } },
                         this.$refs.video,
                         (result) => result && this.found(result.getText(), formatName(result)),
                     );

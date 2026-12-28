@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\CalendarSubscription;
 use App\Support\Security\PrivateNetwork;
 use App\Support\Security\UrlGuard;
+use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -18,7 +19,8 @@ use Throwable;
  */
 class IcsCalendar
 {
-    private const CACHE_MINUTES = 120;
+    /** The last copy stays this long when the service does not answer. */
+    private const KEEP_DAYS = 30;
 
     private const MAX_BYTES = 5_000_000;
 
@@ -43,7 +45,7 @@ class IcsCalendar
      */
     public static function eventsBetween(CalendarSubscription $subscription, Carbon $from, Carbon $until): array
     {
-        $events = Cache::remember(self::key($subscription), now()->addMinutes(self::CACHE_MINUTES), fn () => self::fetch($subscription));
+        $events = self::stored($subscription);
         $fromDate = $from->toDateString();
         $untilDate = $until->toDateString();
         $result = [];
@@ -62,20 +64,54 @@ class IcsCalendar
     }
 
     /**
+     * The last copy. Pages never wait for the service: what was never fetched is left to the background.
+     *
+     * @return list<array{start: string, all_day: bool, title: string, location?: ?string, rrule: ?array<string, string>, exdates: list<string>}>
+     */
+    private static function stored(CalendarSubscription $subscription): array
+    {
+        $key = self::key($subscription);
+
+        // Several parts of a page ask for the same calendar.
+        return RequestMemo::remember($key, function () use ($subscription, $key): array {
+            $events = self::store()->get($key);
+
+            if ($events === null && self::store()->add($key.':asked', true, now()->addMinutes(5))) {
+                dispatch(fn () => IcsCalendar::refresh($subscription));
+                $events = self::store()->get($key);
+            }
+
+            return $events ?? [];
+        });
+    }
+
+    /**
      * Fetches the calendar again; when that fails the last events stay.
      */
     public static function refresh(CalendarSubscription $subscription): void
     {
         $events = self::fetch($subscription);
 
-        if ($subscription->error === null || ! Cache::has(self::key($subscription))) {
-            Cache::put(self::key($subscription), $events, now()->addMinutes(self::CACHE_MINUTES));
+        if ($subscription->error === null) {
+            self::store()->put(self::key($subscription), $events, now()->addDays(self::KEEP_DAYS));
+            RequestMemo::forget();
         }
     }
 
+    /**
+     * Not the usual cache: that is emptied with every update, and then every page would be without its events.
+     */
+    private static function store(): Repository
+    {
+        return Cache::store('monitoring');
+    }
+
+    /**
+     * By address: another one is another calendar. Nothing that changes with fetching belongs in here.
+     */
     private static function key(CalendarSubscription $subscription): string
     {
-        return 'ics-calendar:'.$subscription->id.':'.md5((string) $subscription->updated_at);
+        return 'ics-calendar:'.$subscription->id.':'.md5($subscription->url);
     }
 
     /**

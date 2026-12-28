@@ -335,6 +335,7 @@ new #[Layout('layouts.app')] class extends Component
 
         $data = [
             'greeting' => match (true) {
+                $hour < 5 => __('Good night'),
                 $hour < 11 => __('Good morning'),
                 $hour < 18 => __('Hello'),
                 default => __('Good evening'),

@@ -36,6 +36,9 @@ class TodayViewTest extends TestCase
         $this->task($tasks, 'Rechnung zahlen', '2026-10-01');
         MealPlan::create(['household_id' => $household->id, 'created_by' => $user->id, 'date' => '2026-10-05', 'meal_type' => 'dinner', 'title' => 'Lasagne']);
 
+        $this->travelTo(Carbon::parse('2026-10-05 00:52'));
+        $this->assertSame(TodayView::DAY, TodayView::for($user, $household->id)['mode'], 'Late at night is no morning.');
+        $this->travelTo(Carbon::parse('2026-10-05 08:30'));
         $morning = TodayView::for($user, $household->id);
         $this->assertSame(TodayView::MORNING, $morning['mode']);
         $this->assertSame('Zahnarzt anrufen', $morning['next']['title']);

@@ -165,7 +165,7 @@ new #[Layout('layouts.app')] class extends Component
             'url' => trim($this->subscriptionUrl),
             'visibility' => $this->subscriptionShared ? Item::VISIBILITY_SHARED : Item::VISIBILITY_PRIVATE,
         ]);
-        IcsCalendar::fetch($subscription);
+        IcsCalendar::refresh($subscription);
         $this->reset('subscriptionName', 'subscriptionUrl', 'subscriptionShared');
         $this->dispatch('toast', message: $subscription->fresh()->error ? __('Saved, but the calendar could not be loaded yet.') : __('Calendar added'));
     }

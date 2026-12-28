@@ -60,6 +60,7 @@ class CalendarController extends ApiController
             'url' => $data['url'],
             'visibility' => $data['visibility'] ?? Item::VISIBILITY_PRIVATE,
         ]);
+        dispatch(fn () => IcsCalendar::refresh($subscription));
 
         return $this->ok([
             'id' => $subscription->id,

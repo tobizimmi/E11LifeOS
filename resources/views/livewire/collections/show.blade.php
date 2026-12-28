@@ -21,6 +21,7 @@ use App\Support\AiException;
 use App\Support\ConvertsToTask;
 use App\Support\Collections\AutoNumbers;
 use App\Support\Collections\ColorRules;
+use App\Support\Collections\ColumnSummary;
 use App\Support\Collections\EntryCopies;
 use App\Support\Collections\EntryExport;
 use App\Support\Collections\EntryList;
@@ -146,6 +147,13 @@ new #[Layout('layouts.app')] class extends Component
      */
     #[Url(as: 'fm', except: 'all')]
     public string $filterMatch = 'all';
+
+    /**
+     * How groups of filters are read ("any"/"all") by their id, see EntryFilters::apply().
+     *
+     * @var array<string, string>
+     */
+    public array $filterGroups = [];
 
     /**
      * Saved view currently applied (id as string, empty = none).
@@ -795,7 +803,7 @@ new #[Layout('layouts.app')] class extends Component
 
         $entries = $entries->toBase()
             ->when($this->tag !== '', fn ($entries) => $entries->filter(fn (Item $entry) => $entry->tags->contains('name', $this->tag)))
-            ->pipe(fn ($entries) => EntryFilters::apply($entries, EntryFilters::sanitize($this->filters, $properties), $properties, (int) Auth::id(), $this->filterMatch === 'any' ? 'or' : 'and'))
+            ->pipe(fn ($entries) => EntryFilters::apply($entries, EntryFilters::sanitize($this->filters, $properties), $properties, (int) Auth::id(), $this->filterMatch === 'any' ? 'or' : 'and', EntryFilters::sanitizeGroups($this->filterGroups)))
             ->when($this->hideDone && $collection->isTasks(), fn ($entries) => $entries->reject(fn (Item $entry) => $entry->done));
 
         if (trim($this->search) !== '') {
@@ -1270,10 +1278,18 @@ new #[Layout('layouts.app')] class extends Component
 
     // ── Filters & saved views ────────────────────────────────────────────
 
-    public function addFilter(): void
+    public function addFilterGroup(): void
+    {
+        $group = \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6));
+        $this->filterGroups[$group] = 'any';
+        $this->addFilter($group);
+        $this->addFilter($group);
+    }
+
+    public function addFilter(string $group = ''): void
     {
         $property = $this->findCollection()->properties->first();
-        $this->filters[] = ['property' => $property ? (string) $property->id : 'title', 'operator' => array_key_first(EntryFilters::operators($property)), 'value' => ''];
+        $this->filters[] = ['property' => $property ? (string) $property->id : 'title', 'operator' => array_key_first(EntryFilters::operators($property)), 'value' => '', ...($group === '' ? [] : ['group' => $group])];
         $this->showFilters = true;
     }
 
@@ -1283,13 +1299,15 @@ new #[Layout('layouts.app')] class extends Component
     public function setFilterProperty(int $index, string $propertyId): void
     {
         $property = $propertyId === 'title' ? null : $this->findCollection()->properties->firstWhere('id', (int) $propertyId);
-        $this->filters[$index] = ['property' => $property ? (string) $property->id : 'title', 'operator' => array_key_first(EntryFilters::operators($property)), 'value' => ''];
+        $group = $this->filters[$index]['group'] ?? '';
+        $this->filters[$index] = [...($group === '' ? [] : ['group' => $group]), 'property' => $property ? (string) $property->id : 'title', 'operator' => array_key_first(EntryFilters::operators($property)), 'value' => ''];
     }
 
     public function removeFilter(int $index): void
     {
         unset($this->filters[$index]);
         $this->filters = array_values($this->filters);
+        $this->filterGroups = array_intersect_key($this->filterGroups, array_flip(array_filter(array_column($this->filters, 'group'))));
     }
 
     public function saveView(string $name): void
@@ -1368,6 +1386,7 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         $settings['filters'] = EntryFilters::sanitize($this->filters, $this->findCollection()->properties);
+        $settings['filterGroups'] = EntryFilters::sanitizeGroups($this->filterGroups);
 
         return $settings;
     }
@@ -1577,16 +1596,12 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
-     * How a number column is summarised under the table (sum, avg, min, max, count).
+     * What stands below a column of the table, see ColumnSummary.
      */
     public function setPropertySummary(int $propertyId, string $function): void
     {
         $property = $this->findProperty($propertyId);
-        abort_unless($property->type === CollectionProperty::TYPE_NUMBER, 422);
-
-        $options = $property->options ?? [];
-        $options['summary'] = in_array($function, CollectionProperty::SUMMARY_FUNCTIONS, true) ? $function : 'sum';
-        $property->update(['options' => $options]);
+        abort_unless(ColumnSummary::choose($property, $function), 422);
         $this->schemaChanged();
     }
 
@@ -2202,59 +2217,7 @@ new #[Layout('layouts.app')] class extends Component
             @endif
 
             @if ($showFilters || $filterRows !== [])
-                <div class="rounded-lg bg-white dark:bg-gray-800 p-3 shadow-xs space-y-2" aria-label="{{ __('Filter') }}">
-                    @if (count($filterRows) > 1)
-                        <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                            <span>{{ __('Match') }}</span>
-                            <select wire:model.live="filterMatch" class="rounded-md border-gray-300 py-0.5 text-xs dark:border-gray-700 dark:bg-gray-900" aria-label="{{ __('Match all or any filter') }}">
-                                <option value="all">{{ __('all filters (AND)') }}</option>
-                                <option value="any">{{ __('any filter (OR)') }}</option>
-                            </select>
-                        </div>
-                    @endif
-                    @foreach ($filterRows as $index => $row)
-                        <div wire:key="filter-{{ $index }}" class="flex flex-wrap items-center gap-2 text-sm">
-                            <span class="w-10 text-xs text-gray-500">{{ $index === 0 ? __('Where') : ($filterMatch === 'any' ? __('or') : __('and')) }}</span>
-                            <select wire:change="setFilterProperty({{ $index }}, $event.target.value)" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm" aria-label="{{ __('Property') }}">
-                                <option value="title" @selected($row['property'] === null)>{{ $collection->titleName() }}</option>
-                                @foreach ($properties as $property)
-                                    <option value="{{ $property->id }}" @selected($row['property']?->id === $property->id)>{{ $property->name }}</option>
-                                @endforeach
-                            </select>
-                            <select wire:model.live="filters.{{ $index }}.operator" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm" aria-label="{{ __('Condition') }}">
-                                @foreach ($row['operators'] as $operator => $operatorLabel)
-                                    <option value="{{ $operator }}">{{ $operatorLabel }}</option>
-                                @endforeach
-                            </select>
-                            @if (\App\Support\EntryFilters::needsValue($row['filter']['operator'] ?? ''))
-                                @if ($row['property'] && $row['property']->hasOptions())
-                                    <select wire:model.live="filters.{{ $index }}.value" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm" aria-label="{{ __('Value') }}">
-                                        <option value="">—</option>
-                                        @foreach ($row['property']->selectOptions() as $option)
-                                            <option value="{{ $option['id'] }}">{{ $option['name'] }}</option>
-                                        @endforeach
-                                    </select>
-                                @elseif ($row['property'] && in_array($row['property']->type, [\App\Models\CollectionProperty::TYPE_PERSON, \App\Models\CollectionProperty::TYPE_CREATED_BY], true))
-                                    <select wire:model.live="filters.{{ $index }}.value" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm" aria-label="{{ __('Value') }}">
-                                        <option value="">—</option>
-                                        @foreach ($members as $member)
-                                            <option value="{{ $member->id }}">{{ $member->name }}</option>
-                                        @endforeach
-                                    </select>
-                                @else
-                                    <input
-                                        type="{{ in_array($row['property']?->type, [\App\Models\CollectionProperty::TYPE_DATE, \App\Models\CollectionProperty::TYPE_CREATED_AT, \App\Models\CollectionProperty::TYPE_UPDATED_AT], true) ? 'date' : ($row['property']?->type === \App\Models\CollectionProperty::TYPE_NUMBER ? 'number' : 'text') }}"
-                                        wire:model.live.debounce.400ms="filters.{{ $index }}.value"
-                                        class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm"
-                                        aria-label="{{ __('Value') }}"
-                                    />
-                                @endif
-                            @endif
-                            <button type="button" wire:click="removeFilter({{ $index }})" class="text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove filter') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
-                        </div>
-                    @endforeach
-                    <button type="button" wire:click="addFilter" class="text-sm text-indigo-600 dark:text-indigo-400 underline">+ {{ __('Add filter') }}</button>
-                </div>
+                @include('collections.partials.filters')
             @endif
 
             @if ($collectionTags->isNotEmpty())
@@ -2504,7 +2467,7 @@ new #[Layout('layouts.app')] class extends Component
                                             <button type="button" x-on:click="toggle('{{ $groupKey }}')" :aria-expanded="! closed.includes('{{ $groupKey }}')" class="sticky start-3 inline-flex min-h-[2rem] items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
                                                 <span class="transition-transform" :class="closed.includes('{{ $groupKey }}') && '-rotate-90'"><x-icon name="chevron-down" class="h-4 w-4" stroke-width="2" /></span>
                                                 @if ($tableGroup['option'])<x-option-badge :option="$tableGroup['option']" />@else{{ $tableGroup['label'] }}@endif
-                                                <span class="font-normal text-gray-500 dark:text-gray-400">{{ $tableGroup['entries']->count() }}</span>
+                                                <span class="font-normal text-gray-500 dark:text-gray-400">{{ $tableGroup['entries']->count() }}@if (($groupLine = \App\Support\Collections\ColumnSummary::line($tableGroup['entries'], $visibleProperties, $properties)) !== '') · {{ $groupLine }}@endif</span>
                                             </button>
                                         </td>
                                     </tr>
@@ -2520,7 +2483,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @endforeach
                             </tbody>
                         @endif
-                        @if ($entries->isNotEmpty() && $visibleProperties->contains(fn ($property) => in_array($property->type, [\App\Models\CollectionProperty::TYPE_NUMBER, \App\Models\CollectionProperty::TYPE_CHECKBOX], true)))
+                        @if ($entries->isNotEmpty() && $visibleProperties->isNotEmpty())
                             <tfoot class="border-t-2 border-gray-200 dark:border-gray-700 text-xs text-gray-600 dark:text-gray-300">
                                 <tr>
                                     @if ($selecting)
@@ -2531,10 +2494,15 @@ new #[Layout('layouts.app')] class extends Component
                                     @endif
                                     <td class="sticky start-0 z-10 bg-white px-3 py-2 font-medium dark:bg-gray-800">{{ trans_choice(':count entry|:count entries', $entries->count()) }}</td>
                                     @foreach ($visibleProperties as $property)
-                                        <td class="px-3 py-2 font-semibold" wire:key="tf-{{ $property->id }}">
-                                            @if (($aggregate = $property->aggregate($entries)) !== null)
-                                                {{ $property->type === \App\Models\CollectionProperty::TYPE_NUMBER ? $property->summaryPrefix() : '' }}{{ $aggregate }}
-                                            @endif
+                                        @php $summary = \App\Support\Collections\ColumnSummary::text($property, $entries, $properties); $summaryKey = \App\Support\Collections\ColumnSummary::current($property); @endphp
+                                        <td class="relative px-3 py-2" wire:key="tf-{{ $property->id }}-{{ $summaryKey }}">
+                                            {{-- The native list lies invisibly on top, so one tap opens it everywhere. --}}
+                                            <span class="flex items-center gap-1 whitespace-nowrap {{ $summary === null ? 'text-gray-400 dark:text-gray-500' : 'font-semibold' }}">{{ $summary ?? __('Calculate') }}<x-icon name="chevron-down" class="h-3 w-3 text-gray-400" stroke-width="2" /></span>
+                                            <select wire:change="setPropertySummary({{ $property->id }}, $event.target.value)" aria-label="{{ __('Below the column :name', ['name' => $property->name]) }}" class="absolute inset-0 h-full w-full cursor-pointer opacity-0">
+                                                @foreach (\App\Support\Collections\ColumnSummary::choices($property) as $choice => $choiceLabel)
+                                                    <option value="{{ $choice }}" @selected($summaryKey === $choice)>{{ $choiceLabel }}</option>
+                                                @endforeach
+                                            </select>
                                         </td>
                                     @endforeach
                                     <td></td>

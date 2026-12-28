@@ -11,6 +11,7 @@ use App\Models\Item;
 use App\Models\ShoppingList;
 use App\Support\Collections\AutoNumbers;
 use App\Support\Collections\ColorRules;
+use App\Support\Collections\ColumnSummary;
 use App\Support\Collections\EntryCopies;
 use App\Support\Collections\PropertyConversion;
 use App\Support\Collections\PropertyFormat;
@@ -168,7 +169,7 @@ class CollectionSetupController extends ApiController
             'default' => ['sometimes', 'nullable'],
             'remind_days' => ['sometimes', 'nullable', 'integer', 'between:0,365'],
             'create_task' => ['sometimes', 'boolean'],
-            'summary' => ['sometimes', Rule::in(CollectionProperty::SUMMARY_FUNCTIONS)],
+            'summary' => ['sometimes', Rule::in(array_keys(ColumnSummary::choices($field)))],
             'formula' => ['sometimes', 'nullable', 'string', 'max:500'],
             'relation' => ['sometimes', 'nullable', 'integer'],
             'target' => ['sometimes', 'nullable', 'string', 'max:100'],
@@ -190,6 +191,10 @@ class CollectionSetupController extends ApiController
 
         if (isset($data['name'])) {
             $field->rename($data['name']);
+        }
+
+        if (isset($data['summary'])) {
+            ColumnSummary::choose($field, $data['summary']);
         }
 
         foreach (array_intersect_key($data, array_flip(['format', 'unit', 'decimals', 'date_format', 'time', 'range', 'prefix'])) as $key => $value) {
@@ -370,7 +375,7 @@ class CollectionSetupController extends ApiController
     private function optionsFor(Collection $collection, CollectionProperty $field, array $data): ?array
     {
         $kinds = [
-            'remind_days' => CollectionProperty::TYPE_DATE, 'create_task' => CollectionProperty::TYPE_DATE, 'summary' => CollectionProperty::TYPE_NUMBER, 'formula' => CollectionProperty::TYPE_FORMULA,
+            'remind_days' => CollectionProperty::TYPE_DATE, 'create_task' => CollectionProperty::TYPE_DATE, 'formula' => CollectionProperty::TYPE_FORMULA,
             'relation' => CollectionProperty::TYPE_ROLLUP, 'target' => CollectionProperty::TYPE_ROLLUP, 'aggregate' => CollectionProperty::TYPE_ROLLUP,
         ];
         $given = array_intersect_key($data, $kinds);
@@ -466,7 +471,7 @@ class CollectionSetupController extends ApiController
             'views' => CollectionView::listOf($collection->id),
             'properties' => CollectionProperty::where('collection_id', $collection->id)->orderBy('position')->orderBy('id')->get()->map(fn (CollectionProperty $property): array => [
                 'id' => $property->id, 'name' => $property->name, 'type' => $property->type, 'options' => $property->options, 'system_key' => $property->system_key, 'required' => (bool) $property->required, 'help' => $property->help, 'default' => $property->default_value,
-                'layout' => $property->layout, 'format' => PropertyFormat::numberFormat($property), 'types' => PropertyConversion::targets($property),
+                'layout' => $property->layout, 'summary' => ColumnSummary::current($property), 'format' => PropertyFormat::numberFormat($property), 'types' => PropertyConversion::targets($property),
             ])->all(),
         ];
     }

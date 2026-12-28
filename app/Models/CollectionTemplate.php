@@ -49,7 +49,9 @@ class CollectionTemplate extends Model
             $properties[] = [
                 'name' => $property->name,
                 'type' => $property->type,
-                'options' => $property->options,
+                // Numbers start anew in each collection.
+                'options' => $property->type === CollectionProperty::TYPE_AUTO_NUMBER ? array_diff_key($property->options ?? [], ['next' => 0]) : $property->options,
+                'layout' => $property->layout,
                 'required' => $property->required,
                 // Person defaults point at members of this household only.
                 'default_value' => $property->type === CollectionProperty::TYPE_PERSON && $property->default_value !== 'me' ? null : $property->default_value,
@@ -88,6 +90,7 @@ class CollectionTemplate extends Model
                 'name' => mb_substr((string) $property['name'], 0, 100),
                 'type' => $property['type'],
                 'options' => $property['options'] ?? null,
+                'layout' => $property['layout'] ?? null,
                 'required' => (bool) ($property['required'] ?? false),
                 'default_value' => $property['default_value'] ?? null,
                 'help' => $property['help'] ?? null,

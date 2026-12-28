@@ -9,6 +9,8 @@ use App\Models\CollectionView;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\ShoppingList;
+use App\Support\Collections\AutoNumbers;
+use App\Support\Collections\ColorRules;
 use App\Support\Collections\EntryCopies;
 use App\Support\Collections\PropertyConversion;
 use App\Support\Collections\PropertyFormat;
@@ -31,6 +33,7 @@ class CollectionSetupController extends ApiController
         CollectionProperty::TYPE_TEXT, CollectionProperty::TYPE_LONG_TEXT, CollectionProperty::TYPE_NUMBER, CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_SELECT,
         CollectionProperty::TYPE_MULTI_SELECT, CollectionProperty::TYPE_CHECKBOX, CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_URL, CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_PROGRESS,
         CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP, CollectionProperty::TYPE_FILE, CollectionProperty::TYPE_IMAGE,
+        CollectionProperty::TYPE_PHONE, CollectionProperty::TYPE_EMAIL, ...CollectionProperty::AUTOMATIC,
     ];
 
     public function templates(): JsonResponse
@@ -77,8 +80,14 @@ class CollectionSetupController extends ApiController
     public function update(Request $request, int $collection): JsonResponse
     {
         $model = $this->find($collection);
-        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'icon' => ['sometimes', 'nullable', 'string', 'max:16'], 'default_view' => ['sometimes', 'nullable', Rule::in(Collection::VIEWS)], 'title_name' => ['sometimes', 'nullable', 'string', 'max:100']]);
+        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'icon' => ['sometimes', 'nullable', 'string', 'max:16'], 'default_view' => ['sometimes', 'nullable', Rule::in(Collection::VIEWS)], 'title_name' => ['sometimes', 'nullable', 'string', 'max:100'], 'color_rules' => ['sometimes', 'nullable', 'array', 'max:10']]);
+
         $model->update($data);
+
+        // Only rules whose column and condition exist are kept.
+        if (isset($data['color_rules'])) {
+            $model->update(['color_rules' => ColorRules::of($model) ?: null]);
+        }
 
         return $this->ok($this->setup($model));
     }
@@ -136,6 +145,7 @@ class CollectionSetupController extends ApiController
         $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'type' => ['required', Rule::in(self::TYPES)], 'options' => ['sometimes', 'array', 'max:50'], 'options.*' => ['string', 'max:100']]);
         $property = new CollectionProperty(['collection_id' => $model->id, 'name' => trim($data['name']), 'type' => $data['type'], 'position' => (int) $model->properties()->max('position') + 1]);
         $property->fill(['options' => $property->hasOptions() ? [] : null])->save();
+        AutoNumbers::fill($property);
 
         if ($property->hasOptions()) {
             foreach (array_filter(array_map(trim(...), $data['options'] ?? [])) as $name) {
@@ -168,13 +178,21 @@ class CollectionSetupController extends ApiController
             'decimals' => ['sometimes', 'nullable', 'integer', 'between:0,4'],
             'date_format' => ['sometimes', Rule::in(PropertyFormat::DATE_FORMATS)],
             'time' => ['sometimes', 'boolean'],
+            'range' => ['sometimes', 'boolean'],
+            'prefix' => ['sometimes', 'nullable', 'string', 'max:12'],
+            'width' => ['sometimes', 'nullable', 'integer', 'between:80,800'],
+            'wrap' => ['sometimes', 'boolean'],
         ]);
+
+        if (array_key_exists('width', $data) || array_key_exists('wrap', $data)) {
+            $field->update(['layout' => array_filter([...($field->layout ?? []), ...array_intersect_key($data, ['width' => 0, 'wrap' => 0])]) ?: null]);
+        }
 
         if (isset($data['name'])) {
             $field->rename($data['name']);
         }
 
-        foreach (array_intersect_key($data, array_flip(['format', 'unit', 'decimals', 'date_format', 'time'])) as $key => $value) {
+        foreach (array_intersect_key($data, array_flip(['format', 'unit', 'decimals', 'date_format', 'time', 'range', 'prefix'])) as $key => $value) {
             $options = PropertyFormat::change($field, $key, $value) ?? abort(422);
             $field->update(['options' => $options ?: null]);
         }
@@ -441,13 +459,14 @@ class CollectionSetupController extends ApiController
             'members' => $members,
             'me' => $this->user()->id,
             'title_name' => $collection->title_name,
+            'color_rules' => ColorRules::of($collection),
             'entry_templates' => array_map(fn (array $template): array => ['values' => (object) $template['values']] + $template, EntryCopies::templates($collection)),
             'default_view' => $collection->default_view,
             'start_view' => $collection->startView(),
             'views' => CollectionView::listOf($collection->id),
             'properties' => CollectionProperty::where('collection_id', $collection->id)->orderBy('position')->orderBy('id')->get()->map(fn (CollectionProperty $property): array => [
                 'id' => $property->id, 'name' => $property->name, 'type' => $property->type, 'options' => $property->options, 'system_key' => $property->system_key, 'required' => (bool) $property->required, 'help' => $property->help, 'default' => $property->default_value,
-                'format' => PropertyFormat::numberFormat($property), 'types' => PropertyConversion::targets($property),
+                'layout' => $property->layout, 'format' => PropertyFormat::numberFormat($property), 'types' => PropertyConversion::targets($property),
             ])->all(),
         ];
     }

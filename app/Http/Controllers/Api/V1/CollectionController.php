@@ -176,6 +176,11 @@ class CollectionController extends ApiController
                 $value .= 'T'.(is_string($values[$time]) ? $values[$time] : '');
             }
 
+            // "12:end" is where a period of field 12 ends.
+            if (is_string($value) && $value !== '' && ! str_contains($value, '/') && $property instanceof CollectionProperty && $property->type === CollectionProperty::TYPE_DATE && array_key_exists($propertyId.':end', $values)) {
+                $value .= '/'.(is_string($values[$propertyId.':end']) ? $values[$propertyId.':end'] : '');
+            }
+
             // Computed fields have no value of their own, files are attached in the web version.
             if ($property instanceof CollectionProperty && ! $property->isComputed() && ! $property->isFiles()) {
                 $item->setPropertyValue($property, $property->normalizeValue($value, $members));
@@ -212,7 +217,9 @@ class CollectionController extends ApiController
             'icon' => $item->icon,
             'content' => $item->content,
             'done' => (bool) $item->done,
-            'properties' => $item->properties ?? [],
+            'properties' => ($item->properties ?? []),
+            'created_at' => $item->created_at?->toIso8601String(),
+            'updated_at' => $item->updated_at?->toIso8601String(),
             'position' => (int) $item->position,
         ];
     }

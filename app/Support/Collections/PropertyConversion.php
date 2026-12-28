@@ -21,7 +21,7 @@ class PropertyConversion
     private const TYPES = [
         CollectionProperty::TYPE_TEXT, CollectionProperty::TYPE_LONG_TEXT, CollectionProperty::TYPE_NUMBER, CollectionProperty::TYPE_DATE,
         CollectionProperty::TYPE_SELECT, CollectionProperty::TYPE_MULTI_SELECT, CollectionProperty::TYPE_CHECKBOX, CollectionProperty::TYPE_URL,
-        CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_PROGRESS,
+        CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_PROGRESS, CollectionProperty::TYPE_PHONE, CollectionProperty::TYPE_EMAIL,
     ];
 
     /** @var array<int, array{id: string, name: string, color: string}> */
@@ -127,6 +127,7 @@ class PropertyConversion
             CollectionProperty::TYPE_MULTI_SELECT => $this->property->type === CollectionProperty::TYPE_SELECT ? [(string) $value] : $this->toOptions($text),
             CollectionProperty::TYPE_CHECKBOX => $this->toTick($text),
             CollectionProperty::TYPE_URL => $this->toUrl($text),
+            CollectionProperty::TYPE_PHONE, CollectionProperty::TYPE_EMAIL => (new CollectionProperty(['type' => $this->type]))->normalizeValue($text),
             default => null,
         };
 
@@ -152,7 +153,7 @@ class PropertyConversion
             CollectionProperty::TYPE_DATE => match (PropertyFormat::precision($property)) {
                 'year' => substr((string) $value, 0, 4),
                 'month' => substr((string) $value, 5, 2).'.'.substr((string) $value, 0, 4),
-                default => implode('.', array_reverse(explode('-', (string) $value))).(($time = $item->propertyTime($property)) === null ? '' : ' '.$time),
+                default => implode('.', array_reverse(explode('-', (string) $value))).(($time = $item->propertyTime($property)) === null ? '' : ' '.$time).(($end = $item->propertyEnd($property)) === null ? '' : ' – '.implode('.', array_reverse(explode('-', substr($end, 0, 10)))).(strlen($end) > 10 ? ' '.substr($end, 11) : '')),
             },
             CollectionProperty::TYPE_SELECT, CollectionProperty::TYPE_MULTI_SELECT => implode(', ', array_filter(array_map(fn ($id) => $property->option((string) $id)['name'] ?? '', (array) $value))),
             CollectionProperty::TYPE_CHECKBOX => __('Yes'),

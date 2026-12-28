@@ -15,7 +15,7 @@ use Illuminate\Support\Collection;
 class EntryList
 {
     /** Columns a table can be grouped by. */
-    public const GROUPABLE = [CollectionProperty::TYPE_SELECT, CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_CHECKBOX, CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_RATING];
+    public const GROUPABLE = [CollectionProperty::TYPE_SELECT, CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_CHECKBOX, CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_CREATED_BY];
 
     /**
      * Entries with all the words in their title, notes, tags or fields (as they are shown).
@@ -132,11 +132,16 @@ class EntryList
             return self::plain($entry->title);
         }
 
-        if ($property->isComputed()) {
+        if ($property->isComputed() && ! $property->isAutomatic()) {
             return $property->type === CollectionProperty::TYPE_ROLLUP ? RollupResolver::forItem($property, $entry, $columns) : FormulaEvaluator::forItem($property, $entry, $columns);
         }
 
-        $value = $property->type === CollectionProperty::TYPE_DATE ? $entry->propertyMoment($property) : $entry->propertyValue($property);
+        $value = match ($property->type) {
+            CollectionProperty::TYPE_DATE => $entry->propertyMoment($property),
+            CollectionProperty::TYPE_CREATED_AT => $entry->created_at?->timestamp,
+            CollectionProperty::TYPE_UPDATED_AT => $entry->updated_at?->timestamp,
+            default => $entry->propertyValue($property),
+        };
 
         if ($value === null || $value === '' || $value === [] || $value === false) {
             return null;
@@ -177,7 +182,7 @@ class EntryList
 
         $labels = match ($property->type) {
             CollectionProperty::TYPE_SELECT => collect($property->selectOptions())->mapWithKeys(fn (array $option) => [$option['id'] => $option['name']])->all(),
-            CollectionProperty::TYPE_PERSON => $members,
+            CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_CREATED_BY => $members,
             CollectionProperty::TYPE_CHECKBOX => ['1' => $property->name, '' => __('Not: :name', ['name' => $property->name])],
             CollectionProperty::TYPE_RATING => collect([5, 4, 3, 2, 1])->mapWithKeys(fn (int $stars) => [$stars => str_repeat('★', $stars)])->all(),
             default => $byKey->keys()->map(fn ($key): string => (string) $key)->filter(fn (string $key): bool => $key !== '')->sort()
@@ -203,7 +208,7 @@ class EntryList
         return match ($property->type) {
             CollectionProperty::TYPE_SELECT => is_string($value) && $property->option($value) !== null ? $value : '',
             CollectionProperty::TYPE_CHECKBOX => $value ? '1' : '',
-            CollectionProperty::TYPE_DATE => is_string($value) ? substr($value, 0, PropertyFormat::precision($property) === 'year' ? 4 : 7) : '',
+            CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_CREATED_AT => is_string($value) ? substr($value, 0, PropertyFormat::precision($property) === 'year' ? 4 : 7) : '',
             default => is_scalar($value) ? (string) $value : '',
         };
     }

@@ -132,7 +132,7 @@
                         <p class="pb-2 text-sm text-gray-500 dark:text-gray-400">{{ __('Looks like this: :example', ['example' => PropertyFormat::number($property, 1234.5)]) }}</p>
                     </div>
                 </section>
-            @elseif ($property->type === CollectionProperty::TYPE_DATE)
+            @elseif (in_array($property->type, [CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_UPDATED_AT], true))
                 <section>
                     <h3 class="{{ $sectionTitle }}">{{ __('Show as') }}</h3>
                     <div class="grid grid-cols-2 gap-2">
@@ -148,8 +148,19 @@
                             <input type="checkbox" @checked(PropertyFormat::hasTime($property)) wire:change="setPropertyFormat({{ $property->id }}, 'time', $event.target.checked)" class="h-5 w-5 rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600" />
                             {{ __('With time of day') }}
                         </label>
+                        @if ($property->type === CollectionProperty::TYPE_DATE)
+                            <label class="mt-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                                <input type="checkbox" @checked(PropertyFormat::hasEnd($property)) wire:change="setPropertyFormat({{ $property->id }}, 'range', $event.target.checked)" class="h-5 w-5 rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600" />
+                                {{ __('With an end (from – to)') }}
+                            </label>
+                        @endif
                     @endif
                 </section>
+            @elseif ($property->type === CollectionProperty::TYPE_AUTO_NUMBER)
+                <label class="block text-sm text-gray-700 dark:text-gray-300">{{ __('In front of the number') }}
+                    <x-text-input class="mt-1 block !w-40" maxlength="12" placeholder="{{ __('e.g. RE-') }}" value="{{ data_get($property->options, 'prefix', '') }}" wire:change="setPropertyFormat({{ $property->id }}, 'prefix', $event.target.value)" />
+                    <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{ __('Each entry gets its number once and keeps it. Numbers of deleted entries do not come back.') }}</span>
+                </label>
             @elseif ($property->hasOptions())
                 <section>
                     <h3 class="{{ $sectionTitle }}">{{ __('Options') }}</h3>
@@ -185,6 +196,22 @@
                     <button type="button" wire:click="moveProperty({{ $property->id }}, -1)" @disabled($properties->first()->id === $property->id) class="{{ $quick }}">← {{ __('Move left') }}</button>
                     <button type="button" wire:click="moveProperty({{ $property->id }}, 1)" @disabled($properties->last()->id === $property->id) class="{{ $quick }}">{{ __('Move right') }} →</button>
                     <button type="button" wire:click="toggleHiddenProperty({{ $property->id }})" class="{{ $quick }}">👁 {{ $isHidden ? __('Show') : __('Hide') }}</button>
+                </div>
+                <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-700 dark:text-gray-300">
+                    <label class="flex items-center gap-2">{{ __('Width') }}
+                        <select wire:key="width-{{ $property->width() }}" wire:change="setColumnWidth({{ $property->id }}, $event.target.value)" class="rounded-lg border-gray-300 py-1.5 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                            @foreach (['' => __('Usual'), 110 => __('Narrow'), 280 => __('Wide'), 420 => __('Very wide')] as $width => $widthLabel)
+                                <option value="{{ $width }}" @selected((string) $property->width() === (string) $width)>{{ $widthLabel }}</option>
+                            @endforeach
+                            @if ($property->width() !== null && ! in_array($property->width(), [110, 280, 420], true))
+                                <option value="{{ $property->width() }}" selected>{{ __('By hand') }}</option>
+                            @endif
+                        </select>
+                    </label>
+                    <label class="flex items-center gap-2">
+                        <input type="checkbox" @checked($property->wraps()) wire:change="setColumnWrap({{ $property->id }}, $event.target.checked)" class="h-5 w-5 rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600" />
+                        {{ __('Show long texts in full') }}
+                    </label>
                 </div>
             </section>
 

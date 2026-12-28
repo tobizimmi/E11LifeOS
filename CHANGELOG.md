@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.291.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Neue Spaltenarten**: Telefon und E-Mail öffnen mit einem Tipp Anruf oder Mail. „Laufende Nummer“ zählt von selbst hoch, auf Wunsch mit Kürzel wie „RE-12“. „Angelegt am“, „Angelegt von“ und „Zuletzt geändert“ füllt die App aus.
+- **Zeitraum**: Ein Datum kann ein Ende haben, zum Beispiel 28.12. bis 02.01. Im Kalender steht der Eintrag an jedem dieser Tage, im Zeitstrahl als Balken. Verschiebst du ihn, wandert das Ende mit.
+- **Einfärben nach Regel**: Unter „…“ legst du fest, welche Einträge eine Farbe bekommen, zum Beispiel überfällige rot. Das gilt in Tabelle, Liste und Karten.
+- **Spaltenbreite**: Am Computer ziehst du den rechten Rand einer Spalte, sonst wählst du die Breite bei der Spalte. Lange Texte zeigst du auf Wunsch ganz.
+
 ## [1.290.0] – 2026-12-28
 
 ### Neu (Sammlungen)

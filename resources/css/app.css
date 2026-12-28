@@ -1179,3 +1179,28 @@ html[data-contrast='more'] :is(input, select, textarea) {
         --color-gray-500: oklch(0.872 0.01 258.338);
     }
 }
+
+/* Entries coloured by a rule (App\Support\Collections\ColorRules): a tint over the usual surface. */
+:root {
+    --tint-base: white;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --tint-base: var(--color-gray-800);
+    }
+}
+
+.e11-tint-gray { --tint: var(--color-gray-500); }
+.e11-tint-blue { --tint: var(--color-blue-500); }
+.e11-tint-green { --tint: var(--color-green-500); }
+.e11-tint-yellow { --tint: var(--color-yellow-500); }
+.e11-tint-orange { --tint: var(--color-orange-500); }
+.e11-tint-red { --tint: var(--color-red-500); }
+.e11-tint-purple { --tint: var(--color-purple-500); }
+.e11-tint-pink { --tint: var(--color-pink-500); }
+
+tr[class*='e11-tint-'] > td,
+:not(tr)[class*='e11-tint-'] {
+    background-color: color-mix(in oklab, var(--tint) 15%, var(--tint-base)) !important;
+}

@@ -9,6 +9,7 @@ use App\Models\CollectionView;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\Space;
+use App\Models\User;
 use App\Support\EntryFilters;
 use App\Support\Import\CollectionImporter;
 use App\Support\Import\TableFileReader;
@@ -91,13 +92,14 @@ class CollectionViewsController extends ApiController
         }
 
         $nodes = Links::nodes($refs, $this->user(), $model->household_id);
+        $members = User::whereIn('id', $entries->pluck('created_by')->filter()->unique())->pluck('name', 'id')->all();
         $facts = [];
 
         foreach ($entries as $entry) {
             $texts = [];
 
             foreach ($worked as $property) {
-                $text = PropertyDisplay::format($property, $entry, [], $nodes)['text'] ?? '';
+                $text = PropertyDisplay::format($property, $entry, $members, $nodes)['text'] ?? '';
                 $text !== '' && $texts[$property->id] = $text;
             }
 

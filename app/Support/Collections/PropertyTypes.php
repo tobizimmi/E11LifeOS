@@ -18,6 +18,8 @@ class PropertyTypes
         CollectionProperty::TYPE_PERSON => '👤',
         CollectionProperty::TYPE_MULTI_SELECT => '☰',
         CollectionProperty::TYPE_LONG_TEXT => '📝',
+        CollectionProperty::TYPE_EMAIL => '✉',
+        CollectionProperty::TYPE_PHONE => '📞',
         CollectionProperty::TYPE_URL => '🔗',
         CollectionProperty::TYPE_IMAGE => '🖼',
         CollectionProperty::TYPE_FILE => '📎',
@@ -26,6 +28,10 @@ class PropertyTypes
         CollectionProperty::TYPE_RELATION => '🔀',
         CollectionProperty::TYPE_FORMULA => '🧮',
         CollectionProperty::TYPE_ROLLUP => '📈',
+        CollectionProperty::TYPE_AUTO_NUMBER => '🔢',
+        CollectionProperty::TYPE_CREATED_AT => '🕒',
+        CollectionProperty::TYPE_CREATED_BY => '👥',
+        CollectionProperty::TYPE_UPDATED_AT => '🔁',
     ];
 
     /**
@@ -42,6 +48,8 @@ class PropertyTypes
             CollectionProperty::TYPE_PERSON => __('Person'),
             CollectionProperty::TYPE_MULTI_SELECT => __('Multi-select'),
             CollectionProperty::TYPE_LONG_TEXT => __('Text (multi-line)'),
+            CollectionProperty::TYPE_EMAIL => __('E-mail'),
+            CollectionProperty::TYPE_PHONE => __('Phone'),
             CollectionProperty::TYPE_URL => __('Link'),
             CollectionProperty::TYPE_IMAGE => __('Images'),
             CollectionProperty::TYPE_FILE => __('Files / attachments'),
@@ -50,6 +58,10 @@ class PropertyTypes
             CollectionProperty::TYPE_RELATION => __('Relation'),
             CollectionProperty::TYPE_FORMULA => __('Formula (calculated)'),
             CollectionProperty::TYPE_ROLLUP => __('Rollup (from relations)'),
+            CollectionProperty::TYPE_AUTO_NUMBER => __('Running number'),
+            CollectionProperty::TYPE_CREATED_AT => __('Created on'),
+            CollectionProperty::TYPE_CREATED_BY => __('Created by'),
+            CollectionProperty::TYPE_UPDATED_AT => __('Last changed'),
         ];
     }
 }

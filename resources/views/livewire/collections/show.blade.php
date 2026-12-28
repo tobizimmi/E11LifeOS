@@ -19,6 +19,8 @@ use App\Support\CollectionReport;
 use App\Support\ContractAssistant;
 use App\Support\AiException;
 use App\Support\ConvertsToTask;
+use App\Support\Collections\AutoNumbers;
+use App\Support\Collections\ColorRules;
 use App\Support\Collections\EntryCopies;
 use App\Support\Collections\EntryExport;
 use App\Support\Collections\EntryList;
@@ -177,6 +179,8 @@ new #[Layout('layouts.app')] class extends Component
      * @var array<int, array{column: string, direction: string}>
      */
     public array $moreSorts = [];
+
+    public bool $showColors = false;
 
     public bool $showSorts = false;
 
@@ -611,7 +615,7 @@ new #[Layout('layouts.app')] class extends Component
         $values = [];
 
         foreach ($collection->properties as $property) {
-            $moment = (new Item)->forceFill(['properties' => $template['values']])->propertyMoment($property);
+            $moment = (new Item)->forceFill(['properties' => $template['values']])->propertySpan($property);
             $value = $property->normalizeValue($property->type === CollectionProperty::TYPE_DATE ? $moment : $template['values'][$property->id] ?? null, $this->memberIds());
 
             if ($value !== null) {
@@ -1200,7 +1204,7 @@ new #[Layout('layouts.app')] class extends Component
                 $property->type === CollectionProperty::TYPE_CHECKBOX => (bool) $value,
                 // File/image columns are managed in the detail view, never bound in the form.
                 $property->isFiles() => '',
-                $property->type === CollectionProperty::TYPE_DATE => (new Item)->forceFill(['properties' => $values])->propertyMoment($property) ?? '',
+                $property->type === CollectionProperty::TYPE_DATE => (new Item)->forceFill(['properties' => $values])->propertySpan($property) ?? '',
                 default => $value === null ? '' : (string) $value,
             }];
         })->all();
@@ -1386,6 +1390,7 @@ new #[Layout('layouts.app')] class extends Component
         ]);
 
         $this->reset('newPropertyName', 'newPropertyType');
+        AutoNumbers::fill($property);
         $this->column = (string) $property->id;
         $this->schemaChanged();
     }
@@ -1430,6 +1435,74 @@ new #[Layout('layouts.app')] class extends Component
         $property = $this->findProperty($propertyId);
         $property->update(['options' => (PropertyFormat::change($property, $key, $value) ?? abort(422)) ?: null]);
         $this->schemaChanged();
+    }
+
+    public function setColumnWidth(int $propertyId, string $width): void
+    {
+        $this->changeLayout($propertyId, 'width', $width === '' ? null : max(80, min(800, (int) $width)));
+    }
+
+    public function setColumnWrap(int $propertyId, bool $wrap): void
+    {
+        $this->changeLayout($propertyId, 'wrap', $wrap ?: null);
+    }
+
+    private function changeLayout(int $propertyId, string $key, int|bool|null $value): void
+    {
+        $property = $this->findProperty($propertyId);
+        $property->update(['layout' => array_filter([...($property->layout ?? []), $key => $value]) ?: null]);
+    }
+
+    // ── Colours by rule ──────────────────────────────────────────────────
+
+    /**
+     * @param  callable(list<array<string, string>>): array<int, array<string, string>>  $change
+     */
+    private function changeColors(callable $change): void
+    {
+        $collection = $this->findCollection();
+        $rules = $change(ColorRules::sanitize($collection->color_rules ?? [], $collection->properties));
+        $collection->update(['color_rules' => ColorRules::sanitize($rules, $collection->properties) ?: null]);
+        $this->schemaChanged();
+    }
+
+    public function closeColors(): void
+    {
+        $this->showColors = false;
+    }
+
+    public function addColorRule(): void
+    {
+        $properties = $this->findCollection()->properties;
+        $first = $properties->first(fn (CollectionProperty $property) => in_array($property->type, [CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_SELECT], true)) ?? $properties->first(fn (CollectionProperty $property) => EntryFilters::operators($property) !== []);
+        $this->changeColors(fn (array $rules) => [...$rules, ['property' => $first ? (string) $first->id : 'title', 'operator' => (string) array_key_first(EntryFilters::operators($first)), 'value' => '', 'color' => CollectionProperty::COLORS[(5 + count($rules)) % count(CollectionProperty::COLORS)]]]);
+    }
+
+    public function setColorRule(int $index, string $key, string $value): void
+    {
+        $properties = $this->findCollection()->properties;
+        abort_unless(in_array($key, ['property', 'operator', 'value', 'color'], true), 422);
+
+        $this->changeColors(function (array $rules) use ($index, $key, $value, $properties): array {
+            if (isset($rules[$index])) {
+                $rules[$index][$key] = $value;
+
+                if ($key === 'property') {
+                    $rules[$index]['operator'] = (string) array_key_first(EntryFilters::operators($value === 'title' ? null : $properties->firstWhere('id', (int) $value)));
+                }
+
+                if ($key !== 'color' && $key !== 'value') {
+                    $rules[$index]['value'] = '';
+                }
+            }
+
+            return $rules;
+        });
+    }
+
+    public function removeColorRule(int $index): void
+    {
+        $this->changeColors(fn (array $rules) => array_values(array_diff_key($rules, [$index => true])));
     }
 
     /**
@@ -1820,7 +1893,7 @@ new #[Layout('layouts.app')] class extends Component
 
         $spans = $dated->map(function (Item $entry) use ($dateAt, $startProperty, $endProperty) {
             $start = $dateAt($entry, $startProperty);
-            $end = $endProperty ? $dateAt($entry, $endProperty) : null;
+            $end = $endProperty ? $dateAt($entry, $endProperty) : (($until = $entry->propertyEnd($startProperty)) !== null ? Carbon::parse(substr($until, 0, 10)) : null);
             $end = ($end !== null && $end->gte($start)) ? $end : $start;
 
             return ['entry' => $entry, 'start' => $start, 'end' => $end];
@@ -1864,11 +1937,22 @@ new #[Layout('layouts.app')] class extends Component
     {
         $isWeek = $this->calendarRange === 'week';
         $month = $isWeek ? $this->calendarWeek()->copy()->startOfMonth() : $this->calendarMonth();
-        $byDate = $entries->groupBy(fn (Item $entry) => (string) $entry->propertyValue($dateProperty));
         $day = $isWeek ? $this->calendarWeek() : $month->copy()->startOfWeek(Carbon::MONDAY);
         $end = $isWeek ? $day->copy()->addDays(6) : $month->copy()->endOfMonth()->endOfWeek(Carbon::SUNDAY);
         $weekStart = $day->copy();
         $weeks = [];
+        $byDate = [];
+
+        // A period is on every day it covers, as far as the days are shown.
+        foreach ($entries as $entry) {
+            $from = (string) $entry->propertyValue($dateProperty);
+            $byDate[$from][] = $entry;
+            $until = min(substr((string) $entry->propertyEnd($dateProperty), 0, 10), $end->toDateString());
+
+            for ($next = $until > $from ? Carbon::parse(max($from, $day->copy()->subDay()->toDateString()))->addDay() : null; $next !== null && $next->toDateString() <= $until; $next->addDay()) {
+                $byDate[$next->toDateString()][] = $entry;
+            }
+        }
 
         $previews = [];
 
@@ -1896,7 +1980,7 @@ new #[Layout('layouts.app')] class extends Component
                     'day' => $day->day,
                     'inMonth' => $isWeek || $day->month === $month->month,
                     'isToday' => $day->isToday(),
-                    'entries' => ($byDate[$date] ?? collect())->all(),
+                    'entries' => $byDate[$date] ?? [],
                     'previews' => $previews[$date] ?? [],
                 ];
                 $day->addDay();
@@ -1905,7 +1989,7 @@ new #[Layout('layouts.app')] class extends Component
             $weeks[] = $week;
         }
 
-        return ['month' => $month, 'isWeek' => $isWeek, 'weekStart' => $weekStart, 'weeks' => $weeks, 'undated' => ($byDate[''] ?? collect())->all()];
+        return ['month' => $month, 'isWeek' => $isWeek, 'weekStart' => $weekStart, 'weeks' => $weeks, 'undated' => $byDate[''] ?? []];
     }
 
     /**
@@ -1975,6 +2059,8 @@ new #[Layout('layouts.app')] class extends Component
             'tableGroupProperty' => $this->groupBy === '' ? null : $properties->first(fn (CollectionProperty $property) => $property->id === (int) $this->groupBy && in_array($property->type, EntryList::GROUPABLE, true)),
             'groupProperties' => $properties->filter(fn (CollectionProperty $property) => in_array($property->type, EntryList::GROUPABLE, true))->values(),
             'sortSteps' => $this->sorts($properties),
+            'colorRules' => $colorRules = ColorRules::sanitize($collection->color_rules ?? [], $properties),
+            'entryColors' => $colorRules === [] ? [] : ColorRules::colors($entries, $properties, $colorRules, (int) Auth::id()),
             'entryTemplates' => EntryCopies::templates($collection),
             'openChildren' => $openEntry ? $this->entries()->where('parent_id', $openEntry->id)->orderBy('position')->orderBy('id')->get() : collect(),
             'parentChoices' => $openEntry ? $this->entries()->whereKeyNot($openEntry->id)->orderBy('title')->limit(500)->get(['id', 'title', 'parent_id', 'collection_id']) : collect(),
@@ -2075,6 +2161,7 @@ new #[Layout('layouts.app')] class extends Component
                         </x-slot>
                         <x-slot name="content">
                             <button type="button" wire:click="$toggle('showSettings')" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">⚙ {{ __('Settings') }}</button>
+                            <button type="button" wire:click="$set('showColors', true)" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">🎨 {{ __('Colour by rule') }}@if ($colorRules !== []) ({{ count($colorRules) }})@endif</button>
                             <button type="button" wire:click="$set('showImport', true)" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">⬆ {{ __('Import CSV or Excel') }}</button>
                             <button type="button" wire:click="downloadCsv" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">⬇ {{ __('Export for Excel (CSV)') }}</button>
                             <button type="button" wire:click="downloadReport" wire:loading.attr="disabled" wire:target="downloadReport" class="flex w-full items-center gap-2 px-4 py-2.5 text-start text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-600">📄 {{ __('Download report as PDF') }}</button>
@@ -2147,7 +2234,7 @@ new #[Layout('layouts.app')] class extends Component
                                             <option value="{{ $option['id'] }}">{{ $option['name'] }}</option>
                                         @endforeach
                                     </select>
-                                @elseif ($row['property'] && $row['property']->type === \App\Models\CollectionProperty::TYPE_PERSON)
+                                @elseif ($row['property'] && in_array($row['property']->type, [\App\Models\CollectionProperty::TYPE_PERSON, \App\Models\CollectionProperty::TYPE_CREATED_BY], true))
                                     <select wire:model.live="filters.{{ $index }}.value" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm" aria-label="{{ __('Value') }}">
                                         <option value="">—</option>
                                         @foreach ($members as $member)
@@ -2156,7 +2243,7 @@ new #[Layout('layouts.app')] class extends Component
                                     </select>
                                 @else
                                     <input
-                                        type="{{ $row['property']?->type === \App\Models\CollectionProperty::TYPE_DATE ? 'date' : ($row['property']?->type === \App\Models\CollectionProperty::TYPE_NUMBER ? 'number' : 'text') }}"
+                                        type="{{ in_array($row['property']?->type, [\App\Models\CollectionProperty::TYPE_DATE, \App\Models\CollectionProperty::TYPE_CREATED_AT, \App\Models\CollectionProperty::TYPE_UPDATED_AT], true) ? 'date' : ($row['property']?->type === \App\Models\CollectionProperty::TYPE_NUMBER ? 'number' : 'text') }}"
                                         wire:model.live.debounce.400ms="filters.{{ $index }}.value"
                                         class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1 text-sm"
                                         aria-label="{{ __('Value') }}"
@@ -2260,7 +2347,7 @@ new #[Layout('layouts.app')] class extends Component
                                 ->take(5);
                             $isDone = $collection->isTasks() && $entry->done;
                         @endphp
-                        <button type="button" wire:key="card-{{ $entry->id }}" wire:click="openEntry({{ $entry->id }})" class="group flex flex-col gap-3 rounded-2xl bg-white p-4 text-start shadow-xs ring-1 ring-gray-200 transition hover:shadow-md hover:ring-indigo-300 dark:bg-gray-800 dark:ring-gray-700 dark:hover:ring-indigo-500">
+                        <button type="button" wire:key="card-{{ $entry->id }}" wire:click="openEntry({{ $entry->id }})" class="group flex flex-col gap-3 rounded-2xl bg-white p-4 text-start {{ isset($entryColors[$entry->id]) ? 'e11-tint-'.$entryColors[$entry->id] : '' }} shadow-xs ring-1 ring-gray-200 transition hover:shadow-md hover:ring-indigo-300 dark:bg-gray-800 dark:ring-gray-700 dark:hover:ring-indigo-500">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
                                     <p @class(['font-semibold leading-snug break-words', 'line-through text-gray-500 dark:text-gray-400' => $isDone, 'text-gray-900 dark:text-gray-100' => ! $isDone])>{{ $entry->title }}</p>
@@ -2329,7 +2416,7 @@ new #[Layout('layouts.app')] class extends Component
                                 ->take(3);
                             $isDone = $collection->isTasks() && $entry->done;
                         @endphp
-                        <li wire:key="list-{{ $entry->id }}">
+                        <li wire:key="list-{{ $entry->id }}" @class(['e11-tint-'.($entryColors[$entry->id] ?? '') => isset($entryColors[$entry->id])])>
                             <button type="button" wire:click="openEntry({{ $entry->id }})" class="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-gray-50 dark:hover:bg-gray-700/40">
                                 <div class="min-w-0 flex-1">
                                     <p @class(['truncate font-medium', 'line-through text-gray-500 dark:text-gray-400' => $isDone, 'text-gray-900 dark:text-gray-100' => ! $isDone])>{{ $entry->title }}{{ $entry->attachments_count > 0 ? ' 📎' : '' }}</p>
@@ -2380,7 +2467,8 @@ new #[Layout('layouts.app')] class extends Component
                                     </button>
                                 </th>
                                 @foreach ($visibleProperties as $property)
-                                    <th class="px-3 py-2 min-w-[10rem]" wire:key="th-{{ $property->id }}">
+                                    <th class="relative px-3 py-2 {{ $property->width() ? '' : 'min-w-[10rem]' }}" @if ($property->width()) style="width: {{ $property->width() }}px; min-width: {{ $property->width() }}px; max-width: {{ $property->width() }}px" @endif wire:key="th-{{ $property->id }}-{{ $property->width() }}">
+                                        <span x-data="e11ColumnWidth((width) => $wire.setColumnWidth({{ $property->id }}, String(width)))" x-on:pointerdown.stop.prevent="start($event)" class="absolute inset-y-1 end-0 hidden w-1.5 cursor-col-resize rounded-full hover:bg-indigo-400 sm:block" title="{{ __('Pull to change the width') }}" aria-hidden="true"></span>
                                         <button type="button" wire:click="openColumn('{{ $property->id }}')" title="{{ __('Edit column') }}" class="group -ms-2 flex items-center whitespace-nowrap gap-1.5 rounded-lg px-2 py-1 text-sm font-medium normal-case tracking-normal text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-gray-100">
                                             <span class="shrink-0 text-gray-400" aria-hidden="true">{!! \App\Support\Symbols::html($typeIcons[$property->type] ?? '') !!}</span>
                                             <span class="max-w-[14rem] truncate">{{ $property->name }}</span>
@@ -2674,7 +2762,7 @@ new #[Layout('layouts.app')] class extends Component
                                                         @break
                                                     @case(\App\Models\CollectionProperty::TYPE_DATE)
                                                         <span @class(['rounded-sm bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5', 'text-red-600 dark:text-red-400 font-medium' => $property->system_key === 'due' && ! $card->done && $value < now()->toDateString()])>
-                                                            📅 {{ isset($property->options['date_format']) || $card->propertyTime($property) !== null ? \App\Support\Collections\PropertyFormat::date($property, (string) $value, $card->propertyTime($property)) : \Illuminate\Support\Carbon::parse($value)->translatedFormat('j. M') }}
+                                                            📅 {{ isset($property->options['date_format']) || $card->propertyTime($property) !== null || $card->propertyEnd($property) !== null ? \App\Support\Collections\PropertyFormat::entryDate($property, $card) : \Illuminate\Support\Carbon::parse($value)->translatedFormat('j. M') }}
                                                         </span>
                                                         @break
                                                     @case(\App\Models\CollectionProperty::TYPE_PERSON)
@@ -3023,7 +3111,7 @@ new #[Layout('layouts.app')] class extends Component
 
                 @if ($properties->isNotEmpty())
                     <div class="grid gap-4 sm:grid-cols-2">
-                        @foreach ($properties as $property)
+                        @foreach ($properties->reject(fn ($property) => $property->isAutomatic()) as $property)
                             <x-property-field :property="$property" :members="$members" :nodes="$relationNodes" wire:key="form-field-{{ $property->id }}" />
                         @endforeach
                     </div>
@@ -3083,6 +3171,9 @@ new #[Layout('layouts.app')] class extends Component
                 <button type="button" wire:click="closeEntryForm" class="ms-auto rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700">{{ __('Cancel') }}</button>
             </x-slot:footer>
         </x-sheet>
+    @endif
+    @if ($showColors)
+        @include('collections.partials.colors')
     @endif
     @if ($selecting)
         @include('collections.partials.bulk')

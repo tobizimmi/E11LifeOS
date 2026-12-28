@@ -133,13 +133,15 @@
         {{-- Shown the way the column formats it; tapping it (or reaching it with Tab) opens the input. --}}
         @php
             $isDate = $property->type === CollectionProperty::TYPE_DATE;
-            $stored = $isDate ? $item->propertyMoment($property) : $value;
+            $stored = $isDate ? $item->propertySpan($property) : $value;
+            // Several inputs belong together here: they are saved once, when all of them are left.
+            $parts = $isDate && (\App\Support\Collections\PropertyFormat::hasTime($property) || \App\Support\Collections\PropertyFormat::hasEnd($property));
             $shown = $value === null ? null : (\App\Support\PropertyDisplay::format($property, $item)['text'] ?? null);
         @endphp
         <div
             wire:key="value-{{ $item->id }}-{{ $property->id }}-{{ $stored }}"
-            x-data="{ editing: false }"
-            x-on:focusout="if (! $el.contains($event.relatedTarget)) { editing = false }"
+            x-data="{ editing: false, pending: null }"
+            x-on:focusout="if (! $el.contains($event.relatedTarget)) { editing = false; if (pending !== null) { const next = pending; pending = null; $wire.{{ $call('next') }} } }"
         >
             <button
                 type="button"
@@ -147,11 +149,11 @@
                 x-on:click="editing = true; $nextTick(() => $refs.edit.querySelector('input, select').focus())"
                 aria-label="{{ $label }}: {{ $shown ?? __('empty') }}"
                 @if ($isOverdue) title="{{ __('Overdue') }}" @endif
-                @class([$field, 'min-h-[2rem] whitespace-nowrap border text-start', 'tabular-nums' => ! $isDate, 'text-red-600 dark:text-red-400 font-medium' => $isOverdue])
+                @class([$field, 'min-h-[2rem] overflow-hidden text-ellipsis border text-start', $property->wraps() ? 'whitespace-normal' : 'whitespace-nowrap', 'tabular-nums' => ! $isDate, 'text-red-600 dark:text-red-400 font-medium' => $isOverdue])
             >{{ $shown ?? '—' }}</button>
             <div x-show="editing" x-cloak x-ref="edit" x-on:keydown.enter="$event.target.blur()" x-on:keydown.escape.stop="editing = false">
                 @if ($isDate)
-                    <x-date-value :property="$property" :source="\Illuminate\Support\Js::from($stored)->toHtml()" :field-class="$field" x-on:date-value="$wire.{{ $call('$event.detail') }}" />
+                    <x-date-value :property="$property" :source="\Illuminate\Support\Js::from($stored)->toHtml()" :field-class="$field" x-on:date-value="{{ $parts ? 'pending = $event.detail' : '$wire.'.$call('$event.detail') }}" />
                 @else
                     <span class="flex items-center gap-1">
                         <input type="number" step="any" inputmode="decimal" aria-label="{{ $label }}" value="{{ $value }}" wire:change="{{ $call('$event.target.value') }}" class="{{ $field }}" />
@@ -160,6 +162,25 @@
                 @endif
             </div>
         </div>
+        @break
+
+    @case(CollectionProperty::TYPE_EMAIL)
+    @case(CollectionProperty::TYPE_PHONE)
+        @php $isEmail = $property->type === CollectionProperty::TYPE_EMAIL; @endphp
+        <div class="flex items-center gap-1" wire:key="value-{{ $item->id }}-{{ $property->id }}-{{ $value }}">
+            <input type="{{ $isEmail ? 'email' : 'tel' }}" aria-label="{{ $label }}" value="{{ $value }}" wire:change="{{ $call('$event.target.value') }}" class="{{ $field }}" />
+            @if ($value)
+                <a href="{{ \App\Support\PropertyDisplay::format($property, $item)['url'] ?? '#' }}" class="shrink-0 p-1 text-indigo-600 dark:text-indigo-400" title="{{ $isEmail ? __('Write an e-mail') : __('Call') }}" aria-label="{{ $isEmail ? __('Write an e-mail') : __('Call') }}: {{ $value }}">{{ $isEmail ? '✉' : '📞' }}</a>
+            @endif
+        </div>
+        @break
+
+    @case(CollectionProperty::TYPE_AUTO_NUMBER)
+    @case(CollectionProperty::TYPE_CREATED_AT)
+    @case(CollectionProperty::TYPE_UPDATED_AT)
+    @case(CollectionProperty::TYPE_CREATED_BY)
+        {{-- Noted by the app; read-only. --}}
+        <span class="block whitespace-nowrap px-2 py-1 text-sm text-gray-600 tabular-nums dark:text-gray-300">{{ \App\Support\PropertyDisplay::format($property, $item, $members->pluck('name', 'id')->all())['text'] ?? '—' }}</span>
         @break
 
     @case(CollectionProperty::TYPE_URL)
@@ -172,7 +193,7 @@
         @break
 
     @case(CollectionProperty::TYPE_LONG_TEXT)
-        <textarea aria-label="{{ $label }}" rows="{{ $compact ? 1 : 3 }}" wire:change="{{ $call('$event.target.value') }}" class="{{ $field }}">{{ $value }}</textarea>
+        <textarea aria-label="{{ $label }}" rows="{{ $compact ? 1 : 3 }}" wire:change="{{ $call('$event.target.value') }}" class="{{ $field }} {{ $compact && $property->wraps() ? 'resize-none [field-sizing:content]' : '' }}">{{ $value }}</textarea>
         @break
 
     @case(CollectionProperty::TYPE_RATING)
@@ -221,5 +242,9 @@
         @break
 
     @default
+        @if ($compact && $property->wraps())
+            <textarea rows="1" aria-label="{{ $label }}" wire:change="{{ $call('$event.target.value') }}" x-data x-on:keydown.enter.prevent="$el.blur()" class="{{ $field }} resize-none [field-sizing:content]">{{ $value }}</textarea>
+            @break
+        @endif
         <input type="text" aria-label="{{ $label }}" value="{{ $value }}" wire:change="{{ $call('$event.target.value') }}" class="{{ $field }}" />
 @endswitch

@@ -20,8 +20,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @property ?string $title_name
  * @property ?array<int, mixed> $entry_templates
+ * @property ?array<int, mixed> $color_rules
  */
-#[Fillable(['public_expires_at', 'household_id', 'name', 'icon', 'title_name', 'entry_templates', 'default_view', 'visibility', 'created_by', 'system_key'])]
+#[Fillable(['public_expires_at', 'household_id', 'name', 'icon', 'title_name', 'entry_templates', 'color_rules', 'default_view', 'visibility', 'created_by', 'system_key'])]
 #[Hidden(['public_token', 'public_token_encrypted'])]
 class Collection extends Model
 {
@@ -229,7 +230,7 @@ class Collection extends Model
 
     protected function casts(): array
     {
-        return ['public_expires_at' => 'datetime', 'entry_templates' => 'array'];
+        return ['public_expires_at' => 'datetime', 'entry_templates' => 'array', 'color_rules' => 'array'];
     }
 
     /**

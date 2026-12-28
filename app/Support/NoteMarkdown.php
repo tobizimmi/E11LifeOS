@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Middleware\RequireVault;
 use App\Models\Collection;
 use App\Models\CollectionProperty;
 use App\Models\CollectionView;
@@ -10,6 +11,9 @@ use App\Models\ShoppingList;
 use App\Models\User;
 use App\Support\Collections\PropertyFormat;
 use App\Support\Modules\ModuleAccess;
+use App\Support\Pages\ProtectedBlocks;
+use App\Support\Security\ProtectedCollections;
+use App\Support\Security\Vault;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -177,7 +181,7 @@ class NoteMarkdown
         $works = match ($type) {
             'tasks' => true,
             'shopping' => ModuleAccess::allows($viewer, 'shopping') && ShoppingList::where('household_id', $page->household_id)->whereKey($id)->exists(),
-            'collection' => self::visibleCollection($viewer, $page->household_id, $id) !== null,
+            'collection' => ($collection = self::visibleCollection($viewer, $page->household_id, $id)) !== null && ! ($collection->protected && ProtectedCollections::areClosed($viewer)),
             'page' => $id !== $page->id && self::visiblePage($page, $viewer, $id) !== null,
             default => false,
         };
@@ -701,6 +705,7 @@ class NoteMarkdown
     {
         return match ($type) {
             'tasks' => self::embedTasks($page, $viewer, $interactive && $page->collection_id === null, self::taskScope($attributes)),
+            'protected' => self::embedProtected($page, $viewer, $attributes['show'] ?? ''),
             'page' => self::embedPage($page, $viewer, (int) ($attributes['page'] ?? 0), $nested),
             'calendar' => self::embedCalendar($page, $viewer),
             'subpages' => self::embedSubpages($page, $viewer),
@@ -719,6 +724,10 @@ class NoteMarkdown
     private static function embedCollection(Item $page, User $viewer, int $collectionId, ?int $viewId): string
     {
         $collection = self::visibleCollection($viewer, $page->household_id, $collectionId);
+
+        if ($collection?->protected && ProtectedCollections::areClosed($viewer)) {
+            return self::embedLocked($collection->displayIcon().' '.$collection->name);
+        }
 
         if (! $collection) {
             return self::embedFrame('🗂️ '.__('Collection'), '<p class="page-embed-empty">'.e(__('This collection is no longer available.')).'</p>');
@@ -921,6 +930,48 @@ class NoteMarkdown
         return self::embedFrame('📄 '.__('Subpages'), $rows->isEmpty()
             ? '<p class="page-embed-empty">'.e(__('No subpages yet.')).'</p>'
             : '<ul class="page-embed-subpages">'.$rows->implode('').'</ul>');
+    }
+
+    /**
+     * Money, portfolio or health (ProtectedBlocks): only in a private page and while the areas are open.
+     */
+    private static function embedProtected(Item $page, User $viewer, string $kind): string
+    {
+        $choice = ProtectedBlocks::choices($viewer)[$kind] ?? null;
+
+        if ($choice === null) {
+            return '';
+        }
+
+        $title = $choice['icon'].' '.$choice['title'];
+
+        if (! ProtectedBlocks::fits($page, $viewer)) {
+            return self::embedFrame('🔒 '.$choice['title'], '<p class="page-embed-empty">'.e(__('This is shown only in private pages without a public link.')).'</p>');
+        }
+
+        $block = ProtectedBlocks::data($viewer, $page->household_id, $kind);
+
+        if ($block === null) {
+            return self::embedLocked($title);
+        }
+
+        if (Vault::on($viewer)) {
+            request()->attributes->set(RequireVault::SHOWN, true);
+        }
+
+        $rows = array_map(fn (array $row): string => sprintf('<li><span>%s%s</span><strong>%s</strong></li>', e($row['label']), $row['hint'] ? ' <span class="page-embed-meta">'.e($row['hint']).'</span>' : '', e($row['value'])), $block['rows']);
+
+        return '<div data-vault-content>'.self::embedFrame($title, ($block['value'] ? '<p class="page-embed-value">'.e($block['value']).'</p>' : '')
+            .($rows === [] ? ($block['value'] ? '' : '<p class="page-embed-empty">'.e(__('Nothing here yet.')).'</p>') : '<ul class="page-embed-figures">'.implode('', $rows).'</ul>')
+            .sprintf('<p class="page-embed-more"><a href="%s">%s</a></p>', e($block['url']), e(__('Open')))).'</div>';
+    }
+
+    /**
+     * In place of something protected while the areas are closed; the button brings up the lock (x-vault-sheet).
+     */
+    private static function embedLocked(string $title): string
+    {
+        return self::embedFrame('🔒 '.$title, sprintf('<p class="page-embed-empty">%s</p><button type="button" class="page-embed-unlock" x-on:click="$dispatch(\'vault-needed\')">%s</button>', e(__('Protected. Shown after Face ID or your password.')), e(__('Unlock'))));
     }
 
     private static function embedFrame(string $title, string $body): string

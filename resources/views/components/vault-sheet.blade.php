@@ -18,7 +18,7 @@
                 @if ($armed)
                     <a href="{{ route('dashboard') }}" class="inline-flex min-h-11 items-center text-gray-600 underline dark:text-gray-400">{{ __('Back to the overview') }}</a>
                 @else
-                    <button type="button" x-on:click="shown = false" class="min-h-11 text-gray-600 underline dark:text-gray-400">{{ __('Cancel') }}</button>
+                    <button type="button" x-on:click="cancel()" class="min-h-11 text-gray-600 underline dark:text-gray-400">{{ __('Cancel') }}</button>
                 @endif
             </p>
         </div>

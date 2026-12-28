@@ -171,8 +171,9 @@ class CalendarEvents
                     return;
                 }
 
-                Item::query()->forHousehold($collection->household_id)->visibleTo($user)
-                    ->where('collection_id', $collection->id)->where('done', false)->get()
+                // Dates of protected collections stay, mask() covers their titles.
+                Vault::unmasked(fn () => Item::query()->forHousehold($collection->household_id)->visibleTo($user)
+                    ->where('collection_id', $collection->id)->where('done', false)->get())
                     ->each(function (Item $item) use ($collection, $isTasks, $properties, $fromDate, $untilDate, &$events) {
                         foreach ($properties as $property) {
                             $date = (string) $item->propertyValue($property);

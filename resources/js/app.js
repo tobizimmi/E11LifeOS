@@ -2463,7 +2463,8 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             this.check = () => {
-                if (armed && !this.shown && Date.now() / 1000 >= this.until) {
+                // Also what an open page shows of a protected area.
+                if ((armed || document.querySelector('[data-vault-content]')) && !this.shown && Date.now() / 1000 >= this.until) {
                     this.cover();
                 }
             };
@@ -2510,6 +2511,15 @@ document.addEventListener('alpine:init', () => {
 
         lock() {
             return window.Alpine.$data(this.$root.querySelector('[data-vault-lock]'));
+        },
+
+        /** What the page still shows of a protected area must not come back to light: the server leaves it out. */
+        cancel() {
+            if (document.querySelector('[data-vault-content]') && Date.now() / 1000 >= this.until) {
+                window.location.reload();
+            } else {
+                this.shown = false;
+            }
         },
 
         opened(state) {

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Support\Security\ProtectedCollections;
 use App\Support\Security\Vault;
 use Closure;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -16,6 +17,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class RequireVault
 {
+    /** Attribute of the request: it shows something of a protected area although its page is none. */
+    public const SHOWN = 'vault.shown';
+
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
@@ -24,10 +28,18 @@ class RequireVault
             return $next($request);
         }
 
-        $names = array_filter([(string) $request->route()?->getName(), ...$this->components()], fn (string $name): bool => Vault::areaOf($name) !== null);
+        $snapshots = $this->snapshots();
+        $names = array_filter([(string) $request->route()?->getName(), ...$this->components($snapshots), ...(ProtectedCollections::areIn($request, $snapshots) ? [ProtectedCollections::NAME] : [])], fn (string $name): bool => Vault::areaOf($name) !== null);
 
         if ($names === []) {
-            return $next($request);
+            $response = $next($request);
+
+            // An open page with something of a protected area in it (NoteMarkdown): not to be kept either.
+            if (request()->attributes->get(self::SHOWN) === true) {
+                $response->headers->set('Cache-Control', 'no-store, private');
+            }
+
+            return $response;
         }
 
         $trusted = Vault::trusted($user);
@@ -80,16 +92,25 @@ class RequireVault
     /**
      * The Livewire components of an update request: some belong to an area although their page does not.
      *
+     * @param  list<array<string, mixed>>  $snapshots
      * @return list<string>
      */
-    private function components(): array
+    private function components(array $snapshots): array
+    {
+        return array_values(array_filter(array_map(fn (array $snapshot): mixed => data_get($snapshot, 'memo.name'), $snapshots), is_string(...)));
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function snapshots(): array
     {
         if (! self::isLivewire()) {
             return [];
         }
 
         return collect((array) request()->input('components'))
-            ->map(fn (mixed $component): mixed => is_array($component) && is_string($component['snapshot'] ?? null) ? data_get(json_decode($component['snapshot'], true), 'memo.name') : null)
-            ->filter(fn (mixed $name): bool => is_string($name))->values()->all();
+            ->map(fn (mixed $component): mixed => is_array($component) && is_string($component['snapshot'] ?? null) ? json_decode($component['snapshot'], true) : null)
+            ->filter(fn (mixed $snapshot): bool => is_array($snapshot))->values()->all();
     }
 }

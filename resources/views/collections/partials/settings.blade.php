@@ -35,6 +35,16 @@
                         </details>
                     @endif
 
+                    @if ($collection->system_key === null && \App\Support\Security\Vault::on(auth()->user()))
+                        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40">
+                            <div class="min-w-0 flex-1 basis-64">
+                                <p class="text-sm font-medium text-gray-800 dark:text-gray-100">🔒 {{ __('Protected area') }}</p>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ $collection->protected ? __('The entries open only after Face ID or the password, for everybody who sees this collection.') : __('Open the entries only after Face ID or the password, for everybody who sees this collection.') }}</p>
+                            </div>
+                            <x-secondary-button type="button" wire:click="toggleProtection">{{ $collection->protected ? __('Remove protection') : __('Protect') }}</x-secondary-button>
+                        </div>
+                    @endif
+
                     @unless ($collection->isTasks())
                         <div class="rounded-md bg-emerald-50 p-3 text-sm dark:bg-emerald-900/30">
                             @if ($collection->public_token)

@@ -138,7 +138,10 @@ class Vault
         $path = str_starts_with($url, '/') ? $url : '/'.ltrim(Str::after($url, $base), '/');
 
         try {
-            return self::areaOf(app('router')->getRoutes()->match(Request::create($path))->getName());
+            $route = app('router')->getRoutes()->match(Request::create($path));
+            $name = (string) $route->getName();
+
+            return self::areaOf($name) ?? (ProtectedCollections::leadsTo($name, $route->parameters()) ? self::FINANCE : null);
         } catch (\Throwable) {
             return null;
         }
@@ -303,7 +306,7 @@ class Vault
      */
     public static function demand(User $user): void
     {
-        if (self::shownTo($user) && ! self::isOpen($user)) {
+        if (self::isShownTo($user) && ! self::isOpen($user)) {
             throw new HttpException(423, __('Please confirm that it is you.'));
         }
     }
@@ -659,13 +662,13 @@ class Vault
     /**
      * Whether the current request shows something to this member (not a job, a command or a public link).
      */
-    private static function shownTo(User $user): bool
+    public static function isShownTo(User $user): bool
     {
         return ! self::$working && request()->route() !== null && Auth::id() === $user->id;
     }
 
     private static function closed(User $user): bool
     {
-        return self::on($user) && self::shownTo($user) && ! self::isOpen($user);
+        return self::on($user) && self::isShownTo($user) && ! self::isOpen($user);
     }
 }

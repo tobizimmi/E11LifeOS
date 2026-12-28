@@ -677,6 +677,26 @@ form.bg-gray-50 .e11-actions {
         @apply text-xs text-indigo-600 underline dark:text-indigo-400;
     }
 
+    .note-content .page-embed-value {
+        @apply text-2xl font-semibold tabular-nums;
+    }
+
+    .note-content .page-embed-figures {
+        @apply list-none space-y-0 divide-y divide-gray-100 ps-0 dark:divide-gray-700;
+    }
+
+    .note-content .page-embed-figures > li {
+        @apply flex items-baseline justify-between gap-3 py-1.5;
+    }
+
+    .note-content .page-embed-figures strong {
+        @apply shrink-0 font-medium tabular-nums;
+    }
+
+    .note-content .page-embed-unlock {
+        @apply mt-1 rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700;
+    }
+
     .note-content .page-embed-tablewrap {
         @apply -mx-1 overflow-x-auto;
     }

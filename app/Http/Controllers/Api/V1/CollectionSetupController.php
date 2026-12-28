@@ -81,7 +81,8 @@ class CollectionSetupController extends ApiController
     public function update(Request $request, int $collection): JsonResponse
     {
         $model = $this->find($collection);
-        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'icon' => ['sometimes', 'nullable', 'string', 'max:16'], 'default_view' => ['sometimes', 'nullable', Rule::in(Collection::VIEWS)], 'title_name' => ['sometimes', 'nullable', 'string', 'max:100'], 'color_rules' => ['sometimes', 'nullable', 'array', 'max:10']]);
+        $data = $request->validate(['name' => ['sometimes', 'required', 'string', 'max:100'], 'icon' => ['sometimes', 'nullable', 'string', 'max:16'], 'default_view' => ['sometimes', 'nullable', Rule::in(Collection::VIEWS)], 'title_name' => ['sometimes', 'nullable', 'string', 'max:100'], 'color_rules' => ['sometimes', 'nullable', 'array', 'max:10'], 'protected' => ['sometimes', 'boolean']]);
+        abort_if(isset($data['protected']) && $model->system_key !== null, 422);
 
         $model->update($data);
 
@@ -458,6 +459,7 @@ class CollectionSetupController extends ApiController
             'name' => $collection->name,
             'icon' => $collection->icon ?: Collection::DEFAULT_ICON,
             'private' => $collection->isPrivate(),
+            'protected' => (bool) $collection->protected,
             'system' => $collection->system_key !== null,
             'share_url' => $collection->public_token ? route('collections.public', $collection->public_token) : null,
             'share_expires_at' => $this->moment($collection->getAttribute('public_expires_at')),

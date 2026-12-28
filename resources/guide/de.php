@@ -185,10 +185,10 @@ return [
             ['Füge mit „＋ Spalte“ hinzu, was du brauchst, zum Beispiel Datum, Auswahl oder Betrag.'],
             ['Tippe in der Tabelle auf den Namen einer Spalte, um sie umzubenennen oder anders darzustellen.'],
         ],
-        'tips' => ['Beginne mit einer Vorlage und lösche, was du nicht brauchst.', 'Zahlen zeigst du als Euro, Prozent oder mit eigener Einheit, ein Datum auch nur als Jahr oder mit Uhrzeit.', 'Falsche Art gewählt? Du kannst sie später ändern, die Werte ziehen mit um.', 'Verträge, Versicherungen und Vorrat sind im Kern auch Sammlungen. Änderungen erscheinen an beiden Stellen.'],
+        'tips' => ['Beginne mit einer Vorlage und lösche, was du nicht brauchst.', 'Zahlen zeigst du als Euro, Prozent oder mit eigener Einheit, ein Datum auch nur als Jahr oder mit Uhrzeit.', 'Falsche Art gewählt? Du kannst sie später ändern, die Werte ziehen mit um.', 'Einträge können Untereinträge haben, zum Beispiel Schritte eines Projekts.', 'Speichere einen Eintrag als Vorlage, dann beginnen neue mit seinen Feldern.', 'Mit „Auswählen“ änderst oder löschst du mehrere Einträge zugleich.', 'Verträge, Versicherungen und Vorrat sind im Kern auch Sammlungen. Änderungen erscheinen an beiden Stellen.'],
         'with' => ['contracts', 'house', 'notes'],
         'faq' => [],
-        'words' => 'datenbank tabelle liste inventar vorlage spalte feld währung einheit prozent jahr uhrzeit umbenennen',
+        'words' => 'datenbank tabelle liste inventar vorlage spalte feld währung einheit prozent jahr uhrzeit umbenennen untereintrag duplizieren export excel gruppieren sortieren',
     ],
     'bookmarks' => [
         'why' => 'Links, die du später lesen oder wiederfinden willst, mit Vorschau und eigenem Kommentar.',

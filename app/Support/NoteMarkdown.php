@@ -963,7 +963,7 @@ class NoteMarkdown
 
         return '<div data-vault-content>'.self::embedFrame($title, ($block['value'] ? '<p class="page-embed-value">'.e($block['value']).'</p>' : '')
             .($rows === [] ? ($block['value'] ? '' : '<p class="page-embed-empty">'.e(__('Nothing here yet.')).'</p>') : '<ul class="page-embed-figures">'.implode('', $rows).'</ul>')
-            .sprintf('<p class="page-embed-more"><a href="%s">%s</a></p>', e($block['url']), e(__('Open')))).'</div>';
+            .sprintf('<p class="page-embed-more"><a href="%s">%s</a></p>', e($block['url']), e(__('Open area')))).'</div>';
     }
 
     /**

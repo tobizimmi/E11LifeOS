@@ -93,6 +93,12 @@ class PropertyDisplay
                 $result['text'] = (string) $value;
                 break;
 
+            case CollectionProperty::TYPE_ADDRESS:
+                // Opens the map app of the phone; nothing is sent before it is tapped.
+                $result['url'] = 'https://maps.apple.com/?q='.rawurlencode((string) $value);
+                $result['text'] = (string) $value;
+                break;
+
             case CollectionProperty::TYPE_PHONE:
                 $result['url'] = 'tel:'.preg_replace('/(?!^\+)[^\d]/', '', (string) $value);
                 $result['text'] = (string) $value;

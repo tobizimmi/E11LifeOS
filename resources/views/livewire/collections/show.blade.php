@@ -26,6 +26,7 @@ use App\Support\Collections\ColumnSummary;
 use App\Support\Collections\EntryCopies;
 use App\Support\Collections\EntryExport;
 use App\Support\Collections\EntryList;
+use App\Support\Collections\EntryMap;
 use App\Support\Collections\PropertyConversion;
 use App\Support\Collections\PropertyFormat;
 use App\Support\Collections\PropertyTypes;
@@ -1327,6 +1328,28 @@ new #[Layout('layouts.app')] class extends Component
 
     // ── Filters & saved views ────────────────────────────────────────────
 
+    /** The map service did not answer the last time. */
+    public bool $mapFailed = false;
+
+    public function setMap(bool $on): void
+    {
+        $this->findCollection()->update(['map_enabled' => $on]);
+        $this->mapFailed = false;
+    }
+
+    /**
+     * Looks up one more address while the map is open.
+     */
+    public function locateNext(): void
+    {
+        $collection = $this->findCollection();
+        $property = $collection->properties->firstWhere('type', CollectionProperty::TYPE_ADDRESS);
+
+        if ($collection->map_enabled && $property) {
+            $this->mapFailed = ! EntryMap::locateNext($this->entries()->orderBy('id')->get()->toBase(), $property);
+        }
+    }
+
     public function addFilterGroup(): void
     {
         $group = \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6));
@@ -2101,7 +2124,9 @@ new #[Layout('layouts.app')] class extends Component
             ? $this->viewMode
             : $collection->startView();
 
-        if (($view === 'board' && ! $groupProperty) || (in_array($view, ['calendar', 'timeline'], true) && ! $dateProperty)) {
+        $addressProperty = $properties->firstWhere('type', CollectionProperty::TYPE_ADDRESS);
+
+        if (($view === 'map' && ! $addressProperty) || ($view === 'board' && ! $groupProperty) || (in_array($view, ['calendar', 'timeline'], true) && ! $dateProperty)) {
             $view = 'table';
         }
 
@@ -2111,6 +2136,8 @@ new #[Layout('layouts.app')] class extends Component
         $visibleProperties = $properties->reject(fn (CollectionProperty $property) => in_array($property->id, $hidden, true))->values();
 
         $entries = $this->shownEntries($collection);
+
+        $colorRules = ColorRules::sanitize($collection->color_rules ?? [], $properties);
 
         $openEntry = $this->openEntryId !== '' && ctype_digit($this->openEntryId)
             ? $this->entries()->with('creator', 'tags', 'attachments')->find((int) $this->openEntryId)
@@ -2130,12 +2157,14 @@ new #[Layout('layouts.app')] class extends Component
             'dateProperty' => $dateProperty,
             'dateProperties' => $properties->where('type', CollectionProperty::TYPE_DATE)->values(),
             'calendar' => $view === 'calendar' ? $this->calendarData($entries->values(), $dateProperty, $collection->isTasks() ? $collection->systemProperty('repeat') : null) : null,
+            'addressProperty' => $addressProperty,
+            'map' => $view === 'map' && $collection->map_enabled ? EntryMap::of($entries->values()->toBase(), $addressProperty, $colorRules === [] ? [] : ColorRules::colors($entries, $properties, $colorRules, (int) Auth::id())) : null,
             'timeline' => $view === 'timeline' ? $this->timelineData($entries->values(), $dateProperty, $endDateProperty) : null,
             'groupProperty' => $groupProperty,
             'tableGroupProperty' => $this->groupBy === '' ? null : $properties->first(fn (CollectionProperty $property) => $property->id === (int) $this->groupBy && in_array($property->type, EntryList::GROUPABLE, true)),
             'groupProperties' => $properties->filter(fn (CollectionProperty $property) => in_array($property->type, EntryList::GROUPABLE, true))->values(),
             'sortSteps' => $this->sorts($properties),
-            'colorRules' => $colorRules = ColorRules::sanitize($collection->color_rules ?? [], $properties),
+            'colorRules' => $colorRules,
             'entryColors' => $colorRules === [] ? [] : ColorRules::colors($entries, $properties, $colorRules, (int) Auth::id()),
             'entryTemplates' => EntryCopies::templates($collection),
             'openChildren' => $openEntry ? $this->entries()->where('parent_id', $openEntry->id)->orderBy('position')->orderBy('id')->get() : collect(),
@@ -2201,6 +2230,7 @@ new #[Layout('layouts.app')] class extends Component
                             'board' => $selectProperties->isNotEmpty() ? '▥ '.__('Board') : null,
                             'calendar' => $dateProperty ? '📅 '.__('Calendar') : null,
                             'timeline' => $dateProperty ? '📊 '.__('Timeline') : null,
+                            'map' => $addressProperty ? '🗺️ '.__('Map') : null,
                         ]);
                     @endphp
                     @if (count($views) > 1)
@@ -2679,6 +2709,8 @@ new #[Layout('layouts.app')] class extends Component
                         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Drag entries onto a day to give them a date.') }}</p>
                     </div>
                 </section>
+            @elseif ($currentView === 'map')
+                @include('collections.partials.map')
             @elseif ($currentView === 'timeline')
                 {{-- Timeline / Gantt --}}
                 <section class="bg-white dark:bg-gray-800 shadow-xs rounded-2xl p-3 sm:p-4 space-y-3">

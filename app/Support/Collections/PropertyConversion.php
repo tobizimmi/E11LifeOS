@@ -22,6 +22,7 @@ class PropertyConversion
         CollectionProperty::TYPE_TEXT, CollectionProperty::TYPE_LONG_TEXT, CollectionProperty::TYPE_NUMBER, CollectionProperty::TYPE_DATE,
         CollectionProperty::TYPE_SELECT, CollectionProperty::TYPE_MULTI_SELECT, CollectionProperty::TYPE_CHECKBOX, CollectionProperty::TYPE_URL,
         CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_PROGRESS, CollectionProperty::TYPE_PHONE, CollectionProperty::TYPE_EMAIL,
+        CollectionProperty::TYPE_ADDRESS,
     ];
 
     /** @var array<int, array{id: string, name: string, color: string}> */
@@ -127,7 +128,7 @@ class PropertyConversion
             CollectionProperty::TYPE_MULTI_SELECT => $this->property->type === CollectionProperty::TYPE_SELECT ? [(string) $value] : $this->toOptions($text),
             CollectionProperty::TYPE_CHECKBOX => $this->toTick($text),
             CollectionProperty::TYPE_URL => $this->toUrl($text),
-            CollectionProperty::TYPE_PHONE, CollectionProperty::TYPE_EMAIL => (new CollectionProperty(['type' => $this->type]))->normalizeValue($text),
+            CollectionProperty::TYPE_PHONE, CollectionProperty::TYPE_EMAIL, CollectionProperty::TYPE_ADDRESS => (new CollectionProperty(['type' => $this->type]))->normalizeValue($text),
             default => null,
         };
 

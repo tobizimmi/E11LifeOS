@@ -183,6 +183,15 @@
         <span class="block whitespace-nowrap px-2 py-1 text-sm text-gray-600 tabular-nums dark:text-gray-300">{{ \App\Support\PropertyDisplay::format($property, $item, $members->pluck('name', 'id')->all())['text'] ?? '—' }}</span>
         @break
 
+    @case(CollectionProperty::TYPE_ADDRESS)
+        <div class="flex items-center gap-1" wire:key="value-{{ $item->id }}-{{ $property->id }}-{{ $value }}">
+            <input type="text" aria-label="{{ $label }}" value="{{ $value }}" maxlength="250" wire:change="{{ $call('$event.target.value') }}" class="{{ $field }}" />
+            @if ($value)
+                <a href="{{ \App\Support\PropertyDisplay::format($property, $item)['url'] ?? '#' }}" target="_blank" rel="noopener noreferrer" class="shrink-0 p-1 text-indigo-600 dark:text-indigo-400" title="{{ __('Open in Maps') }}" aria-label="{{ __('Open in Maps') }}: {{ $value }}">📍</a>
+            @endif
+        </div>
+        @break
+
     @case(CollectionProperty::TYPE_URL)
         <div class="flex items-center gap-1">
             <input type="url" aria-label="{{ $label }}" value="{{ $value }}" placeholder="https://" wire:change="{{ $call('$event.target.value') }}" class="{{ $field }}" />

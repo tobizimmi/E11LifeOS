@@ -27,6 +27,8 @@ class TodayView
     {
         $now ??= now();
         $mode = match (true) {
+            // Up late: the new day has begun, but it is no morning yet.
+            $now->hour < 5 => self::DAY,
             $now->hour < 11 => self::MORNING,
             $now->hour < 18 => self::DAY,
             default => self::EVENING,

@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Models\Collection;
 use App\Models\ShoppingList;
 use App\Support\AiException;
 use App\Support\BrainAi;
 use App\Support\BrainSearch;
 use App\Support\QuickCapture;
 use App\Support\ShoppingLists;
+use App\Support\SourceAi;
+use App\Support\SourceConversion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -22,7 +25,7 @@ class BrainController extends ApiController
 
     public function status(): JsonResponse
     {
-        return $this->ok(['available' => BrainAi::isConfigured()]);
+        return $this->ok(['available' => BrainAi::isConfigured(), 'convert' => SourceAi::isConfigured()]);
     }
 
     public function ask(Request $request, BrainAi $ai): JsonResponse
@@ -57,6 +60,34 @@ class BrainController extends ApiController
             'sources' => collect($result['sources'])->map(fn (string $key) => ['key' => $key, 'title' => (string) ($titles[$key] ?? $key)])->values()->all(),
             'actions' => $result['actions'],
         ]);
+    }
+
+    /**
+     * Reads photos, a PDF, a text or a web page and proposes a table or a page; nothing is saved yet.
+     */
+    public function convert(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'files' => ['sometimes', 'array', 'max:'.SourceConversion::MOST_FILES], 'files.*' => SourceConversion::fileRules(), 'text' => ['sometimes', 'nullable', 'string', 'max:'.SourceAi::MOST_TEXT],
+            'link' => ['sometimes', 'nullable', 'string', 'max:2000', 'regex:/^https?:\/\/\S+$/i'], 'wish' => ['sometimes', 'nullable', 'in:table,page'],
+        ]);
+
+        try {
+            return $this->ok(SourceConversion::read($this->user(), array_values($data['files'] ?? []), (string) ($data['text'] ?? ''), (string) ($data['link'] ?? ''), $data['wish'] ?? ''));
+        } catch (AiException $exception) {
+            return response()->json(['success' => false, 'message' => $exception->getMessage(), 'error' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function saveConverted(Request $request): JsonResponse
+    {
+        $data = $request->validate(['proposal' => ['required', 'array'], 'private' => ['sometimes', 'boolean'], 'collection_id' => ['sometimes', 'nullable', 'integer']]);
+        $household = $this->user()->currentHousehold() ?? abort(404, __('You are not a member of a household yet.'));
+        $proposal = SourceAi::clean($data['proposal']);
+        abort_if($proposal['kind'] === SourceAi::TABLE && $proposal['rows'] === [], 422, __('There are no lines to save.'));
+        $saved = SourceConversion::save($this->user(), $household->id, $proposal, (bool) ($data['private'] ?? false), isset($data['collection_id']) ? (int) $data['collection_id'] : null);
+
+        return $this->ok(['type' => $saved instanceof Collection ? 'collection' : 'page', 'id' => $saved->id], 201);
     }
 
     /**

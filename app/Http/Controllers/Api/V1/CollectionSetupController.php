@@ -29,6 +29,7 @@ use App\Support\ConvertsToTask;
 use App\Support\LinkTargets;
 use App\Support\Security\ApiTaskLens;
 use App\Support\ShoppingLists;
+use App\Support\SourceAi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -625,6 +626,7 @@ class CollectionSetupController extends ApiController
             'repeats' => true,
             'cells' => true,
             'exports' => true,
+            'converts' => SourceAi::isConfigured(),
             'chart' => EntryChart::sanitize($collection->chart, $this->columns($collection)),
             'system' => $collection->system_key !== null,
             'share_url' => $collection->public_token ? route('collections.public', $collection->public_token) : null,

@@ -270,7 +270,7 @@ new class extends Component
                     <button type="button" wire:click="moveSection('{{ $section }}', 1)" @disabled($loop->last) class="{{ $small }} disabled:opacity-30" aria-label="{{ __('Move down') }}">↓</button>
                 </div>
             @endforeach
-            <button type="button" wire:click="$set('arranging', false)" class="mt-1 min-h-9 w-full rounded-lg text-sm font-medium text-indigo-700 hover:bg-white dark:text-indigo-300 dark:hover:bg-gray-700">{{ __('Done') }}</button>
+            <button type="button" wire:click="$set('arranging', false)" class="mt-1 min-h-9 w-full rounded-lg text-sm font-medium text-indigo-700 hover:bg-white dark:text-indigo-300 dark:hover:bg-gray-700">{{ __('Finish') }}</button>
         </div>
     @endif
 

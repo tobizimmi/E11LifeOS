@@ -3,6 +3,16 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.305.1] – 2026-12-28
+
+### Neu
+- **Bausteine am Handy ziehen**: Auch in der Webversion auf dem Handy steht ⠿ jetzt neben dem Absatz, in dem du schreibst. Ziehen verschiebt ihn, am Rand rollt die Seite mit. Tippen zeigt alles Weitere.
+
+### Neu (App 1.10, Build 84)
+- **Direkt schreiben**: Tippe in den Text einer Seite und schreib los. Return beginnt den nächsten Absatz und führt Listen fort, Löschen am Anfang verbindet zwei Absätze.
+- **„/“ und „[[“**: Alle Bausteine und Seiten beim Tippen, auch eine neue Unterseite. „# “, „- “ und „[] “ wandeln die Zeile sofort um.
+- **⠿ an jedem Baustein**: Halten und ziehen verschiebt ihn. Tippen wandelt um, dupliziert, lagert als Unterseite aus oder löscht. Der Pfeil in der Leiste nimmt die letzte Änderung zurück.
+
 ## [1.305.0] – 2026-12-28
 
 ### Neu

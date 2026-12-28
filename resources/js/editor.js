@@ -951,7 +951,105 @@ const BlockHandle = Extension.create({
                     document.body.appendChild(handle);
 
                     const hide = () => { handle.hidden = true; };
+                    // Without a mouse the handle stands next to the block the cursor is in.
+                    const isTouch = window.matchMedia('(pointer: coarse)').matches;
+                    const stand = () => {
+                        const block = isTouch && view.hasFocus() && ! menu ? blockAt(view.state.selection.from) : null;
+                        const dom = block ? view.nodeDOM(block.start) : null;
+
+                        if (! (dom instanceof HTMLElement)) {
+                            return hide();
+                        }
+
+                        const box = dom.getBoundingClientRect();
+                        start = block.start;
+                        handle.hidden = false;
+                        handle.style.top = `${box.top + Math.min(2, Math.max(0, (box.height - 28) / 2))}px`;
+                        handle.style.left = `${Math.max(0, view.dom.getBoundingClientRect().left - 28)}px`;
+                    };
+
+                    // Pulling with the finger: a line shows where the block will stand, the page rolls along at its edges.
+                    let pull = null;
+                    const line = document.createElement('div');
+                    line.className = 'editor-drop-line';
+                    line.hidden = true;
+                    document.body.appendChild(line);
+                    const aim = (y) => {
+                        const frame = view.dom.getBoundingClientRect();
+                        const blocks = [...view.dom.children].filter((child) => child.getBoundingClientRect().height > 0);
+                        const next = blocks.find((child) => { const box = child.getBoundingClientRect(); return y < box.top + box.height / 2; });
+                        const edge = next ? next.getBoundingClientRect().top - 3 : (blocks.at(-1)?.getBoundingClientRect().bottom ?? frame.top) + 3;
+                        pull.to = next ? blockAt(view.posAtDOM(next, 0))?.start ?? null : view.state.doc.content.size;
+                        line.hidden = false;
+                        line.style.top = `${edge}px`;
+                        line.style.left = `${frame.left}px`;
+                        line.style.width = `${frame.width}px`;
+                        handle.style.top = `${y - 14}px`;
+                    };
+                    const letGo = () => {
+                        clearInterval(pull?.roll);
+                        pull = null;
+                        line.hidden = true;
+                    };
+                    handle.addEventListener('touchstart', (event) => {
+                        const y = event.touches[0].clientY;
+                        pull = { from: start, to: null, y, at: y, moved: false, roll: null };
+                    }, { passive: true });
+                    handle.addEventListener('touchmove', (event) => {
+                        if (! pull) {
+                            return;
+                        }
+
+                        event.preventDefault();
+                        pull.y = event.touches[0].clientY;
+
+                        if (! pull.moved && Math.abs(pull.y - pull.at) < 6) {
+                            return;
+                        }
+
+                        if (! pull.moved) {
+                            pull.moved = true;
+                            pull.roll = setInterval(() => {
+                                const by = pull.y < 120 ? -10 : (pull.y > window.innerHeight - 110 ? 10 : 0);
+
+                                if (by) {
+                                    window.scrollBy(0, by);
+                                    aim(pull.y);
+                                }
+                            }, 16);
+                        }
+
+                        aim(pull.y);
+                    }, { passive: false });
+                    handle.addEventListener('touchend', (event) => {
+                        const { from, to, moved } = pull ?? {};
+                        letGo();
+                        // No click afterwards, so the keyboard stays.
+                        event.preventDefault();
+
+                        if (! moved) {
+                            open(start, handle.getBoundingClientRect());
+                            return;
+                        }
+
+                        const node = view.state.doc.nodeAt(from);
+
+                        if (node && to !== null && (to < from || to > from + node.nodeSize)) {
+                            const target = to > from ? to - node.nodeSize : to;
+                            const tr = view.state.tr.delete(from, from + node.nodeSize).insert(target, node);
+                            view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(target + 1))));
+                        }
+
+                        stand();
+                    }, { passive: false });
+                    handle.addEventListener('touchcancel', () => { letGo(); stand(); });
+
+                    const moved = () => { if (! pull) (isTouch ? stand : hide)(); };
                     const follow = (event) => {
+                        if (isTouch) {
+                            return;
+                        }
+
                         if (menu || event.buttons !== 0 || handle.contains(event.target)) {
                             return;
                         }
@@ -1006,15 +1104,25 @@ const BlockHandle = Extension.create({
                     });
                     handle.addEventListener('dragend', () => { hide(); view.dragging = null; });
                     document.addEventListener('mousemove', follow);
-                    window.addEventListener('scroll', hide, true);
+                    window.addEventListener('scroll', moved, true);
+                    view.dom.addEventListener('focus', () => setTimeout(stand, 50));
+                    view.dom.addEventListener('blur', () => { if (isTouch && ! pull) setTimeout(() => { if (! view.hasFocus() && ! menu) hide(); }, 200); });
 
                     return {
-                        update: (current, previous) => { if (! previous.doc.eq(current.state.doc)) hide(); },
+                        update: (current, previous) => {
+                            if (isTouch) {
+                                if (! pull) stand();
+                            } else if (! previous.doc.eq(current.state.doc)) {
+                                hide();
+                            }
+                        },
                         destroy: () => {
                             close();
+                            letGo();
+                            line.remove();
                             handle.remove();
                             document.removeEventListener('mousemove', follow);
-                            window.removeEventListener('scroll', hide, true);
+                            window.removeEventListener('scroll', moved, true);
                         },
                     };
                 },

@@ -7,6 +7,7 @@ use App\Models\CollectionProperty;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\User;
+use App\Support\Collections\ColumnSummary;
 use App\Support\Collections\EntryCopies;
 use App\Support\Collections\EntryExport;
 use App\Support\Collections\EntryList;
@@ -211,5 +212,82 @@ class CollectionEntriesTest extends TestCase
 
         $template = $this->postJson($base.'/entry-templates', ['item' => $kitchen->id, 'name' => 'Raum'])->assertCreated()->assertJsonPath('data.entry_templates.0.values.'.$this->status->id, 'open')->json('data.entry_templates.0.id');
         $this->deleteJson($base.'/entry-templates/'.$template)->assertOk()->assertJsonPath('data.entry_templates', []);
+    }
+
+    public function test_filters_in_groups_are_read_as_one(): void
+    {
+        $this->entry('A', 'open', 10);
+        $this->entry('B', 'open', 900);
+        $this->entry('C', 'open', 300);
+        $this->entry('D', 'done', 900);
+
+        // Open AND (under 50 OR over 500)
+        $filters = [
+            ['property' => (string) $this->status->id, 'operator' => 'is', 'value' => 'open'],
+            ['property' => (string) $this->cost->id, 'operator' => 'lt', 'value' => '50', 'group' => 'g1'],
+            ['property' => (string) $this->cost->id, 'operator' => 'gt', 'value' => '500', 'group' => 'g1'],
+        ];
+        $page = $this->page()->set('filters', $filters)->set('filterGroups', ['g1' => 'any']);
+        $this->assertSame(['A', 'B'], $page->viewData('entries')->pluck('title')->all());
+
+        // Done OR (over 50 AND under 500)
+        $filters[0]['value'] = 'done';
+        $filters[1]['operator'] = 'gt';
+        $filters[2]['operator'] = 'lt';
+        $page->set('filters', $filters)->set('filterGroups', ['g1' => 'all'])->set('filterMatch', 'any');
+        $this->assertSame(['C', 'D'], $page->viewData('entries')->pluck('title')->all());
+
+        // Views keep the groups, and the last filter of a group takes it along.
+        $page->call('saveView', 'Gruppen')->call('clearView')->assertSet('filterGroups', []);
+        $page->call('applyView', $this->projects->views()->sole()->id)->assertSet('filterGroups', ['g1' => 'all'])->assertSee('eines davon');
+        $page->call('removeFilter', 2)->call('removeFilter', 1)->assertSet('filterGroups', []);
+        $page->call('addFilterGroup')->assertCount('filters', 3);
+    }
+
+    public function test_every_column_can_be_summed_up(): void
+    {
+        $due = $this->projects->properties()->create(['name' => 'Bis', 'type' => CollectionProperty::TYPE_DATE, 'position' => 3, 'options' => ['date_format' => 'short', 'range' => true]]);
+        $double = $this->projects->properties()->create(['name' => 'Doppelt', 'type' => CollectionProperty::TYPE_FORMULA, 'position' => 4, 'options' => ['formula' => '{Kosten} * 2']]);
+
+        foreach ([[10, '2027-01-05'], [20, '2027-03-01/2027-03-20'], [90, null]] as $i => [$cost, $date]) {
+            $entry = $this->entry('E'.$i, $i === 0 ? 'open' : null, $cost);
+            $entry->setPropertyValue($due, $date);
+            $entry->save();
+        }
+
+        $entries = Item::where('collection_id', $this->projects->id)->get()->toBase();
+        $columns = CollectionProperty::where('collection_id', $this->projects->id)->get()->toBase();
+        $text = function (CollectionProperty $property, string $key) use ($entries, $columns): ?string {
+            $this->assertTrue(ColumnSummary::choose($property, $key));
+
+            return ColumnSummary::text($property->fresh(), $entries, $columns);
+        };
+
+        $this->assertSame('Σ 120,00 €', $text($this->cost, 'sum'));
+        $this->assertSame('Median 20,00 €', $text($this->cost, 'median'));
+        $this->assertSame('Σ 240', $text($double, 'sum'));
+        $this->assertSame('ab 05.01.2027', $text($due, 'earliest'));
+        $this->assertSame('bis 20.03.2027', $text($due, 'latest'), 'a period counts with its end');
+        $this->assertSame('1 leer', $text($due, 'empty'));
+        $this->assertSame('33 % ausgefüllt', $text($this->status, 'percent'));
+        $this->assertNull($text($this->status, 'none'));
+        $this->assertFalse(ColumnSummary::choose($this->status, 'sum'));
+
+        $this->page()->call('setPropertySummary', $this->status->id, 'count')->assertSee('1 ausgefüllt')
+            ->call('setColumnWidth', $this->status->id, '110')->assertSee('1 ausgefüllt')
+            ->set('groupBy', (string) $this->status->id)->assertSee('Kosten Median 10,00 €');
+    }
+
+    public function test_the_app_keeps_groups_sorting_steps_and_summaries(): void
+    {
+        $this->withToken($this->postJson('/api/v1/auth/login', ['username' => $this->user->email, 'password' => 'password', 'device_name' => 'iPhone'])->json('data.token'));
+        $base = '/api/v1/collections/'.$this->projects->id;
+
+        $this->postJson($base.'/views', ['name' => 'App', 'settings' => ['sort' => 'title', 'moreSorts' => [['column' => (string) $this->cost->id, 'direction' => 'desc']], 'filters' => [['property' => 'title', 'operator' => 'contains', 'value' => 'x', 'group' => 'g1']], 'filterGroups' => ['g1' => 'all', 'BAD!' => 'any']]])->assertSuccessful();
+        $settings = $this->projects->views()->sole()->settings;
+        $this->assertSame([(string) $this->cost->id, 'g1', ['g1' => 'all']], [$settings['moreSorts'][0]['column'], $settings['filters'][0]['group'], $settings['filterGroups']]);
+
+        $this->putJson($base.'/properties/'.$this->status->id, ['summary' => 'unique'])->assertOk()->assertJsonPath('data.properties.0.summary', 'unique');
+        $this->putJson($base.'/properties/'.$this->status->id, ['summary' => 'sum'])->assertStatus(422);
     }
 }

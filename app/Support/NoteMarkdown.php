@@ -627,7 +627,7 @@ class NoteMarkdown
         $settings = $view ? $view->settings : [];
 
         if (! empty($settings['filters'])) {
-            $entries = EntryFilters::apply($entries, EntryFilters::sanitize($settings['filters'], $properties), $properties, $viewer->id, ($settings['filterMatch'] ?? 'all') === 'any' ? 'or' : 'and');
+            $entries = EntryFilters::apply($entries, EntryFilters::sanitize($settings['filters'], $properties), $properties, $viewer->id, ($settings['filterMatch'] ?? 'all') === 'any' ? 'or' : 'and', EntryFilters::sanitizeGroups($settings['filterGroups'] ?? []));
         }
 
         if (! empty($settings['hideDone']) && $collection->isTasks()) {

@@ -32,6 +32,7 @@ class ColorRules
 
             if ($filter !== null && count($kept) < self::MAX) {
                 $color = is_array($rule) ? ($rule['color'] ?? null) : null;
+                unset($filter['group']);
                 $kept[] = [...$filter, 'color' => in_array($color, CollectionProperty::COLORS, true) ? $color : 'red'];
             }
         }

@@ -10,6 +10,7 @@ use App\Models\Household;
 use App\Models\Item;
 use App\Models\Space;
 use App\Models\User;
+use App\Support\Collections\EntryList;
 use App\Support\EntryFilters;
 use App\Support\Import\CollectionImporter;
 use App\Support\Import\TableFileReader;
@@ -169,12 +170,16 @@ class CollectionViewsController extends ApiController
             'settings.tag' => ['sometimes', 'nullable', 'string', 'max:100'],
             'settings.sort' => ['sometimes', 'nullable', 'string', 'max:20'],
             'settings.direction' => ['sometimes', Rule::in(['asc', 'desc'])],
+            'settings.moreSorts' => ['sometimes', 'array', 'max:5'],
+            'settings.moreSorts.*.column' => ['string', 'max:20'],
+            'settings.moreSorts.*.direction' => [Rule::in(['asc', 'desc'])],
+            'settings.filterGroups' => ['sometimes', 'array', 'max:10'],
             'settings.groupBy' => ['sometimes', 'nullable', 'string', 'max:20'],
             'settings.hideDone' => ['sometimes', 'boolean'],
             'settings.calendarRange' => ['sometimes', Rule::in(['month', 'week'])],
             'settings.dateBy' => ['sometimes', 'nullable', 'string', 'max:20'],
             'settings.endDateBy' => ['sometimes', 'nullable', 'string', 'max:20'],
-            'settings.filters' => ['sometimes', 'array', 'max:10'],
+            'settings.filters' => ['sometimes', 'array', 'max:20'],
             'settings.filterMatch' => ['sometimes', Rule::in(['all', 'any'])],
             'settings.hiddenProperties' => ['sometimes', 'array', 'max:200'],
             'settings.hiddenProperties.*' => ['integer'],
@@ -193,6 +198,14 @@ class CollectionViewsController extends ApiController
 
         if (isset($settings['filters'])) {
             $settings['filters'] = EntryFilters::sanitize((array) $settings['filters'], $this->properties($collection));
+        }
+
+        if (isset($settings['filterGroups'])) {
+            $settings['filterGroups'] = EntryFilters::sanitizeGroups($settings['filterGroups']);
+        }
+
+        if (isset($settings['moreSorts'])) {
+            $settings['moreSorts'] = EntryList::sanitizeSorts((array) $settings['moreSorts'], $this->properties($collection));
         }
 
         return $settings;

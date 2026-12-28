@@ -3,6 +3,21 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.292.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Filter in Gruppen**: Fasse mehrere Filter zusammen, zum Beispiel „offen“ und dazu „heute fällig oder überfällig“. Je Gruppe wählst du, ob einer oder alle Filter zutreffen müssen.
+- **Mehr unter der Tabelle**: Tippe unten in einer Spalte und wähle, was dort steht: Summe, Durchschnitt, Median, kleinster und größter Wert, wie viele ausgefüllt oder leer sind, Prozent, frühestes oder spätestes Datum. Geht jetzt bei jeder Spaltenart.
+- **Summen je Gruppe**: Gruppierst du eine Tabelle, stehen die Summen neben jeder Gruppe.
+
+### Neu (App 1.10)
+- **Auswählen**: Mehrere Einträge anhaken, dann ein Feld ändern, kopieren oder löschen.
+- **Gruppieren** in Liste, Tabelle und Karten. Gruppen und Untereinträge lassen sich zuklappen.
+- **Einfärben nach Regel**, Filter in Gruppen und die Auswertungen unter der Tabelle lassen sich jetzt auch in der App einstellen.
+
+### Behoben
+- Eine in der App gespeicherte Ansicht vergisst die zweite Sortierung nicht mehr.
+
 ## [1.291.0] – 2026-12-28
 
 ### Neu (Sammlungen)

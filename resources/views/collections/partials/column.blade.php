@@ -212,6 +212,13 @@
                         <input type="checkbox" @checked($property->wraps()) wire:change="setColumnWrap({{ $property->id }}, $event.target.checked)" class="h-5 w-5 rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600" />
                         {{ __('Show long texts in full') }}
                     </label>
+                    <label class="flex items-center gap-2">{{ __('Below the column') }}
+                        <select wire:change="setPropertySummary({{ $property->id }}, $event.target.value)" class="rounded-lg border-gray-300 py-1.5 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                            @foreach (\App\Support\Collections\ColumnSummary::choices($property) as $choice => $choiceLabel)
+                                <option value="{{ $choice }}" @selected(\App\Support\Collections\ColumnSummary::current($property) === $choice)>{{ $choiceLabel }}</option>
+                            @endforeach
+                        </select>
+                    </label>
                 </div>
             </section>
 

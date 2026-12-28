@@ -46,7 +46,7 @@ class EntryFilters
      *
      * @param  array<int, mixed>  $filters
      * @param  SupportCollection<int, CollectionProperty>  $properties
-     * @return array<int, array{property: string, operator: string, value: string}>
+     * @return array<int, array{property: string, operator: string, value: string, group?: string}>
      */
     public static function sanitize(array $filters, SupportCollection $properties): array
     {
@@ -56,27 +56,58 @@ class EntryFilters
                 'property' => (string) ($filter['property'] ?? ''),
                 'operator' => (string) ($filter['operator'] ?? ''),
                 'value' => mb_substr((string) ($filter['value'] ?? ''), 0, 200),
+                ...(self::groupOf($filter) === '' ? [] : ['group' => self::groupOf($filter)]),
             ])
             ->filter(function (array $filter) use ($properties) {
                 $property = $filter['property'] === 'title' ? null : $properties->firstWhere('id', (int) $filter['property']);
 
                 return ($filter['property'] === 'title' || $property) && array_key_exists($filter['operator'], self::operators($property));
             })
-            ->take(10)
+            ->take(20)
             ->values()
             ->all();
     }
 
     /**
+     * @param  array<int|string, mixed>  $filter
+     */
+    private static function groupOf(array $filter): string
+    {
+        $group = $filter['group'] ?? '';
+
+        return is_string($group) && preg_match('/^[a-z0-9]{1,12}$/', $group) === 1 ? $group : '';
+    }
+
+    /**
+     * How each group of filters is read: "any" of them or "all".
+     *
+     * @return array<string, string>
+     */
+    public static function sanitizeGroups(mixed $groups): array
+    {
+        $kept = [];
+
+        foreach (is_array($groups) ? $groups : [] as $group => $match) {
+            if (self::groupOf(['group' => (string) $group]) !== '') {
+                $kept[(string) $group] = $match === 'all' ? 'all' : 'any';
+            }
+        }
+
+        return array_slice($kept, 0, 10, true);
+    }
+
+    /**
      * Apply the filters. $conjunction "and" (default) keeps entries matching every active filter;
-     * "or" keeps entries matching at least one.
+     * "or" keeps entries matching at least one. Filters with the same group count as one, see
+     * {@see sanitizeGroups()}: "open AND (due today OR important)".
      *
      * @param  SupportCollection<int, Item>  $entries
-     * @param  array<int, array{property: string, operator: string, value: string}>  $filters
+     * @param  array<int, array{property: string, operator: string, value: string, group?: string}>  $filters
      * @param  SupportCollection<int, CollectionProperty>  $properties
+     * @param  array<string, string>  $groups
      * @return SupportCollection<int, Item>
      */
-    public static function apply(SupportCollection $entries, array $filters, SupportCollection $properties, int $userId, string $conjunction = 'and'): SupportCollection
+    public static function apply(SupportCollection $entries, array $filters, SupportCollection $properties, int $userId, string $conjunction = 'and', array $groups = []): SupportCollection
     {
         $active = array_values(array_filter(
             $filters,
@@ -87,25 +118,33 @@ class EntryFilters
             return $entries->values();
         }
 
-        $property = fn (array $filter) => $filter['property'] === 'title' ? null : $properties->firstWhere('id', (int) $filter['property']);
+        // Each filter on its own, and each group as one step.
+        $steps = [];
 
-        if ($conjunction === 'or') {
-            return $entries->filter(function (Item $entry) use ($active, $property, $userId) {
-                foreach ($active as $filter) {
-                    if (self::matches($entry, $property($filter), $filter['operator'], $filter['value'], $userId)) {
-                        return true;
+        foreach ($active as $index => $filter) {
+            $group = $filter['group'] ?? '';
+            $steps[$group === '' ? '#'.$index : $group][] = [$filter, $filter['property'] === 'title' ? null : $properties->firstWhere('id', (int) $filter['property'])];
+        }
+
+        return $entries->filter(function (Item $entry) use ($steps, $groups, $conjunction, $userId): bool {
+            foreach ($steps as $group => $filters) {
+                $any = ($groups[$group] ?? 'any') === 'any';
+                $fits = ! $any;
+
+                foreach ($filters as [$filter, $property]) {
+                    if (self::matches($entry, $property, $filter['operator'], $filter['value'], $userId) === $any) {
+                        $fits = $any;
+                        break;
                     }
                 }
 
-                return false;
-            })->values();
-        }
+                if ($fits === ($conjunction === 'or')) {
+                    return $fits;
+                }
+            }
 
-        foreach ($active as $filter) {
-            $entries = $entries->filter(fn (Item $entry) => self::matches($entry, $property($filter), $filter['operator'], $filter['value'], $userId));
-        }
-
-        return $entries->values();
+            return $conjunction !== 'or';
+        })->values();
     }
 
     private static function matches(Item $entry, ?CollectionProperty $property, string $operator, string $value, int $userId): bool

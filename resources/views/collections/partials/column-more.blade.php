@@ -1,14 +1,4 @@
-{{-- Column sheet, second level: summary, required, default, hint (variables from collections/partials/column). --}}
-@if ($property->type === \App\Models\CollectionProperty::TYPE_NUMBER)
-    <label class="flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-        Σ {{ __('Summary under the table') }}
-        <select wire:change="setPropertySummary({{ $property->id }}, $event.target.value)" class="rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 py-1.5 text-sm">
-            @foreach (['sum' => __('Sum'), 'avg' => __('Average'), 'min' => __('Minimum'), 'max' => __('Maximum'), 'count' => __('Count')] as $value => $label)
-                <option value="{{ $value }}" @selected($property->summaryFunction() === $value)>{{ $label }}</option>
-            @endforeach
-        </select>
-    </label>
-@endif
+{{-- Column sheet, second level: required, default, hint (variables from collections/partials/column). --}}
 @if ($property->type !== \App\Models\CollectionProperty::TYPE_RELATION)
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-600 dark:text-gray-400">
         <label class="flex items-center gap-1.5">

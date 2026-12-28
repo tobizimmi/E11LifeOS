@@ -126,6 +126,7 @@ new class extends Component
             ['✉️ '.__('Letters'), route('letters.index'), 'brief kündigung widerspruch adresse letter vorlage'],
             ['🛒 '.__('Shopping List'), route('shopping-list.index'), 'einkauf shopping liste'],
             ['🏷️ '.__('Offers'), route('shopping-list.offers'), 'angebote prospekt offers'],
+            ['📷 '.__('Make a table or page').' ('.__('From a photo, a PDF, a text or a web page').')', route('brain.convert'), 'foto photo pdf kassenzettel bon liste tabelle artikel seite scan umwandeln'],
             ['📄 '.__('New page'), route('pages.index', ['create' => 1]), 'seite page notiz note neu'],
             ['🗂 '.__('Collections'), route('collections.index'), 'sammlungen collections'],
             ['✨ '.__('Ask your Second Brain'), route('brain.ask'), 'ki ai frage'],

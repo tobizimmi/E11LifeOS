@@ -3,6 +3,19 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.305.0] – 2026-12-28
+
+### Neu
+- **Tabelle oder Seite aus Foto, PDF, Text oder Webseite**: Bei „Second Brain fragen“ oder in einer Sammlung unter „…“. Aus jeder Liste wird eine Tabelle, zum Beispiel aus einem Kassenzettel, aus einem Artikel eine Seite. Du prüfst und änderst alles, bevor es gespeichert wird, und kannst Zeilen auch an eine bestehende Tabelle anhängen. Zum Lesen geht die Quelle an die Claude-API (Anthropic).
+- **Direkt auf der Seite schreiben**: Tippe in den Text und schreib los, ohne Formular. Alles speichert sich von selbst, mit „Fertig“ liest du wieder.
+- **Neue Seiten sofort**: „Neue Seite“ öffnet ein leeres Blatt. Gespeichert wird erst, wenn etwas darauf steht.
+- **Bausteine anfassen**: Neben jedem Absatz erscheint ⠿. Ziehen verschiebt ihn. Tippen wandelt ihn um (Text, Überschrift, Liste, Checkliste, Zitat, Hinweis, Aufklapper), verdoppelt oder löscht ihn. Auf dem Handy steckt das hinter „¶“ in der Leiste.
+- **Unterseiten beim Schreiben**: „[[Neuer Name“ legt die Seite gleich an, „/“ kennt „Neue Unterseite“, und ein Baustein oder ganzer Abschnitt wird mit einem Tipp zur eigenen Seite mit Link.
+- **Aussehen**: Symbol antippen und auswählen, eine Farbe über die Seite legen oder sie in voller Breite zeigen.
+
+### Behoben
+- „Als Vorlage“ erscheint jetzt bei jeder Seite.
+
 ## [1.304.0] – 2026-12-28
 
 ### Neu

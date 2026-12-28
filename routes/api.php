@@ -748,6 +748,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('review', [ReviewController::class, 'show'])->name('review.show');
         Route::get('brain/status', [BrainController::class, 'status'])->name('brain.status');
         Route::post('brain/ask', [BrainController::class, 'ask'])->middleware('throttle:api-20')->name('brain.ask');
+        Route::post('brain/convert', [BrainController::class, 'convert'])->middleware('throttle:api-20')->name('brain.convert');
+        Route::post('brain/convert/save', [BrainController::class, 'saveConverted'])->middleware('throttle:api-30')->name('brain.convert.save');
         Route::post('brain/action', [BrainController::class, 'action'])->name('brain.action');
         Route::get('letters/templates', [LettersController::class, 'templates'])->name('letters.templates');
         Route::post('letters/fill', [LettersController::class, 'fill'])->name('letters.fill');

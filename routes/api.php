@@ -662,6 +662,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('wishlist/{wish}', [WishlistController::class, 'destroy'])->whereNumber('wish')->name('wishlist.destroy');
 
         Route::get('journal', [JournalController::class, 'index'])->name('journal.index');
+        Route::get('journal/success', [JournalController::class, 'success'])->name('journal.success');
+        Route::put('journal/success/reminder', [JournalController::class, 'saveReminder'])->name('journal.success.reminder');
+        Route::post('journal/{date}/learning', [JournalController::class, 'keepLearned'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('journal.learning');
         Route::get('journal/{date}', [JournalController::class, 'show'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('journal.show');
         Route::put('journal/{date}', [JournalController::class, 'update'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('journal.update');
         Route::post('journal/{date}/photos', [JournalController::class, 'storePhoto'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('journal.photos.store');

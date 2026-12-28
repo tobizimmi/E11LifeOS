@@ -88,6 +88,10 @@ new #[Layout('layouts.app')] class extends Component
             </div>
             <livewire:tasks.day-plan :date="$shown" :planning="$plan" :key="'day-'.$shown" />
 
+            @if ($shown === today()->toDateString())
+                <x-success-line class="rounded-2xl bg-white px-4 py-2 shadow-xs dark:bg-gray-800" />
+            @endif
+
             <details class="rounded-2xl bg-white shadow-xs dark:bg-gray-800" wire:ignore.self>
                 <summary class="flex min-h-12 cursor-pointer items-center gap-2 px-4 text-sm font-medium text-gray-900 dark:text-gray-100"><span class="min-w-0 flex-1">{!! \App\Support\Symbols::html('🚗') !!} {{ __('Travel times to appointments') }}</span><span class="font-normal text-gray-500 dark:text-gray-400">{{ $travel['on'] ? __('On') : __('Off') }}</span><x-icon name="chevron-down" class="size-4 text-gray-400" /></summary>
                 <form wire:submit="saveTravel" class="space-y-3 px-4 pb-4" x-data="{ on: $wire.entangle('travel.on') }">

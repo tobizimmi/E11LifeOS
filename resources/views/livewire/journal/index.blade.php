@@ -7,6 +7,7 @@ use App\Models\HabitBreak;
 use App\Models\JournalEntry;
 use App\Support\Life\HabitTracker;
 use App\Support\Life\Journal;
+use App\Support\Life\SuccessJournal;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -36,6 +37,19 @@ new #[Layout('layouts.app')] class extends Component
      */
     public array $entry = ['grateful' => '', 'great_day' => '', 'highlights' => '', 'better' => '', 'notes' => ''];
 
+    /** @var list<string> The five lines of the success journal. */
+    public array $successes = ['', '', '', '', ''];
+
+    public string $learned = '';
+
+    /** @var array{on: bool, at: string} */
+    public array $reminder = ['on' => false, 'at' => SuccessJournal::REMIND_AT];
+
+    /** Successes by week or month, and how many of them back. */
+    public string $successPeriod = 'week';
+
+    public int $successBack = 0;
+
     public string $newActivity = '';
 
     /** Photo while uploading (saved right away). */
@@ -58,9 +72,10 @@ new #[Layout('layouts.app')] class extends Component
     public function mount(): void
     {
         $this->resolveHousehold();
-        $this->tab = in_array($this->tab, ['today', 'habits', 'journal', 'insights'], true) ? $this->tab : 'today';
+        $this->tab = in_array($this->tab, ['today', 'habits', 'journal', 'successes', 'insights'], true) ? $this->tab : 'today';
         $this->date = $this->day()->toDateString() === today()->toDateString() ? '' : $this->day()->toDateString();
         $this->loadEntry();
+        $this->reminder = SuccessJournal::reminder($this->currentUser());
     }
 
     private function day(): Carbon
@@ -103,6 +118,8 @@ new #[Layout('layouts.app')] class extends Component
     {
         $entry = $this->currentEntry();
         $this->entry = collect(['grateful', 'great_day', 'highlights', 'better', 'notes', 'reflection'])->mapWithKeys(fn (string $field) => [$field => (string) $entry?->{$field}])->all();
+        $this->successes = array_pad(array_values($entry->successes ?? []), SuccessJournal::LINES, '');
+        $this->learned = (string) $entry?->learned;
     }
 
     public function updatedEntry(): void
@@ -111,6 +128,68 @@ new #[Layout('layouts.app')] class extends Component
         $entry = $this->entryForDay();
         $entry->fill(array_map(fn (string $text) => trim($text) !== '' ? trim($text) : null, $this->entry));
         $this->persist($entry);
+    }
+
+    public function updatedSuccesses(): void
+    {
+        $this->saveSuccesses();
+    }
+
+    public function updatedLearned(): void
+    {
+        $this->saveSuccesses();
+    }
+
+    private function saveSuccesses(): void
+    {
+        $this->validate(['successes' => ['array', 'max:'.SuccessJournal::LINES], 'successes.*' => ['nullable', 'string', 'max:'.SuccessJournal::MAX_LENGTH], 'learned' => ['nullable', 'string', 'max:5000']]);
+        $entry = $this->entryForDay();
+        $wasDone = (bool) $entry->success_done;
+        $entry->successes = SuccessJournal::clean($this->successes);
+        $entry->learned = trim($this->learned) !== '' ? trim($this->learned) : null;
+        $this->persist($entry);
+        // The first lines switch the reminder on, unless it was set by hand.
+        $this->reminder = SuccessJournal::reminder($this->currentUser());
+
+        if (! $wasDone && $entry->exists && $entry->success_done && $this->day()->isToday()) {
+            $this->dispatch('celebrate');
+        }
+    }
+
+    public function updatedReminder(): void
+    {
+        $data = $this->validate(['reminder.on' => ['boolean'], 'reminder.at' => ['required', 'date_format:H:i']], attributes: ['reminder.at' => __('Time')])['reminder'];
+        SuccessJournal::saveReminder($this->currentUser(), (bool) $data['on'], $data['at']);
+        $this->dispatch('toast', message: $data['on'] ? __('You are reminded at :time while something is missing.', ['time' => $data['at']]) : __('No reminder any more.'));
+    }
+
+    public function keepLearned(): void
+    {
+        $entry = $this->currentEntry() ?? abort(404);
+        $added = SuccessJournal::toLearnings($entry, $this->currentUser(), (int) $this->householdId);
+        $this->dispatch('toast', message: $added ? __('Saved – it will come back for review tomorrow.') : __('That is already in your learning box.'));
+    }
+
+    public function showSuccesses(string $period): void
+    {
+        abort_unless(in_array($period, ['week', 'month'], true), 422);
+        $this->successPeriod = $period;
+        $this->successBack = 0;
+    }
+
+    public function shiftSuccesses(int $steps): void
+    {
+        $this->successBack = max(0, min(600, $this->successBack - $steps));
+    }
+
+    /**
+     * @return array{Carbon, Carbon}
+     */
+    private function successRange(): array
+    {
+        $from = $this->successPeriod === 'month' ? today()->startOfMonth()->subMonthsNoOverflow($this->successBack) : today()->startOfWeek()->subWeeks($this->successBack);
+
+        return [$from, $this->successPeriod === 'month' ? $from->copy()->endOfMonth() : $from->copy()->addDays(6)];
     }
 
     public function setMood(int $mood): void
@@ -333,8 +412,14 @@ new #[Layout('layouts.app')] class extends Component
         $stats = $habits->mapWithKeys(fn (Habit $habit) => [$habit->id => HabitTracker::stats($habit, $logs[$habit->id])]);
         $selected = $this->tab === 'habits' ? ($habits->firstWhere('id', $this->selectedHabitId) ?? $habits->first()) : null;
         $entry = $this->currentEntry();
+        [$successFrom, $successUntil] = $this->successRange();
 
         return [
+            'successFrom' => $successFrom,
+            'successUntil' => $successUntil,
+            'successDays' => $this->tab === 'successes' ? SuccessJournal::between($user, $successFrom, $successUntil) : collect(),
+            'successFilled' => SuccessJournal::filled($entry),
+            'successStreak' => in_array($this->tab, ['today', 'successes'], true) ? SuccessJournal::streak($user) : 0,
             'day' => $day,
             'habits' => $habits,
             'logs' => $logs,
@@ -343,7 +428,8 @@ new #[Layout('layouts.app')] class extends Component
             'breaks' => $this->tab === 'habits' ? HabitBreak::forUser($user->id)->filter(fn (HabitBreak $break) => $break->ends_on->gte(today()->subDays(30)))->sortByDesc('starts_on') : collect(),
             'journalEntry' => $entry,
             'moods' => Journal::moods(),
-            'questions' => Journal::questions(),
+            // The success journal asks what was good; what was written there before stays to be seen.
+            'questions' => array_filter(Journal::questions(), fn (string $field): bool => $field !== 'highlights' || trim((string) $entry?->highlights) !== '', ARRAY_FILTER_USE_KEY),
             'reflectionQuestion' => Journal::reflectionQuestion($day),
             'activities' => $this->tab === 'today' ? Journal::activities($user) : [],
             'context' => $this->tab === 'today' && $this->householdId ? Journal::dayContext($user, (int) $this->householdId, $day) : null,
@@ -376,7 +462,7 @@ new #[Layout('layouts.app')] class extends Component
     <div class="py-6">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
             <x-focus-way module="journal" />
-            <x-section-nav area="journal" :label="__('Routines & journal')" :active="$tab" :groups="['' => ['today' => ['☀️', __('Day')], 'habits' => ['✅', __('Habits')], 'journal' => ['📔', __('Journal')], 'insights' => ['📊', __('Evaluation')]]]" />
+            <x-section-nav area="journal" :label="__('Routines & journal')" :active="$tab" :groups="['' => ['today' => ['☀️', __('Day')], 'habits' => ['✅', __('Habits')], 'successes' => ['🏆', __('Successes')], 'journal' => ['📔', __('Journal')], 'insights' => ['📊', __('Evaluation')]]]" />
 
             @if ($tab === 'today')
                 <div class="flex items-center justify-between gap-2">
@@ -387,6 +473,8 @@ new #[Layout('layouts.app')] class extends Component
                     </div>
                     <button type="button" wire:click="shiftDay(1)" @disabled($day->isToday()) class="rounded-full px-3 py-1.5 text-sm text-gray-600 ring-1 ring-gray-200 hover:bg-white disabled:opacity-30 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-gray-800" aria-label="{{ __('Next day') }}">→</button>
                 </div>
+
+                @include('journal.successes')
 
                 {{-- Habits of the day --}}
                 <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="day-habits">
@@ -541,7 +629,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <li wire:key="memory-{{ $memory->id }}">
                                     <button type="button" wire:click="showDay('{{ $memory->date->toDateString() }}')" class="text-left text-sm">
                                         <span class="font-medium text-amber-900 dark:text-amber-100">{{ trans_choice(':count year ago|:count years ago', $day->year - $memory->date->year) }} {{ $memory->mood ? $moods[$memory->mood]['icon'] : '' }}</span>
-                                        <span class="block text-amber-800 dark:text-amber-200">{{ \Illuminate\Support\Str::limit($memory->highlights ?: ($memory->notes ?: ($memory->grateful ?: implode(', ', $memory->activities ?? []))), 160) }}</span>
+                                        <span class="block text-amber-800 dark:text-amber-200">{{ \Illuminate\Support\Str::limit(implode(' · ', array_filter($memory->successes ?? [])) ?: $memory->highlights ?: ($memory->notes ?: ($memory->grateful ?: implode(', ', $memory->activities ?? []))), 160) }}</span>
                                     </button>
                                 </li>
                             @endforeach
@@ -657,6 +745,8 @@ new #[Layout('layouts.app')] class extends Component
                         </ul>
                     </details>
                 @endif
+            @elseif ($tab === 'successes')
+                @include('journal.success-review')
             @elseif ($tab === 'journal')
                 <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800" aria-labelledby="journal-list">
                     <h3 id="journal-list" class="font-semibold text-gray-900 dark:text-gray-100">📔 {{ __('All entries') }}</h3>
@@ -671,7 +761,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <span class="min-w-0 flex-1">
                                             <span class="block text-sm font-medium text-gray-900 dark:text-gray-100">{{ $listEntry->date->translatedFormat('D, j. F Y') }}@if (count($listEntry->photos ?? [])) <span class="text-xs text-gray-500">· 📷 {{ count($listEntry->photos) }}</span>@endif</span>
                                             @if ($listEntry->activities)<span class="block truncate text-xs text-indigo-700 dark:text-indigo-300">{{ implode(' · ', $listEntry->activities) }}</span>@endif
-                                            <span class="line-clamp-2 text-sm text-gray-600 dark:text-gray-300">{{ $listEntry->highlights ?: ($listEntry->notes ?: $listEntry->grateful) }}</span>
+                                            <span class="line-clamp-2 text-sm text-gray-600 dark:text-gray-300">{{ implode(' · ', array_filter($listEntry->successes ?? [])) ?: ($listEntry->highlights ?: ($listEntry->notes ?: ($listEntry->grateful ?: $listEntry->learned))) }}</span>
                                         </span>
                                     </button>
                                 </li>

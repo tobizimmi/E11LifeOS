@@ -123,7 +123,7 @@ class HabitBreaksAndFocusWayTest extends TestCase
         $this->actingAs($user);
         $way = new FocusWay($user, $household->id);
 
-        $this->assertSame(['tidy', 'impulse', 'plan', 'habits', 'mood'], array_column($way->stations(FocusWay::DAY), 'key'));
+        $this->assertSame(['tidy', 'impulse', 'plan', 'habits', 'success'], array_column($way->stations(FocusWay::DAY), 'key'));
         $this->assertSame('impulse', $way->next(FocusWay::DAY)['key'] ?? null);
         $this->assertSame('habits', $way->next(FocusWay::DAY, 'focus')['key'] ?? null);
 

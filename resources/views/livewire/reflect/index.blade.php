@@ -39,11 +39,6 @@ new #[Layout('layouts.app')] class extends Component
 
     public string $retroPeriod = 'week';
 
-    /**
-     * @var array{g1: string, g2: string, g3: string}
-     */
-    public array $gratitude = ['g1' => '', 'g2' => '', 'g3' => ''];
-
     public function updatedTab(string $value): void
     {
         $this->tab = in_array($value, ['aufreger', 'abc', 'retro', 'gratitude'], true) ? $value : 'aufreger';
@@ -115,31 +110,6 @@ new #[Layout('layouts.app')] class extends Component
         $this->dispatch('toast', message: __('Review saved.'));
     }
 
-    public function saveGratitude(): void
-    {
-        $data = $this->validate([
-            'gratitude.g1' => ['required', 'string', 'max:500'],
-            'gratitude.g2' => ['nullable', 'string', 'max:500'],
-            'gratitude.g3' => ['nullable', 'string', 'max:500'],
-        ], attributes: ['gratitude.g1' => __('Good thing #1')])['gratitude'];
-
-        $items = array_values(array_filter(
-            array_map(fn ($value) => mb_substr(trim((string) $value), 0, 500), $data),
-            fn (string $value) => $value !== '',
-        ));
-
-        ReflectionEntry::create([
-            'user_id' => $this->currentUser()->id,
-            'household_id' => (int) $this->householdId,
-            'kind' => ReflectionEntry::KIND_GRATITUDE,
-            'title' => now()->isoFormat('DD.MM.YYYY'),
-            'data' => ['items' => $items],
-        ]);
-
-        $this->reset('gratitude');
-        $this->dispatch('toast', message: __('Saved – noticing the good trains your focus.'));
-    }
-
     public function deleteEntry(int $id): void
     {
         $this->deleteWithUndo(ReflectionEntry::query()->forUser($this->currentUser())->whereKey($id)->first());
@@ -170,7 +140,7 @@ new #[Layout('layouts.app')] class extends Component
     <div class="mx-auto max-w-2xl space-y-5 p-4 sm:p-6">
         <x-focus-way module="reflect" />
         <div class="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            @foreach (['aufreger' => '😤 '.__('Upset & reframe'), 'gratitude' => '🙏 '.__('Three good things'), 'retro' => '🔄 '.__('Review'), 'abc' => '🔤 '.__('ABC list')] as $key => $label)
+            @foreach (['aufreger' => '😤 '.__('Upset & reframe'), ...($gratitudeEntries->isNotEmpty() || $tab === 'gratitude' ? ['gratitude' => '🙏 '.__('Three good things')] : []), 'retro' => '🔄 '.__('Review'), 'abc' => '🔤 '.__('ABC list')] as $key => $label)
                 <button type="button" wire:click="$set('tab', '{{ $key }}')" @class(['shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium', 'bg-indigo-600 text-white' => $tab === $key, 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300' => $tab !== $key])>{{ $label }}</button>
             @endforeach
         </div>
@@ -213,16 +183,10 @@ new #[Layout('layouts.app')] class extends Component
                 @endforelse
             </div>
         @elseif ($tab === 'gratitude')
-            <form wire:submit="saveGratitude" class="space-y-3 rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
-                <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('Write down three good things from today – small counts. Noticing the good trains your focus (the positive counterpart to "Upset & reframe").') }}</p>
-                @foreach (['g1' => __('Good thing #1'), 'g2' => __('Good thing #2'), 'g3' => __('Good thing #3')] as $field => $label)
-                    <label class="block text-sm text-gray-700 dark:text-gray-300">🙏 {{ $label }}
-                        <input type="text" wire:model="gratitude.{{ $field }}" class="{{ $input }}">
-                        @if ($field === 'g1')<x-input-error :messages="$errors->get('gratitude.g1')" />@endif
-                    </label>
-                @endforeach
-                <x-primary-button>{{ __('Save') }}</x-primary-button>
-            </form>
+            <div class="space-y-3 rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
+                <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('The good things of the day now stand in your success journal. What you wrote here stays to read.') }}</p>
+                <a href="{{ route('journal.index') }}#erfolge" wire:navigate class="inline-flex min-h-10 items-center rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700">{{ __('Open the success journal') }}</a>
+            </div>
 
             <div class="space-y-2">
                 @forelse ($gratitudeEntries as $entry)
@@ -238,7 +202,7 @@ new #[Layout('layouts.app')] class extends Component
                         </ul>
                     </x-swipe-delete>
                 @empty
-                    <p class="rounded-2xl bg-white p-5 text-sm text-gray-500 shadow-xs dark:bg-gray-800 dark:text-gray-400">{{ __('Nothing here yet. Each evening, note three good things – it slowly shifts where your attention goes.') }}</p>
+                    <p class="rounded-2xl bg-white p-5 text-sm text-gray-500 shadow-xs dark:bg-gray-800 dark:text-gray-400">{{ __('No entries yet.') }}</p>
                 @endforelse
             </div>
         @elseif ($tab === 'retro')

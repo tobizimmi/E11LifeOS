@@ -186,7 +186,7 @@ class DataExportController extends Controller
                 'log' => $habit->logs->sortBy('date')->map(fn (HabitLog $log) => ['date' => $log->date->toDateString(), 'value' => $log->value])->values()->all(),
             ]),
             'automations' => Automation::where('user_id', $user->id)->orderBy('name')->get()->map(fn (Automation $automation) => $automation->only(['name', 'active', 'trigger', 'conditions', 'actions', 'cooldown_minutes', 'last_run_at', 'created_at'])),
-            'journal' => JournalEntry::where('user_id', $user->id)->orderBy('date')->get()->map(fn (JournalEntry $entry) => ['date' => $entry->date->toDateString()] + $entry->only(['mood', 'activities', 'grateful', 'great_day', 'highlights', 'better', 'notes']) + ['photos' => count($entry->photos ?? [])]),
+            'journal' => JournalEntry::where('user_id', $user->id)->orderBy('date')->get()->map(fn (JournalEntry $entry) => ['date' => $entry->date->toDateString()] + $entry->only(['mood', 'activities', 'grateful', 'great_day', 'highlights', 'better', 'notes', 'successes', 'learned']) + ['photos' => count($entry->photos ?? [])]),
             'emergency_folder' => [
                 'entries' => EmergencyEntry::where('user_id', $user->id)->orderBy('position')->get()->map->only(['section', 'kind', 'title', 'details', 'location', 'expires_on', 'remind_days']),
                 'trusted_people' => TrustedPerson::where('user_id', $user->id)->orderBy('name')->get()->map->only(['name', 'email', 'wait_days', 'requested_at', 'granted_at']),

@@ -16,7 +16,7 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 - „Drei gute Dinge“ in der Reflexion ist im Erfolgsjournal aufgegangen. Alte Einträge bleiben dort lesbar.
 
 ### Sicherheit
-- Zwei mitgenutzte Pakete aktualisiert: die Prüfung von E-Mail-Adressen und das Lesen von HTML für PDFs. Beide hatten heute gemeldete Schwachstellen.
+- Drei mitgenutzte Pakete aktualisiert: die Prüfung von E-Mail-Adressen, das Lesen von HTML für PDFs und ein Hilfspaket für Texte. Alle hatten neu gemeldete Schwachstellen.
 
 ## [1.302.0] – 2026-12-28
 

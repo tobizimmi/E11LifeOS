@@ -78,6 +78,7 @@ class ColumnSummary
         $values = $entries->map(fn (Item $entry): mixed => match ($property->type) {
             CollectionProperty::TYPE_FORMULA => FormulaEvaluator::forItem($property, $entry, $columns),
             CollectionProperty::TYPE_ROLLUP => RollupResolver::forItem($property, $entry, $columns),
+            CollectionProperty::TYPE_LOOKUP => LookupResolver::forItem($property, $entry, $columns),
             default => $entry->propertyValue($property),
         });
         $filled = $values->reject(fn (mixed $value): bool => $value === null || $value === '' || $value === [] || $value === false);

@@ -14,11 +14,13 @@ use App\Support\Collections\AutoNumbers;
 use App\Support\Collections\ColorRules;
 use App\Support\Collections\ColumnSummary;
 use App\Support\Collections\EntryCopies;
+use App\Support\Collections\LookupResolver;
 use App\Support\Collections\PropertyConversion;
 use App\Support\Collections\PropertyFormat;
 use App\Support\Collections\PublicForms;
 use App\Support\CollectionTemplates;
 use App\Support\ConvertsToTask;
+use App\Support\LinkTargets;
 use App\Support\Security\ApiTaskLens;
 use App\Support\ShoppingLists;
 use Illuminate\Http\JsonResponse;
@@ -35,7 +37,7 @@ class CollectionSetupController extends ApiController
     private const TYPES = [
         CollectionProperty::TYPE_TEXT, CollectionProperty::TYPE_LONG_TEXT, CollectionProperty::TYPE_NUMBER, CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_SELECT,
         CollectionProperty::TYPE_MULTI_SELECT, CollectionProperty::TYPE_CHECKBOX, CollectionProperty::TYPE_PERSON, CollectionProperty::TYPE_URL, CollectionProperty::TYPE_RATING, CollectionProperty::TYPE_PROGRESS,
-        CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP, CollectionProperty::TYPE_FILE, CollectionProperty::TYPE_IMAGE,
+        CollectionProperty::TYPE_RELATION, CollectionProperty::TYPE_FORMULA, CollectionProperty::TYPE_ROLLUP, CollectionProperty::TYPE_LOOKUP, CollectionProperty::TYPE_FILE, CollectionProperty::TYPE_IMAGE,
         CollectionProperty::TYPE_PHONE, CollectionProperty::TYPE_EMAIL, CollectionProperty::TYPE_ADDRESS, ...CollectionProperty::AUTOMATIC,
     ];
 
@@ -204,6 +206,9 @@ class CollectionSetupController extends ApiController
             'relation' => ['sometimes', 'nullable', 'integer'],
             'target' => ['sometimes', 'nullable', 'string', 'max:100'],
             'aggregate' => ['sometimes', Rule::in(CollectionProperty::ROLLUP_AGGREGATES)],
+            'link_target' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'lookup_relation' => ['sometimes', 'nullable', 'integer'],
+            'lookup_field' => ['sometimes', 'nullable', 'string', 'max:120'],
             'format' => ['sometimes', Rule::in(PropertyFormat::NUMBER_FORMATS)],
             'unit' => ['sometimes', 'nullable', 'string', 'max:12'],
             'decimals' => ['sometimes', 'nullable', 'integer', 'between:0,4'],
@@ -214,6 +219,19 @@ class CollectionSetupController extends ApiController
             'width' => ['sometimes', 'nullable', 'integer', 'between:80,800'],
             'wrap' => ['sometimes', 'boolean'],
         ]);
+
+        if (array_key_exists('link_target', $data)) {
+            $target = (string) $data['link_target'];
+            abort_unless($field->type === CollectionProperty::TYPE_RELATION && array_key_exists($target, LinkTargets::relationTargets($this->user(), $model->household_id)), 422);
+            $field->update(['options' => array_filter([...($field->options ?? []), 'target' => $target]) ?: null]);
+        }
+
+        foreach (['lookup_relation' => 'relation', 'lookup_field' => 'field'] as $key => $setting) {
+            if (array_key_exists($key, $data)) {
+                abort_unless($field->type === CollectionProperty::TYPE_LOOKUP && ($options = LookupResolver::change($field, $setting, (string) $data[$key], $this->user(), $model->household_id)) !== null, 422);
+                $field->update(['options' => $options]);
+            }
+        }
 
         if (array_key_exists('width', $data) || array_key_exists('wrap', $data)) {
             $field->update(['layout' => array_filter([...($field->layout ?? []), ...array_intersect_key($data, ['width' => 0, 'wrap' => 0])]) ?: null]);
@@ -252,6 +270,22 @@ class CollectionSetupController extends ApiController
      * Changes the kind of a field and takes the values along. When some would not fit, nothing
      * happens yet: the answer says how many, and the app asks before it sends "confirm".
      */
+    /**
+     * What a relation can be limited to, or which values a lookup can show.
+     */
+    public function propertyChoices(int $collection, int $property): JsonResponse
+    {
+        $model = $this->find($collection);
+        $field = $this->property($model, $property);
+        $list = fn (array $choices): array => array_map(fn (string|int $key, string $name): array => ['key' => (string) $key, 'name' => $name], array_keys($choices), array_values($choices));
+        $relation = $field->type === CollectionProperty::TYPE_LOOKUP ? CollectionProperty::where('collection_id', $model->id)->where('type', CollectionProperty::TYPE_RELATION)->find((int) data_get($field->options, 'relation')) : null;
+
+        return $this->ok([
+            'targets' => $field->type === CollectionProperty::TYPE_RELATION ? $list(LinkTargets::relationTargets($this->user(), $model->household_id)) : [],
+            'fields' => $relation ? collect(LookupResolver::choices($relation, $this->user(), $model->household_id))->map(fn (array $fields, string $heading): array => ['heading' => $heading, 'fields' => $list($fields)])->values()->all() : [],
+        ]);
+    }
+
     public function changeType(Request $request, int $collection, int $property): JsonResponse
     {
         $model = $this->find($collection);
@@ -490,6 +524,7 @@ class CollectionSetupController extends ApiController
             'private' => $collection->isPrivate(),
             'protected' => (bool) $collection->protected,
             'map_enabled' => (bool) $collection->map_enabled,
+            'lookups' => true,
             'system' => $collection->system_key !== null,
             'share_url' => $collection->public_token ? route('collections.public', $collection->public_token) : null,
             'share_expires_at' => $this->moment($collection->getAttribute('public_expires_at')),

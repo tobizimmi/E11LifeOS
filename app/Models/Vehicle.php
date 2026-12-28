@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasDocumentLinks;
+use App\Models\Concerns\IsLinkTarget;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */
-    use HasDocumentLinks, HasFactory;
+    use HasDocumentLinks, HasFactory, IsLinkTarget;
 
     public const FUELS = ['petrol', 'diesel', 'electric', 'hybrid', 'lpg'];
 

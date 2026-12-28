@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasShareTokens;
+use App\Models\Concerns\IsLinkTarget;
 use App\Support\RealEstate\TaxCase;
 use Database\Factories\RealEstateFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -36,7 +37,7 @@ use Illuminate\Support\Carbon;
 class RealEstate extends Model
 {
     /** @use HasFactory<RealEstateFactory> */
-    use HasFactory, HasShareTokens;
+    use HasFactory, HasShareTokens, IsLinkTarget;
 
     public const OWNER = 'owner';
 

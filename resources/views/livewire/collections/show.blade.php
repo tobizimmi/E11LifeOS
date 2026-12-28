@@ -27,12 +27,14 @@ use App\Support\Collections\EntryCopies;
 use App\Support\Collections\EntryExport;
 use App\Support\Collections\EntryList;
 use App\Support\Collections\EntryMap;
+use App\Support\Collections\LookupResolver;
 use App\Support\Collections\PropertyConversion;
 use App\Support\Collections\PropertyFormat;
 use App\Support\Collections\PropertyTypes;
 use App\Support\EntryAi;
 use App\Support\EntryFilters;
 use App\Support\Links;
+use App\Support\LinkTargets;
 use App\Support\Paperless\PaperlessDocuments;
 use App\Support\Recurrence;
 use App\Support\UndoDelete;
@@ -1698,6 +1700,28 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
+     * Limits a relation column to one kind, e.g. people or the entries of a collection.
+     */
+    public function setRelationTarget(int $propertyId, string $target): void
+    {
+        $property = $this->findProperty($propertyId);
+        abort_unless($property->type === CollectionProperty::TYPE_RELATION && array_key_exists($target, LinkTargets::relationTargets(Auth::user(), (int) $this->householdId)), 422);
+        $property->update(['options' => array_filter([...($property->options ?? []), 'target' => $target]) ?: null]);
+        $this->schemaChanged();
+    }
+
+    /**
+     * What a lookup column shows: the relation it follows ("relation") and the value there ("field").
+     */
+    public function setLookup(int $propertyId, string $key, string $value): void
+    {
+        $property = $this->findProperty($propertyId);
+        abort_unless($property->type === CollectionProperty::TYPE_LOOKUP && ($options = LookupResolver::change($property, $key, $value, Auth::user(), (int) $this->householdId)) !== null, 422);
+        $property->update(['options' => $options]);
+        $this->schemaChanged();
+    }
+
+    /**
      * Stores one setting of a rollup column: 'relation' (a relation column id), 'target' (the name
      * of the aggregated property on the linked entries) or 'aggregate' (sum/avg/min/max/count).
      */
@@ -2100,6 +2124,7 @@ new #[Layout('layouts.app')] class extends Component
      */
     private function relationNodes($properties, $entries): array
     {
+        LookupResolver::prepare($properties, $entries);
         $relations = $properties->where('type', CollectionProperty::TYPE_RELATION);
 
         if ($relations->isEmpty()) {

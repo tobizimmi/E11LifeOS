@@ -69,3 +69,44 @@
         @endif
     </div>
 @endif
+@if ($property->type === \App\Models\CollectionProperty::TYPE_RELATION && $property->system_key === null)
+    <label class="block text-sm text-gray-600 dark:text-gray-400">
+        {{ __('What can be linked?') }}
+        <select wire:change="setRelationTarget({{ $property->id }}, $event.target.value)" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+            @foreach (\App\Support\LinkTargets::relationTargets(auth()->user(), $collection->household_id) as $value => $label)
+                <option value="{{ $value }}" @selected((string) data_get($property->options, 'target', '') === (string) $value)>{{ $label }}</option>
+            @endforeach
+        </select>
+    </label>
+@endif
+@if ($property->type === \App\Models\CollectionProperty::TYPE_LOOKUP)
+    @php
+        $relationColumns = $properties->where('type', \App\Models\CollectionProperty::TYPE_RELATION);
+        $chosenRelation = $relationColumns->firstWhere('id', (int) data_get($property->options, 'relation'));
+    @endphp
+    @if ($relationColumns->isEmpty())
+        <p class="text-sm text-amber-700 dark:text-amber-300">{{ __('First add a column of the kind “Relation”. Then a value of what is linked can stand here.') }}</p>
+    @else
+        <div class="space-y-3">
+            <label class="block text-sm text-gray-600 dark:text-gray-400">{{ __('From which relation?') }}
+                <select wire:change="setLookup({{ $property->id }}, 'relation', $event.target.value)" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                    <option value="">{{ __('Please choose') }}</option>
+                    @foreach ($relationColumns as $relation)<option value="{{ $relation->id }}" @selected($chosenRelation?->id === $relation->id)>{{ $relation->name }}</option>@endforeach
+                </select>
+            </label>
+            @if ($chosenRelation)
+                <label class="block text-sm text-gray-600 dark:text-gray-400" wire:key="lookup-field-{{ $chosenRelation->id }}">{{ __('Which value?') }}
+                    <select wire:change="setLookup({{ $property->id }}, 'field', $event.target.value)" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                        <option value="">{{ __('Please choose') }}</option>
+                        @foreach (\App\Support\Collections\LookupResolver::choices($chosenRelation, auth()->user(), $collection->household_id) as $heading => $fields)
+                            <optgroup label="{{ $heading }}">
+                                @foreach ($fields as $field => $name)<option value="{{ $field }}" @selected(data_get($property->options, 'field') === $field)>{{ $name }}</option>@endforeach
+                            </optgroup>
+                        @endforeach
+                    </select>
+                </label>
+            @endif
+            <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('The value is read from what is linked and changed only there.') }}</p>
+        </div>
+    @endif
+@endif

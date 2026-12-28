@@ -239,6 +239,7 @@ new #[Layout('layouts.app')] class extends Component
             <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Last 12 months: :km driven, :costs costs including tax and insurance.', ['km' => $km($stats['km_12m']), 'costs' => $euro($stats['costs_12m'])]) }}</p>
 
             <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800"><livewire:documents-panel type="vehicle" :id="$vehicleId" :wire:key="'documents-vehicle-'.$vehicleId" /></section>
+            <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800"><livewire:links-panel type="vehicle" :id="$vehicleId" :wire:key="'links-vehicle-'.$vehicleId" /></section>
 
             @if ($stats['next'] !== [])
                 <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">

@@ -3,6 +3,19 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.296.0] – 2026-12-28
+
+### Neu (alles mit allem verknüpfen)
+- **@ findet alles**: Tippe in einer Seite @ und den Namen. Du findest Seiten, Aufgaben, Einträge, Rezepte, Personen, Orte, Reisen, Fahrzeuge, Immobilien und deine Mails. Mit @ und einem Tag legst du eine Erinnerung an.
+- **„Verknüpft mit“ in mehr Bereichen**: Auch Personen, Orte, Reisen, Fahrzeuge und Immobilien zeigen, womit sie verbunden sind und welche Seiten sie erwähnen.
+- **Verknüpfung mit festem Ziel**: Eine Spalte „Verknüpfung“ kann nur Personen, nur Aufgaben oder nur Einträge einer bestimmten Sammlung anbieten.
+- **Neue Spaltenart „Wert aus Verknüpfung“**: Zeigt zum Beispiel die Telefonnummer der verknüpften Person oder den nächsten TÜV des Fahrzeugs. Ändert sich der Wert dort, ändert er sich auch hier.
+- **Karte in Seiten**: Füge eine Person, einen Ort, eine Reise, ein Fahrzeug oder eine Immobilie als Karte mit den wichtigsten Angaben ein.
+- Jeder sieht nur, was er im jeweiligen Bereich sehen darf. Löschst du etwas, verschwinden seine Verknüpfungen, „Rückgängig“ holt sie zurück.
+
+### Neu (App 1.10)
+- Alles davon gibt es auch in der App. „Link“ beim Bearbeiten einer Seite sucht jetzt im ganzen Tool statt nur in Seiten.
+
 ## [1.295.0] – 2026-12-28
 
 ### Neu (Sammlungen)

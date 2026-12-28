@@ -705,6 +705,7 @@ class NoteMarkdown
     {
         return match ($type) {
             'tasks' => self::embedTasks($page, $viewer, $interactive && $page->collection_id === null, self::taskScope($attributes)),
+            'card' => self::embedCard($page, $viewer, $attributes['node'] ?? ''),
             'protected' => self::embedProtected($page, $viewer, $attributes['show'] ?? ''),
             'page' => self::embedPage($page, $viewer, (int) ($attributes['page'] ?? 0), $nested),
             'calendar' => self::embedCalendar($page, $viewer),
@@ -930,6 +931,25 @@ class NoteMarkdown
         return self::embedFrame('📄 '.__('Subpages'), $rows->isEmpty()
             ? '<p class="page-embed-empty">'.e(__('No subpages yet.')).'</p>'
             : '<ul class="page-embed-subpages">'.$rows->implode('').'</ul>');
+    }
+
+    /**
+     * What is known about a person, place, trip, vehicle or property.
+     */
+    private static function embedCard(Item $page, User $viewer, string $key): string
+    {
+        $ref = Links::parseKey($key);
+        $record = $ref === null ? null : LinkTargets::query($ref[0], $viewer, $page->household_id)?->find($ref[1]);
+
+        if ($ref === null || $record === null) {
+            return self::embedFrame('🪪', '<p class="page-embed-empty">'.e(__('This is no longer available.')).'</p>');
+        }
+
+        $node = LinkTargets::node($ref[0], $record);
+        $rows = array_map(fn (array $row): string => sprintf('<li><span>%s</span><strong>%s</strong></li>', e($row['label']), e($row['value'])), LinkTargets::card($ref[0], $record));
+
+        return self::embedFrame($node['icon'].' '.$node['title'], ($rows === [] ? '' : '<ul class="page-embed-figures">'.implode('', $rows).'</ul>')
+            .sprintf('<p class="page-embed-more"><a href="%s">%s</a></p>', e($node['url']), e(__('Open area'))));
     }
 
     /**

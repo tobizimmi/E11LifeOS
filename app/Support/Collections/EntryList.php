@@ -132,6 +132,12 @@ class EntryList
             return self::plain($entry->title);
         }
 
+        if ($property->type === CollectionProperty::TYPE_LOOKUP) {
+            $text = LookupResolver::forItem($property, $entry, $columns);
+
+            return $text === null ? null : self::plain($text);
+        }
+
         if ($property->isComputed() && ! $property->isAutomatic()) {
             return $property->type === CollectionProperty::TYPE_ROLLUP ? RollupResolver::forItem($property, $entry, $columns) : FormulaEvaluator::forItem($property, $entry, $columns);
         }

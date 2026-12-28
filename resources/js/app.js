@@ -183,7 +183,8 @@ document.addEventListener('alpine:init', () => {
                         onPickFile: () => this.pickFile(),
                         onPickList: () => this.openListPicker(),
                         searchLinks: (term) => this.$wire.linkTargets(term),
-                        searchMentions: (term) => this.$wire.mentionTargets(term),
+                        searchMentions: (term) => this.$wire.atTargets(term),
+                        remind: (date) => this.$wire.remindFromPage(date),
                     });
                     editor.on('selectionUpdate', () => this.selectionTick++);
                     editor.on('transaction', () => this.selectionTick++);

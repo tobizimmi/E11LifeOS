@@ -74,7 +74,7 @@
                 query: '',
                 results: [],
                 keys: @js(array_values((array) $value)),
-                async search() { this.results = await $wire.linkTargets(this.query) },
+                async search() { this.results = await $wire.linkTargets(this.query, @js((string) data_get($property->options, 'target', ''))) },
                 add(node) { const key = node.type + ':' + node.id; if (! this.keys.includes(key)) { this.keys.push(key); $wire.{{ $call('this.keys') }} } this.open = false; this.query = '' },
                 remove(key) { this.keys = this.keys.filter((other) => other !== key); $wire.{{ $call('this.keys') }} },
             }"
@@ -93,7 +93,7 @@
                 <button type="button" x-on:click="open = true; $nextTick(() => { $refs.search.focus(); search() })" class="rounded-sm px-1 text-sm text-gray-500 dark:text-gray-400 hover:text-indigo-600" aria-label="{{ __('Add link') }}: {{ $label }}">+</button>
             </div>
             <div x-show="open" x-cloak class="absolute z-30 mt-1 w-72 rounded-md bg-white dark:bg-gray-800 p-2 shadow-lg ring-1 ring-gray-200 dark:ring-gray-700">
-                <input x-ref="search" x-model="query" x-on:input.debounce.250ms="search()" type="search" placeholder="{{ __('Search pages, tasks, entries, recipes …') }}" class="block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm" />
+                <input x-ref="search" x-model="query" x-on:input.debounce.250ms="search()" type="search" placeholder="{{ __('Search …') }}" class="block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-sm" />
                 <ul class="mt-1 max-h-60 overflow-y-auto">
                     <template x-for="node in results" :key="node.type + node.id">
                         <li>
@@ -219,6 +219,11 @@
             <input type="number" min="0" max="100" step="5" aria-label="{{ $label }}" value="{{ $value }}" wire:change="{{ $call('$event.target.value') }}" class="{{ $field }}" />
             <span class="text-xs text-gray-500 dark:text-gray-400">%</span>
         </div>
+        @break
+
+    @case(CollectionProperty::TYPE_LOOKUP)
+        {{-- Belongs to what is linked and is changed there; read-only here. --}}
+        <span class="block px-2 py-1 text-sm text-gray-700 dark:text-gray-200">{{ \App\Support\PropertyDisplay::format($property, $item)['text'] ?? '—' }}</span>
         @break
 
     @case(CollectionProperty::TYPE_FORMULA)

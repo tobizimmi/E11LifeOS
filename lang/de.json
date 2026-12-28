@@ -11468,5 +11468,21 @@
     "Move them back": "Nach hinten schieben",
     "Done, in percent": "Erledigt, in Prozent",
     "Entries below it": "Untereinträge",
-    "For “Done” name a column with a tick.": "Für „Erledigt“ nennst du eine Spalte mit Haken."
+    "For “Done” name a column with a tick.": "Für „Erledigt“ nennst du eine Spalte mit Haken.",
+    "Only this cell of the table": "Nur diese Zelle der Tabelle",
+    "Documents & mails": "Dokumente & Mails",
+    "Documents and mails are attached in the opened entry.": "Dokumente und Mails hängst du im geöffneten Eintrag an.",
+    ":name started.": ":name gestartet.",
+    ":name switched.": ":name geschaltet.",
+    "Start it": "Starten",
+    "This device is not approved for the smart home yet.": "Dieses Gerät ist für das Smart Home noch nicht freigegeben.",
+    "This device is no longer available.": "Dieses Gerät ist nicht mehr verfügbar.",
+    "Nothing planned.": "Nichts geplant.",
+    "Next :days days": "Nächste :days Tage",
+    "Calendar and meals": "Kalender und Essen",
+    "Smart Home: switch or start": "Smart Home: schalten oder starten",
+    "Calendar (live)": "Kalender (live)",
+    "Meal plan (live)": "Wochenplan (live)",
+    "Switch a device or start a scene": "Gerät schalten oder Szene starten",
+    "Smart Home": "Smart Home"
 }

@@ -68,7 +68,7 @@ class Vault
         ],
         self::HEALTH => ['health.*', 'emergency.*'],
         self::DOCUMENTS => ['documents.*', 'documents-panel', 'paperless.*', 'paperless-inbox', 'external-links.file', 'drives.*'],
-        self::SMART_HOME => ['smart-home.*', 'automations.*'],
+        self::SMART_HOME => ['smart-home.*', 'automations.*', 'embeds.device'],
         self::EXPORT => ['profile.export', 'profile.export.*'],
     ];
 

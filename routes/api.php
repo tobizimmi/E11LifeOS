@@ -510,6 +510,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('collections/{collection}/entry-templates/{template}', [CollectionSetupController::class, 'updateEntryTemplate'])->whereNumber('collection')->where('template', '[a-z0-9]+')->name('collections.entry-templates.update');
         Route::delete('collections/{collection}/entry-templates/{template}', [CollectionSetupController::class, 'destroyEntryTemplate'])->whereNumber('collection')->where('template', '[a-z0-9]+')->name('collections.entry-templates.destroy');
         Route::post('items/{item}/duplicate', [CollectionController::class, 'duplicateItem'])->whereNumber('item')->name('items.duplicate');
+        Route::post('collections/{collection}/settle', [CollectionSetupController::class, 'settle'])->whereNumber('collection')->middleware('throttle:api-30')->name('collections.settle');
         Route::get('collections/{collection}/map', [CollectionViewsController::class, 'map'])->whereNumber('collection')->middleware('throttle:api-60')->name('collections.map');
         Route::get('collections/{collection}/form', [CollectionSetupController::class, 'form'])->whereNumber('collection')->name('collections.form.show');
         Route::put('collections/{collection}/form', [CollectionSetupController::class, 'saveForm'])->whereNumber('collection')->name('collections.form.update');
@@ -1272,6 +1273,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::middleware('addon:smart_home')->group(function () {
             Route::get('smart-home', [SmartHomeController::class, 'index'])->name('smart-home.index');
+            Route::get('smart-home/buttons', [SmartHomeController::class, 'buttons'])->name('smart-home.buttons');
             Route::post('smart-home/mute', [SmartHomeController::class, 'mute'])->name('smart-home.mute');
             Route::get('smart-home/devices/{entity}/story', [SmartHomeController::class, 'story'])->whereNumber('entity')->name('smart-home.story');
             Route::post('smart-home/devices/{entity}/press', [SmartHomeController::class, 'press'])->whereNumber('entity')->name('smart-home.press');

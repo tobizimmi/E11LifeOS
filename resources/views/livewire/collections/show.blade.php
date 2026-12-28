@@ -1647,7 +1647,7 @@ new #[Layout('layouts.app')] class extends Component
     public function setColorRule(int $index, string $key, string $value): void
     {
         $properties = $this->findCollection()->properties;
-        abort_unless(in_array($key, ['property', 'operator', 'value', 'color'], true), 422);
+        abort_unless(in_array($key, ['property', 'operator', 'value', 'color', 'cell'], true), 422);
 
         $this->changeColors(function (array $rules) use ($index, $key, $value, $properties): array {
             if (isset($rules[$index])) {
@@ -1657,7 +1657,7 @@ new #[Layout('layouts.app')] class extends Component
                     $rules[$index]['operator'] = (string) array_key_first(EntryFilters::operators($value === 'title' ? null : $properties->firstWhere('id', (int) $value)));
                 }
 
-                if ($key !== 'color' && $key !== 'value') {
+                if (! in_array($key, ['color', 'value', 'cell'], true)) {
                     $rules[$index]['value'] = '';
                 }
             }
@@ -2312,6 +2312,7 @@ new #[Layout('layouts.app')] class extends Component
             'groupProperties' => $properties->filter(fn (CollectionProperty $property) => in_array($property->type, EntryList::GROUPABLE, true))->values(),
             'sortSteps' => $this->sorts($properties),
             'colorRules' => $colorRules,
+            'cellColors' => $colorRules === [] || $view !== 'table' ? [] : ColorRules::cells($entries, $properties, $colorRules, (int) Auth::id()),
             'entryColors' => $colorRules === [] ? [] : ColorRules::colors($entries, $properties, $colorRules, (int) Auth::id()),
             'entryTemplates' => EntryCopies::templates($collection),
             'openChildren' => $openEntry ? $this->entries()->where('parent_id', $openEntry->id)->orderBy('position')->orderBy('id')->get() : collect(),

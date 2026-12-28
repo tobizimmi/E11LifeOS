@@ -21,7 +21,7 @@ class ColorRules
      *
      * @param  array<int|string, mixed>  $rules
      * @param  SupportCollection<int, CollectionProperty>  $properties
-     * @return list<array{property: string, operator: string, value: string, color: string}>
+     * @return list<array{property: string, operator: string, value: string, color: string, cell: bool}>
      */
     public static function sanitize(array $rules, SupportCollection $properties): array
     {
@@ -33,7 +33,7 @@ class ColorRules
             if ($filter !== null && count($kept) < self::MAX) {
                 $color = is_array($rule) ? ($rule['color'] ?? null) : null;
                 unset($filter['group']);
-                $kept[] = [...$filter, 'color' => in_array($color, CollectionProperty::COLORS, true) ? $color : 'red'];
+                $kept[] = [...$filter, 'color' => in_array($color, CollectionProperty::COLORS, true) ? $color : 'red', 'cell' => is_array($rule) && filter_var($rule['cell'] ?? false, FILTER_VALIDATE_BOOLEAN)];
             }
         }
 
@@ -41,7 +41,7 @@ class ColorRules
     }
 
     /**
-     * @return list<array{property: string, operator: string, value: string, color: string}>
+     * @return list<array{property: string, operator: string, value: string, color: string, cell: bool}>
      */
     public static function of(Collection $collection): array
     {
@@ -65,12 +65,35 @@ class ColorRules
 
         foreach (self::sanitize($rules, $properties) as $rule) {
             // A rule still waiting for its value would otherwise colour everything.
-            if (EntryFilters::needsValue($rule['operator']) && trim($rule['value']) === '') {
+            if ($rule['cell'] || (EntryFilters::needsValue($rule['operator']) && trim($rule['value']) === '')) {
                 continue;
             }
 
             foreach (EntryFilters::apply($entries, [$rule], $properties, $userId) as $entry) {
                 $colors[$entry->id] ??= $rule['color'];
+            }
+        }
+
+        return $colors;
+    }
+
+    /**
+     * Colours of single cells of the table, by "entry:column" ("title" for the first one).
+     *
+     * @param  SupportCollection<int, Item>  $entries
+     * @param  SupportCollection<int, CollectionProperty>  $properties
+     * @param  array<int|string, mixed>  $rules
+     * @return array<string, string>
+     */
+    public static function cells(SupportCollection $entries, SupportCollection $properties, array $rules, int $userId): array
+    {
+        $colors = [];
+
+        foreach (self::sanitize($rules, $properties) as $rule) {
+            if ($rule['cell']) {
+                foreach (self::colors($entries, $properties, [['cell' => false] + $rule], $userId) as $entry => $color) {
+                    $colors[$entry.':'.$rule['property']] ??= $color;
+                }
             }
         }
 

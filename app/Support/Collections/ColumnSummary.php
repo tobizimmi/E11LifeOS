@@ -4,6 +4,7 @@ namespace App\Support\Collections;
 
 use App\Models\CollectionProperty;
 use App\Models\Item;
+use App\Support\ExternalLinks;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection as SupportCollection;
 
@@ -133,6 +134,7 @@ class ColumnSummary
         return match ($property->type) {
             CollectionProperty::TYPE_FORMULA => ($result = FormulaEvaluator::result($property, $entry, $columns)) instanceof Carbon ? $result->toDateString() : $result,
             CollectionProperty::TYPE_BUTTON => null,
+            CollectionProperty::TYPE_DOCUMENTS => ExternalLinks::count('item', $entry->id) ?: null,
             CollectionProperty::TYPE_ROLLUP => RollupResolver::forItem($property, $entry, $columns),
             CollectionProperty::TYPE_LOOKUP => LookupResolver::forItem($property, $entry, $columns),
             default => $entry->propertyValue($property),

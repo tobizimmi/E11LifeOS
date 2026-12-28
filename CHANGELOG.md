@@ -3,6 +3,22 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.300.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Einzelne Zellen einfärben**: Eine Farbregel gilt auf Wunsch nur für die eine Zelle, zum Beispiel alle Preise über 200 € in Rot.
+- **Neue Spaltenart „Dokumente & Mails“**: Zeigt, wie viel an einem Eintrag hängt. Titel erscheinen dort nicht, sie bleiben im geschützten Bereich.
+
+### Neu (Seiten)
+- **Wochenplan einfügen**: Was es heute und in den nächsten Tagen zu essen gibt.
+- **Kalender mit wählbarem Zeitraum**: Heute, 7, 14 oder 30 Tage.
+- **Smart Home einfügen**: Ein Licht oder Gerät schalten oder eine Szene starten, direkt in der Seite. Schlösser, Tore und die Alarmanlage gibt es dort nicht.
+
+### Neu (App 1.10)
+- **@ beim Tippen**: Beim Schreiben einer Seite schlägt @ und ein Name passende Seiten, Personen, Reisen und mehr vor.
+- **Zeitstrahl**: Was zu früh beginnt, schiebst du jetzt auch in der App nach hinten.
+- Alle neuen Bausteine, Farben und Spalten gibt es auch in der App.
+
 ## [1.299.0] – 2026-12-28
 
 ### Neu (Sammlungen)

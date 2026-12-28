@@ -39,6 +39,7 @@
                         <input type="{{ in_array($ruleProperty?->type, [CollectionProperty::TYPE_DATE, CollectionProperty::TYPE_CREATED_AT, CollectionProperty::TYPE_UPDATED_AT], true) ? 'date' : 'text' }}" value="{{ $rule['value'] }}" wire:change="setColorRule({{ $index }}, 'value', $event.target.value)" class="{{ $colorField }}" aria-label="{{ __('Value') }}" />
                     @endif
                 @endif
+                <label class="flex min-h-8 items-center gap-2 text-sm text-gray-700 dark:text-gray-200"><input type="checkbox" @checked($rule['cell']) wire:change="setColorRule({{ $index }}, 'cell', $event.target.checked ? '1' : '')" class="rounded-sm border-gray-300 text-indigo-600 dark:border-gray-600 dark:bg-gray-900"> {{ __('Only this cell of the table') }}</label>
                 <div class="flex items-center gap-2" role="group" aria-label="{{ __('Colour') }}">
                     @foreach ($colorNames as $color => $colorName)
                         <button type="button" wire:click="setColorRule({{ $index }}, 'color', '{{ $color }}')" title="{{ $colorName }}" aria-label="{{ $colorName }}" aria-pressed="{{ $rule['color'] === $color ? 'true' : 'false' }}" class="h-7 w-7 rounded-full ring-offset-2 dark:ring-offset-gray-800 {{ $rule['color'] === $color ? 'ring-2 ring-gray-900 dark:ring-white' : '' }}" style="background-color: var(--color-{{ $color }}-500)"></button>

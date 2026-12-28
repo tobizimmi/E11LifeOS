@@ -5,6 +5,8 @@
             {!! $part !!}
         @elseif ($part['type'] === 'collection')
             <livewire:collections.show :collection="$part['id']" :embed="['index' => $part['index'], 'view' => $part['view'], 'mode' => $part['mode']]" lazy :key="'embed-'.$pageId.'-'.$part['index'].'-collection-'.$part['id']" />
+        @elseif ($part['type'] === 'device')
+            <livewire:embeds.device :device-id="$part['id']" :key="'embed-'.$pageId.'-'.$part['index'].'-device-'.$part['id']" />
         @elseif ($part['type'] === 'shopping')
             <livewire:embeds.shopping :list-id="$part['id']" :key="'embed-'.$pageId.'-'.$part['index'].'-shopping-'.$part['id']" />
         @elseif ($part['type'] === 'tasks')

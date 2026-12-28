@@ -282,6 +282,12 @@ class EntryCompare
 
     private static function percent(float $from, float $by): ?string
     {
-        return $from === 0.0 ? null : self::signed($by, PropertyFormat::numberText(round($by / abs($from) * 100, 1), 'percent', null));
+        if ($from === 0.0) {
+            return null;
+        }
+
+        $percent = round($by / abs($from) * 100, 1);
+
+        return self::signed($by, PropertyFormat::numberText($percent, 'percent', floor($percent) === $percent ? 0 : 1));
     }
 }

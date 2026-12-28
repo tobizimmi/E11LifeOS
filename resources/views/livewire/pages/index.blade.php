@@ -6,7 +6,6 @@ use App\Livewire\Concerns\ProvidesLinkTargets;
 use App\Livewire\Concerns\StoresAttachments;
 use App\Livewire\Concerns\SuggestsTags;
 use App\Models\Attachment;
-use App\Models\ChecklistTemplate;
 use App\Models\Item;
 use App\Models\PageRevision;
 use App\Models\ShoppingList;
@@ -187,22 +186,26 @@ new #[Layout('layouts.app')] class extends Component
      */
     public function createFromTemplate(string $key): void
     {
-        if (str_starts_with($key, 'page:')) {
-            $source = PageTemplates::own(Auth::user(), (int) $this->householdId)->firstWhere('id', (int) substr($key, 5)) ?? abort(404);
-            [$title, $icon, $body] = [$source->title, (string) $source->icon, $source->body()];
-        } elseif (str_starts_with($key, 'checklist:')) {
-            $checklist = ChecklistTemplate::query()->visibleTo(Auth::user(), (int) $this->householdId)->find((int) substr($key, 10)) ?? abort(404);
-            [$title, $icon, $body] = [$checklist->name, (string) $checklist->icon, $checklist->toMarkdown()];
-        } else {
-            $template = PageTemplates::builtIn()[$key] ?? abort(404);
-            [$title, $icon, $body] = [$template['title'], $template['icon'], $template['body']];
-        }
-
+        $start = PageTemplates::start($key, Auth::user(), (int) $this->householdId) ?? abort(404);
         $this->create();
-        $this->title = mb_substr($title.' '.now()->format('d.m.Y'), 0, 255);
-        $this->icon = $icon;
-        $this->body = PageTemplates::fill($body);
+        ['title' => $this->title, 'icon' => $this->icon, 'body' => $this->body] = $start;
+        $this->tagsInput = implode(', ', $start['tags']);
         $this->showTemplates = false;
+    }
+
+    public function saveAsTemplate(int $id): void
+    {
+        PageTemplates::saveFrom($this->findVisibleItem(Item::TYPE_NOTE, $id), Auth::user());
+        $this->dispatch('navigation-changed');
+        $this->dispatch('toast', message: __('Saved as a template. You find it under “Templates” in the overview of the pages.'));
+    }
+
+    /** The page stays, it is only no template any more. */
+    public function removeTemplate(int $id): void
+    {
+        $page = $this->findVisibleItem(Item::TYPE_NOTE, $id);
+        $page->syncTagNames($page->tags->pluck('name')->reject(fn ($name) => in_array($name, PageTemplates::TAGS, true))->all());
+        $this->dispatch('toast', message: __('It is an ordinary page again.'));
     }
 
     /**
@@ -670,6 +673,7 @@ new #[Layout('layouts.app')] class extends Component
                 'selectedPage' => $page,
                 'breadcrumbs' => $page ? $tree->ancestors($page->id) : [],
                 'subpages' => $page ? $tree->children($page->id) : [],
+                'subtables' => $page ? \App\Models\Collection::query()->visibleTo(Auth::user(), (int) $this->householdId)->whereNull('system_key')->where('parent_id', $page->id)->orderBy('position')->orderBy('name')->get() : collect(),
                 'pageParts' => $page ? NoteMarkdown::parts($page, Auth::user()) : [],
                 'pageTasks' => $page ? TaskPages::tasksOf($page, Auth::user()) : collect(),
             ] + $data;
@@ -911,6 +915,7 @@ new #[Layout('layouts.app')] class extends Component
                                 <button type="button" wire:click="edit({{ $selectedPage->id }})" class="text-indigo-600 dark:text-indigo-400 underline">{{ __('Edit') }}</button>
                                 @php($revisionCount = \App\Models\PageRevision::where('item_id', $selectedPage->id)->count())
                                 @if ($revisionCount > 0)
+                                    <button type="button" wire:click="saveAsTemplate({{ $selectedPage->id }})" class="text-gray-600 dark:text-gray-300 underline">📄 {{ __('As template') }}</button>
                                     <button type="button" wire:click="showHistory({{ $selectedPage->id }})" class="text-gray-600 dark:text-gray-300 underline" aria-expanded="{{ $historyFor === $selectedPage->id ? 'true' : 'false' }}">🕓 {{ trans_choice(':count version|:count versions', $revisionCount) }}</button>
                                 @endif
                                 <button type="button" wire:click="addPageToShoppingList({{ $selectedPage->id }})" class="text-gray-600 dark:text-gray-300 underline" title="{{ __('Add to shopping list') }}">🛒 {{ __('Shopping list') }}</button>
@@ -989,6 +994,9 @@ new #[Layout('layouts.app')] class extends Component
                                     + {{ __('Add subpage') }}
                                 </button>
                             </div>
+                            @foreach ($subtables as $subtable)
+                                <a href="{{ route('collections.show', $subtable) }}" wire:navigate wire:key="subtable-{{ $subtable->id }}" class="mt-1 flex items-center gap-2 rounded-md px-2 py-1.5 text-gray-900 hover:bg-gray-50 dark:text-gray-100 dark:hover:bg-gray-700/50"><span aria-hidden="true">{{ $subtable->displayIcon() }}</span><span class="underline decoration-gray-300 dark:decoration-gray-600">{{ $subtable->name }}</span><span class="text-xs text-gray-500 dark:text-gray-400">{{ __('Table') }}</span></a>
+                            @endforeach
                             @if ($subpages !== [])
                                 <ul class="mt-2 space-y-1">
                                     @foreach ($subpages as $subpage)
@@ -1053,10 +1061,14 @@ new #[Layout('layouts.app')] class extends Component
                                     </button>
                                 @endforeach
                                 @foreach (\App\Support\PageTemplates::own(Auth::user(), (int) $this->householdId) as $ownTemplate)
-                                    <button type="button" wire:click="createFromTemplate('page:{{ $ownTemplate->id }}')" wire:key="template-page-{{ $ownTemplate->id }}" class="flex items-start gap-3 rounded-xl bg-white p-3 text-left shadow-xs ring-1 ring-indigo-200 hover:ring-indigo-400 dark:bg-gray-800 dark:ring-indigo-800">
-                                        <span class="text-2xl" aria-hidden="true">{{ $ownTemplate->displayIcon() }}</span>
-                                        <span><span class="block text-sm font-medium text-gray-900 dark:text-gray-100">{{ $ownTemplate->title }}</span><span class="block text-xs text-indigo-600 dark:text-indigo-400">{{ __('Your template') }}</span></span>
-                                    </button>
+                                    <div wire:key="template-page-{{ $ownTemplate->id }}" class="flex items-start gap-1 rounded-xl bg-white p-3 shadow-xs ring-1 ring-indigo-200 hover:ring-indigo-400 dark:bg-gray-800 dark:ring-indigo-800">
+                                        <button type="button" wire:click="createFromTemplate('page:{{ $ownTemplate->id }}')" class="flex min-w-0 flex-1 items-start gap-3 text-left">
+                                            <span class="text-2xl" aria-hidden="true">{{ $ownTemplate->displayIcon() }}</span>
+                                            <span class="min-w-0"><span class="block truncate text-sm font-medium text-gray-900 dark:text-gray-100">{{ $ownTemplate->title }}</span><span class="block text-xs text-indigo-600 dark:text-indigo-400">{{ __('Your template') }}</span></span>
+                                        </button>
+                                        <a href="{{ route('pages.index', ['item' => $ownTemplate->id, 'edit' => 1]) }}" wire:navigate class="p-2 text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-100" aria-label="{{ __('Edit template') }}" title="{{ __('Edit template') }}"><x-icon name="pencil" class="h-4 w-4" /></a>
+                                        <button type="button" wire:click="removeTemplate({{ $ownTemplate->id }})" class="p-2 text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-100" aria-label="{{ __('No longer a template') }}" title="{{ __('No longer a template') }}"><x-icon name="x-mark" class="h-4 w-4" /></button>
+                                    </div>
                                 @endforeach
                                 @foreach (\App\Models\ChecklistTemplate::query()->visibleTo(Auth::user(), (int) $this->householdId)->orderBy('name')->limit(30)->get() as $checklistTemplate)
                                     <button type="button" wire:click="createFromTemplate('checklist:{{ $checklistTemplate->id }}')" wire:key="template-checklist-{{ $checklistTemplate->id }}" class="flex items-start gap-3 rounded-xl bg-white p-3 text-left shadow-xs ring-1 ring-indigo-200 hover:ring-indigo-400 dark:bg-gray-800 dark:ring-indigo-800">
@@ -1065,7 +1077,7 @@ new #[Layout('layouts.app')] class extends Component
                                     </button>
                                 @endforeach
                             </div>
-                            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Tag any page with #vorlage to make it a template for your household.') }}</p>
+                            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Open a page and tap “As template”, or tag it with #vorlage. Words in double braces are filled in when a page is made from it:') }} <code>@{{datum}}</code> <code>@{{morgen}}</code> <code>@{{wochentag}}</code> <code>@{{woche}}</code> <code>@{{monat}}</code> <code>@{{jahr}}</code> <code>@{{uhrzeit}}</code> <code>@{{ich}}</code></p>
                         </section>
                     @endif
 

@@ -2405,6 +2405,7 @@ new #[Layout('layouts.app')] class extends Component
             'aiAvailable' => BrainAi::isConfigured(),
             'documentAiAvailable' => EntryAi::isConfigured(),
             'activeViewModel' => $this->activeView !== '' ? $collection->views->firstWhere('id', (int) $this->activeView) : null,
+            'parentPage' => $collection->parent_id === null || $this->embed !== null ? null : Item::query()->forHousehold((int) $this->householdId)->visibleTo(Auth::user())->ofType(Item::TYPE_NOTE)->find($collection->parent_id, ['id', 'title', 'icon']),
             'titleColumn' => $titleColumn = TitleColumn::property($collection),
             'filterRows' => collect($this->filters)->map(function ($filter) use ($properties, $titleColumn) {
                 $property = ($filter['property'] ?? 'title') === 'title' ? null : $properties->firstWhere('id', (int) $filter['property']);
@@ -2441,6 +2442,9 @@ new #[Layout('layouts.app')] class extends Component
             @if ($embed !== null)
                 @include('collections.partials.embed-bar')
             @else
+            @if ($parentPage)
+                <a href="{{ route('pages.index', ['item' => $parentPage->id]) }}" wire:navigate class="inline-flex min-h-9 items-center gap-1 text-sm text-gray-500 hover:underline dark:text-gray-400">{{ $parentPage->displayIcon() }} {{ $parentPage->title }} ›</a>
+            @endif
             {{-- Title bar --}}
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h1 class="flex min-w-0 max-w-full items-center gap-2 text-2xl font-bold text-gray-900 dark:text-gray-100">

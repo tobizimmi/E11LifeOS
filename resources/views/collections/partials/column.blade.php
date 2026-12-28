@@ -68,8 +68,8 @@
             @endif
             @if ($currentView === 'table')
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" wire:click="sortColumn('title', 'asc')" class="{{ $quick }}">↑ {{ __('Sort A to Z') }}</button>
-                    <button type="button" wire:click="sortColumn('title', 'desc')" class="{{ $quick }}">↓ {{ __('Sort Z to A') }}</button>
+                    <button type="button" wire:click="sortColumn('title', 'asc')" class="{{ $quick }}">↑ {{ in_array($titleColumn->type, ['number', 'date'], true) ? __('Ascending') : __('Sort A to Z') }}</button>
+                    <button type="button" wire:click="sortColumn('title', 'desc')" class="{{ $quick }}">↓ {{ in_array($titleColumn->type, ['number', 'date'], true) ? __('Descending') : __('Sort Z to A') }}</button>
                 </div>
             @endif
         </div>

@@ -220,8 +220,8 @@ new #[Layout('layouts.app')] class extends Component
                             @forelse (array_slice($rows, 0, $mostRows) as $row)
                                 <tr wire:key="row-{{ $row['id'] }}">
                                     <td class="px-3 py-2"><a href="{{ $entryUrl($collection->id, $row['id']) }}" wire:navigate class="font-medium text-gray-900 hover:underline dark:text-gray-100">{{ $row['title'] }}</a></td>
-                                    <td class="px-3 py-2 tabular-nums">{{ $row['a'] ?: '–' }}</td>
-                                    <td class="px-3 py-2 tabular-nums">{{ $row['b'] ?: '–' }}</td>
+                                    <td class="whitespace-nowrap px-3 py-2 tabular-nums">{{ $row['a'] ?: '–' }}</td>
+                                    <td class="whitespace-nowrap px-3 py-2 tabular-nums">{{ $row['b'] ?: '–' }}</td>
                                     <td class="whitespace-nowrap px-3 py-2 tabular-nums">
                                         @if ($row['same'])<span class="text-gray-500 dark:text-gray-400">= {{ __('equal') }}</span>
                                         @elseif ($row['difference'] !== null)<strong>{{ $row['direction'] > 0 ? '▲' : ($row['direction'] < 0 ? '▼' : '') }} {{ $row['difference'] }}</strong>@if ($row['percent'] !== null) <span class="text-gray-500 dark:text-gray-400">({{ $row['percent'] }})</span>@endif
@@ -236,8 +236,8 @@ new #[Layout('layouts.app')] class extends Component
                             <tfoot class="border-t border-gray-200 font-semibold dark:border-gray-700">
                                 <tr>
                                     <td class="px-3 py-2">{{ __('Sum') }}</td>
-                                    <td class="px-3 py-2 tabular-nums">{{ $result['total']['a'] }}</td>
-                                    <td class="px-3 py-2 tabular-nums">{{ $result['total']['b'] }}</td>
+                                    <td class="whitespace-nowrap px-3 py-2 tabular-nums">{{ $result['total']['a'] }}</td>
+                                    <td class="whitespace-nowrap px-3 py-2 tabular-nums">{{ $result['total']['b'] }}</td>
                                     <td class="whitespace-nowrap px-3 py-2 tabular-nums">{{ $result['total']['difference'] }}@if ($result['total']['percent'] !== null) <span class="font-normal text-gray-500 dark:text-gray-400">({{ $result['total']['percent'] }})</span>@endif</td>
                                 </tr>
                             </tfoot>

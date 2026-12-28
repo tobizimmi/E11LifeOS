@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * A Notion-style database: entries (items) with typed properties, shown as
  * table or board. Tasks are the built-in collection with system_key "tasks".
  *
+ * @property ?int $parent_id the page it stands below in the tree
+ * @property int $position
  * @property ?string $title_name
  * @property ?array{type?: string, summary?: string, round?: string} $title_options
  * @property ?array<int, mixed> $entry_templates
@@ -27,7 +29,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $map_enabled
  * @property ?array<string, string> $chart
  */
-#[Fillable(['public_expires_at', 'household_id', 'name', 'icon', 'title_name', 'title_options', 'entry_templates', 'color_rules', 'protected', 'map_enabled', 'chart', 'default_view', 'visibility', 'created_by', 'system_key'])]
+#[Fillable(['public_expires_at', 'household_id', 'parent_id', 'position', 'name', 'icon', 'title_name', 'title_options', 'entry_templates', 'color_rules', 'protected', 'map_enabled', 'chart', 'default_view', 'visibility', 'created_by', 'system_key'])]
 #[Hidden(['public_token', 'public_token_encrypted'])]
 class Collection extends Model
 {

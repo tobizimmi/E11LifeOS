@@ -58,6 +58,7 @@ use App\Http\Controllers\Api\V1\KidController;
 use App\Http\Controllers\Api\V1\KnowledgeController;
 use App\Http\Controllers\Api\V1\LearningController;
 use App\Http\Controllers\Api\V1\LettersController;
+use App\Http\Controllers\Api\V1\LibraryController;
 use App\Http\Controllers\Api\V1\LifeController;
 use App\Http\Controllers\Api\V1\LinksController;
 use App\Http\Controllers\Api\V1\LoyaltyCardController;
@@ -545,6 +546,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('sharing/{type}/{id}', [SharingController::class, 'show'])->whereIn('type', Sharing::TYPES)->whereNumber('id')->name('sharing.show');
         Route::post('sharing/{type}/{id}/groups/{group}', [SharingController::class, 'store'])->whereIn('type', Sharing::TYPES)->whereNumber(['id', 'group'])->name('sharing.store');
         Route::delete('sharing/{type}/{id}/groups/{group}', [SharingController::class, 'destroy'])->whereIn('type', Sharing::TYPES)->whereNumber(['id', 'group'])->name('sharing.destroy');
+
+        // Pages and collections in one tree, and templates for pages.
+        Route::get('library', [LibraryController::class, 'index'])->name('library.index');
+        Route::post('library/move', [LibraryController::class, 'move'])->name('library.move');
+        Route::post('library/favorite', [LibraryController::class, 'favorite'])->name('library.favorite');
+        Route::get('page-templates', [LibraryController::class, 'templates'])->name('page-templates.index');
+        Route::post('page-templates/start', [LibraryController::class, 'template'])->name('page-templates.start');
+        Route::post('pages/{page}/template', [LibraryController::class, 'saveTemplate'])->whereNumber('page')->name('pages.template');
 
         // Pages / notes (second brain): Markdown body, offline editable.
         Route::get('pages', [PageController::class, 'index'])->name('pages.index');

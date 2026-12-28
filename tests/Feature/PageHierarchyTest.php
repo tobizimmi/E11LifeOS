@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Item;
+use App\Support\LibraryTree;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
@@ -171,9 +172,8 @@ class PageHierarchyTest extends TestCase
 
         $this->actingAs($partner);
 
-        Volt::test('layout.navigation')
-            ->assertViewHas('sharedRoots', fn (array $roots) => array_column($roots, 'title') === ['Haushaltsordner', 'Unter fremder privater Seite'])
-            ->assertViewHas('privateRoots', fn (array $roots) => array_column($roots, 'title') === ['Meine Ideen'])
+        Volt::test('layout.library')
+            ->assertViewHas('library', fn (LibraryTree $tree) => array_column($tree->children('shared'), 'title') === ['Haushaltsordner', 'Unter fremder privater Seite'] && array_column($tree->children('private'), 'title') === ['Meine Ideen'])
             ->assertSee('Versicherungen')
             ->assertDontSee('Geheimes Notizbuch');
     }
@@ -188,7 +188,7 @@ class PageHierarchyTest extends TestCase
         $this->actingAs($user)
             ->get(route('pages.index', ['item' => $child->id]))
             ->assertOk()
-            ->assertSee('wire:key="tree-'.$root->id.'" x-data="{ open: true }"', false)
-            ->assertSee('wire:key="tree-'.$child->id.'" x-data="{ open: true }"', false);
+            ->assertSee('wire:key="tree-page:'.$root->id.'" x-data="e11Remember(\'tree:page:'.$root->id.'\', false, true)"', false)
+            ->assertSee('wire:key="tree-page:'.$child->id.'" x-data="e11Remember(\'tree:page:'.$child->id.'\', false, true)"', false);
     }
 }

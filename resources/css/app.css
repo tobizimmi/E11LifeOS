@@ -1257,3 +1257,7 @@ tr[class*='e11-tint-'] > td,
 :not(tr)[class*='e11-tint-'] {
     background-color: color-mix(in oklab, var(--tint) 15%, var(--tint-base)) !important;
 }
+
+/* While a page is dragged in the tree, every page without subpages offers a place to drop it. */
+.e11-tree:empty { display: none; }
+body.sorting .e11-tree:empty { display: block; min-height: 1.5rem; border: 1px dashed var(--color-indigo-300); border-radius: 0.375rem; }

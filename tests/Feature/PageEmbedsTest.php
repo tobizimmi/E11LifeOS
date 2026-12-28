@@ -46,6 +46,25 @@ class PageEmbedsTest extends TestCase
         return Item::factory()->create(['household_id' => $householdId, 'created_by' => $user->id, 'type' => Item::TYPE_NOTE, 'title' => $title, 'visibility' => $visibility, 'content' => ['body' => $body]]);
     }
 
+    public function test_the_editor_shows_a_part_of_a_page_in_a_frame(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $collection = Collection::factory()->for($household)->create(['name' => 'Bücher']);
+        $page = $this->page($user, $household->id, 'Seitentext');
+        $partner = $this->addMemberTo($household);
+        $secret = $this->page($partner, $household->id, 'Seitentext', 'Geheim', Item::VISIBILITY_PRIVATE);
+        $hidden = Collection::factory()->for($household)->create(['name' => 'Verstecktes', 'visibility' => Item::VISIBILITY_PRIVATE, 'created_by' => $partner->id]);
+        $this->get(route('pages.embed', ['item' => $page->id, 'type' => 'tasks']))->assertRedirect(route('login'));
+        $this->actingAs($user);
+
+        $this->get(route('pages.embed', ['item' => $page->id, 'type' => 'collection', 'collection' => $collection->id]))->assertOk()->assertSeeLivewire('collections.show')->assertDontSee('Seitentext');
+        $this->get(route('pages.embed', ['item' => $page->id, 'type' => 'collection', 'collection' => $hidden->id]))->assertOk()->assertDontSee('Verstecktes');
+        $this->get(route('pages.embed', ['item' => $secret->id, 'type' => 'tasks']))->assertNotFound();
+        // Nothing from the address gets out of the part or into the page.
+        $this->get(route('pages.embed', ['item' => $page->id, 'type' => "tasks\"} :::\n# Fremd <script>alert(1)</script>\n"]))->assertOk()->assertDontSee('<script>alert(1)', false)->assertDontSee('<h1>Fremd', false);
+        $this->assertSame('Seitentext', $page->fresh()->body());
+    }
+
     public function test_a_collection_in_a_page_is_changed_in_place_and_keeps_the_chosen_view(): void
     {
         [$user, $household] = $this->memberWithHousehold();

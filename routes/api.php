@@ -528,6 +528,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('collections/{collection}/report', [EntryExtrasController::class, 'report'])->whereNumber('collection')->middleware('throttle:api-20')->name('collections.report');
         Route::get('items/{item}/extras', [EntryExtrasController::class, 'show'])->whereNumber('item')->name('items.extras');
         Route::put('items/{item}/extras', [EntryExtrasController::class, 'update'])->whereNumber('item')->name('items.extras.update');
+        Route::post('items/{item}/attachments', [EntryExtrasController::class, 'storePicture'])->whereNumber('item')->middleware('throttle:api-30')->name('items.attachments.store');
         Route::post('items/{item}/suggest-tags', [EntryExtrasController::class, 'suggestTags'])->whereNumber('item')->middleware('throttle:api-20')->name('items.suggest-tags');
         Route::post('items/{item}/files/{property}', [EntryExtrasController::class, 'storeFile'])->whereNumber(['item', 'property'])->middleware('throttle:api-30')->name('items.files.store');
         Route::delete('items/{item}/files/{property}/{attachment}', [EntryExtrasController::class, 'destroyFile'])->whereNumber(['item', 'property', 'attachment'])->name('items.files.destroy');
@@ -551,6 +552,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('library', [LibraryController::class, 'index'])->name('library.index');
         Route::post('library/move', [LibraryController::class, 'move'])->name('library.move');
         Route::post('library/favorite', [LibraryController::class, 'favorite'])->name('library.favorite');
+        Route::put('library/node', [LibraryController::class, 'rename'])->name('library.rename');
+        Route::post('library/duplicate', [LibraryController::class, 'duplicate'])->name('library.duplicate');
+        Route::delete('library/node', [LibraryController::class, 'destroy'])->name('library.destroy');
+        Route::put('library/sections', [LibraryController::class, 'sections'])->name('library.sections');
         Route::get('page-templates', [LibraryController::class, 'templates'])->name('page-templates.index');
         Route::post('page-templates/start', [LibraryController::class, 'template'])->name('page-templates.start');
         Route::post('pages/{page}/template', [LibraryController::class, 'saveTemplate'])->whereNumber('page')->name('pages.template');
@@ -575,6 +580,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('pages/{page}/blocks/health', [PageBlocksController::class, 'health'])->whereNumber('page')->name('health.page-block');
         Route::get('pages/{page}/blocks/{kind}', [PageBlocksController::class, 'finance'])->whereNumber('page')->where('kind', '[a-z_]+')->name('finance.page-block');
         Route::post('pages/{page}/favorite', [PageActionsController::class, 'favorite'])->whereNumber('page')->name('pages.favorite');
+        Route::put('pages/{page}/look', [PageActionsController::class, 'look'])->whereNumber('page')->name('pages.look');
         Route::post('pages/{page}/share', [PageActionsController::class, 'share'])->whereNumber('page')->name('pages.share');
         Route::delete('pages/{page}/share', [PageActionsController::class, 'unshare'])->whereNumber('page')->name('pages.unshare');
         Route::get('pages/{page}/revisions', [PageActionsController::class, 'revisions'])->whereNumber('page')->name('pages.revisions');
@@ -673,6 +679,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::get('journal', [JournalController::class, 'index'])->name('journal.index');
         Route::get('journal/success', [JournalController::class, 'success'])->name('journal.success');
+        Route::get('journal/successes', [JournalController::class, 'successes'])->name('journal.successes');
         Route::put('journal/success/reminder', [JournalController::class, 'saveReminder'])->name('journal.success.reminder');
         Route::post('journal/{date}/learning', [JournalController::class, 'keepLearned'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('journal.learning');
         Route::get('journal/{date}', [JournalController::class, 'show'])->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}')->name('journal.show');

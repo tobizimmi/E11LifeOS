@@ -10,6 +10,7 @@ use App\Models\Space;
 use App\Support\ConvertsToTask;
 use App\Support\NoteMarkdown;
 use App\Support\PageBookmarks;
+use App\Support\PageLook;
 use App\Support\PageRevisions;
 use App\Support\ShoppingLists;
 use App\Support\TaskPages;
@@ -48,6 +49,18 @@ class PageActionsController extends ApiController
     {
         $model = $this->find($page);
         PageBookmarks::toggleFavorite($model, $this->user());
+
+        return $this->ok($this->state($model));
+    }
+
+    /**
+     * A colour above the page or its full width.
+     */
+    public function look(Request $request, int $page): JsonResponse
+    {
+        $model = $this->find($page);
+        $data = $request->validate(['key' => ['required', 'string'], 'value' => ['present', 'nullable', 'string']]);
+        PageLook::set($model, $data['key'], (string) $data['value']);
 
         return $this->ok($this->state($model));
     }
@@ -181,6 +194,7 @@ class PageActionsController extends ApiController
             'private' => $page->isPrivate(),
             'space_id' => $page->space_id !== null ? (int) $page->space_id : null,
             'spaces' => Space::query()->visibleTo($this->user(), (int) $page->household_id)->get()->map(fn (Space $space): array => ['id' => $space->id, 'name' => $space->name, 'icon' => $space->icon])->all(),
+            'look' => (object) PageLook::of($page),
             'share_url' => $page->public_token ? route('pages.public', $page->public_token) : null,
             'share_expires_at' => $this->moment($page->public_expires_at),
             'revisions' => PageRevision::where('item_id', $page->id)->count(),

@@ -34,6 +34,12 @@ class PageLook
         };
     }
 
+    public static function set(Item $page, string $key, string $value): void
+    {
+        abort_unless(self::isValid($key, $value), 422);
+        $page->update(['content' => ['look' => array_filter([...self::of($page), $key => $value])] + ($page->content ?? [])]);
+    }
+
     public static function isWide(Item $page): bool
     {
         return (self::of($page)['wide'] ?? '') === '1';

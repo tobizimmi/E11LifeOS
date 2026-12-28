@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ApiToken;
+use App\Models\Item;
 use App\Models\SmartHomeEntity;
 use App\Models\Transaction;
 use App\Models\TrustedDevice;
@@ -646,5 +647,17 @@ class VaultTest extends TestCase
 
         $foreign = TrustedDevice::create(['user_id' => User::factory()->create()->id, 'name' => 'Fremd', 'token' => 'z', 'code' => '1234']);
         $this->postJson('/api/v1/vault/devices/'.$foreign->id.'/approve', ['key' => 'face'])->assertNotFound();
+    }
+
+    /** Deleting a page brought up the lock: the panel below it belongs to the documents. */
+    public function test_the_documents_of_a_page_do_not_refresh_by_themselves(): void
+    {
+        $user = $this->member();
+        $this->confirmed();
+        $page = Item::factory()->create(['household_id' => $user->currentHousehold()->id, 'type' => Item::TYPE_NOTE, 'title' => 'Seite', 'created_by' => $user->id]);
+
+        $listens = fn (string $component, array $parameters): bool => str_contains((string) json_encode(Volt::test($component, $parameters)->effects), 'items.updated');
+        $this->assertFalse($listens('documents-panel', ['type' => 'item', 'id' => $page->id]));
+        $this->assertTrue($listens('links-panel', ['type' => 'item', 'id' => $page->id]));
     }
 }

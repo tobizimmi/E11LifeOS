@@ -11,6 +11,7 @@ use App\Models\Household;
 use App\Models\Item;
 use App\Models\ShoppingList;
 use App\Support\Collections\AutoNumbers;
+use App\Support\Collections\CollectionHistory;
 use App\Support\Collections\ColorRules;
 use App\Support\Collections\ColumnSummary;
 use App\Support\Collections\EntryButton;
@@ -340,18 +341,9 @@ class CollectionSetupController extends ApiController
         $field = $this->property($model, $property);
         abort_if($field->isSystem(), 403);
 
-        $this->eachItem($model, function (Item $item) use ($field): bool {
-            if ($item->propertyValue($field) === null) {
-                return false;
-            }
+        $token = CollectionHistory::deleteColumn($field, $this->user());
 
-            $item->setPropertyValue($field, null);
-
-            return true;
-        });
-        $field->delete();
-
-        return $this->ok($this->setup($model));
+        return $this->ok($this->setup($model) + ['undo' => $token]);
     }
 
     public function addOption(Request $request, int $collection, int $property): JsonResponse

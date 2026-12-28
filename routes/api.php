@@ -552,6 +552,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('library', [LibraryController::class, 'index'])->name('library.index');
         Route::post('library/move', [LibraryController::class, 'move'])->name('library.move');
         Route::post('library/favorite', [LibraryController::class, 'favorite'])->name('library.favorite');
+        Route::post('library/marks', [LibraryController::class, 'mark'])->name('library.marks');
         Route::put('library/node', [LibraryController::class, 'rename'])->name('library.rename');
         Route::post('library/duplicate', [LibraryController::class, 'duplicate'])->name('library.duplicate');
         Route::delete('library/node', [LibraryController::class, 'destroy'])->name('library.destroy');

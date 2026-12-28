@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Collection;
 use App\Models\Item;
+use App\Models\LibraryMark;
 use App\Models\Space;
 use App\Models\User;
 use App\Support\Security\ProtectedCollections;
@@ -13,9 +14,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * Pages and collections in one tree, as in the side menu: a collection can stand below a page, both
  * can be put in any order. Each member chooses which parts of the menu to see and in which order
- * (users.nav_preferences.tree). What sits below something the member may not see moves to the top.
+ * (users.nav_preferences.tree). Headings and lines (LibraryMark) divide the list and open nothing. What sits below something the member may not see moves to the top.
  *
- * @phpstan-type Node array{key: string, type: 'page'|'collection', id: int, title: string, icon: string, private: bool, protected: bool, parent: ?int, position: int, url: string}
+ * @phpstan-type Node array{key: string, type: 'page'|'collection'|'heading'|'divider', id: int, title: string, icon: string, private: bool, protected: bool, parent: ?int, position: int, url: string}
  */
 class LibraryTree
 {
@@ -40,6 +41,18 @@ class LibraryTree
             $this->nodes['collection:'.$collection->id] = [
                 'key' => 'collection:'.$collection->id, 'type' => 'collection', 'id' => $collection->id, 'title' => (string) $collection->name, 'icon' => $collection->displayIcon(), 'private' => $collection->isPrivate(), 'protected' => (bool) $collection->protected,
                 'parent' => $collection->parent_id, 'position' => $collection->position, 'url' => route('collections.show', $collection->id),
+            ];
+        }
+
+        foreach (LibraryMark::query()->visibleTo($user, $householdId)->get() as $mark) {
+            // Its words belong to the page it stands below: who cannot see that one gets nothing of it.
+            if ($mark->parent_id !== null && ! isset($this->nodes['page:'.$mark->parent_id])) {
+                continue;
+            }
+
+            $this->nodes['mark:'.$mark->id] = [
+                'key' => 'mark:'.$mark->id, 'type' => $mark->kind === LibraryMark::DIVIDER ? 'divider' : 'heading', 'id' => $mark->id, 'title' => $mark->title, 'icon' => '', 'private' => $mark->visibility === Item::VISIBILITY_PRIVATE, 'protected' => false,
+                'parent' => $mark->parent_id, 'position' => $mark->position, 'url' => '',
             ];
         }
 
@@ -133,7 +146,7 @@ class LibraryTree
     {
         $term = mb_strtolower(trim($term));
 
-        return $term === '' ? [] : array_slice(array_values(array_filter($this->nodes, fn (array $node): bool => str_contains(mb_strtolower($node['title']), $term))), 0, 50);
+        return $term === '' ? [] : array_slice(array_values(array_filter($this->nodes, fn (array $node): bool => ! self::isMark($node) && str_contains(mb_strtolower($node['title']), $term))), 0, 50);
     }
 
     /**
@@ -197,11 +210,47 @@ class LibraryTree
         DB::transaction(function () use ($siblings, $node, $parentId): void {
             foreach ($siblings as $position => $sibling) {
                 $changes = ['position' => $position + 1] + ($sibling['key'] === $node['key'] ? ['parent_id' => $parentId] : []);
-                $sibling['type'] === 'page' ? Item::whereKey($sibling['id'])->update($changes) : Collection::whereKey($sibling['id'])->update($changes);
+                match ($sibling['type']) {
+                    'page' => Item::whereKey($sibling['id'])->update($changes),
+                    'collection' => Collection::whereKey($sibling['id'])->update($changes),
+                    default => LibraryMark::whereKey($sibling['id'])->update($changes),
+                };
             }
         });
 
         return true;
+    }
+
+    /**
+     * A heading or a line right above a node, or first in the shared or private part. Answers its key.
+     */
+    public function addMark(string $kind, string $title, string $place): ?string
+    {
+        $before = $this->nodes[$place] ?? null;
+
+        if ($before === null && ! in_array($place, ['shared', 'private'], true)) {
+            return null;
+        }
+
+        $where = $before === null ? $place : $this->placeOf($before);
+        $parentId = str_starts_with($where, 'page:') ? $this->nodes[$where]['id'] : null;
+        $isPrivate = $parentId !== null ? $this->nodes[$where]['private'] : $where === 'private';
+        $mark = LibraryMark::create([
+            'household_id' => $this->householdId, 'created_by' => $this->user->id, 'parent_id' => $parentId, 'kind' => $kind, 'title' => $kind === LibraryMark::HEADING ? mb_substr(trim($title), 0, 100) : '',
+            'visibility' => $isPrivate ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED,
+        ]);
+        $index = $before === null ? 0 : (int) array_search($place, array_column($this->children($where), 'key'), true);
+        (new self($this->user, $this->householdId))->move('mark:'.$mark->id, $parentId, $index);
+
+        return 'mark:'.$mark->id;
+    }
+
+    /**
+     * @param  Node  $node
+     */
+    public static function isMark(array $node): bool
+    {
+        return in_array($node['type'], LibraryMark::KINDS, true);
     }
 
     /** One place up or down among its neighbours. */
@@ -231,6 +280,7 @@ class LibraryTree
     public function toggleFavorite(string $key): bool
     {
         $node = $this->nodes[$key] ?? abort(404);
+        abort_if(self::isMark($node), 422);
 
         if ($node['type'] === 'page') {
             return PageBookmarks::toggleFavorite(Item::findOrFail($node['id']), $this->user);

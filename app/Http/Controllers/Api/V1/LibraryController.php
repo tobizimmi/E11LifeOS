@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Collection;
 use App\Models\Item;
+use App\Models\LibraryMark;
 use App\Support\LibraryActions;
 use App\Support\LibraryTree;
 use App\Support\PageTemplates;
@@ -17,7 +18,7 @@ use Illuminate\Validation\Rule;
  */
 class LibraryController extends ApiController
 {
-    private const KEY = ['required', 'string', 'regex:/^(page|collection):\d+$/'];
+    private const KEY = ['required', 'string', 'regex:/^(page|collection|mark):\d+$/'];
 
     public function index(): JsonResponse
     {
@@ -41,6 +42,17 @@ class LibraryController extends ApiController
         return $this->ok($this->data());
     }
 
+    /**
+     * A heading or a line right above another node, or first in the shared or private part.
+     */
+    public function mark(Request $request): JsonResponse
+    {
+        $data = $request->validate(['kind' => ['required', Rule::in(LibraryMark::KINDS)], 'title' => ['required_if:kind,heading', 'nullable', 'string', 'max:100'], 'above' => ['required', 'string', 'regex:/^((page|collection|mark):\d+|shared|private)$/']]);
+        $key = $this->tree()->addMark($data['kind'], (string) ($data['title'] ?? ''), $data['above']) ?? abort(404);
+
+        return $this->ok($this->data() + ['made' => $key], 201);
+    }
+
     public function rename(Request $request): JsonResponse
     {
         $data = $request->validate(['key' => self::KEY, 'title' => ['required', 'string', 'max:255'], 'icon' => ['present', 'nullable', 'string', 'max:16']]);
@@ -51,7 +63,9 @@ class LibraryController extends ApiController
 
     public function duplicate(Request $request): JsonResponse
     {
-        $copy = LibraryActions::duplicate($this->record($request->validate(['key' => self::KEY])['key']), $this->user(), $this->householdId());
+        $record = $this->record($request->validate(['key' => self::KEY])['key']);
+        abort_if($record instanceof LibraryMark, 422);
+        $copy = LibraryActions::duplicate($record, $this->user(), $this->householdId());
 
         return $this->ok($this->data() + ['made' => ($copy instanceof Item ? 'page:' : 'collection:').$copy->id], 201);
     }
@@ -63,7 +77,7 @@ class LibraryController extends ApiController
     {
         $record = $this->record($request->validate(['key' => self::KEY])['key']);
 
-        if ($record instanceof Item) {
+        if (! $record instanceof Collection) {
             return $this->deleted($record);
         }
 
@@ -113,13 +127,17 @@ class LibraryController extends ApiController
     /**
      * The page or table behind a node, to be changed: a protected one only while the areas are open.
      */
-    private function record(string $key): Item|Collection
+    private function record(string $key): Item|Collection|LibraryMark
     {
         $tree = $this->tree();
         $node = $tree->node($key) ?? abort(404);
         abort_unless($tree->mayChange($node), 423, __('Please confirm that it is you.'));
 
-        return $node['type'] === 'page' ? Item::findOrFail($node['id']) : Collection::findOrFail($node['id']);
+        return match ($node['type']) {
+            'page' => Item::findOrFail($node['id']),
+            'collection' => Collection::findOrFail($node['id']),
+            default => LibraryMark::findOrFail($node['id']),
+        };
     }
 
     private function tree(): LibraryTree
@@ -133,7 +151,7 @@ class LibraryController extends ApiController
     }
 
     /**
-     * @return array{nodes: list<array<string, mixed>>, favorites: list<string>, sections: list<array{key: string, name: string, hidden: bool}>}
+     * @return array{marks: bool, nodes: list<array<string, mixed>>, favorites: list<string>, sections: list<array{key: string, name: string, hidden: bool}>}
      */
     private function data(): array
     {
@@ -143,6 +161,11 @@ class LibraryController extends ApiController
             $children = $tree->children($place);
 
             foreach ($children as $index => $node) {
+                // Apps before build 87 would take a heading for a page; the places stay counted with it.
+                if (LibraryTree::isMark($node) && ! request()->boolean('marks')) {
+                    continue;
+                }
+
                 $nodes[] = array_diff_key($node, ['url' => 0, 'position' => 0]) + ['depth' => $depth, 'index' => $index, 'section' => $private ? 'private' : 'pages', 'children' => count($tree->children($node['key']))];
                 $walk($node['key'], $depth + 1, $private);
             }
@@ -154,6 +177,7 @@ class LibraryController extends ApiController
         $names = LibraryTree::sectionNames();
 
         return [
+            'marks' => true,
             'nodes' => $nodes,
             'favorites' => array_column($tree->favorites(), 'key'),
             'sections' => array_map(fn (string $section): array => ['key' => $section, 'name' => $names[$section], 'hidden' => in_array($section, $preferences['hidden'], true)], $preferences['order']),

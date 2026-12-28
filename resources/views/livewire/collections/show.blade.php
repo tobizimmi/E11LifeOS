@@ -20,6 +20,7 @@ use App\Support\CollectionReport;
 use App\Support\ContractAssistant;
 use App\Support\AiException;
 use App\Support\ConvertsToTask;
+use App\Support\Collections\CollectionHistory;
 use App\Support\Collections\AutoNumbers;
 use App\Support\Collections\ColorRules;
 use App\Support\Collections\ColumnSummary;
@@ -470,6 +471,23 @@ new #[Layout('layouts.app')] class extends Component
     /**
      * Tags of an entry from the side panel (comma-separated, "#" optional).
      */
+    /** Takes back the last own change in this table, or does it again. */
+    public function step(bool $back): void
+    {
+        $done = CollectionHistory::go(Auth::user(), $this->findCollection(), $back);
+
+        if ($done !== null) {
+            $this->schemaChanged();
+        }
+
+        $this->dispatch('toast', message: match (true) {
+            $done === null => $back ? __('There is nothing to undo.') : __('There is nothing to redo.'),
+            $done === 0 => __('Somebody has changed that in the meantime, so it stays.'),
+            $back => __('Undone.'),
+            default => __('Done again.'),
+        });
+    }
+
     public function updateTags(int $entryId, string $tags): void
     {
         $this->findEntry($entryId)->syncTagNames(explode(',', $tags));
@@ -1965,14 +1983,8 @@ new #[Layout('layouts.app')] class extends Component
         $property = $this->findProperty($propertyId);
         abort_if($property->isSystem(), 403);
 
-        Item::where('collection_id', $this->collectionId)->whereNotNull('properties')->get()->each(function (Item $item) use ($property) {
-            if ($item->propertyValue($property) !== null) {
-                $item->setPropertyValue($property, null);
-                $item->saveQuietly();
-            }
-        });
-
-        $property->delete();
+        $token = CollectionHistory::deleteColumn($property, Auth::user());
+        $this->dispatch('toast', message: __('Deleted: :title', ['title' => $property->name]), action: ['label' => __('Undo'), 'event' => 'undo-delete', 'params' => ['token' => $token]]);
         $this->closeColumn();
 
         if ($this->sort === (string) $propertyId) {
@@ -2584,6 +2596,7 @@ new #[Layout('layouts.app')] class extends Component
                     <x-secondary-button type="submit" class="shrink-0">{{ __('Add') }}</x-secondary-button>
                 </form>
                 @endif
+                @include('collections.partials.steps')
                 <x-text-input wire:model.live.debounce.300ms="search" type="search" class="block w-40 min-w-0 flex-1 sm:w-48 sm:flex-none" placeholder="{{ __('Filter...') }}" aria-label="{{ __('Filter') }}" />
                 @if ($collection->isTasks())
                     <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">

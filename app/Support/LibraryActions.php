@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Collection;
 use App\Models\CollectionTemplate;
 use App\Models\Item;
+use App\Models\LibraryMark;
 use App\Models\User;
 
 /**
@@ -13,8 +14,14 @@ use App\Models\User;
  */
 class LibraryActions
 {
-    public static function rename(Item|Collection $record, string $name, ?string $icon, User $user): void
+    public static function rename(Item|Collection|LibraryMark $record, string $name, ?string $icon, User $user): void
     {
+        if ($record instanceof LibraryMark) {
+            $record->update(['title' => mb_substr(trim($name), 0, 100)]);
+
+            return;
+        }
+
         $icon = mb_substr(trim((string) $icon), 0, 16) ?: null;
 
         if ($record instanceof Item) {

@@ -3,6 +3,25 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.308.0] – 2026-12-28
+
+### Neu
+- **Rückgängig und Wiederholen in Tabellen**: Mit den Pfeilen ↶ und ↷ über der Tabelle oder mit Strg+Z und ⌘Z (mit Umschalttaste: wiederholen). Zurück gehen geänderte Werte, Titel und Notizen, verschobene Karten und Kalendereinträge und Änderungen an mehreren Einträgen auf einmal. Bis zu 50 Schritte, sieben Tage lang. Jeder nimmt nur die eigenen Änderungen zurück; was inzwischen jemand anders geändert hat, bleibt.
+- **Gelöschte Spalten** lassen sich mit allen Werten zurückholen.
+
+### Neu (App 1.10, Build 88)
+- **Rückgängig in Tabellen**: Nach jeder Änderung erscheint kurz „Geändert · Rückgängig“. Über der Tabelle bleiben „Rückgängig“ und „Wiederholen“, solange die App läuft, auch ohne Internet.
+- **Wiederholen auf Seiten**: Neben „Zurück“ gibt es beim Schreiben jetzt auch „Wiederholen“.
+
+## [1.307.0] – 2026-12-28
+
+### Neu
+- **Überschriften und Trennlinien im Seitenbaum**: Sie gliedern Seiten und Tabellen, ohne selbst eine Seite zu sein. Du fügst sie über das Listen-Symbol neben „Geteilt“ oder „Privat“ ein oder über „…“ genau über einer Seite. Umbenennen, verschieben und löschen geht wie bei Seiten. Im geteilten Teil sehen sie alle im Haushalt.
+
+### Neu (App 1.10, Build 87)
+- **Überschriften und Trennlinien** auch im Seitenbaum der App: „…“ an einer Seite, dann „Überschrift darüber“ oder „Trennlinie darüber“.
+- **Mitrollen beim Ziehen** auch in Fenstern, zum Beispiel in den Notizen eines Eintrags.
+
 ## [1.306.0] – 2026-12-28
 
 ### Neu

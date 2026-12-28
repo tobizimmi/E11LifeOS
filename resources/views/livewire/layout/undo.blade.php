@@ -13,7 +13,13 @@ new class extends Component
     #[On('undo-delete')]
     public function restore(string $token): void
     {
-        $restored = UndoDelete::restore(Auth::user(), $token);
+        // Several entries at once come as one list, the last deleted first.
+        $restored = false;
+
+        foreach (array_reverse(array_slice(explode(',', $token), 0, 500)) as $one) {
+            $restored = UndoDelete::restore(Auth::user(), $one) || $restored;
+        }
+
         $this->dispatch('toast', message: $restored ? __('It is back.') : __('This can no longer be taken back.'));
 
         if ($restored) {

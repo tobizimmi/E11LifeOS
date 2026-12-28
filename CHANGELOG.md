@@ -3,6 +3,21 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.290.0] – 2026-12-28
+
+### Neu (Sammlungen)
+- **Untereinträge**: Ein Eintrag kann zu einem anderen gehören, zum Beispiel „Fliesen“ zu „Küche“. In der Tabelle stehen sie eingerückt darunter und lassen sich zuklappen. Löschst du den oberen, rücken die unteren auf und gehen nicht verloren.
+- **Vorlagen für Einträge**: Speichere einen Eintrag als Vorlage. Neue Einträge beginnen dann mit seinen Feldern, Notizen und Checklisten.
+- **Duplizieren**: Kopiert einen Eintrag mit Feldern, Notizen, Schlagwörtern und Untereinträgen. Dateien bleiben beim Original.
+- **Mehrere Einträge zugleich ändern**: „Auswählen“ antippen, Einträge anhaken, dann ein Feld ändern, kopieren oder löschen. Das Löschen lässt sich rückgängig machen.
+- **Nach mehreren Spalten sortieren**, zum Beispiel erst nach Stand, dann nach Datum. Gespeicherte Ansichten merken es sich.
+- **Nach mehr gruppieren**: auch nach Person, Datum, Haken und Sternen. Gruppen lassen sich zuklappen.
+- **Export für Excel** als CSV, genau mit den Einträgen, die du gerade siehst.
+
+### Verbessert
+- Das Suchfeld einer Sammlung findet jetzt auch Text in Feldern, Notizen und Schlagwörtern.
+- „Kapitel 2“ steht beim Sortieren vor „Kapitel 10“.
+
 ## [1.289.0] – 2026-12-28
 
 ### Verbessert

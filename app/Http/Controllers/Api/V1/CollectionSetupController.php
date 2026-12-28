@@ -9,6 +9,7 @@ use App\Models\CollectionView;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\ShoppingList;
+use App\Support\Collections\EntryCopies;
 use App\Support\Collections\PropertyConversion;
 use App\Support\Collections\PropertyFormat;
 use App\Support\CollectionTemplates;
@@ -280,6 +281,28 @@ class CollectionSetupController extends ApiController
     }
 
     // ── Entries ──────────────────────────────────────────────────────
+
+    /**
+     * Keeps an entry as a template that new entries start from.
+     */
+    public function saveEntryTemplate(Request $request, int $collection): JsonResponse
+    {
+        $model = $this->find($collection);
+        $data = $request->validate(['item' => ['required', 'integer'], 'name' => ['required', 'string', 'max:100']]);
+        $item = Item::query()->forHousehold($model->household_id)->visibleTo($this->user())->where('collection_id', $model->id)->findOrFail($data['item']);
+        EntryCopies::saveTemplate($model, $item, $data['name']);
+
+        return $this->ok($this->setup($model), 201);
+    }
+
+    public function destroyEntryTemplate(int $collection, string $template): JsonResponse
+    {
+        $model = $this->find($collection);
+        EntryCopies::deleteTemplate($model, $template);
+
+        return $this->ok($this->setup($model));
+    }
+
     public function itemToTask(int $item): JsonResponse
     {
         ConvertsToTask::convert($this->entry($item));
@@ -418,6 +441,7 @@ class CollectionSetupController extends ApiController
             'members' => $members,
             'me' => $this->user()->id,
             'title_name' => $collection->title_name,
+            'entry_templates' => array_map(fn (array $template): array => ['values' => (object) $template['values']] + $template, EntryCopies::templates($collection)),
             'default_view' => $collection->default_view,
             'start_view' => $collection->startView(),
             'views' => CollectionView::listOf($collection->id),

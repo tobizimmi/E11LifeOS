@@ -19,8 +19,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * table or board. Tasks are the built-in collection with system_key "tasks".
  *
  * @property ?string $title_name
+ * @property ?array<int, mixed> $entry_templates
  */
-#[Fillable(['public_expires_at', 'household_id', 'name', 'icon', 'title_name', 'default_view', 'visibility', 'created_by', 'system_key'])]
+#[Fillable(['public_expires_at', 'household_id', 'name', 'icon', 'title_name', 'entry_templates', 'default_view', 'visibility', 'created_by', 'system_key'])]
 #[Hidden(['public_token', 'public_token_encrypted'])]
 class Collection extends Model
 {
@@ -228,7 +229,7 @@ class Collection extends Model
 
     protected function casts(): array
     {
-        return ['public_expires_at' => 'datetime'];
+        return ['public_expires_at' => 'datetime', 'entry_templates' => 'array'];
     }
 
     /**

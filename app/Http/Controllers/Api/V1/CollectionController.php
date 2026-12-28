@@ -7,6 +7,8 @@ use App\Models\CollectionProperty;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\Space;
+use App\Support\Collections\EntryCopies;
+use App\Support\Collections\EntryList;
 use App\Support\Security\ApiTaskLens;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -64,6 +66,7 @@ class CollectionController extends ApiController
         $item = new Item([
             'household_id' => $collection->household_id,
             'collection_id' => $collection->id,
+            'parent_id' => isset($data['parent_id']) ? $this->sibling($collection->id, $data['parent_id'])->id : null,
             'type' => $collection->isTasks() ? Item::TYPE_TODO : Item::TYPE_ENTRY,
             'visibility' => $collection->isPrivate() ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED,
             'title' => $data['title'],
@@ -75,6 +78,10 @@ class CollectionController extends ApiController
         $item->save();
 
         $this->applyProperties($item, $collection, $data['properties'] ?? []);
+
+        if (isset($data['tags'])) {
+            $item->syncTagNames($data['tags']);
+        }
 
         return $this->ok($this->itemData($item->fresh()), 201);
     }
@@ -90,6 +97,12 @@ class CollectionController extends ApiController
             'content' => $data['content'] ?? null,
         ], fn ($value) => $value !== null));
 
+        if (array_key_exists('parent_id', $data)) {
+            $parent = $data['parent_id'] === null ? null : $this->sibling((int) $item->collection_id, $data['parent_id']);
+            abort_if($parent !== null && ! EntryList::mayBelongTo($item, $parent), 422);
+            $item->parent_id = $parent?->id;
+        }
+
         if ($request->has('done')) {
             $item->done = (bool) $request->boolean('done');
         }
@@ -100,6 +113,22 @@ class CollectionController extends ApiController
         return $this->ok($this->itemData($item->fresh()));
     }
 
+    public function duplicateItem(Item $item): JsonResponse
+    {
+        $this->authorizeItem($item);
+        abort_if($item->collection_id === null, 404);
+
+        return $this->ok($this->itemData(EntryCopies::duplicate($item, $this->user())->refresh()), 201);
+    }
+
+    /**
+     * An entry of the collection the member can see.
+     */
+    private function sibling(int $collectionId, int $id): Item
+    {
+        return Item::query()->forHousehold($this->household()->id)->visibleTo($this->user())->where('collection_id', $collectionId)->findOrFail($id);
+    }
+
     public function destroyItem(Item $item): JsonResponse
     {
         $this->authorizeItem($item);
@@ -108,7 +137,7 @@ class CollectionController extends ApiController
     }
 
     /**
-     * @return array{title?: string, icon?: ?string, content?: array<string, mixed>|null, properties?: array<int|string, mixed>}
+     * @return array{title?: string, icon?: ?string, content?: array<string, mixed>|null, properties?: array<int|string, mixed>, parent_id?: ?int, tags?: array<int, string>}
      */
     private function validateItem(Request $request, bool $required = true): array
     {
@@ -117,6 +146,9 @@ class CollectionController extends ApiController
             'icon' => ['nullable', 'string', 'max:16'],
             'content' => ['nullable', 'array'],
             'properties' => ['nullable', 'array'],
+            'parent_id' => ['sometimes', 'nullable', 'integer'],
+            'tags' => ['sometimes', 'array', 'max:50'],
+            'tags.*' => ['string', 'max:50'],
         ]);
     }
 
@@ -168,13 +200,14 @@ class CollectionController extends ApiController
     }
 
     /**
-     * @return array{id: int, collection_id: int, title: string, icon: ?string, content: array<string, mixed>|null, done: bool, properties: array<int, mixed>, position: int}
+     * @return array{id: int, collection_id: int, parent_id: ?int, title: string, icon: ?string, content: array<string, mixed>|null, done: bool, properties: array<int, mixed>, position: int}
      */
     private function itemData(Item $item): array
     {
         return [
             'id' => $item->id,
             'collection_id' => (int) $item->collection_id,
+            'parent_id' => $item->parent_id !== null ? (int) $item->parent_id : null,
             'title' => $item->title,
             'icon' => $item->icon,
             'content' => $item->content,

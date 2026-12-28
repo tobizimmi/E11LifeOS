@@ -502,6 +502,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('collections/{collection}/properties/{property}/options/{option}', [CollectionSetupController::class, 'destroyOption'])->whereNumber(['collection', 'property'])->where('option', '[A-Za-z0-9_-]+')->name('collections.options.destroy');
         Route::put('collections/{collection}/properties/{property}/options/{option}', [CollectionSetupController::class, 'renameOption'])->whereNumber(['collection', 'property'])->where('option', '[A-Za-z0-9_-]+')->name('collections.options.update');
 
+        Route::post('collections/{collection}/entry-templates', [CollectionSetupController::class, 'saveEntryTemplate'])->whereNumber('collection')->name('collections.entry-templates.store');
+        Route::delete('collections/{collection}/entry-templates/{template}', [CollectionSetupController::class, 'destroyEntryTemplate'])->whereNumber('collection')->where('template', '[a-z0-9]+')->name('collections.entry-templates.destroy');
+        Route::post('items/{item}/duplicate', [CollectionController::class, 'duplicateItem'])->whereNumber('item')->name('items.duplicate');
         Route::get('collections/{collection}/facts', [CollectionViewsController::class, 'facts'])->whereNumber('collection')->name('collections.facts');
         Route::post('collections/{collection}/views', [CollectionViewsController::class, 'store'])->whereNumber('collection')->name('collections.views.store');
         Route::put('collections/{collection}/views/{view}', [CollectionViewsController::class, 'update'])->whereNumber(['collection', 'view'])->name('collections.views.update');

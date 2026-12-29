@@ -4,6 +4,7 @@ use App\Livewire\Concerns\InteractsWithBusiness;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Invoice;
 use App\Models\Product;
+use App\Support\Editing\OverwriteGuard;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
@@ -69,6 +70,7 @@ new #[Layout('layouts.app')] class extends Component
             }
 
             $this->invoiceId = $invoice->id;
+            OverwriteGuard::opened($this->getId(), $invoice);
             $this->type = $invoice->type;
             $this->relatedInvoiceId = $invoice->related_invoice_id;
             $this->validUntil = (string) $invoice->valid_until?->toDateString();

@@ -82,6 +82,10 @@ class RecipeController extends ApiController
         $categoryIds = $this->categoryIds($data);
         unset($data['category_ids']);
 
+        // Lists the app only sent back as it had got them are not its change.
+        $known = (array) $request->input('_known', []);
+        $data = array_filter($data, fn (mixed $value, string $field): bool => ! in_array($field, ['ingredients', 'instructions'], true) || ! array_key_exists($field, $known) || $known[$field] !== $value, ARRAY_FILTER_USE_BOTH);
+
         $recipe->fill($this->withRows($data, $recipe));
         $recipe->save();
         if ($categoryIds !== null) {

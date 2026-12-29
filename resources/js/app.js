@@ -180,6 +180,8 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('pageEditor', ({ pageTitles, translations, autosave = false, writing = false }) => {
         let editor = null;
         let nudgeColumnWidth = null;
+        let showJoinedText = null;
+        let togetherTimer = null;
 
         return {
             mode: 'loading',
@@ -193,6 +195,7 @@ document.addEventListener('alpine:init', () => {
                     const editorModule = await import('./editor');
                     const { createPageEditor, hasUnsupportedHtml } = editorModule;
                     nudgeColumnWidth = editorModule.nudgeColumnWidth;
+                    showJoinedText = editorModule.showJoinedText;
 
                     editor = createPageEditor(this.$refs.editor, this.$refs.bubble, {
                         markdown: this.$wire.body ?? '',
@@ -230,6 +233,11 @@ document.addEventListener('alpine:init', () => {
                     editor.on('transaction', () => this.selectionTick++);
                     this.hasUnsupportedContent = hasUnsupportedHtml(this.$wire.body ?? '');
                     this.mode = this.hasUnsupportedContent ? 'markdown' : 'rich';
+
+                    if (writing) {
+                        togetherTimer = setInterval(() => this.together(), 8000);
+                        this.together();
+                    }
                 } catch (error) {
                     console.error(error);
                     this.mode = 'markdown';
@@ -238,6 +246,7 @@ document.addEventListener('alpine:init', () => {
 
             destroy() {
                 clearTimeout(this.autosaveTimer);
+                clearInterval(togetherTimer);
                 editor?.destroy();
                 editor = null;
             },
@@ -274,6 +283,56 @@ document.addEventListener('alpine:init', () => {
             },
 
             unsaved: false,
+            /** Who else is writing on this page right now. */
+            others: [],
+            asking: false,
+
+            /**
+             * Two people on one page: brings what the others wrote. While someone is typing here nothing
+             * is replaced; the server joins both texts and the next quiet moment shows the result.
+             */
+            async together() {
+                if (this.asking || document.hidden || typeof this.$wire.editingId !== 'number' || editor?.view.composing) {
+                    return;
+                }
+
+                this.asking = true;
+                const [title, body] = [this.$wire.title ?? '', this.$wire.body ?? ''];
+
+                try {
+                    const page = await this.$wire.together(title, body);
+
+                    if (!page) {
+                        return;
+                    }
+
+                    this.others = page.names;
+
+                    if ((this.$wire.title ?? '') !== title || (this.$wire.body ?? '') !== body || editor?.view.composing) {
+                        return;
+                    }
+
+                    clearTimeout(this.autosaveTimer);
+                    this.unsaved = false;
+
+                    if (page.body !== body || (page.title !== title && title.trim() !== '')) {
+                        if (page.body !== body && this.mode === 'rich') {
+                            showJoinedText(editor, page.body);
+                        }
+
+                        this.$wire.$set('body', page.body, false);
+                        this.$wire.$set('title', page.title, false);
+                        await this.$wire.shown(page.title, page.body);
+                        this.$nextTick(() => this.$refs.title && this.grow(this.$refs.title));
+                    }
+
+                    window.dispatchEvent(new CustomEvent('page-autosave', { detail: { state: 'saved', at: page.at } }));
+                } catch (error) {
+                    // No connection: the ordinary saving says so.
+                } finally {
+                    this.asking = false;
+                }
+            },
 
             /** Leaving through a link: what was typed in the last second is saved, too. */
             flush() {

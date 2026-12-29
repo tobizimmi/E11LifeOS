@@ -18,6 +18,8 @@ use App\Support\PageBookmarks;
 use App\Support\PageLook;
 use App\Support\PageMover;
 use App\Support\PageRevisions;
+use App\Support\Editing\EditingNow;
+use App\Support\Editing\TextMerge;
 use App\Support\PageTemplates;
 use App\Support\PageTree;
 use App\Support\ShoppingLists;
@@ -27,6 +29,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Renderless;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
 
@@ -37,6 +40,11 @@ new #[Layout('layouts.app')] class extends Component
     /**
      * A task changed in the task window (tasks.quick-sheet): render again.
      */
+    /** Title and text the browser started from, to join them with what others write meanwhile. */
+    public string $knownBody = '';
+
+    public string $knownTitle = '';
+
     #[On('task-updated')]
     public function refreshAfterTaskChange(): void {}
     use ProvidesLinkTargets;
@@ -204,6 +212,11 @@ new #[Layout('layouts.app')] class extends Component
         abort_unless($this->writing, 422);
         $this->autosave($title, $body);
         $id = $this->editingId;
+
+        if ($id !== null) {
+            EditingNow::leave($this->findVisibleItem(Item::TYPE_NOTE, $id), Auth::user());
+        }
+
         $this->resetForm();
         $this->dispatch('navigation-changed');
 
@@ -340,13 +353,56 @@ new #[Layout('layouts.app')] class extends Component
             return $this->startPage(trim($title), $body);
         }
 
-        $title = trim($title) === '' ? __('Untitled') : $title;
-        $page = $this->findVisibleItem(Item::TYPE_NOTE, $this->editingId);
-        PageRevisions::record($page, Auth::user(), mb_substr(trim($title), 0, 255), $body);
-        $page->update(['title' => mb_substr(trim($title), 0, 255), 'content' => ['body' => $body] + ($page->content ?? [])]);
-        Attachment::attachReferencedTo($page, Auth::user());
+        $this->storeText($title, $body);
 
         return now()->format('H:i');
+    }
+
+    /**
+     * Title and text of the open page, put together with what someone else wrote meanwhile.
+     */
+    private function storeText(string $title, string $body): Item
+    {
+        $title = trim($title) === '' ? __('Untitled') : mb_substr(trim($title), 0, 255);
+        $page = $this->findVisibleItem(Item::TYPE_NOTE, (int) $this->editingId);
+        $text = mb_substr(TextMerge::merge($this->knownBody, $body, $page->body()), 0, 100000);
+        // Only a title changed here replaces the other one's.
+        [$shown, $title] = [$title, $title === $this->knownTitle ? (string) $page->title : $title];
+        PageRevisions::record($page, Auth::user(), $title, $text);
+        $page->update(['title' => $title, 'content' => ['body' => $text] + ($page->content ?? [])]);
+        Attachment::attachReferencedTo($page, Auth::user());
+        // The browser still shows its own title and text: that is what the next change starts from.
+        [$this->knownTitle, $this->knownBody] = [$shown, $body];
+
+        return $page;
+    }
+
+    /**
+     * While writing, every few seconds: saves what is new here, brings what others wrote, and says who they are.
+     *
+     * @return array{body: string, title: string, names: list<string>, at: string}|null
+     */
+    #[Renderless]
+    public function together(string $title, string $body): ?array
+    {
+        if ($this->editingId === null || mb_strlen($body) > 100000) {
+            return null;
+        }
+
+        $page = $this->findVisibleItem(Item::TYPE_NOTE, $this->editingId);
+
+        if ($body !== $this->knownBody || (trim($title) !== '' && trim($title) !== $this->knownTitle)) {
+            $page = $this->storeText($title, $body);
+        }
+
+        return ['body' => $page->body(), 'title' => (string) $page->title, 'names' => EditingNow::with($page, Auth::user()), 'at' => now()->format('H:i')];
+    }
+
+    /** The browser shows the joined text now. */
+    #[Renderless]
+    public function shown(string $title, string $body): void
+    {
+        [$this->knownTitle, $this->knownBody] = [$title, $body];
     }
 
     /** The first words of a new page: from now on it exists. */
@@ -365,6 +421,7 @@ new #[Layout('layouts.app')] class extends Component
         $page->syncTagNames(explode(',', $this->tagsInput));
         Attachment::attachReferencedTo($page, Auth::user());
         $this->editingId = $this->selectedId = $page->id;
+        [$this->knownTitle, $this->knownBody] = [(string) $page->title, $page->body()];
         $this->dispatch('navigation-changed');
         $this->js("history.replaceState(history.state, '', ".json_encode(route('pages.index', ['item' => $page->id])).')');
 
@@ -409,6 +466,8 @@ new #[Layout('layouts.app')] class extends Component
 
         if ($this->editingId) {
             $page = $this->findVisibleItem(Item::TYPE_NOTE, $this->editingId);
+            $attributes['content']['body'] = mb_substr(TextMerge::merge($this->knownBody, $attributes['content']['body'], $page->body()), 0, 100000);
+            $attributes['title'] = $attributes['title'] === $this->knownTitle ? (string) $page->title : $attributes['title'];
 
             if ($page->visibilityCanBeChangedBy(Auth::user())) {
                 $attributes['visibility'] = $visibility;
@@ -508,10 +567,10 @@ new #[Layout('layouts.app')] class extends Component
 
         $this->resetForm();
         $this->editingId = $page->id;
-        $this->title = $page->title;
+        $this->title = $this->knownTitle = $page->title;
         $this->icon = (string) $page->icon;
         $this->parentId = $page->parent_id;
-        $this->body = $page->body();
+        $this->body = $this->knownBody = $page->body();
         $this->tagsInput = $page->tags->sortBy('name')->pluck('name')->implode(', ');
         $this->isPrivate = $page->isPrivate();
         $this->spaceId = $page->space_id;
@@ -761,7 +820,7 @@ new #[Layout('layouts.app')] class extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['title', 'icon', 'parentId', 'body', 'tagsInput', 'isPrivate', 'spaceId', 'editingId', 'showForm', 'writing', 'tagSuggestions']);
+        $this->reset(['title', 'icon', 'parentId', 'body', 'tagsInput', 'isPrivate', 'spaceId', 'editingId', 'showForm', 'writing', 'tagSuggestions', 'knownBody', 'knownTitle']);
         $this->resetValidation();
     }
 

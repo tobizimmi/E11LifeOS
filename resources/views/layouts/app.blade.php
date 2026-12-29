@@ -91,7 +91,7 @@
                 <div
                     x-data="{ message: '', action: null, visible: false, timer: null }"
                     @if ($flashed = session('toast')) x-init="$nextTick(() => $dispatch('toast', {{ \Illuminate\Support\Js::from($flashed) }}))" @endif
-                    x-on:toast.window="message = $event.detail.message; action = $event.detail.action ?? null; visible = true; clearTimeout(timer); timer = setTimeout(() => visible = false, action ? 6000 : 4000)"
+                    x-on:toast.window="message = $event.detail.message; action = $event.detail.action ?? null; visible = true; clearTimeout(timer); timer = setTimeout(() => visible = false, $event.detail.stay ? 20000 : (action ? 6000 : 4000))"
                     x-show="visible"
                     x-cloak
                     x-transition.opacity

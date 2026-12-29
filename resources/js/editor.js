@@ -1661,6 +1661,32 @@ function injectColwidthHints(markdown, widthsByTable) {
  * @param {HTMLElement} bubbleMenu  Toolbar shown above selected text.
  * @param {object} options          { markdown, pageTitles, translations, onChange(markdown), onFiles(files), onPickFile(), onPickList(), onLinkCard(), searchLinks(term) }
  */
+/**
+ * Shows a text that was joined with someone else's changes; the cursor stays at the words it was at,
+ * and "Undo" does not take back what the other person wrote.
+ */
+export function showJoinedText(editor, markdown) {
+    const { markdown: cleaned, widthsByTable } = extractColwidthHints(markdown);
+    const before = editor.state.doc;
+    const { from, to } = editor.state.selection;
+    const focused = editor.isFocused;
+
+    editor.chain().setMeta('addToHistory', false).setContent(cleaned, { contentType: 'markdown', emitUpdate: false }).run();
+    applyColwidthHints(editor, widthsByTable);
+
+    const after = editor.state.doc;
+    const start = before.content.findDiffStart(after.content);
+    const moved = (position) => {
+        const target = start !== null && position > start ? position + after.content.size - before.content.size : position;
+
+        return Math.max(1, Math.min(target, after.content.size - 1));
+    };
+
+    if (focused && after.content.size > 1) {
+        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.between(after.resolve(moved(from)), after.resolve(moved(to)))).setMeta('addToHistory', false));
+    }
+}
+
 export function createPageEditor(element, bubbleMenu, { markdown, pageTitles, translations, onChange, onFiles, onPickFile, onPickList, onLinkCard, searchLinks, searchMentions, remind, addPage = null, handles = false, embedUrl = null, leave = null }) {
     const { markdown: cleanedMarkdown, widthsByTable } = extractColwidthHints(markdown);
     // The bubble menu plugin attaches the toolbar itself when text is selected

@@ -11283,7 +11283,6 @@
     "latest :date": "bis :date",
     "Saved view": "Gespeicherte Ansicht",
     "Search, filter and sort": "Suchen, filtern und sortieren",
-    "Someone changed this text in the meantime. Copy yours, close and try again.": "Jemand hat den Text inzwischen geändert. Kopiere deinen, brich ab und versuche es noch einmal.",
     "This page is no longer available.": "Diese Seite ist nicht mehr verfügbar.",
     "The change appears on every page that shows this block.": "Die Änderung erscheint auf jeder Seite, die diesen Inhalt zeigt.",
     ":item ticked off.": "„:item“ abgehakt.",
@@ -11672,5 +11671,7 @@
     ":count ingredient|:count ingredients": ":count Zutat|:count Zutaten",
     ":count step|:count steps": ":count Schritt|:count Schritte",
     "Bring this version back? The current one is kept as an earlier version.": "Diese Version zurückholen? Die jetzige bleibt als frühere Version erhalten.",
-    "No earlier version yet. The first one is kept with the next change.": "Noch keine frühere Version. Die erste entsteht mit der nächsten Änderung."
+    "No earlier version yet. The first one is kept with the next change.": "Noch keine frühere Version. Die erste entsteht mit der nächsten Änderung.",
+    "Someone else has changed this in the meantime: :fields. Nothing is lost – save again to take your version.": "Das hat inzwischen jemand anderes geändert: :fields. Dein Stand ist noch nicht gespeichert, steht aber weiter hier. Speichere noch einmal, um deinen zu nehmen.",
+    "is writing here as well. Your changes are joined.": "schreibt hier auch gerade. Eure Änderungen werden zusammengeführt."
 }

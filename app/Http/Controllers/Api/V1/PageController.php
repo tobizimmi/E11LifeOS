@@ -6,6 +6,7 @@ use App\Models\Attachment;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\Space;
+use App\Support\Editing\TextMerge;
 use App\Support\PageBookmarks;
 use App\Support\PageRevisions;
 use Illuminate\Database\Eloquent\Builder;
@@ -64,6 +65,12 @@ class PageController extends ApiController
     {
         $this->authorizePage($page);
         $data = $this->validatePage($request, required: false);
+
+        // The app says which text it started from: joined with what someone else wrote meanwhile.
+        if (array_key_exists('body', $data) && is_string($request->input('known_body'))) {
+            $data['body'] = mb_substr(TextMerge::merge($request->string('known_body')->value(), (string) $data['body'], $page->body()), 0, 100000);
+        }
+
         PageRevisions::record($page, $this->user(), (string) ($data['title'] ?? $page->title), array_key_exists('body', $data) ? (string) $data['body'] : $page->body());
 
         if (array_key_exists('title', $data)) {

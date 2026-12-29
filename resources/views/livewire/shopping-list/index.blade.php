@@ -89,6 +89,7 @@ new #[Layout('layouts.app')] class extends Component
     public function mount(): void
     {
         $this->resolveHousehold();
+        $this->listId === null ? null : $this->askFor($this->listId);
         $this->listId = $this->currentList()->id;
         $this->storesOpen = request()->boolean('stores');
     }
@@ -96,7 +97,7 @@ new #[Layout('layouts.app')] class extends Component
     /** Of the household, or one another household shares with a group of the member. */
     private function currentList(): ShoppingList
     {
-        return MyLists::find($this->currentUser(), (int) $this->householdId, $this->listId) ?? MyLists::standard($this->currentUser(), (int) $this->householdId);
+        return MyLists::accepted($this->currentUser(), (int) $this->householdId, $this->listId) ?? MyLists::standard($this->currentUser(), (int) $this->householdId);
     }
 
     /** For what only the household decides that owns the list: its name, store, links and plans. */
@@ -125,8 +126,28 @@ new #[Layout('layouts.app')] class extends Component
 
     public function selectList(int $id): void
     {
-        $this->listId = (MyLists::find($this->currentUser(), (int) $this->householdId, $id) ?? abort(404))->id;
+        abort_if(MyLists::find($this->currentUser(), (int) $this->householdId, $id) === null, 404);
+
+        if ($this->askFor($id)) {
+            return;
+        }
+
+        $this->listId = $id;
         $this->reset('editingId', 'sharing');
+    }
+
+    /** A shared list opened from a group or below: it is asked for first, the own list stays in view. */
+    private function askFor(int $id): bool
+    {
+        $list = MyLists::find($this->currentUser(), (int) $this->householdId, $id);
+
+        if ($list === null || MyLists::accepted($this->currentUser(), (int) $this->householdId, $id) !== null) {
+            return false;
+        }
+
+        MyLists::askAgain($this->currentUser(), $list);
+
+        return true;
     }
 
     private function sharedList(int $id): ShoppingList
@@ -643,7 +664,7 @@ new #[Layout('layouts.app')] class extends Component
                         <li wire:key="list-tab-{{ $tab->id }}" @if ($tab->household_id === $this->householdId) x-sort:item="{{ $tab->id }}" @else class="no-sort" title="{{ $tab->household?->name }}" @endif>
                             <button type="button" wire:click="selectList({{ $tab->id }})" aria-current="{{ $tab->id === $list->id ? 'true' : 'false' }}"
                                 @class(['flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap ring-1 transition', 'bg-indigo-600 text-white ring-indigo-600 shadow-xs' => $tab->id === $list->id, 'bg-white text-gray-700 ring-gray-200 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-700' => $tab->id !== $list->id])>
-                                <span aria-hidden="true">{{ $tab->icon }}</span> {{ $tab->name }}@if ($tab->id === $standardId && $lists->count() > 1)<x-icon name="star" class="h-3.5 w-3.5" /><span class="sr-only">{{ __('Standard list') }}</span>@endif
+                                <span aria-hidden="true">{{ $tab->icon }}</span> {{ \App\Support\Shopping\MyLists::label($tab, (int) $this->householdId) }}@if ($tab->id === $standardId && $lists->count() > 1)<x-icon name="star" class="h-3.5 w-3.5" /><span class="sr-only">{{ __('Standard list') }}</span>@endif
                                 @if ($tab->open_count > 0)
                                     <span @class(['rounded-full px-1.5 text-xs', 'bg-white/20' => $tab->id === $list->id, 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => $tab->id !== $list->id])>{{ $tab->open_count }}</span>
                                 @endif
@@ -663,7 +684,7 @@ new #[Layout('layouts.app')] class extends Component
                     <div class="flex min-w-0 items-center gap-2">
                         <span class="text-2xl" aria-hidden="true">{{ $list->icon }}</span>
                         <div class="min-w-0">
-                            <h3 class="truncate font-semibold text-gray-900 dark:text-gray-100">{{ $list->name }}</h3>
+                            <h3 class="truncate font-semibold text-gray-900 dark:text-gray-100">{{ \App\Support\Shopping\MyLists::label($list, (int) $this->householdId) }}</h3>
                             <p class="text-xs text-gray-500 dark:text-gray-400">
                                 {{ trans_choice(':count item still open|:count items still open', $openCount) }}
                                 @if ($total > 0) · {{ __('approx. :amount', ['amount' => $euro($total)]) }}@endif
@@ -698,11 +719,7 @@ new #[Layout('layouts.app')] class extends Component
                         @endif
                         @if ($isForeign)
                             <span class="text-gray-500 dark:text-gray-400">{{ __('From the household “:name”. Everyone in the group sees your changes.', ['name' => $list->household?->name]) }}</span>
-                            @if ($lists->contains('id', $list->id))
-                                <button type="button" wire:click="declineList({{ $list->id }})" class="min-h-10 text-gray-500 underline dark:text-gray-400">{{ __('Take it off my lists') }}</button>
-                            @else
-                                <button type="button" wire:click="acceptList({{ $list->id }})" class="min-h-10 text-indigo-600 underline dark:text-indigo-400">{{ __('Add it to my lists') }}</button>
-                            @endif
+                            <button type="button" wire:click="declineList({{ $list->id }})" class="min-h-10 text-gray-500 underline dark:text-gray-400">{{ __('Take it off my lists') }}</button>
                         @endif
                     </div>
                 @endif

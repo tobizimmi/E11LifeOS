@@ -87,7 +87,7 @@ class RecipeActionsController extends ApiController
         $model = $this->find($recipe);
         $data = $request->validate(['servings' => ['nullable', 'integer', 'between:1,99'], 'indexes' => ['required', 'array', 'min:1', 'max:200'], 'indexes.*' => ['integer', 'min:0'], 'list_id' => ['nullable', 'integer']]);
         $household = $this->household();
-        $list = isset($data['list_id']) ? (MyLists::find($this->user(), $household->id, (int) $data['list_id']) ?? abort(404)) : MyLists::standard($this->user(), $household->id);
+        $list = isset($data['list_id']) ? (MyLists::accepted($this->user(), $household->id, (int) $data['list_id']) ?? abort(404)) : MyLists::standard($this->user(), $household->id);
         $ingredients = $model->scaledIngredients($this->servings($request, $model));
         $added = 0;
 
@@ -123,7 +123,7 @@ class RecipeActionsController extends ApiController
             'items' => $items,
             // The standard list first: the app chooses that one.
             'lists' => MyLists::shown($this->user(), $this->household()->id)->sortByDesc(fn (ShoppingList $list): bool => $list->id === $standard)->values()
-                ->map(fn (ShoppingList $list): array => ['id' => $list->id, 'name' => $list->name, 'icon' => $list->icon])->all(),
+                ->map(fn (ShoppingList $list): array => ['id' => $list->id, 'name' => MyLists::label($list, $this->household()->id), 'icon' => $list->icon])->all(),
         ]);
     }
 

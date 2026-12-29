@@ -11805,6 +11805,7 @@
     "Make it my standard list": "Als meine Standardliste festlegen",
     "From the household “:name”. Everyone in the group sees your changes.": "Aus dem Haushalt „:name“. Alle in der Gruppe sehen deine Änderungen.",
     "Take it off my lists": "Aus meinen Listen nehmen",
-    "Add it to my lists": "Zu meinen Listen hinzufügen",
-    "Added: :who": "Eingetragen: :who"
+    "Added: :who": "Eingetragen: :who",
+    "Please accept the list first.": "Bitte nimm die Liste zuerst an.",
+    "Everyone in your household, always and without a tick: :names": "Alle in deinem Haushalt, immer und ohne Haken: :names"
 }

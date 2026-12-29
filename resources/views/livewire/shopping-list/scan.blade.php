@@ -46,7 +46,7 @@ new #[Layout('layouts.app')] class extends Component
 
     private function currentList(): ShoppingList
     {
-        return MyLists::find($this->currentUser(), (int) $this->householdId, $this->listId) ?? MyLists::standard($this->currentUser(), (int) $this->householdId);
+        return MyLists::accepted($this->currentUser(), (int) $this->householdId, $this->listId) ?? MyLists::standard($this->currentUser(), (int) $this->householdId);
     }
 
     public function scan(string $code): void
@@ -144,7 +144,7 @@ new #[Layout('layouts.app')] class extends Component
         <div class="mx-auto max-w-xl space-y-4 px-4 sm:px-6">
             @if ($lists->count() > 1)
                 <select wire:model.live="listId" class="block w-full rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200" aria-label="{{ __('Shopping List') }}">
-                    @foreach ($lists as $option)<option value="{{ $option->id }}">{{ $option->icon }} {{ $option->name }}</option>@endforeach
+                    @foreach ($lists as $option)<option value="{{ $option->id }}">{{ $option->icon }} {{ \App\Support\Shopping\MyLists::label($option, (int) $this->householdId) }}</option>@endforeach
                 </select>
             @endif
 

@@ -304,7 +304,7 @@ class UndoDelete
      *
      * @return array<string, list<array{0: string, 1: string, 2: string}>>
      */
-    private static function foreignKeys(): array
+    public static function foreignKeys(): array
     {
         return Cache::remember('undo:foreign-keys:'.DB::table('migrations')->max('id'), now()->addWeek(), function (): array {
             $keys = [];

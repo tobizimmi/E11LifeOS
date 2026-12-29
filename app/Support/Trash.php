@@ -29,7 +29,7 @@ class Trash
     public const DAYS = 30;
 
     /** Never kept: only of use while the record exists. */
-    private const LEFT_OUT = ['collection_changes', 'record_versions', 'shares', 'trash_entries'];
+    public const LEFT_OUT = ['collection_changes', 'record_versions', 'shares', 'trash_entries'];
 
     private const DISKS = ['secure', 'local'];
 
@@ -207,10 +207,18 @@ class Trash
         self::$going = array_fill_keys(array_map(fn (array $row): string => $row[0].':'.($row[1]['id'] ?? ''), $kept['rows']), true);
         self::$root = $id;
         $folder = (string) Str::uuid();
-        $files = self::putAside($kept['rows'], $folder);
+        self::$last = self::store($user, $record, $kept, $folder, self::putAside($kept['rows'], $folder));
+    }
+
+    /**
+     * @param  array{rows: list<array{0: string, 1: array<string, mixed>}>, references: list<array{0: string, 1: string, 2: list<mixed>, 3: mixed}>}  $kept
+     * @param  list<array{0: string, 1: string, 2: string}>  $files
+     */
+    public static function store(User $user, Model $record, array $kept, string $folder, array $files): TrashEntry
+    {
         Storage::disk('secure')->put('trash/'.$folder.'/data', serialize($kept + ['files' => $files]));
 
-        self::$last = TrashEntry::create([
+        return TrashEntry::create([
             'user_id' => $user->id, ...self::audience($record),
             'kind' => class_basename($record), 'area' => self::areaOf($record), 'title' => self::titleOf($record),
             'parts' => count(array_filter($kept['rows'], fn (array $row): bool => $row[0] === 'items')) - ($record instanceof Item ? 1 : 0), 'files' => count($files), 'folder' => $folder,
@@ -227,6 +235,33 @@ class Trash
     {
         $files = [];
 
+        foreach (self::pathsIn($rows) as $path) {
+            foreach (self::DISKS as $disk) {
+                if (is_file(Storage::disk($disk)->path($path))) {
+                    $aside = 'trash/'.$folder.'/'.count($files);
+
+                    if (self::copy($disk, $path, $aside)) {
+                        $files[] = [$disk, $path, $aside];
+                    }
+
+                    break;
+                }
+            }
+        }
+
+        return $files;
+    }
+
+    /**
+     * The files the rows name.
+     *
+     * @param  list<array{0: string, 1: array<string, mixed>}>  $rows
+     * @return list<string>
+     */
+    public static function pathsIn(array $rows): array
+    {
+        $found = [];
+
         foreach ($rows as [$table, $row]) {
             foreach ($row as $column => $value) {
                 if (! is_string($value) || $value === '' || $table === 'drive_files' || preg_match('/(^|_)(path|photos|images)$/', (string) $column) !== 1) {
@@ -234,24 +269,11 @@ class Trash
                 }
 
                 $paths = str_starts_with($value, '[') ? (array) json_decode($value, true) : [$value];
-
-                foreach (array_filter($paths, fn (mixed $path): bool => is_string($path) && $path !== '' && ! str_contains($path, '..')) as $path) {
-                    foreach (self::DISKS as $disk) {
-                        if (is_file(Storage::disk($disk)->path($path))) {
-                            $aside = 'trash/'.$folder.'/'.count($files);
-
-                            if (self::copy($disk, $path, $aside)) {
-                                $files[] = [$disk, $path, $aside];
-                            }
-
-                            break;
-                        }
-                    }
-                }
+                array_push($found, ...array_values(array_filter($paths, fn (mixed $path): bool => is_string($path) && $path !== '' && ! str_contains($path, '..'))));
             }
         }
 
-        return $files;
+        return $found;
     }
 
     private static function copy(string $disk, string $from, string $to): bool
@@ -307,6 +329,14 @@ class Trash
     public static function kinds(): array
     {
         return array_keys(self::KINDS);
+    }
+
+    /**
+     * @param  class-string<Model>  $class
+     */
+    public static function label(string $class): string
+    {
+        return __(self::KINDS[$class][0]);
     }
 
     /** "move_in_on" as somebody would say it. */

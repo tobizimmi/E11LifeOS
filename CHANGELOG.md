@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.314.0] – 2026-12-29
+
+### Neu
+- **Einzelnes aus dem Backup holen** (für Administratoren): Im Papierkorb unter „Backup“ wählst du einen Stand, suchst einen Eintrag und holst nur diesen. Was es heute nicht mehr gibt, landet mit Dateien unter „Gelöscht“ und lässt sich von dort zurückholen. Was heute anders aussieht, bekommt die alten Werte als frühere Version. Überschrieben wird nichts. Gefunden wird nur, was du auch in der App sehen darfst.
+
 ## [1.313.0] – 2026-12-29
 
 ### Neu

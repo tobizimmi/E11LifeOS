@@ -11812,5 +11812,8 @@
     "Make admin": "Zum Admin machen",
     "Invite more people": "Weitere Personen einladen",
     "The link works for any number of people until :date. They need an account; a household owner can bring the whole household.": "Der Link gilt bis :date für beliebig viele Personen. Sie brauchen ein Konto, und wem ein Haushalt gehört, kann ihn ganz mitbringen.",
-    "Only an admin can invite more people: :names": "Weitere Personen einladen kann nur ein Admin: :names"
+    "Only an admin can invite more people: :names": "Weitere Personen einladen kann nur ein Admin: :names",
+    "Onto which list?": "Auf welche Liste?",
+    "Put on “:list”": "Auf „:list“ setzen",
+    ":count shared list waits for your answer. Accept it to use it here.|:count shared lists wait for your answer. Accept them to use them here.": ":count geteilte Liste wartet auf deine Antwort. Nimm sie an, dann kannst du sie hier wählen.|:count geteilte Listen warten auf deine Antwort. Nimm sie an, dann kannst du sie hier wählen."
 }

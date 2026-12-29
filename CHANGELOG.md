@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.324.0] – 2026-12-29
+
+### Neu
+- **Rezepte: Auf welche Liste?**: Bei „Auf die Einkaufsliste“ wählst du oben gut sichtbar die Liste, auch eine geteilte. Vorgewählt ist deine Standardliste, und der Knopf nennt die gewählte Liste. Dasselbe gilt im Essensplan, mit der neuen App auch auf dem iPhone.
+
 ## [1.323.3] – 2026-12-29
 
 ### Neu

@@ -50,9 +50,10 @@ abstract class StructuredAi
     /**
      * @param  array<int, array<string, mixed>>  $content
      * @param  array<string, mixed>  $schema
+     * @param  'low'|'medium'|'high'  $effort  Low suits short texts; reading dense photos needs more, otherwise lines get lost.
      * @return array<string, mixed>
      */
-    protected function ask(array $content, array $schema, int $maxTokens, ?string $system = null): array
+    protected function ask(array $content, array $schema, int $maxTokens, ?string $system = null, string $effort = 'low'): array
     {
         if (! self::providerConfigured()) {
             $this->fail(__('The AI is not set up on this server (ANTHROPIC_API_KEY).'));
@@ -66,7 +67,7 @@ abstract class StructuredAi
             $arguments = [
                 'maxTokens' => $maxTokens,
                 'messages' => [['role' => 'user', 'content' => $content]],
-                'outputConfig' => ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => self::strictSchema($schema)]],
+                'outputConfig' => ['effort' => $effort, 'format' => ['type' => 'json_schema', 'schema' => self::strictSchema($schema)]],
             ];
 
             if ($system !== null) {

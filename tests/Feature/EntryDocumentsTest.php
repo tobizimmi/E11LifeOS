@@ -113,7 +113,7 @@ class EntryDocumentsTest extends TestCase
 
         $ai = new class extends EntryAi
         {
-            protected function ask(array $content, array $schema, int $maxTokens, ?string $system = null): array
+            protected function ask(array $content, array $schema, int $maxTokens, ?string $system = null, string $effort = 'low'): array
             {
                 return ['title' => 'Strom', 'notes' => '', 'fields' => [
                     ['name' => 'kategorie', 'value' => 'strom & gas'],

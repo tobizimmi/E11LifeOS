@@ -74,7 +74,7 @@ class SourceAi extends StructuredAi
             default => 'Decide yourself whether a table or a page fits.',
         }.' Today is '.now()->toDateString().'.'];
 
-        return self::clean($this->ask($content, self::SCHEMA, 16000, self::INSTRUCTIONS), $wish);
+        return self::clean($this->ask($content, self::SCHEMA, 16000, self::INSTRUCTIONS, $files === [] ? 'low' : 'medium'), $wish);
     }
 
     /**

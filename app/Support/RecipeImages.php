@@ -19,6 +19,9 @@ class RecipeImages
 {
     public const MAX_SIZE = 1600;
 
+    /** The largest edge the AI reads in full; smaller copies cost it the small print, such as amounts. */
+    public const MAX_AI_SIZE = 2576;
+
     private const MAX_PIXELS = 80_000_000;
 
     /**
@@ -55,7 +58,7 @@ class RecipeImages
     }
 
     /**
-     * Photo or screenshot prepared for the Claude API: JPEG, long edge at most 1568 px.
+     * Photo or screenshot prepared for the Claude API: JPEG, long edge at most MAX_AI_SIZE.
      *
      * @return array{data: string, mediaType: string}
      */
@@ -67,7 +70,7 @@ class RecipeImages
             throw new RecipeAiException(__('This picture could not be read. Use a JPEG or PNG, for example a screenshot.'), previous: $exception);
         }
 
-        return ['data' => (string) $decoded->orient()->scaleDown(1568, 1568)->toJpeg(85), 'mediaType' => 'image/jpeg'];
+        return ['data' => (string) $decoded->orient()->scaleDown(self::MAX_AI_SIZE, self::MAX_AI_SIZE)->toJpeg(90), 'mediaType' => 'image/jpeg'];
     }
 
     /**

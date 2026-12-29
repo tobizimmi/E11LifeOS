@@ -33,7 +33,7 @@ new class extends Component
     {
         Vault::demand(Auth::user());
         $this->validate(['source' => ['required', 'string'], 'kind' => ['required', 'string'], 'words' => ['nullable', 'string', 'max:100']]);
-        set_time_limit(120);
+        $this->allowMoreTime();
         $this->found = BackupSearch::find(Auth::user(), $this->source, $this->kind, $this->words);
     }
 
@@ -47,7 +47,7 @@ new class extends Component
     public function take(int $id): void
     {
         Vault::demand(Auth::user());
-        set_time_limit(120);
+        $this->allowMoreTime();
         $where = BackupSearch::take(Auth::user(), $this->source, $this->kind, $id);
         $this->dispatch('toast', message: match ($where) {
             'trash' => __('It is in the trash now, under “Deleted”. From there you bring it back.'),
@@ -62,6 +62,14 @@ new class extends Component
     public function with(): array
     {
         return ['sources' => BackupSearch::sources(), 'kinds' => BackupSearch::kinds()];
+    }
+
+    /** Only in the browser: on the command line there is no limit, and one set here would end the whole process. */
+    private function allowMoreTime(): void
+    {
+        if (! app()->runningInConsole()) {
+            set_time_limit(120);
+        }
     }
 }; ?>
 

@@ -38,6 +38,8 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
 - `User::currentHousehold()`, `hasPaperless()`, `Addons::allowed()` merken sich ihre Antwort pro Request (`App\Support\RequestMemo`); Schreibzugriffe auf
   `household*`/`paperless_instances` verwerfen sie automatisch. Neue „fragt jede Seite x-mal"-Antworten dort ablegen und die Tabelle in `TABLES` ergänzen.
 - Die App läuft als `php -S` mit 4 Workern (PM2, `PHP_CLI_SERVER_WORKERS`). Langes (IMAP, KI) in Schritte teilen oder in die Queue.
+- `set_time_limit()` nur mit `! app()->runningInConsole()`: Im Testlauf gilt es für den ganzen Prozess und bricht spätere Tests ab („Premature end of PHP process“).
+- KI mit Fotos/PDFs (`StructuredAi::ask`): `effort: 'medium'` und Bilder über `RecipeImages::forAi` (bis 2576 px); mit `low` oder kleineren Bildern fehlen Zeilen und Mengen.
 
 - Antworten werden in `App\Support\ResponseCompression` (letzter Listener auf `RequestHandled`) mit gzip gepackt – nicht als Middleware, sonst fehlt Livewires Skript.
 - Graue Schrift: `text-gray-500 dark:text-gray-400` (nie `text-gray-400` im Hellen, Kontrast zu schwach).

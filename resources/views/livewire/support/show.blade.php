@@ -1,12 +1,12 @@
 <?php
 
+use App\Livewire\Concerns\AddsUploads;
 use App\Models\SupportTicket;
 use App\Support\Helpdesk\Tickets;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Volt\Component;
-use Livewire\WithFileUploads;
 
 /**
  * One request of the member: the conversation with the support, answering, marking it solved
@@ -14,7 +14,7 @@ use Livewire\WithFileUploads;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use WithFileUploads;
+    use AddsUploads;
 
     #[Locked]
     public int $ticketId;
@@ -115,6 +115,7 @@ new #[Layout('layouts.app')] class extends Component
                     </label>
                     <x-input-error :messages="$errors->get('body')" />
                     <input type="file" wire:model="files" multiple accept="image/*,.pdf,.txt,.log" aria-label="{{ __('Attachment') }}" class="block w-full text-sm text-gray-600 file:me-3 file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:py-1.5 file:text-sm dark:text-gray-300 dark:file:bg-gray-700 dark:file:text-gray-200">
+                    <x-chosen-files field="files" :files="$files" />
                     <x-input-error :messages="$errors->get('files')" /><x-input-error :messages="$errors->get('files.*')" />
                     <div class="flex flex-wrap items-center gap-2">
                         <x-primary-button wire:loading.attr="disabled" wire:target="send,files">{{ __('Send') }}</x-primary-button>

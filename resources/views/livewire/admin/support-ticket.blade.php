@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\AddsUploads;
 use App\Models\RoadmapMilestone;
 use App\Models\SupportTicket;
 use App\Support\Helpdesk\Macros;
@@ -10,7 +11,6 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Volt\Component;
-use Livewire\WithFileUploads;
 
 /**
  * Admin › Support › one ticket: conversation with public replies and internal notes, "submit as"
@@ -18,7 +18,7 @@ use Livewire\WithFileUploads;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use WithFileUploads;
+    use AddsUploads;
 
     #[Locked]
     public int $ticketId;
@@ -178,6 +178,7 @@ new #[Layout('layouts.app')] class extends Component
                     <textarea wire:model="body" rows="5" class="{{ $input }}" aria-label="{{ $internal ? __('Internal note') : __('Public answer') }}" placeholder="{{ $internal ? __('Only administrators see this note.') : __('The requester gets this answer by push and e-mail.') }}"></textarea>
                     <x-input-error :messages="$errors->get('body')" />
                     <input type="file" wire:model="files" multiple accept="image/*,.pdf,.txt,.log" aria-label="{{ __('Attachment') }}" class="block w-full text-sm text-gray-600 file:me-3 file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:py-1.5 file:text-sm dark:text-gray-300 dark:file:bg-gray-700 dark:file:text-gray-200">
+                    <x-chosen-files field="files" :files="$files" />
                     <x-input-error :messages="$errors->get('files.*')" />
                     <div class="flex flex-wrap items-center justify-end gap-2">
                         <label class="text-sm text-gray-600 dark:text-gray-300">{{ __('Submit as') }}</label>

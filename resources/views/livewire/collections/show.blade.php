@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\AddsUploads;
 use App\Livewire\Attributes\PageUrl as Url;
 use App\Livewire\Concerns\DeletesWithUndo;
 use App\Events\HouseholdItemsChanged;
@@ -54,7 +55,6 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Locked;
 use Livewire\Volt\Component;
-use Livewire\WithFileUploads;
 
 new #[Layout('layouts.app')] class extends Component
 {
@@ -62,7 +62,7 @@ new #[Layout('layouts.app')] class extends Component
     use ProvidesLinkTargets;
     use StoresAttachments;
     use SuggestsTags;
-    use WithFileUploads;
+    use AddsUploads;
 
     #[Locked]
     public int $collectionId;

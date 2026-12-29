@@ -60,16 +60,14 @@ class EntryAi extends StructuredAi
             default => 'text',
         }.')')->implode("\n");
 
-        $source = $mediaType === 'application/pdf'
-            ? ['type' => 'document', 'source' => ['type' => 'base64', 'mediaType' => 'application/pdf', 'data' => base64_encode($data)]]
-            : ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => $mediaType, 'data' => base64_encode($data)]];
+        $source = self::document($data, $mediaType);
 
         $result = $this->ask([
             $source,
             ['type' => 'text', 'text' => 'This document belongs in the collection "'.$collection->name.'". Fill in the fields you can find in the document; '
                 .'leave out fields that are not in it – never guess. Deadlines like "Kündigung 3 Monate zum Vertragsende" belong into the date field for the '
                 .'last day to cancel if the end date is known. Today is '.now()->toDateString().". Keep the language of the document.\n\nFields:\n".$fieldList],
-        ], self::SCHEMA, 2000);
+        ], self::SCHEMA, 8000, effort: 'medium');
 
         $values = [];
 

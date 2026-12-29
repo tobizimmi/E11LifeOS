@@ -23,9 +23,7 @@ class FinanceReceiptAi extends StructuredAi
             ->reject(fn (array $category) => in_array($category['group'], ['income', 'transfer'], true))
             ->map(fn (array $category, string $key) => $key.' = '.$category['label'])->implode("\n");
 
-        $source = $mediaType === 'application/pdf'
-            ? ['type' => 'document', 'source' => ['type' => 'base64', 'mediaType' => 'application/pdf', 'data' => base64_encode($data)]]
-            : ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => $mediaType, 'data' => base64_encode($data)]];
+        $source = self::document($data, $mediaType);
 
         $result = $this->ask([
             $source,
@@ -42,7 +40,7 @@ class FinanceReceiptAi extends StructuredAi
             ],
             'required' => ['date', 'shop', 'summary', 'total', 'category'],
             'additionalProperties' => false,
-        ], 1000);
+        ], 8000, effort: 'medium');
 
         $date = trim((string) ($result['date'] ?? ''));
         $total = abs((float) ($result['total'] ?? 0));

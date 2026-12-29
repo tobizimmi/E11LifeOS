@@ -266,7 +266,7 @@ class Trash
 
         foreach ($rows as [$table, $row]) {
             foreach ($row as $column => $value) {
-                if (! is_string($value) || $value === '' || $table === 'drive_files' || preg_match('/(^|_)(path|photos|images)$/', (string) $column) !== 1) {
+                if (! is_string($value) || $value === '' || ! self::namesFiles($table, (string) $column)) {
                     continue;
                 }
 
@@ -276,6 +276,12 @@ class Trash
         }
 
         return $found;
+    }
+
+    /** Whether a column holds the paths of our own files. */
+    public static function namesFiles(string $table, string $column): bool
+    {
+        return $table !== 'drive_files' && preg_match('/(^|_)(path|photos|images)$/', $column) === 1;
     }
 
     private static function copy(string $disk, string $from, string $to): bool

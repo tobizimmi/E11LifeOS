@@ -107,6 +107,23 @@ abstract class StructuredAi
         $this->fail(__('The AI could not process this source.'));
     }
 
+    /**
+     * A PDF or photo as part of the question. Photos are prepared like all others (size, direction, no
+     * place or camera data); one we cannot read ourselves is sent as it is.
+     *
+     * @return array{type: string, source: array{type: string, mediaType: string, data: string}}
+     */
+    protected static function document(string $data, string $mediaType): array
+    {
+        if ($mediaType === 'application/pdf') {
+            return ['type' => 'document', 'source' => ['type' => 'base64', 'mediaType' => 'application/pdf', 'data' => base64_encode($data)]];
+        }
+
+        $image = rescue(fn (): array => RecipeImages::forAi($data), ['data' => $data, 'mediaType' => $mediaType], false);
+
+        return ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => $image['mediaType'], 'data' => base64_encode($image['data'])]];
+    }
+
     protected function fail(string $message, ?Throwable $previous = null): never
     {
         throw new AiException($message, previous: $previous);

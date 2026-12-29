@@ -99,9 +99,9 @@ new #[Layout('layouts.app')] class extends Component
 
     private function findEntry(int $itemId): Item
     {
-        $collection = Pantry::collectionFor((int) $this->householdId);
+        $collection = Pantry::collectionFor((int) $this->householdId) ?? abort(404);
 
-        return Item::query()->visibleTo(Auth::user())->where('collection_id', $collection?->id)->find($itemId) ?? abort(404);
+        return Item::query()->forHousehold((int) $this->householdId)->visibleTo(Auth::user())->where('collection_id', $collection->id)->find($itemId) ?? abort(404);
     }
 
     public function with(): array

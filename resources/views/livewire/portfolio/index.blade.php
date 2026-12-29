@@ -543,7 +543,7 @@ new #[Layout('layouts.app')] class extends Component
 
     @if ($showPositionForm)
         @php
-            $editingPosition = $editingPositionId ? \App\Models\PortfolioPosition::find($editingPositionId) : null;
+            $editingPosition = $editingPositionId ? \App\Models\PortfolioPosition::whereIn('portfolio_id', auth()->user()->portfolios()->select('id'))->find($editingPositionId) : null;
         @endphp
         <x-sheet close="closeForms" :label="$editingPositionId ? __('Edit position') : __('New position')" wire:key="position-form-{{ $editingPositionId ?? 'new' }}">
             <x-slot:header><strong class="text-gray-800 dark:text-gray-100">📌 {{ $editingPositionId ? ($positionForm['name'] ?: $positionForm['symbol']) : __('New position') }}</strong></x-slot:header>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\AddsUploads;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Livewire\Concerns\PicksMails;
 use App\Livewire\Concerns\SortsMail;
@@ -32,11 +33,10 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Volt\Component;
-use Livewire\WithFileUploads;
 
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold, PicksMails, SortsMail, WaitsForAnswers, WithFileUploads;
+    use InteractsWithHousehold, PicksMails, SortsMail, WaitsForAnswers, AddsUploads;
 
     /** Attachment types that can be archived to Paperless (documents and photos). */
     public const PAPERLESS_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'];

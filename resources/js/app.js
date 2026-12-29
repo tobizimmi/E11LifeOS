@@ -2339,9 +2339,15 @@ window.addEventListener('resize', markScrollableTabs, { passive: true });
 
 // Back links keep the place in a list: a link to the page just left goes back in the history, so
 // the list comes back as it was (scroll position, loaded entries) instead of starting at the top.
+// Only for links somebody pressed: after saving or deleting the list has changed and is loaded anew.
 (() => {
     let stack = [location.href];
     let popped = false;
+    let linkPressed = false;
+
+    ['pointerdown', 'keydown'].forEach((type) => document.addEventListener(type, (event) => {
+        linkPressed = Boolean(event.target.closest?.('a[href]'));
+    }, { capture: true, passive: true }));
 
     window.addEventListener('popstate', () => { popped = true; });
     document.addEventListener('livewire:navigated', () => {
@@ -2365,7 +2371,7 @@ window.addEventListener('resize', markScrollableTabs, { passive: true });
         // A plain list link ("← All recipes") also returns to the list as it was filtered.
         const isPrevious = previous && target && (target.href === previous.href || (target.search === '' && target.origin + target.pathname === previous.origin + previous.pathname));
 
-        if (!event.detail?.history && isPrevious) {
+        if (linkPressed && !event.detail?.history && isPrevious) {
             event.preventDefault();
             history.back();
         }

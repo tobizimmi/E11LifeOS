@@ -146,6 +146,8 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
 - **Papierkorb**: `App\Support\Trash` sichert beim Löschen eines Models (Ereignis `deleting`, egal wo) Zeile, Abhängiges und Dateien für 30 Tage. Neue löschbare Datensätze in `Trash::KINDS` eintragen. Löschen per Query (`->where()->delete()`) umgeht ihn: Models einzeln löschen. Reines Aufräumen in `Trash::without()`.
 - **Frühere Werte**: `App\Support\RecordHistory` notiert bei jedem `updated` eines Mitglieds die überschriebenen Felder aller Arten aus `Trash::KINDS` (30 Tage, Papierkorb › „Geändert“). Zähler, Markierungen und Berechnetes gehören in `TECHNICAL`.
 - **Einzelnes aus Backups**: `Backup/BackupSearch` + `Backup/DumpReader` (liest Zeilen aus dem SQL, legt sie in Papierkorb bzw. frühere Versionen; nur Admin, nur eigene Sicht).
+- **Mehrere Dateien wählen**: Trait `AddsUploads` statt `WithFileUploads`, sonst ersetzt die zweite Auswahl die erste (Handy!). Jede Datei braucht einen Entfernen-Knopf.
+- **Rezeptentwürfe**: `RecipeDraft` (Import und neues Rezept, `keepDraft()` beim Tippen, `?draft=ID`); nie nur in der Sitzung ablegen.
 - **Sicherungen**: `backup:run` (nachts, eine je Tag), `backup:database` (alle 2 Std., `Backup/DatabaseSnapshots`).
 - App: `sync/changes.ts` schickt nur geänderte Felder (Spalte `synced` = letzter Stand des Servers). Formulare erst zeigen, wenn der gespeicherte Stand geladen ist. Felder, die die App nicht kennt, nicht senden.
 

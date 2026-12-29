@@ -132,7 +132,7 @@ class RecipeImporter
     {
         $prepared = array_map(fn (UploadedFile $image) => RecipeImages::forAi($image), $images);
 
-        return ['sourceType' => 'IMAGE'] + $this->checked($this->ai->extractFromImages($prepared));
+        return ['sourceType' => 'IMAGE'] + $this->checked($this->ai->extractFromImages($prepared), count($prepared));
     }
 
     /**
@@ -149,7 +149,7 @@ class RecipeImporter
      * @param  array<string, mixed>  $raw
      * @return array<string, mixed>
      */
-    private function checked(array $raw): array
+    private function checked(array $raw, int $pictures = 0): array
     {
         $draft = $this->normalize($raw);
         $unclear = collect(is_array($raw['unclear'] ?? null) ? $raw['unclear'] : [])
@@ -158,9 +158,13 @@ class RecipeImporter
             ->take(8);
         $ingredients = collect($draft['ingredients'])->reject(fn (array $ingredient) => $ingredient['isSection']);
 
-        if ($unclear->isNotEmpty()) {
+        if ($ingredients->isEmpty() || ($raw['hasIngredientList'] ?? true) === false) {
+            $draft['notice'] = $pictures > 0
+                ? trans_choice('There is no list of ingredients on the photo. Is a page missing? Then import again and choose all pages together.|There is no list of ingredients on the :count photos. Is a page missing? Then import again and choose all pages together.', $pictures)
+                : __('No list of ingredients was found. Please check the ingredients.');
+        } elseif ($unclear->isNotEmpty()) {
             $draft['notice'] = __('Not everything was clearly readable. Please check: :lines', ['lines' => $unclear->implode('; ')]);
-        } elseif ($ingredients->isEmpty() || ($ingredients->count() > 2 && $ingredients->every(fn (array $ingredient) => $ingredient['amount'] === ''))) {
+        } elseif ($ingredients->count() > 2 && $ingredients->every(fn (array $ingredient) => $ingredient['amount'] === '')) {
             $draft['notice'] = __('No amounts were found for the ingredients. Please check them, or take the photo again from closer up.');
         }
 

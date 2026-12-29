@@ -55,9 +55,10 @@ class RecipeAi extends StructuredAi
                 'required' => ['calories', 'protein', 'carbs', 'fat', 'fiber'],
                 'additionalProperties' => false,
             ],
+            'hasIngredientList' => ['type' => 'boolean', 'description' => 'false if the source shows no list of ingredients, only the preparation'],
             'unclear' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'ingredients or passages that are cut off or not readable for certain, in the language of the source; empty if everything is readable'],
         ],
-        'required' => ['found', 'title', 'description', 'servings', 'prepTime', 'cookTime', 'ingredients', 'steps', 'nutrition', 'unclear'],
+        'required' => ['found', 'title', 'description', 'servings', 'prepTime', 'cookTime', 'ingredients', 'steps', 'nutrition', 'hasIngredientList', 'unclear'],
         'additionalProperties' => false,
     ];
 
@@ -81,6 +82,7 @@ class RecipeAi extends StructuredAi
         .'take over every ingredient with the amount and unit stated for it, split into amount, unit and name; '
         .'ingredient lists are often set in several columns and groups: include all of them, group by group, each group heading as a section; '
         .'the same ingredient may appear in several groups, keep each entry; '
+        .'without such a list, take the ingredients from the preparation, with an amount only where it is stated; '
         .'one preparation step per entry without numbering; take over stated nutrition values per serving. Take over all steps and tips completely. Do not invent missing information.';
 
     /**

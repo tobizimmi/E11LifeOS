@@ -42,6 +42,7 @@ use App\Models\Product;
 use App\Models\QuoteComparison;
 use App\Models\RealEstate;
 use App\Models\Recipe;
+use App\Models\RecipeDraft;
 use App\Models\RecurringInvoice;
 use App\Models\SavingsGoal;
 use App\Models\SecurityEvent;
@@ -152,6 +153,7 @@ class DataExportController extends Controller
                         'my_rating' => $recipe->ratings->first()?->only(['rating', 'comment', 'cooked_at', 'updated_at']),
                     ])
                 : [],
+            'recipe_drafts' => RecipeDraft::where('user_id', $user->id)->orderBy('id')->get()->map->only(['title', 'data', 'updated_at']),
             'meal_plan' => $household
                 ? MealPlan::query()->visibleTo($user, $household->id)->orderBy('date')->orderBy('id')->get()
                     ->map->only(['id', 'date', 'meal_type', 'recipe_id', 'title', 'servings', 'note', 'visibility', 'created_at'])
@@ -217,8 +219,8 @@ class DataExportController extends Controller
                 ]
                 : [],
             'cashflow_entries' => CashflowEntry::where('user_id', $user->id)->orderBy('position')->get()->map->only(['kind', 'category', 'label', 'amount', 'value', 'productive']),
-            'health' => HealthProfile::where('user_id', $user->id)->with('entries')->get()
-                ->map(fn (HealthProfile $profile) => $profile->only(['name', 'birth_date', 'sex', 'blood_type', 'allergies', 'conditions', 'insurance', 'emergency_contact', 'doctors']) + ['entries' => $profile->entries->map->only(['kind', 'title', 'done_on', 'next_due_on', 'interval_months', 'time_of_day', 'times', 'dosage', 'active', 'notes'])->all()]),
+            'health' => HealthProfile::where('user_id', $user->id)->with(['entries', 'documents'])->get()
+                ->map(fn (HealthProfile $profile) => $profile->only(['name', 'birth_date', 'sex', 'blood_type', 'allergies', 'conditions', 'insurance', 'emergency_contact', 'doctors']) + ['documents' => $profile->documents->map->only(['kind', 'title', 'doctor', 'document_on', 'notes', 'original_name', 'size'])->all(), 'entries' => $profile->entries->map->only(['kind', 'title', 'done_on', 'next_due_on', 'interval_months', 'time_of_day', 'times', 'dosage', 'active', 'notes'])->all()]),
             'people' => $household
                 ? Contact::where('household_id', $household->id)->where('created_by', $user->id)->with('giftIdeas')->orderBy('name')->get()
                     ->map(fn (Contact $contact) => $contact->only(['name', 'relation', 'birthday', 'birth_year_known', 'anniversary', 'anniversary_label', 'phone', 'email', 'address', 'notes', 'visibility']) + ['gift_ideas' => $contact->giftIdeas->map->only(['title', 'url', 'price', 'status', 'occasion', 'given_on'])->all()])

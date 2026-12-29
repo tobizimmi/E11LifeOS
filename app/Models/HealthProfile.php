@@ -39,6 +39,20 @@ class HealthProfile extends Model
         return $this->belongsTo(User::class);
     }
 
+    protected static function booted(): void
+    {
+        // One by one: their files go with them (the foreign key would only remove the rows).
+        static::deleting(fn (HealthProfile $profile) => $profile->documents()->get()->each->delete());
+    }
+
+    /**
+     * @return HasMany<HealthDocument, $this>
+     */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(HealthDocument::class)->orderByDesc('document_on')->orderByDesc('id');
+    }
+
     public function entries(): HasMany
     {
         return $this->hasMany(HealthEntry::class)->orderBy('next_due_on')->orderBy('id');

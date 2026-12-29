@@ -3,6 +3,17 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.316.0] – 2026-12-29
+
+### Neu
+- **Befunde & Dokumente im Gesundheitsbereich**: Lade zu jeder Person Befunde, Laborwerte, Arztbriefe oder Bilder als PDF oder Foto hoch, mit Datum, Arzt und Notiz. Auf Wunsch gehört ein Dokument zu einem Termin oder einer Vorsorge. Dateien, Titel, Arzt und Dateiname sind verschlüsselt gespeichert. Nur du siehst sie, und nur solange der Bereich entsperrt ist. Nichts davon geht an Paperless oder die KI.
+- **Entwürfe für Rezepte**: Ein importiertes oder begonnenes Rezept bleibt erhalten, auch wenn du die Seite neu lädst oder schließt. Es steht in der Rezeptliste oben unter „Entwürfe“, bis du es speicherst oder verwirfst.
+
+### Behoben
+- **Rezept aus mehreren Fotos**: Nacheinander ausgewählte Fotos ersetzten sich gegenseitig, sodass nur die letzte Seite gelesen wurde. Jetzt kommen sie dazu. Du siehst, wie viele Fotos gewählt sind, und kannst einzelne entfernen. Dasselbe gilt für Mail-Anhänge, weitere Rezeptfotos und „Tabelle oder Seite erstellen“.
+- Fehlt auf den Fotos die Zutatenliste, sagt die App das deutlich.
+- **Listen nach dem Löschen**: Ging es danach zurück zur Liste, stand das Gelöschte dort noch, bis man neu lud. Jetzt ist die Liste gleich aktuell.
+
 ## [1.315.0] – 2026-12-29
 
 ### Behoben

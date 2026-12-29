@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
 class EncryptStoredFiles extends Command
 {
     /** Folders of the "secure" disk. */
-    public const FOLDERS = ['attachments', 'external', 'business-receipts', 'real-estate', 'handovers'];
+    public const FOLDERS = ['attachments', 'external', 'business-receipts', 'real-estate', 'handovers', 'health'];
 
     public function handle(): int
     {

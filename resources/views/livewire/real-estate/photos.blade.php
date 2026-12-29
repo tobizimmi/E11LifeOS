@@ -3,6 +3,7 @@
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\RealEstate;
 use App\Models\RealEstatePhoto;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\RealEstate\EstatePhotos;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -130,6 +131,7 @@ new class extends Component
         $photo = $this->photo($id);
         $this->resetValidation();
         $this->openId = $photo->id;
+        OverwriteGuard::opened($this->getId(), $photo);
         $this->details = ['section' => $photo->section, 'unit_id' => $photo->unit_id ?? '', 'room' => (string) $photo->room, 'note' => (string) $photo->note, 'taken_on' => (string) $photo->taken_on?->toDateString()];
     }
 

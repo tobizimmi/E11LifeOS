@@ -7,6 +7,7 @@ use App\Models\RealEstateLoan;
 use App\Models\RealEstateLoanExtra;
 use App\Models\RealEstateScenario;
 use App\Models\Transaction;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\Finance\AmountInput;
 use App\Support\RealEstate\EstateOutlook;
 use App\Support\RealEstate\ExtraRepayments;
@@ -78,6 +79,7 @@ new class extends Component
         $this->section = in_array($this->section, self::SECTIONS, true) ? $this->section : 'loans';
         $this->savingsRate = self::text($realEstate->savings_rate);
         $this->funds = self::text($realEstate->liquid_funds);
+        OverwriteGuard::opened($this->getId(), $realEstate);
         $this->pickScenario($this->scenario);
 
         if ($this->openLoanId !== null) {

@@ -6,6 +6,7 @@ use App\Models\RealEstate;
 use App\Models\RealEstateOwner;
 use App\Models\RealEstateTenant;
 use App\Models\RealEstateUnit;
+use App\Support\Editing\OverwriteGuard;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -96,14 +97,29 @@ class Units
      */
     public static function saveOwners(RealEstate $realEstate, array $owners): void
     {
-        DB::transaction(function () use ($realEstate, $owners): void {
-            $realEstate->owners()->delete();
+        $rows = array_map(fn (array $owner): array => ['name' => trim($owner['name']), 'address' => trim((string) ($owner['address'] ?? '')) ?: null, 'share' => (float) $owner['share']], $owners);
+        $rows = OverwriteGuard::rows($realEstate, 'owners', $rows, self::ownerRows($realEstate->owners()->get()));
 
-            foreach ($owners as $position => $owner) {
-                RealEstateOwner::create(['real_estate_id' => $realEstate->id, 'name' => trim($owner['name']), 'address' => trim((string) ($owner['address'] ?? '')) ?: null, 'share' => (float) $owner['share'], 'position' => $position]);
-            }
-        });
+        if ($rows !== null) {
+            DB::transaction(function () use ($realEstate, $rows): void {
+                $realEstate->owners()->delete();
+
+                foreach ($rows as $position => $owner) {
+                    RealEstateOwner::create(['real_estate_id' => $realEstate->id, 'position' => $position] + $owner);
+                }
+            });
+        }
+
         $realEstate->unsetRelation('owners');
+    }
+
+    /**
+     * @param  iterable<int, RealEstateOwner>  $owners
+     * @return list<array{name: string, address: ?string, share: float}>
+     */
+    public static function ownerRows(iterable $owners): array
+    {
+        return array_values(collect($owners)->map(fn (RealEstateOwner $owner): array => ['name' => $owner->name, 'address' => $owner->address ?: null, 'share' => (float) $owner->share])->all());
     }
 
     /**

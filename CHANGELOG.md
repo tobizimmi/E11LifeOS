@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.317.0] – 2026-12-29
+
+### Verbessert
+- **Gleichzeitig bearbeiten, letzte Lücken geschlossen**: Ändern zwei Personen zugleich Schlagwörter oder Kategorien, bleiben beide Änderungen erhalten. Rechnungszeilen, Miteigentümer und Vertragstexte werden nicht mehr ungefragt ersetzt. Auch Formulare, die schon mit der Seite gefüllt sind (Immobilien, Reisen, Fahrzeuge, Tabellen, Küchenregeln und weitere), behalten, was andere inzwischen geändert haben.
+
+### Behoben
+- Fragt die App nach, weil jemand dasselbe Feld geändert hat, und du speicherst noch einmal, wird nur dieses eine Feld überschrieben. Bisher gingen dabei auch andere Änderungen der zweiten Person verloren.
+
 ## [1.316.0] – 2026-12-29
 
 ### Neu

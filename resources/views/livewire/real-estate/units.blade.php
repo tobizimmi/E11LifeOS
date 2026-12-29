@@ -5,6 +5,7 @@ use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\RealEstate;
 use App\Models\RealEstateOwner;
 use App\Models\RealEstateUnit;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\RealEstate\RentIncrease;
 use App\Support\RealEstate\Units;
 use Illuminate\Support\Facades\Auth;
@@ -115,6 +116,7 @@ new class extends Component
     {
         $this->resetValidation();
         $owners = $this->realEstate()->owners;
+        OverwriteGuard::openedList($this->getId(), $this->realEstate(), 'owners', Units::ownerRows($owners));
         $this->owners = $owners->isEmpty()
             ? [['name' => (string) ($this->realEstate()->landlord_name ?: Auth::user()->name), 'address' => '', 'share' => '50'], ['name' => '', 'address' => '', 'share' => '50']]
             : array_values($owners->map(fn (RealEstateOwner $owner) => ['name' => $owner->name, 'address' => (string) $owner->address, 'share' => str_replace('.', ',', (string) $owner->share)])->all());

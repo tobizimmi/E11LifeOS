@@ -3,13 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
-## [1.323.2] – 2026-12-29
+## [1.323.3] – 2026-12-29
 
 ### Neu
 - **Weitere Admins in Gruppen**: Als Admin machst du andere Mitglieder ebenfalls zum Admin. Auch sie laden dann Personen ein.
 
 ### Behoben
 - **Einladen in Gruppen**: Wer kein Admin ist, sah vom Einladungslink nichts und auch keinen Grund dafür. Jetzt steht dort, wer einladen kann. Bei Admins steht dabei, dass der Link für beliebig viele Personen gilt.
+- **Wer den Link sieht**: die Admins der Gruppe, immer auch die Person, die sie angelegt hat, und Admins von E11LifeOS in Gruppen, denen sie angehören. Die Person, die eine Gruppe angelegt hat, kann niemand entfernen.
 
 ## [1.323.1] – 2026-12-29
 

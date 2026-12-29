@@ -469,7 +469,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function addWeekToShoppingList(): void
     {
-        $list = \App\Support\Shopping\MyLists::find(Auth::user(), (int) $this->householdId, $this->shoppingListId) ?? \App\Support\Shopping\MyLists::standard(Auth::user(), (int) $this->householdId);
+        $list = \App\Support\Shopping\MyLists::accepted(Auth::user(), (int) $this->householdId, $this->shoppingListId) ?? \App\Support\Shopping\MyLists::standard(Auth::user(), (int) $this->householdId);
         $ingredients = $this->weekIngredients();
         $added = 0;
 
@@ -641,7 +641,7 @@ new #[Layout('layouts.app')] class extends Component
                             {{ __('List') }}
                             <select wire:model="shoppingListId" class="rounded-md border-gray-300 py-1 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
                                 @foreach ($shoppingLists as $shoppingList)
-                                    <option value="{{ $shoppingList->id }}">{{ $shoppingList->icon }} {{ $shoppingList->name }}</option>
+                                    <option value="{{ $shoppingList->id }}">{{ $shoppingList->icon }} {{ \App\Support\Shopping\MyLists::label($shoppingList, (int) $this->householdId) }}</option>
                                 @endforeach
                             </select>
                         </label>

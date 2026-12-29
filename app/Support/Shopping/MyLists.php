@@ -59,7 +59,7 @@ class MyLists
      */
     public static function standard(User $user, int $householdId): ShoppingList
     {
-        return self::find($user, $householdId, self::preferences($user)['standard']) ?? ShoppingList::defaultFor($householdId);
+        return self::accepted($user, $householdId, self::preferences($user)['standard']) ?? ShoppingList::defaultFor($householdId);
     }
 
     /**
@@ -75,11 +75,37 @@ class MyLists
     public static function setStandard(User $user, int $householdId, ShoppingList $list): void
     {
         $list = self::find($user, $householdId, $list->id) ?? abort(404);
+        abort_unless(self::accepted($user, $householdId, $list->id) !== null, 422, __('Please accept the list first.'));
         self::save($user, ['standard' => $list->id]);
+    }
 
-        if ($list->household_id !== $householdId) {
-            self::accept($user, $list);
-        }
+    /**
+     * One of the own household, or a shared one the member said yes to. Its content is shown only then.
+     */
+    public static function accepted(User $user, int $householdId, ?int $id): ?ShoppingList
+    {
+        $list = self::find($user, $householdId, $id);
+
+        return $list && ($list->household_id === $householdId || in_array($list->id, self::preferences($user)['accepted'], true)) ? $list : null;
+    }
+
+    /** Turns a declined list back into an invitation. */
+    public static function askAgain(User $user, ShoppingList $list): void
+    {
+        self::save($user, ['declined' => array_diff(self::preferences($user)['declined'], [$list->id])]);
+    }
+
+    /**
+     * Lists of others say whose they are: many households have an "Einkaufsliste".
+     */
+    public static function label(ShoppingList $list, int $householdId): string
+    {
+        return $list->household_id === $householdId ? $list->name : $list->name.' · '.self::ownerName($list);
+    }
+
+    public static function ownerName(ShoppingList $list): string
+    {
+        return $list->sharerName() ?? (string) $list->household()->value('name');
     }
 
     public static function accept(User $user, ShoppingList $list): void

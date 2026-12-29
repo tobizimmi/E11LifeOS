@@ -44,7 +44,7 @@ class ShoppingNotesController extends ApiController
     {
         $id = $request->validate(['list' => ['sometimes', 'integer']])['list'] ?? null;
 
-        return $id === null ? MyLists::standard($this->user(), $this->householdId()) : (MyLists::find($this->user(), $this->householdId(), (int) $id) ?? abort(404));
+        return $id === null ? MyLists::standard($this->user(), $this->householdId()) : (MyLists::accepted($this->user(), $this->householdId(), (int) $id) ?? abort(404));
     }
 
     private function householdId(): int

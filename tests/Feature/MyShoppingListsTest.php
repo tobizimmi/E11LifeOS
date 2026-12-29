@@ -10,6 +10,7 @@ use App\Models\ShoppingListEntry;
 use App\Models\User;
 use App\Support\Shopping\MyLists;
 use App\Support\SmartCapture;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
@@ -69,6 +70,61 @@ class MyShoppingListsTest extends TestCase
         $this->assertSame(['5 kg', $this->home->id], [$back->quantity, $back->household_id]);
     }
 
+    public function test_a_list_with_the_same_name_is_asked_for_and_never_takes_the_place_of_the_own_one(): void
+    {
+        $this->owner->update(['name' => 'Anna']);
+        $mine = ShoppingList::defaultFor($this->other->id);
+        ShoppingListEntry::create(['household_id' => $this->other->id, 'shopping_list_id' => $mine->id, 'label' => 'Eigenes Brot']);
+        $this->party->update(['name' => $mine->name]);
+        $this->share();
+
+        // Opened from the group: the own list stays, the other one only asks.
+        $page = Volt::actingAs($this->friend)->withQueryParams(['list' => $this->party->id])->test('shopping-list.index')
+            ->assertSet('listId', $mine->id)->assertSee('Eigenes Brot')->assertDontSee('Kohle')->assertSee('teilt die Einkaufsliste');
+        $page->call('selectList', $this->party->id)->assertSet('listId', $mine->id)->assertDontSee('Kohle');
+
+        $page->call('declineList', $this->party->id)->assertDontSee('teilt die Einkaufsliste')
+            ->call('selectList', $this->party->id)->assertSee('teilt die Einkaufsliste')->assertDontSee('Kohle');
+
+        $page->call('acceptList', $this->party->id)->assertSee('Kohle')->assertSee($mine->name.' · Anna')
+            ->call('selectList', $mine->id)->assertSee('Eigenes Brot')->assertDontSee('Kohle');
+        $this->assertSame(1, $mine->entries()->count());
+    }
+
+    public function test_taking_the_tick_away_ends_the_access_at_once(): void
+    {
+        $this->share();
+        MyLists::accept($this->friend, $this->party);
+        $mine = ShoppingList::defaultFor($this->other->id);
+        $entry = $this->party->entries()->sole();
+        $page = Volt::actingAs($this->friend)->test('shopping-list.index')->call('selectList', $this->party->id)->assertSee('Kohle');
+        $this->withToken(ApiToken::issue($this->friend, 'iPhone'))->getJson('/api/v1/shopping/lists')->assertJsonCount(2, 'data.lists');
+
+        Volt::actingAs($this->owner)->test('sharing.panel', ['type' => 'shopping', 'id' => $this->party->id])->call('toggle', ShareGroup::sole()->id);
+
+        // Also on a page that is still open, and in the app.
+        $this->actingAs($this->friend);
+        $page->call('$refresh')->assertDontSee('Kohle');
+        $this->assertThrows(fn () => $page->call('toggle', $entry->id), ModelNotFoundException::class);
+        Volt::test('shopping-list.index')->set('label', 'Senf')->call('add');
+        $this->assertSame($mine->id, ShoppingListEntry::where('label', 'Senf')->sole()->shopping_list_id);
+    }
+
+    public function test_the_app_has_no_access_either_once_it_is_no_longer_shared(): void
+    {
+        $this->share();
+        MyLists::accept($this->friend, $this->party);
+        $entry = $this->party->entries()->sole();
+        $this->withToken(ApiToken::issue($this->friend, 'iPhone'))->getJson("/api/v1/shopping/lists/{$this->party->id}")->assertOk();
+        $this->party->shares()->delete();
+
+        $this->getJson('/api/v1/shopping/lists')->assertJsonCount(1, 'data.lists')->assertJsonCount(0, 'data.invitations');
+        $this->postJson("/api/v1/shopping/lists/{$this->party->id}/entries", ['label' => 'X'])->assertNotFound();
+        $this->putJson("/api/v1/shopping/entries/{$entry->id}", ['checked' => true])->assertNotFound();
+        $this->postJson("/api/v1/shopping/{$entry->id}/toggle")->assertNotFound();
+        $this->assertFalse($entry->fresh()->checked);
+    }
+
     public function test_a_shared_list_says_who_added_what_and_when(): void
     {
         $this->owner->update(['name' => 'Anna']);
@@ -78,6 +134,7 @@ class MyShoppingListsTest extends TestCase
             ->call('startEdit', $entry->id)->assertSee('Eingetragen: Anna, heute 14:05');
 
         $this->share();
+        MyLists::accept($this->friend, $this->party);
         Volt::actingAs($this->friend)->test('shopping-list.index')->call('selectList', $this->party->id)->assertSee('Anna, heute 14:05');
         $this->withToken(ApiToken::issue($this->friend, 'iPhone'))->getJson("/api/v1/shopping/lists/{$this->party->id}")->assertOk()->assertJsonPath('data.items.0.by', 'Anna')->assertJsonPath('data.together', true);
     }
@@ -87,6 +144,7 @@ class MyShoppingListsTest extends TestCase
         $this->share();
         $mine = ShoppingList::defaultFor($this->other->id);
         $entry = $this->party->entries()->sole();
+        MyLists::accept($this->friend, $this->party);
         $page = fn () => Volt::actingAs($this->friend)->test('shopping-list.index')->call('selectList', $this->party->id);
 
         foreach (['editList' => [], 'createShareLink' => [], 'revokeShareLink' => [], 'setShareLinkExpiry' => ['7'], 'setListStore' => [''], 'addNeed' => [], 'planTrip' => [today()->addDay()->toDateString()]] as $action => $parameters) {
@@ -102,7 +160,7 @@ class MyShoppingListsTest extends TestCase
     public function test_quick_items_go_to_the_standard_list_until_it_is_no_longer_shared(): void
     {
         $this->share();
-        Volt::actingAs($this->friend)->test('shopping-list.index')->call('selectList', $this->party->id)->call('makeStandard')->assertSee('Deine Standardliste');
+        Volt::actingAs($this->friend)->test('shopping-list.index')->call('acceptList', $this->party->id)->call('makeStandard')->assertSee('Deine Standardliste');
         SmartCapture::capture($this->friend->refresh(), $this->other->id, 'Einkauf: Senf');
         $this->assertSame([$this->home->id, $this->party->id], array_values(ShoppingListEntry::where('label', 'Senf')->sole()->only(['household_id', 'shopping_list_id'])));
 
@@ -124,7 +182,9 @@ class MyShoppingListsTest extends TestCase
         $this->share();
 
         $this->getJson('/api/v1/shopping/lists')->assertOk()->assertJsonPath('data.invitations.0.name', 'Grillfest')->assertJsonCount(1, 'data.lists');
-        $this->putJson("$path/mine", ['standard' => true])->assertOk()->assertJsonPath('data.lists.0.name', 'Grillfest')->assertJsonPath('data.lists.0.household', $this->home->name)->assertJsonCount(0, 'data.invitations');
+        $this->getJson($path)->assertNotFound();
+        $this->putJson("$path/mine", ['standard' => true])->assertUnprocessable();
+        $this->putJson("$path/mine", ['accepted' => true, 'standard' => true])->assertOk()->assertJsonPath('data.lists.0.name', 'Grillfest')->assertJsonPath('data.lists.0.household', $this->home->name)->assertJsonCount(0, 'data.invitations');
         $this->getJson('/api/v1/shopping')->assertOk()->assertJsonPath('data.items.0.quantity', '3 kg');
         $this->getJson($path)->assertOk()->assertJsonPath('data.notes.0.text', 'Pfand mitnehmen')->assertJsonMissingPath('data.trip');
         $id = $this->postJson('/api/v1/shopping', ['label' => 'Senf', 'quantity' => '2'])->assertCreated()->json('data.id');

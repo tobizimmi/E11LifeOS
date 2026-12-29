@@ -64,16 +64,16 @@ class ShoppingListsController extends ApiController
      */
     public function mine(Request $request, int $list): JsonResponse
     {
-        $model = $this->open($list);
+        $model = MyLists::find($this->user(), $this->household()->id, $list) ?? abort(404);
         $data = $request->validate(['standard' => ['sometimes', 'accepted'], 'accepted' => ['sometimes', 'boolean']]);
-
-        if (isset($data['standard'])) {
-            MyLists::setStandard($this->user(), $this->household()->id, $model);
-        }
 
         if (isset($data['accepted'])) {
             abort_if($model->household_id === $this->household()->id, 422);
             $data['accepted'] ? MyLists::accept($this->user(), $model) : MyLists::decline($this->user(), $model);
+        }
+
+        if (isset($data['standard'])) {
+            MyLists::setStandard($this->user(), $this->household()->id, $model);
         }
 
         return $this->index();
@@ -307,7 +307,7 @@ class ShoppingListsController extends ApiController
     /** Also one another household shares; what only its owners decide asks find(). */
     private function open(int $id): ShoppingList
     {
-        return MyLists::find($this->user(), $this->household()->id, $id) ?? abort(404);
+        return MyLists::accepted($this->user(), $this->household()->id, $id) ?? abort(404, __('Please accept the list first.'));
     }
 
     private function find(int $id): ShoppingList
@@ -344,6 +344,7 @@ class ShoppingListsController extends ApiController
             'together' => $isForeign || $list->shareGroups()->exists(),
             // Set for a list of another household.
             'household' => $isForeign ? $list->household()->value('name') : null,
+            'owner' => $isForeign ? MyLists::ownerName($list) : null,
             'aisle_order' => $list->store instanceof ShoppingStore ? $list->store->aisleOrder() : null,
             'share_url' => ! $isForeign && $list->share_token ? route('shopping-list.shared', $list->share_token) : null,
             'share_expires_at' => $this->moment($list->getAttribute('share_expires_at')),

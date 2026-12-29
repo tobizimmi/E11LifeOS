@@ -3,6 +3,7 @@
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Collection;
 use App\Models\ExpenseGroup;
+use App\Models\HouseholdMember;
 use App\Models\Item;
 use App\Models\Place;
 use App\Models\Recipe;
@@ -74,6 +75,8 @@ new class extends Component
             'creator' => $canManage ? null : $content->sharerName(),
             'manager' => $canManage ? null : $content->sharingManagerName(),
             'foreign' => (int) $content->household_id !== (int) $this->householdId,
+            // The others there: a tick at a group changes nothing for them.
+            'householdNames' => HouseholdMember::query()->where('household_id', $this->householdId)->where('user_id', '!=', Auth::id())->with('user:id,name')->get()->map(fn (HouseholdMember $member) => $member->user?->name)->filter()->implode(', '),
         ];
     }
 }; ?>
@@ -89,7 +92,7 @@ new class extends Component
             <li>↪ {{ __('From another household: :name shared it with you via :groups.', ['name' => $creator ?? __('someone'), 'groups' => $content->shareGroups->pluck('name')->implode(', ')]) }}</li>
             <li>{{ $content->visibility === \App\Models\Item::VISIBILITY_PRIVATE ? '🔒 '.__('Not visible to their household.') : '🏠 '.__('Their household sees it too.') }}</li>
         @else
-            <li>{{ $content->visibility === \App\Models\Item::VISIBILITY_PRIVATE ? '🔒 '.__('Not your household – private.') : '🏠 '.__('Everyone in your household.') }}</li>
+            <li>{{ $content->visibility === \App\Models\Item::VISIBILITY_PRIVATE ? '🔒 '.__('Not your household – private.') : '🏠 '.($householdNames === '' ? __('Everyone in your household.') : __('Everyone in your household, always and without a tick: :names', ['names' => $householdNames])) }}</li>
             @if ($content->shareGroups->isNotEmpty())
                 <li>👥 {{ __('Groups outside the household: :groups', ['groups' => $content->shareGroups->pluck('name')->implode(', ')]) }}</li>
             @endif

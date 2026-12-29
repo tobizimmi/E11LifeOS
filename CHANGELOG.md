@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.323.1] – 2026-12-29
+
+### Behoben
+- **Geteilte Einkaufslisten fragen immer zuerst**: Auch wenn du sie über eine Gruppe öffnest, siehst du den Inhalt erst nach „Annehmen“. Deine eigene Liste bleibt so lange stehen.
+- **Gleicher Name, verschiedene Listen**: Bei geteilten Listen steht dabei, von wem sie sind, zum Beispiel „Einkaufsliste · Anna“. So verwechselst du sie nicht mit deiner eigenen.
+- **Wer sieht das?** nennt jetzt die Personen in deinem Haushalt beim Namen. Sie sehen gemeinsame Listen immer, egal welche Gruppe angehakt ist.
+
 ## [1.323.0] – 2026-12-29
 
 ### Neu

@@ -99,6 +99,18 @@ class LibraryTreeTest extends TestCase
         $this->assertSame([], LibraryTree::preferences($partner)['hidden']);
     }
 
+    public function test_a_small_bar_moves_a_node_while_the_tree_stays_in_view(): void
+    {
+        [$first, $second] = [$this->page('Eins'), $this->page('Zwei')];
+        $menu = Volt::test('layout.library')->call('openMenu', 'page:'.$first->id)->assertSee('Verschieben in')
+            ->call('startMoving')->assertDontSee('Verschieben in')->assertSeeHtml('id="tree-moving"')
+            ->call('shift', 1)->assertDispatched('tree-show', key: 'page:'.$first->id, path: []);
+        $this->assertSame(['Zwei', 'Eins'], array_column($this->tree()->children('shared'), 'title'));
+
+        $menu->call('moveTo', (string) $second->id)->assertDispatched('tree-show', path: ['page:'.$second->id])->call('closeMenu')->assertSet('moving', false);
+        $this->assertSame($second->id, $first->fresh()->parent_id);
+    }
+
     public function test_the_private_things_of_others_stay_out(): void
     {
         $partner = $this->addMemberTo($this->household);
@@ -152,12 +164,14 @@ class LibraryTreeTest extends TestCase
         $this->postJson('/api/v1/library/duplicate', ['key' => 'page:'.$secret->id])->assertNotFound();
         $this->assertSame('Geheim', $secret->fresh()->title);
 
-        // A protected table stays as it is until the areas are open.
+        // A protected table keeps its name and content until the areas are open; only its place may change.
         $this->user->forceFill(['vault_enabled_at' => now()])->save();
         $costs->update(['protected' => true]);
         $this->putJson('/api/v1/library/node', ['key' => 'collection:'.$costs->id, 'title' => 'X', 'icon' => null])->assertStatus(423);
         $this->deleteJson('/api/v1/library/node', ['key' => 'collection:'.$costs->id])->assertStatus(423);
         $this->assertSame('Ausgaben', $costs->fresh()->name);
+        $this->postJson('/api/v1/library/move', ['key' => 'collection:'.$costs->id, 'parent' => $house->id, 'index' => 0])->assertOk();
+        $this->assertSame($house->id, $costs->fresh()->parent_id);
     }
 
     public function test_headings_and_lines_divide_the_tree(): void

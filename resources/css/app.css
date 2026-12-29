@@ -1308,6 +1308,9 @@ tr[class*='e11-tint-'] > td,
 
 /* While a page is dragged in the tree, every page without subpages offers a place to drop it. */
 .e11-tree:empty { display: none; }
+@media (hover: none) {
+    .e11-tree li { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+}
 body.sorting .e11-tree:empty { display: block; min-height: 1.5rem; border: 1px dashed var(--color-indigo-300); border-radius: 0.375rem; }
 
 /* In a frame of the editor "70 % of the window" would be 70 % of the frame, so the list gets all it needs. */

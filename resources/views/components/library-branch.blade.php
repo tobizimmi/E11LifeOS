@@ -1,21 +1,22 @@
-@props(['library', 'place', 'current' => '', 'openKeys' => [], 'depth' => 0, 'sortGroup' => 'tree', 'parentId' => null])
+@props(['library', 'place', 'current' => '', 'openKeys' => [], 'depth' => 0, 'sortGroup' => 'tree', 'parentId' => null, 'moving' => ''])
 
 {{--
     One level of the tree in the side menu (App\Support\LibraryTree). What was opened stays open in
-    this browser. Rows are dragged by their handle, also onto a page without subpages: its empty list
+    this browser. Rows are dragged by their handle, on a phone by holding the row (E11TreeSort), also onto a page without subpages: its empty list
     gets a little room while something is being dragged.
 --}}
 <ul
     @class(['e11-tree space-y-0.5', 'ms-3 border-s border-gray-200 ps-1 dark:border-gray-700' => $depth > 0])
     x-sort="$wire.moveNode($item, {{ $parentId ?? 'null' }}, $position)"
     x-sort:group="{{ $sortGroup }}"
+    x-sort:config="E11TreeSort"
 >@if ($library->children($place) !== [])
     @foreach ($library->children($place) as $node)
         @php($hasChildren = $library->children($node['key']) !== [])
-        <li wire:key="tree-{{ $node['key'] }}" x-data="e11Remember('tree:{{ $node['key'] }}', false, @js(in_array($node['key'], $openKeys, true)))" x-sort:item="'{{ $node['key'] }}'">
+        <li wire:key="tree-{{ $node['key'] }}" x-data="e11Remember('tree:{{ $node['key'] }}', false, @js(in_array($node['key'], $openKeys, true)))" x-sort:item="'{{ $node['key'] }}'" data-tree="{{ $node['key'] }}" x-on:tree-show.window="$event.detail.path.includes('{{ $node['key'] }}') && ! open && toggle()">
             @if ($library::isMark($node))
                 {{-- Divides the list; its menu renames, moves and deletes it. --}}
-                <div class="group flex min-h-8 items-center rounded-md max-lg:min-h-11">
+                <div @class(['group flex min-h-8 items-center rounded-md max-lg:min-h-11', 'ring-2 ring-indigo-500' => $node['key'] === $moving])>
                     <span x-sort:handle class="hidden cursor-grab px-0.5 text-sm text-gray-400 opacity-0 group-hover:opacity-100 lg:block" title="{{ __('Drag to move') }}" aria-hidden="true">⠿</span>
                     @if ($node['type'] === 'heading')
                         <span class="min-w-0 flex-1 truncate ps-2 pt-1.5 text-xs font-semibold tracking-wide text-gray-600 dark:text-gray-300" role="heading" aria-level="3">{{ $node['title'] }}</span>
@@ -29,6 +30,7 @@
             @endif
             <div @class([
                 'group flex min-h-9 items-center rounded-md text-sm max-lg:min-h-11',
+                'ring-2 ring-indigo-500' => $node['key'] === $moving,
                 'bg-indigo-50 font-medium text-indigo-700 dark:bg-gray-700 dark:text-white' => $node['key'] === $current,
                 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/60' => $node['key'] !== $current,
             ])>
@@ -49,7 +51,7 @@
             </div>
             @if ($node['type'] === 'page')
                 <div @if ($hasChildren) x-show="open" x-cloak @endif>
-                    <x-library-branch :library="$library" :place="$node['key']" :current="$current" :open-keys="$openKeys" :depth="$depth + 1" :sort-group="$sortGroup" :parent-id="$node['id']" />
+                    <x-library-branch :library="$library" :place="$node['key']" :current="$current" :open-keys="$openKeys" :depth="$depth + 1" :sort-group="$sortGroup" :moving="$moving" :parent-id="$node['id']" />
                 </div>
             @endif
         </li>

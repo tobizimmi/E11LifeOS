@@ -190,6 +190,18 @@ class VaultTest extends TestCase
         $this->get(route('finance.index'))->assertOk();
     }
 
+    public function test_the_phone_in_use_is_first_among_the_sign_ins_of_the_app(): void
+    {
+        $user = $this->member();
+        $this->actingAs($user);
+        ApiToken::issue($user, 'Benutztes iPhone');
+        ApiToken::issue($user, 'Altes iPhone');
+        ApiToken::where('name', 'Benutztes iPhone')->update(['last_used_at' => now()]);
+        ApiToken::where('name', 'Altes iPhone')->update(['last_used_at' => now()->subDays(2)]);
+
+        Volt::test('profile.vault-form')->assertSeeInOrder(['Benutztes iPhone', 'Altes iPhone', 'zuletzt genutzt vor 2 Tagen']);
+    }
+
     public function test_a_request_nobody_answers_is_void_after_15_minutes(): void
     {
         $user = $this->member();

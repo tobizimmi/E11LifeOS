@@ -11790,5 +11790,8 @@
     "Filter, sort and calculate": "Filtern, sortieren und rechnen",
     "The table becomes a collection in this place: with filters, sorting, sums and formulas. The table as it is now stays under “Versions”.": "Aus der Tabelle wird an dieser Stelle eine Sammlung: mit Filtern, Sortierung, Summen und Formeln. Die jetzige Tabelle bleibt unter „Versionen“ erhalten.",
     "The page has changed meanwhile. Please try again.": "Die Seite wurde inzwischen geändert. Bitte versuche es noch einmal.",
-    "You can now filter, sort and calculate. The earlier table is under “Versions”.": "Jetzt kannst du filtern, sortieren und rechnen. Die frühere Tabelle findest du unter „Versionen“."
+    "You can now filter, sort and calculate. The earlier table is under “Versions”.": "Jetzt kannst du filtern, sortieren und rechnen. Die frühere Tabelle findest du unter „Versionen“.",
+    "Move up or down": "Hoch oder runter verschieben",
+    "Move": "Verschieben",
+    "Every sign-in of the app has its own line. The phone you are using is at the top; open the app shortly before if you are not sure.": "Jede Anmeldung der App hat eine eigene Zeile. Das Handy, das du gerade benutzt, steht oben. Öffne im Zweifel kurz vorher die App."
 }

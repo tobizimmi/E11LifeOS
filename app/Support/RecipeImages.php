@@ -58,11 +58,13 @@ class RecipeImages
     }
 
     /**
-     * Photo or screenshot prepared for the Claude API: JPEG, long edge at most MAX_AI_SIZE.
+     * Photo or screenshot prepared for the Claude API: JPEG, long edge at most MAX_AI_SIZE, turned the
+     * right way round and without the place and camera noted in the file.
      *
+     * @param  UploadedFile|string  $image  An upload or raw image bytes.
      * @return array{data: string, mediaType: string}
      */
-    public static function forAi(UploadedFile $image): array
+    public static function forAi(UploadedFile|string $image): array
     {
         try {
             $decoded = self::decode($image);

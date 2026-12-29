@@ -27,11 +27,10 @@ class WageCertificateAi extends StructuredAi
      */
     public function read(string $data, string $mediaType): array
     {
-        $isPdf = $mediaType === 'application/pdf';
         $numbers = array_values(self::NUMBERS);
 
         $result = $this->ask([
-            ['type' => $isPdf ? 'document' : 'image', 'source' => ['type' => 'base64', 'mediaType' => $mediaType, 'data' => base64_encode($data)]],
+            self::document($data, $mediaType),
             ['type' => 'text', 'text' => 'Das ist ein Ausdruck der elektronischen Lohnsteuerbescheinigung. Lies das Kalenderjahr und die Beträge zu den gedruckten Nummern '
                 .implode(', ', $numbers).'. Nummer 22 und 23 sind jeweils der Teil a) (gesetzliche Rentenversicherung). '
                 .'Gib Beträge in Euro mit Cent an (die Cent stehen in einer eigenen Spalte). Ist ein Feld leer oder nicht sicher lesbar, lass die Nummer weg und rate nie. '
@@ -47,7 +46,7 @@ class WageCertificateAi extends StructuredAi
                 ]],
             ],
             'required' => ['year', 'values'],
-        ], 1500);
+        ], 8000, effort: 'medium');
 
         $fields = array_flip(self::NUMBERS);
         $values = [];

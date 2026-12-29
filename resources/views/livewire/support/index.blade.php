@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\AddsUploads;
 use App\Models\SupportTicket;
 use App\Support\Helpdesk\Tickets;
 use App\Support\Modules\ModuleAccess;
@@ -11,14 +12,13 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
-use Livewire\WithFileUploads;
 
 /**
  * Help & support: write a request to the team and follow the own requests.
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use WithFileUploads;
+    use AddsUploads;
 
     #[Url(as: 'new')]
     public bool $writing = false;

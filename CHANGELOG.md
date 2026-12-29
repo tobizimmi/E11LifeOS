@@ -3,6 +3,17 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.318.0] – 2026-12-29
+
+### Sicherheit
+- **Vorrat**: Über die Schnittstelle der App konnte ein angemeldetes Mitglied eines anderen Haushalts auf demselben Server unter bestimmten Umständen gemeinsame Einträge ändern oder löschen. Das ist geschlossen. Zwei neue automatische Prüfungen rufen ab jetzt bei jeder Änderung alle Aktionen als fremde Person auf.
+- **Belege und andere Fotos** gehen ohne Aufnahmeort und Kameradaten an die KI.
+- **Konto oder Haushalt löschen** entfernt jetzt wirklich alle zugehörigen Dateien, auch Tagebuchfotos, Logos und angehängte Dokumente. Dateien gemeinsamer Seiten bleiben.
+
+### Behoben
+- **Übergabeprotokoll**: Nacheinander aufgenommene Fotos ersetzten sich gegenseitig. Jetzt kommen sie dazu und lassen sich einzeln entfernen. Ebenso bei Anfragen an den Support und in Tabellen.
+- **Belege, Lohnsteuerbescheinigung, Depotauszüge und Dokumente für Tabellen** werden gründlicher ausgelesen, und auch sehr große Fotos funktionieren.
+
 ## [1.317.0] – 2026-12-29
 
 ### Verbessert

@@ -20,9 +20,7 @@ class StatementAi extends StructuredAi
      */
     public function read(string $data, string $mediaType): array
     {
-        $source = $mediaType === 'application/pdf'
-            ? ['type' => 'document', 'source' => ['type' => 'base64', 'mediaType' => 'application/pdf', 'data' => base64_encode($data)]]
-            : ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => $mediaType, 'data' => base64_encode($data)]];
+        $source = self::document($data, $mediaType);
 
         $result = $this->ask([
             $source,
@@ -58,7 +56,7 @@ class StatementAi extends StructuredAi
             ],
             'required' => ['transactions'],
             'additionalProperties' => false,
-        ], 8000);
+        ], 16000, effort: 'medium');
 
         return array_map(fn (array $row) => ['transaction_date' => $row['date'] ?? ''] + $row + ['broker' => null], array_values(array_filter((array) ($result['transactions'] ?? []), 'is_array')));
     }

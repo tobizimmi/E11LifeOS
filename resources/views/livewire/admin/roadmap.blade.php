@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\AddsUploads;
 use App\Models\RoadmapMilestone;
 use App\Models\RoadmapMilestoneImage;
 use App\Models\SupportTicket;
@@ -13,7 +14,6 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
-use Livewire\WithFileUploads;
 
 /**
  * Admin › Roadmap: milestones of the further development with the bugs and feature requests
@@ -21,7 +21,7 @@ use Livewire\WithFileUploads;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use WithFileUploads;
+    use AddsUploads;
 
     #[Url]
     public bool $showDone = false;
@@ -282,15 +282,7 @@ new #[Layout('layouts.app')] class extends Component
                         <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('JPEG or PNG, up to 8 MB each. They are included in the export.') }}</p>
                         <div wire:loading wire:target="newImages" class="text-xs text-gray-500 dark:text-gray-400">{{ __('Uploading …') }}</div>
                         <x-input-error :messages="$errors->get('newImages.*')" />
-                        @if ($newImages)
-                            <div class="flex flex-wrap gap-2">
-                                @foreach ($newImages as $preview)
-                                    @if (is_object($preview) && method_exists($preview, 'temporaryUrl'))
-                                        <img src="{{ $preview->temporaryUrl() }}" alt="" class="h-16 w-16 rounded-md object-cover ring-1 ring-gray-200 dark:ring-gray-700">
-                                    @endif
-                                @endforeach
-                            </div>
-                        @endif
+                        <x-chosen-files field="newImages" :files="$newImages" />
                     </div>
 
                     <div class="e11-actions flex flex-wrap gap-2">

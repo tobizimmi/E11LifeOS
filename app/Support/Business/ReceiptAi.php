@@ -21,9 +21,7 @@ class ReceiptAi extends StructuredAi
     {
         $categories = collect(BookkeepingCategories::forKind($kind))->map(fn (array $category, string $key) => $key.' = '.$category['label'])->implode("\n");
 
-        $source = $mediaType === 'application/pdf'
-            ? ['type' => 'document', 'source' => ['type' => 'base64', 'mediaType' => 'application/pdf', 'data' => base64_encode($data)]]
-            : ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => $mediaType, 'data' => base64_encode($data)]];
+        $source = self::document($data, $mediaType);
 
         $result = $this->ask([
             $source,
@@ -42,7 +40,7 @@ class ReceiptAi extends StructuredAi
             ],
             'required' => ['date', 'counterparty', 'description', 'gross_amount', 'vat_amount', 'category'],
             'additionalProperties' => false,
-        ], 1500);
+        ], 8000, effort: 'medium');
 
         $date = trim((string) ($result['date'] ?? ''));
         $amount = abs((float) ($result['gross_amount'] ?? 0));

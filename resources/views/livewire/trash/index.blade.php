@@ -52,6 +52,10 @@ new #[Layout('layouts.app')] class extends Component
 
     public function with(): array
     {
+        if ($this->view === 'backup') {
+            return ['entries' => collect(), 'versions' => collect(), 'more' => false, 'any' => false, 'own' => false];
+        }
+
         if ($this->view === 'changed') {
             $versions = RecordHistory::of(Auth::user())->with('user:id,name')->latest('id')->limit(1000)->get();
             $found = trim($this->search) === '' ? $versions : $versions->filter(fn (RecordVersion $version): bool => mb_stripos($version->title.' '.Trash::kind($version)['label'], trim($this->search)) !== false)->values();
@@ -74,11 +78,15 @@ new #[Layout('layouts.app')] class extends Component
     <div class="py-4 sm:py-6">
         <div class="mx-auto max-w-3xl space-y-4 px-4 sm:px-6 lg:px-8">
             <div class="flex rounded-xl bg-gray-200/70 p-1 text-sm dark:bg-gray-700/60" role="group" aria-label="{{ __('What to show') }}">
-                @foreach (['' => __('Deleted'), 'changed' => __('Changed')] as $key => $label)
+                @foreach (['' => __('Deleted'), 'changed' => __('Changed')] + (auth()->user()->isAdmin() ? ['backup' => __('Backup')] : []) as $key => $label)
                     <button type="button" wire:click="$set('view', '{{ $key }}')" aria-pressed="{{ $view === $key ? 'true' : 'false' }}" class="min-h-10 flex-1 rounded-lg font-medium {{ $view === $key ? 'bg-white text-gray-900 shadow-xs dark:bg-gray-800 dark:text-gray-100' : 'text-gray-600 dark:text-gray-300' }}">{{ $label }}</button>
                 @endforeach
             </div>
-            <p class="text-sm text-gray-600 dark:text-gray-400">{{ $view === 'changed' ? __('What stood in a field before it was changed or emptied stays here for 30 days. Pages and recipes keep their earlier versions themselves.') : __('What you delete stays here for 30 days with its files. What the whole household could see, everyone in it can bring back.') }}</p>
+            <p class="text-sm text-gray-600 dark:text-gray-400">{{ $view === 'backup' ? __('Older than 30 days, or gone for good? Fetch a single record out of a backup of this server. Nothing of today is overwritten.') : ($view === 'changed' ? __('What stood in a field before it was changed or emptied stays here for 30 days. Pages and recipes keep their earlier versions themselves.') : __('What you delete stays here for 30 days with its files. What the whole household could see, everyone in it can bring back.')) }}</p>
+
+            @if ($view === 'backup')
+                <livewire:trash.backup />
+            @endif
 
             @if ($any)
                 <div class="flex flex-wrap items-center gap-3">
@@ -116,9 +124,9 @@ new #[Layout('layouts.app')] class extends Component
                 @if ($more)
                     <button type="button" wire:click="$set('shown', {{ $shown + 50 }})" class="min-h-11 w-full text-sm text-indigo-700 underline dark:text-indigo-300">{{ __('Show more') }}</button>
                 @endif
-            @elseif ($entries->isEmpty())
+            @elseif ($view !== 'backup' && $entries->isEmpty())
                 <div class="rounded-2xl bg-white p-8 text-center text-sm text-gray-600 shadow-xs dark:bg-gray-800 dark:text-gray-400">{{ $any ? __('Nothing found.') : ($view === 'changed' ? __('Nothing has been changed yet.') : __('The trash is empty.')) }}</div>
-            @else
+            @elseif ($view !== 'backup')
                 <ul class="divide-y divide-gray-100 overflow-hidden rounded-2xl bg-white shadow-xs dark:divide-gray-700 dark:bg-gray-800">
                     @foreach ($entries as $entry)
                         @php($kind = \App\Support\Trash::kind($entry))

@@ -82,15 +82,36 @@ class RecordHistory
      */
     private static function overwritten(Model $record): array
     {
-        if ($record instanceof Item) {
-            return self::overwrittenInEntry($record);
+        $old = (clone $record)->setRawAttributes($record->getPrevious() + $record->getAttributes());
+
+        // Pages keep whole versions; ticking off is no change of what is written.
+        if ($record instanceof Item && $old instanceof Item) {
+            return $record->type === Item::TYPE_NOTE || $record->wasChanged('done') || $record->rescheduledTo !== null ? [] : self::differencesInEntry($old, $record);
         }
 
-        $old = (clone $record)->setRawAttributes($record->getPrevious() + $record->getAttributes());
+        return self::differences($old, $record, array_keys($record->getChanges()));
+    }
+
+    /**
+     * Notes the values a record had in a backup, as if somebody had changed them since. Null when nothing differs.
+     */
+    public static function noteFromBackup(User $user, Model $old, Model $record): ?RecordVersion
+    {
+        $fields = $record instanceof Item && $old instanceof Item ? self::differencesInEntry($old, $record) : self::differences($old, $record, array_keys($record->getAttributes()));
+
+        return $fields === [] ? null : RecordVersion::create(['user_id' => $user->id, 'kind' => class_basename($record), 'record_id' => $record->getKey(), 'area' => Trash::areaOf($record), 'title' => Trash::titleOf($record), 'fields' => $fields] + Trash::audience($record));
+    }
+
+    /**
+     * @param  list<string>  $names
+     * @return array<string, mixed>
+     */
+    private static function differences(Model $old, Model $record, array $names): array
+    {
         $fields = [];
 
-        foreach (array_keys($record->getChanges()) as $name) {
-            if (preg_match(self::TECHNICAL, $name) === 1 || is_bool($old->getAttribute($name)) || blank($old->getAttribute($name)) || self::plain($old->getAttribute($name)) === self::plain($record->getAttribute($name))) {
+        foreach ($names as $name) {
+            if (preg_match(self::TECHNICAL, $name) === 1 || ! array_key_exists($name, $old->getAttributes()) || is_bool($old->getAttribute($name)) || blank($old->getAttribute($name)) || self::plain($old->getAttribute($name)) === self::plain($record->getAttribute($name))) {
                 continue;
             }
 
@@ -103,14 +124,8 @@ class RecordHistory
     /**
      * @return array<string, mixed>
      */
-    private static function overwrittenInEntry(Item $entry): array
+    private static function differencesInEntry(Item $old, Item $entry): array
     {
-        // Pages keep whole versions; ticking off is no change of what is written.
-        if ($entry->type === Item::TYPE_NOTE || $entry->wasChanged('done') || $entry->rescheduledTo !== null) {
-            return [];
-        }
-
-        $old = (clone $entry)->setRawAttributes($entry->getPrevious() + $entry->getAttributes());
         $fields = $old->title !== $entry->title && filled($old->title) ? ['title' => $old->title] : [];
 
         if ($old->body() !== $entry->body() && filled($old->body())) {

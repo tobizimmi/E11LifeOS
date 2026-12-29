@@ -47,6 +47,22 @@ class RecipeHistory
     }
 
     /**
+     * Adds the state of a backup to the earlier ones; false when nothing differs.
+     */
+    public static function noteFromBackup(Recipe $old, Recipe $recipe): bool
+    {
+        [$state, $now] = [self::state($old), self::state($recipe)];
+
+        if (self::same($state, $now) || self::weight($state) === 0) {
+            return false;
+        }
+
+        self::keep($recipe, $state, $now);
+
+        return true;
+    }
+
+    /**
      * Brings an earlier state back; the current one is kept first, so this can be taken back too.
      */
     public static function restore(Recipe $recipe, RecipeRevision $revision): void

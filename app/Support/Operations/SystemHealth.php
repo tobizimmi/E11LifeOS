@@ -2,6 +2,7 @@
 
 namespace App\Support\Operations;
 
+use App\Support\Backup\DatabaseSnapshots;
 use App\Support\Vpn;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -37,6 +38,7 @@ class SystemHealth
             'stuck_jobs' => self::stuckJobs(),
             'disk' => self::disk(),
             'backup' => self::backup(),
+            'backup_database' => self::databaseSnapshot(),
             'backup_remote' => self::remoteBackup(),
             'restore_test' => self::restoreTest(),
             'vpn' => self::vpn(),
@@ -148,10 +150,25 @@ class SystemHealth
     /**
      * @return array{ok: bool, label: string, detail: string}
      */
+    private static function databaseSnapshot(): array
+    {
+        $latest = DatabaseSnapshots::all()[0] ?? null;
+        $at = $latest !== null ? Carbon::createFromTimestamp((int) filemtime($latest)) : null;
+
+        return [
+            'ok' => $at === null || $at->gt(now()->subHours(5)),
+            'label' => __('Database, every two hours'),
+            'detail' => $at ? __('Last backup :time', ['time' => $at->diffForHumans()]) : __('No backup yet'),
+        ];
+    }
+
+    /**
+     * @return array{ok: bool, label: string, detail: string}
+     */
     private static function remoteBackup(): array
     {
         if (blank(config('backup.remote_url')) || blank(config('backup.encryption_password'))) {
-            return ['ok' => true, 'label' => __('Copy off the server'), 'detail' => __('Not set up')];
+            return ['ok' => true, 'label' => __('Copy off the server'), 'detail' => __('Not set up: if the server breaks, the backups on it are lost as well.')];
         }
 
         $last = Cache::store('monitoring')->get('backup:remote-last');

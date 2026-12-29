@@ -3,6 +3,16 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.313.0] – 2026-12-29
+
+### Neu
+- **Frühere Werte zurückholen**: Wird in einem Eintrag etwas überschrieben oder geleert, bleibt der alte Wert 30 Tage erhalten: bei Personen, Reisen, Immobilien, Verträgen und anderen Tabellen, Aufgaben, Finanzen, Gesundheit und vielem mehr. Im Papierkorb unter „Geändert“ siehst du, was vorher dort stand und was jetzt dort steht, und holst es zurück.
+- **Datenbank-Sicherung alle zwei Stunden**: Zusätzlich zur nächtlichen Sicherung, zwei Tage lang aufbewahrt und verschlüsselt außer Haus kopiert, wenn das eingerichtet ist.
+
+### Verbessert
+- **Nächtliche Sicherungen** werden nach Tagen aufbewahrt. Bisher konnten viele Updates an einem Tag ältere Sicherungen verdrängen.
+- Der Systemzustand sagt deutlich, wenn keine Kopie außerhalb des Servers eingerichtet ist.
+
 ## [1.312.0] – 2026-12-29
 
 ### Neu

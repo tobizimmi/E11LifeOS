@@ -11714,5 +11714,15 @@
     "Stop of a trip": "Station",
     "Chore for a child": "Aufgabe für Kinder",
     "Offer of a company": "Angebot",
-    "House or flat": "Immobilie"
+    "House or flat": "Immobilie",
+    "Deleted": "Gelöscht",
+    "Changed": "Geändert",
+    "What to show": "Was angezeigt wird",
+    "It is not there any more. Look in the trash.": "Den Eintrag gibt es nicht mehr. Sieh unter „Gelöscht“ nach.",
+    "What stood in a field before it was changed or emptied stays here for 30 days. Pages and recipes keep their earlier versions themselves.": "Was in einem Feld stand, bevor es geändert oder geleert wurde, bleibt hier 30 Tage. Seiten und Rezepte haben ihre früheren Versionen direkt bei sich.",
+    "Bring these values back? What stands there now is kept as an earlier version.": "Diese Werte zurückholen? Was jetzt dort steht, bleibt als frühere Version erhalten.",
+    "Nothing has been changed yet.": "Noch nichts geändert.",
+    "Database, every two hours": "Datenbank, alle zwei Stunden",
+    "The database could not be backed up": "Die Datenbank konnte nicht gesichert werden",
+    "Not set up: if the server breaks, the backups on it are lost as well.": "Nicht eingerichtet: Bei einem Serverdefekt wären auch die Sicherungen verloren."
 }

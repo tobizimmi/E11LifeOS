@@ -180,6 +180,7 @@ document.addEventListener('alpine:init', () => {
     window.Alpine.data('pageEditor', ({ pageTitles, translations, autosave = false, writing = false }) => {
         let editor = null;
         let nudgeColumnWidth = null;
+        let tablePlace = null;
         let showJoinedText = null;
         let togetherTimer = null;
 
@@ -195,6 +196,7 @@ document.addEventListener('alpine:init', () => {
                     const editorModule = await import('./editor');
                     const { createPageEditor, hasUnsupportedHtml } = editorModule;
                     nudgeColumnWidth = editorModule.nudgeColumnWidth;
+                    tablePlace = editorModule.tablePlace;
                     showJoinedText = editorModule.showJoinedText;
 
                     editor = createPageEditor(this.$refs.editor, this.$refs.bubble, {
@@ -522,6 +524,17 @@ document.addEventListener('alpine:init', () => {
 
             run(command, ...args) {
                 editor?.chain().focus()[command](...args).run();
+            },
+
+            /** The plain table the cursor is in becomes a collection; what was typed last is saved before. */
+            async tableToCollection() {
+                const { index, count } = tablePlace(editor);
+
+                if (index >= 0) {
+                    clearTimeout(this.autosaveTimer);
+                    this.unsaved = false;
+                    await this.$wire.finishWithCollection(this.$wire.title ?? '', this.$wire.body ?? '', index, count);
+                }
             },
 
             nudgeTableColumn(delta) {

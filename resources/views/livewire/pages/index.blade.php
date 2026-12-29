@@ -21,6 +21,7 @@ use App\Support\PageMover;
 use App\Support\PageRevisions;
 use App\Support\Editing\EditingNow;
 use App\Support\Editing\TextMerge;
+use App\Support\Pages\NoteTables;
 use App\Support\PageTemplates;
 use App\Support\PageTree;
 use App\Support\ShoppingLists;
@@ -223,6 +224,16 @@ new #[Layout('layouts.app')] class extends Component
 
         if ($id === null) {
             $this->redirectRoute('pages.index', navigate: true);
+        }
+    }
+
+    /** Back to reading, and the table the cursor was in becomes a collection (one call: the editor is gone afterwards). */
+    public function finishWithCollection(string $title, string $body, int $index, int $count): void
+    {
+        $this->finishWriting($title, $body);
+
+        if ($this->selectedId !== null) {
+            $this->tableToCollection($index, '', $count);
         }
     }
 
@@ -681,6 +692,27 @@ new #[Layout('layouts.app')] class extends Component
         \App\Support\Links::addManual(\App\Support\Links::ITEM, $page->id, \App\Support\Links::ITEM, $task->id, (int) $this->householdId, Auth::id());
 
         return ['title' => $day->translatedFormat('j. M Y'), 'url' => route('items.show', $task)];
+    }
+
+    /**
+     * Makes the n-th plain table of the open page a collection in the same place. $key says which
+     * table was seen; right after writing it is $count, how many tables there were.
+     */
+    public function tableToCollection(int $index, string $key = '', int $count = 0): void
+    {
+        $page = $this->findVisibleItem(Item::TYPE_NOTE, (int) $this->selectedId);
+        $tables = NoteTables::find($page->body());
+        $table = $tables[$index] ?? null;
+
+        if ($table === null || ($key !== '' ? $table['key'] !== $key : count($tables) !== $count)) {
+            $this->dispatch('toast', message: __('The page has changed meanwhile. Please try again.'));
+
+            return;
+        }
+
+        NoteTables::convert($page, $table, Auth::user());
+        $this->dispatch('navigation-changed');
+        $this->dispatch('toast', message: __('You can now filter, sort and calculate. The earlier table is under “Versions”.'));
     }
 
     /**

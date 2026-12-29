@@ -13,6 +13,7 @@ use App\Models\ShoppingList;
 use App\Models\User;
 use App\Support\Collections\PropertyFormat;
 use App\Support\Modules\ModuleAccess;
+use App\Support\Pages\NoteTables;
 use App\Support\Pages\ProtectedBlocks;
 use App\Support\Security\ProtectedCollections;
 use App\Support\Security\UrlGuard;
@@ -146,7 +147,33 @@ class NoteMarkdown
             );
         }
 
-        return self::headingsAndToc($html);
+        return self::headingsAndToc(self::tables($html, $live === null ? [] : NoteTables::find($note->body())));
+    }
+
+    /**
+     * Wide tables scroll within the page. With $tables (those of the text, in this order) each gets a
+     * button that makes it a collection – left out when the two do not match, e.g. a table in a quote.
+     *
+     * @param  list<array{key: string}>  $tables
+     */
+    private static function tables(string $html, array $tables = []): string
+    {
+        $pattern = '/(?<!<div class="note-table">)<table>.*?<\/table>/s';
+        $tables = $tables !== [] && preg_match_all($pattern, $html) === count($tables) ? $tables : [];
+        $index = 0;
+
+        return (string) preg_replace_callback($pattern, function (array $match) use ($tables, &$index): string {
+            $table = $tables[$index] ?? null;
+            $button = $table === null ? '' : sprintf(
+                '<button type="button" class="note-table-more" wire:click="tableToCollection(%d, \'%s\')" wire:confirm="%s" wire:loading.attr="disabled">%s</button>',
+                $index++,
+                $table['key'],
+                e(__('The table becomes a collection in this place: with filters, sorting, sums and formulas. The table as it is now stays under “Versions”.')),
+                e(__('Filter, sort and calculate')),
+            );
+
+            return '<div class="note-table">'.$match[0].'</div>'.$button;
+        }, $html);
     }
 
     /**
@@ -484,7 +511,7 @@ class NoteMarkdown
      */
     public static function plainToHtml(string $markdown): string
     {
-        return (string) Str::markdown($markdown, self::MARKDOWN_OPTIONS);
+        return self::tables((string) Str::markdown($markdown, self::MARKDOWN_OPTIONS));
     }
 
     /**
@@ -543,7 +570,7 @@ class NoteMarkdown
     /**
      * Tracks fenced code blocks; true when the line opens or closes one.
      */
-    private static function togglesFence(string $line, ?string &$fence): bool
+    public static function togglesFence(string $line, ?string &$fence): bool
     {
         if (! preg_match('/^\s*(`{3,}|~{3,})/', $line, $match)) {
             return false;

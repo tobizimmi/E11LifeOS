@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.321.0] – 2026-12-29
+
+### Neu
+- **Tabellen in Seiten filtern, sortieren und berechnen**: Unter jeder einfachen Tabelle steht jetzt „Filtern, sortieren und rechnen“. Ein Tipp macht daraus an derselben Stelle eine Sammlung mit Filtern, Summen, Formeln und passenden Spalten, zum Beispiel für Datum, Betrag oder Bilder. Die Inhalte kommen mit, die frühere Tabelle bleibt unter „Versionen“.
+
+### Behoben
+- **Breite Tabellen in Seiten** lassen sich am Handy wieder nach rechts wischen, beim Lesen und beim Schreiben.
+
 ## [1.320.0] – 2026-12-29
 
 ### Neu

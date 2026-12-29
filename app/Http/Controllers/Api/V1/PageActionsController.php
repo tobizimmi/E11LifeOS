@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Events\HouseholdItemsChanged;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\PageRevision;
@@ -12,6 +13,7 @@ use App\Support\NoteMarkdown;
 use App\Support\PageBookmarks;
 use App\Support\PageLook;
 use App\Support\PageRevisions;
+use App\Support\Pages\NoteTables;
 use App\Support\ShoppingLists;
 use App\Support\TaskPages;
 use Illuminate\Database\Eloquent\Builder;
@@ -163,6 +165,20 @@ class PageActionsController extends ApiController
         }
 
         return $this->ok($this->state($model) + ['body' => $model->body()]);
+    }
+
+    /**
+     * A plain table of the page as a collection. The app puts the returned line in its place, so that
+     * the text goes through the usual way of saving.
+     */
+    public function table(Request $request, int $page): JsonResponse
+    {
+        $model = $this->find($page);
+        $table = NoteTables::find($request->validate(['source' => ['required', 'string', 'max:100000']])['source'])[0] ?? abort(422);
+        $collection = NoteTables::collection($model, $table, $this->user());
+        HouseholdItemsChanged::dispatch($collection->household_id, 'collection');
+
+        return $this->ok(['id' => $collection->id, 'embed' => NoteTables::embed($collection)], 201);
     }
 
     private function find(int $id): Item

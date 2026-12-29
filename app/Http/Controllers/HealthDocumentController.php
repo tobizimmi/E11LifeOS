@@ -12,9 +12,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class HealthDocumentController extends Controller
 {
-    public function __invoke(Request $request, int $document): StreamedResponse
+    public function __invoke(Request $request, int $document, int $file = 0): StreamedResponse
     {
-        $model = HealthDocument::where('user_id', $request->user()->id)->find($document) ?? abort(404);
+        $model = HealthDocument::where('user_id', $request->user()->id)->find($document)?->allFiles()[$file] ?? abort(404);
         abort_unless(Storage::disk(HealthDocument::DISK)->exists($model->path), 404);
 
         return Storage::disk(HealthDocument::DISK)->response($model->path, $model->original_name, [

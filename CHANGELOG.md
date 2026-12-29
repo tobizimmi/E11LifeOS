@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.320.0] – 2026-12-29
+
+### Neu
+- **Befunde mit mehreren Dateien**: Beim Bearbeiten eines Befunds fügst du weitere Dokumente hinzu oder entfernst einzelne. Entferntes liegt 30 Tage im Papierkorb. Wählst du beim Hochladen mehrere Dateien, gehören sie jetzt zusammen zu einem Befund.
+
+### Behoben
+- **Menüleiste unten am Handy** wanderte nach dem Tippen manchmal mit nach oben. Sie blendet sich jetzt aus, solange die Tastatur offen ist, und rückt danach wieder an den Rand, auch nach der Rückkehr aus einer anderen App.
+
 ## [1.319.0] – 2026-12-29
 
 ### Neu

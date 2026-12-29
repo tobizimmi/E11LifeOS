@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HoldsHealthFile;
 use Database\Factories\HealthDocumentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A finding, lab result or doctor's letter of a health profile. The file and all texts are stored
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Storage;
 class HealthDocument extends Model
 {
     /** @use HasFactory<HealthDocumentFactory> */
-    use HasFactory;
+    use HasFactory, HoldsHealthFile;
 
     public const DISK = 'secure';
 
@@ -36,7 +37,8 @@ class HealthDocument extends Model
 
     protected static function booted(): void
     {
-        static::deleted(fn (HealthDocument $document) => Storage::disk(self::DISK)->delete($document->path));
+        // One by one: their files go with them (the foreign key would only remove the rows).
+        static::deleting(fn (HealthDocument $document) => $document->files()->get()->each->delete());
     }
 
     protected function casts(): array
@@ -67,6 +69,26 @@ class HealthDocument extends Model
     }
 
     /**
+     * The files after the first one.
+     *
+     * @return HasMany<HealthDocumentFile, $this>
+     */
+    public function files(): HasMany
+    {
+        return $this->hasMany(HealthDocumentFile::class)->orderBy('id');
+    }
+
+    /**
+     * All files in order; the first one is the document itself and has the number 0.
+     *
+     * @return array<int, HealthDocument|HealthDocumentFile>
+     */
+    public function allFiles(): array
+    {
+        return [0 => $this] + $this->files->keyBy('id')->all();
+    }
+
+    /**
      * @return BelongsTo<HealthProfile, $this>
      */
     public function profile(): BelongsTo
@@ -80,16 +102,5 @@ class HealthDocument extends Model
     public function entry(): BelongsTo
     {
         return $this->belongsTo(HealthEntry::class, 'health_entry_id');
-    }
-
-    /** Pictures and PDFs open in the browser, everything else is downloaded. */
-    public function opensInBrowser(): bool
-    {
-        return in_array($this->mime_type, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], true);
-    }
-
-    public function sizeLabel(): string
-    {
-        return $this->size >= 1048576 ? number_format($this->size / 1048576, 1, ',', '.').' MB' : max(1, (int) round($this->size / 1024)).' KB';
     }
 }

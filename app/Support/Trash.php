@@ -116,6 +116,7 @@ class Trash
         Models\HealthProfile::class => ['Health profile', '❤️', Vault::HEALTH],
         Models\HealthEntry::class => ['Health entry', '❤️', Vault::HEALTH],
         Models\HealthDocument::class => ['Health document', '📄', Vault::HEALTH],
+        Models\HealthDocumentFile::class => ['File of a health document', '📎', Vault::HEALTH],
         Models\EmergencyEntry::class => ['Emergency folder entry', '🆘', Vault::HEALTH],
         Models\Automation::class => ['Automation', '⚙️', Vault::SMART_HOME],
         Models\SmartHomeDashboard::class => ['Dashboard', '🏡', Vault::SMART_HOME],

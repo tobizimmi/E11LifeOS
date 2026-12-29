@@ -254,7 +254,7 @@ new class extends Component
             'current' => $on ? Vault::device($user)?->id : null,
             'pending' => $on ? TrustedDevice::where('user_id', $user->id)->pending()->latest()->get() : collect(),
             'devices' => $on ? TrustedDevice::where('user_id', $user->id)->approved()->latest('last_used_at')->get() : collect(),
-            'apps' => $on ? ApiToken::where('user_id', $user->id)->whereNull('scope')->latest()->get() : collect(),
+            'apps' => $on ? ApiToken::where('user_id', $user->id)->whereNull('scope')->get()->sortByDesc(fn (ApiToken $app) => $app->last_used_at ?? $app->created_at)->values() : collect(),
             'codesLeft' => count($user->vault_codes ?? []),
             'hasPasskey' => $user->passkeys()->exists(),
             'passkeyCount' => $user->passkeys()->count(),
@@ -340,12 +340,13 @@ new class extends Component
 
         @if ($apps->isNotEmpty())
             <h3 class="mt-6 text-sm font-medium text-gray-900 dark:text-gray-100">{{ __('Mobile app') }}</h3>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('Every sign-in of the app has its own line. The phone you are using is at the top; open the app shortly before if you are not sure.') }}</p>
             <ul class="mt-1 divide-y divide-gray-100 dark:divide-gray-700">
                 @foreach ($apps as $app)
                     <li wire:key="app-{{ $app->id }}" class="flex items-center justify-between gap-3 py-2 text-sm">
                         <span class="min-w-0">
                             <span class="block truncate font-medium text-gray-900 dark:text-gray-100">{{ $app->name }}</span>
-                            <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $app->trusted_at ? __('approved') : __('not approved') }} · {{ __('Signed in :date', ['date' => $app->created_at->format('d.m.Y')]) }}</span>
+                            <span class="block text-xs text-gray-500 dark:text-gray-400">{{ $app->trusted_at ? __('approved') : __('not approved') }} · {{ __('last used :time', ['time' => ($app->last_used_at ?? $app->created_at)->diffForHumans()]) }} · {{ __('Signed in :date', ['date' => $app->created_at->format('d.m.Y H:i')]) }}</span>
                         </span>
                         <button type="button" wire:click="toggleApp({{ $app->id }})" @class(['min-h-11 shrink-0 underline', 'text-red-600 dark:text-red-400' => $app->trusted_at, 'text-indigo-600 dark:text-indigo-400' => ! $app->trusted_at])>{{ $app->trusted_at ? __('Block') : __('Allow') }}</button>
                     </li>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\HealthDocument;
+use App\Models\HealthDocumentFile;
 use App\Models\HealthEntry;
 use App\Models\HealthProfile;
 use App\Support\Life\HealthDocuments;
@@ -136,7 +137,8 @@ class HealthController extends ApiController
             'files' => ['required', 'array', 'min:1', 'max:'.HealthDocuments::MOST_FILES],
             'files.*' => HealthDocuments::fileRules(),
         ]);
-        HealthDocuments::add($model, $request->file('files'), $data);
+        // Apps that show only one file of a finding do not send "together".
+        HealthDocuments::add($model, $request->file('files'), $data, $request->boolean('together'));
 
         return $this->ok($this->profileData($model->refresh()), 201);
     }
@@ -148,6 +150,25 @@ class HealthController extends ApiController
         $rules = HealthDocuments::rules($model);
         $data = $request->validate(['title' => ['sometimes', 'required', 'string', 'max:255'], 'kind' => ['sometimes', ...$rules['kind']]] + $rules);
         $file->update($this->onlySent($request, ['title' => trim((string) ($data['title'] ?? ''))] + HealthDocuments::attributes($data)));
+
+        return $this->ok($this->profileData($model->refresh()));
+    }
+
+    public function storeDocumentFiles(Request $request, int $profile, int $document): JsonResponse
+    {
+        $model = $this->findProfile($profile);
+        $finding = $this->findDocument($model, $document);
+        $request->validate(HealthDocuments::moreFilesRules($finding, 'files'));
+        HealthDocuments::addFiles($finding, $request->file('files'));
+
+        return $this->ok($this->profileData($model->refresh()), 201);
+    }
+
+    /** 0 is the first file. */
+    public function destroyDocumentFile(int $profile, int $document, int $file): JsonResponse
+    {
+        $model = $this->findProfile($profile);
+        HealthDocuments::removeFile($this->findDocument($model, $document), $file);
 
         return $this->ok($this->profileData($model->refresh()));
     }
@@ -226,7 +247,7 @@ class HealthController extends ApiController
                 'notes' => $entry->getAttribute('notes'),
                 'overdue' => $entry instanceof HealthEntry && $entry->isOverdue(),
             ])->all(),
-            'documents' => $profile->documents()->get()->map(fn (HealthDocument $document): array => [
+            'documents' => $profile->documents()->with('files')->get()->map(fn (HealthDocument $document): array => [
                 'id' => $document->id,
                 'kind' => $document->kind,
                 'title' => $document->title,
@@ -237,6 +258,7 @@ class HealthController extends ApiController
                 'file' => $document->original_name,
                 'mime_type' => $document->mime_type,
                 'size' => $document->sizeLabel(),
+                'files' => collect($document->allFiles())->map(fn (HealthDocument|HealthDocumentFile $file, int $id): array => ['id' => $id, 'name' => $file->original_name, 'mime_type' => $file->mime_type, 'size' => $file->sizeLabel()])->values()->all(),
             ])->all(),
             'suggestions' => HealthPlan::suggestions($profile),
         ];

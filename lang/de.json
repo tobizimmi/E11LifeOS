@@ -11757,12 +11757,10 @@
     "Upload findings & documents": "Befunde & Dokumente hochladen",
     "Edit document": "Dokument bearbeiten",
     "Drop findings here": "Befunde hier ablegen",
-    "PDF, photo, Word or ZIP, up to 20 MB each and :count files at once.": "PDF, Foto, Word oder ZIP, je bis 20 MB und :count Dateien auf einmal.",
     "e.g. MRI knee – empty: name of the file": "z. B. MRT Knie – leer: Name der Datei",
     "Doctor or clinic": "Arzt oder Klinik",
     "No findings yet. Upload a PDF or a photo, or drop files here.": "Noch keine Befunde. Lade ein PDF oder Foto hoch oder zieh Dateien hierher.",
     "Files and details are stored encrypted. Only you see them; nothing goes to Paperless or to the AI.": "Dateien und Angaben sind verschlüsselt gespeichert. Nur du siehst sie, nichts geht an Paperless oder die KI.",
-    "Document stored encrypted.|:count documents stored encrypted.": "Dokument verschlüsselt gespeichert.|:count Dokumente verschlüsselt gespeichert.",
     "Choose a file first.": "Wähle zuerst eine Datei aus.",
     "Doctor": "Arzt oder Klinik",
     "Document on": "Datum",
@@ -11781,5 +11779,12 @@
     "Remove original": "Original entfernen",
     "Page :number": "Seite :number",
     "Original images": "Originale",
-    "Removed.": "Entfernt."
+    "Removed.": "Entfernt.",
+    "PDF, photo, Word or ZIP, up to 20 MB each and :count files at once. They all belong to this document.": "PDF, Foto, Word oder ZIP, je bis 20 MB und :count Dateien auf einmal. Alle gehören zu diesem Dokument.",
+    "Stored encrypted.": "Verschlüsselt gespeichert.",
+    "Files of this document": "Dateien dieses Dokuments",
+    "Add further files": "Weitere Dateien hinzufügen",
+    "In the trash for 30 days.": "Liegt 30 Tage im Papierkorb.",
+    "The only file goes with the document. Delete the document instead.": "Die einzige Datei gehört fest zum Dokument. Lösche stattdessen das Dokument.",
+    "File of a health document": "Datei eines Gesundheitsdokuments"
 }

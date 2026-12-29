@@ -309,15 +309,26 @@ new #[Layout('layouts.app')] class extends Component
             'documentFiles.*' => HealthDocuments::fileRules(),
         ], ['documentFiles.required' => __('Choose a file first.')], ['documentFiles.*' => __('File'), 'document.document_on' => __('Date')]);
 
-        $added = HealthDocuments::add($profile, $this->documentFiles, $this->document);
+        HealthDocuments::add($profile, $this->documentFiles, $this->document);
 
-        // The copy of the upload is not encrypted, so it does not wait for the nightly clean-up.
+        $this->forgetUploads();
+        $this->closeDocument();
+        $this->dispatch('toast', message: __('Stored encrypted.'));
+    }
+
+    /** The copies of the uploads are not encrypted, so they do not wait for the nightly clean-up. */
+    private function forgetUploads(): void
+    {
         foreach ($this->documentFiles as $file) {
             $file->delete();
         }
+    }
 
-        $this->closeDocument();
-        $this->dispatch('toast', message: trans_choice('Document stored encrypted.|:count documents stored encrypted.', count($added)));
+    /** One file of the finding that is being edited; 0 is the first one. */
+    public function removeStoredFile(int $file): void
+    {
+        HealthDocuments::removeFile($this->findDocument((int) $this->editingDocumentId), $file);
+        $this->dispatch('toast', message: __('In the trash for 30 days.'));
     }
 
     public function editDocument(int $id): void
@@ -339,8 +350,16 @@ new #[Layout('layouts.app')] class extends Component
     public function updateDocument(): void
     {
         $document = $this->findDocument((int) $this->editingDocumentId);
-        $this->validate(['document.title' => ['required', 'string', 'max:255']] + $this->documentRules($this->profile()), attributes: ['document.title' => __('Title'), 'document.document_on' => __('Date')]);
+        $this->validate(
+            ['document.title' => ['required', 'string', 'max:255']] + $this->documentRules($this->profile()) + ($this->documentFiles === [] ? [] : HealthDocuments::moreFilesRules($document, 'documentFiles')),
+            attributes: ['document.title' => __('Title'), 'document.document_on' => __('Date'), 'documentFiles' => __('Files'), 'documentFiles.*' => __('File')],
+        );
         $document->update(['title' => trim($this->document['title'])] + HealthDocuments::attributes($this->document));
+
+        if ($this->documentFiles !== []) {
+            HealthDocuments::addFiles($document, $this->documentFiles);
+            $this->forgetUploads();
+        }
 
         $this->closeDocument();
         $this->dispatch('toast', message: __('Saved.'));
@@ -380,7 +399,7 @@ new #[Layout('layouts.app')] class extends Component
             'profile' => $profile,
             'entries' => $profile ? $profile->entries()->get() : collect(),
             'suggestions' => $profile && $this->tab === 'prevention' ? HealthPlan::suggestions($profile) : [],
-            'documents' => $profile && $this->tab !== 'card' ? $profile->documents()->get() : collect(),
+            'documents' => $profile && $this->tab !== 'card' ? $profile->documents()->with('files')->get() : collect(),
         ];
     }
 }; ?>

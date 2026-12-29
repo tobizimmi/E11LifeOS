@@ -70,7 +70,7 @@ class PracticeData
 
         foreach ($records as $record) {
             $class = self::KINDS[$record->kind] ?? null;
-            $class !== null && $class::query()->find($record->record_id)?->delete();
+            $class !== null && Trash::without(fn () => $class::query()->find($record->record_id)?->delete());
             $record->delete();
         }
     }

@@ -80,6 +80,8 @@ Route::view('profile', 'profile')
     ->middleware(['auth'])
     ->name('profile');
 
+Volt::route('trash', 'trash.index')->middleware(['auth', 'verified'])->name('trash.index');
+
 // Protected areas: the lock page and what it needs (App\Support\Security\Vault).
 Route::middleware('auth')->controller(VaultController::class)->prefix('unlock')->name('vault.')->group(function () {
     Route::get('/', 'show')->name('unlock');

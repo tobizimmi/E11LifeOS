@@ -134,6 +134,7 @@ use App\Http\Controllers\Api\V1\SystemExtrasController;
 use App\Http\Controllers\Api\V1\TaskDetailsController;
 use App\Http\Controllers\Api\V1\TaxReturnController;
 use App\Http\Controllers\Api\V1\TodayController;
+use App\Http\Controllers\Api\V1\TrashController;
 use App\Http\Controllers\Api\V1\TripBookingsController;
 use App\Http\Controllers\Api\V1\TripCollabController;
 use App\Http\Controllers\Api\V1\TripController;
@@ -216,6 +217,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         });
         // Takes back a deletion: the token comes with the answer of the delete endpoints.
         Route::post('undo', UndoController::class)->name('undo');
+        Route::get('trash', [TrashController::class, 'index'])->name('trash.index');
+        Route::post('trash/{entry}/restore', [TrashController::class, 'restore'])->whereNumber('entry')->name('trash.restore');
+        Route::delete('trash/{entry}', [TrashController::class, 'destroy'])->whereNumber('entry')->name('trash.destroy');
 
         Route::get('dashboard', [DashboardController::class, 'index'])->middleware('throttle:api-60')->name('dashboard.index');
         Route::put('dashboard', [DashboardController::class, 'update'])->name('dashboard.update');

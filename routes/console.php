@@ -62,6 +62,7 @@ Schedule::command('wishlist:check-prices')->dailyAt('08:20')->withoutOverlapping
 Schedule::command('recipes:prune-temporary')->dailyAt('04:10')->withoutOverlapping();
 Schedule::command('finance:watch-subscriptions')->dailyAt('07:40')->withoutOverlapping();
 Schedule::command('backup:run')->dailyAt('03:15')->withoutOverlapping();
+Schedule::command('trash:prune')->dailyAt('02:40')->withoutOverlapping();
 Schedule::command('backup:verify')->weeklyOn(0, '04:30')->withoutOverlapping();
 Schedule::command('system:watch')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('business:run-recurring')->dailyAt('06:30')->withoutOverlapping();

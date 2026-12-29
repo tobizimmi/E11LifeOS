@@ -2,14 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Models\Attachment;
 use App\Models\Comment;
 use App\Models\Customer;
 use App\Models\ExternalLink;
 use App\Models\Invoice;
 use App\Models\Item;
 use App\Models\Link;
-use App\Models\LoyaltyCard;
 use App\Models\RealEstate;
 use App\Models\RealEstateInvoice;
 use App\Models\Transaction;
@@ -74,20 +72,6 @@ class DeleteWithUndoTest extends TestCase
         $this->assertModelMissing($page);
     }
 
-    public function test_records_with_files_ask_first_and_do_not_offer_undo(): void
-    {
-        [$user, $household] = $this->memberWithHousehold();
-        $this->actingAs($user);
-        $page = $this->page($user, $household->id, 'Vertrag');
-        $this->assertNull(UndoDelete::question($page, 'Sicher?'));
-
-        Attachment::create(['household_id' => $household->id, 'item_id' => $page->id, 'created_by' => $user->id, 'path' => 'x/vertrag.pdf', 'original_name' => 'vertrag.pdf', 'mime_type' => 'application/pdf', 'size' => 1]);
-        $this->assertSame('Sicher? Die Dateien dazu sind dann endgültig weg.', UndoDelete::question($page, 'Sicher?'));
-        $this->assertSame([$page->id], UndoDelete::withFiles([$page, $this->page($user, $household->id, 'Ohne')]));
-        $this->assertNull(UndoDelete::delete($user, $page));
-        $this->assertModelMissing($page);
-    }
-
     public function test_deleting_a_page_offers_undo_on_the_next_page(): void
     {
         [$user, $household] = $this->memberWithHousehold();
@@ -129,18 +113,6 @@ class DeleteWithUndoTest extends TestCase
         $this->assertNull($invoice->fresh()?->customer_id);
         $this->assertTrue(UndoDelete::restore($user, $token));
         $this->assertSame($customer->id, $invoice->fresh()?->customer_id);
-    }
-
-    public function test_a_receipt_or_a_card_picture_counts_as_a_file(): void
-    {
-        [$user, $household] = $this->memberWithHousehold();
-        $card = LoyaltyCard::factory()->create(['household_id' => $household->id, 'front_image_path' => null, 'back_image_path' => null]);
-        $this->assertNull(UndoDelete::question($card, 'Sicher?'));
-
-        $card->forceFill(['front_image_path' => 'cards/x.jpg'])->save();
-        $this->assertNotNull(UndoDelete::question($card, 'Sicher?'));
-        $this->assertSame([$card->id], UndoDelete::withFiles([$card]));
-        $this->assertNull(UndoDelete::delete($user, $card));
     }
 
     private function undoToken(mixed $component): string

@@ -36,7 +36,7 @@ class TripBookingsController extends ApiController
     public function update(Request $request, int $trip, int $booking): JsonResponse
     {
         $model = $this->find($trip);
-        $model->bookings()->findOrFail($booking)->update($this->values($request));
+        $model->bookings()->findOrFail($booking)->update($this->onlySent($request, $this->values($request), $request->has('amount') ? array_keys($this->price(null, 'EUR')) : []));
 
         return $this->overview($model);
     }

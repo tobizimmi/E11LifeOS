@@ -136,6 +136,13 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
 - `git push` gelegentlich mit Backoff wiederholen. GitHub nur via `gh api` (REST), **nicht** `gh pr/issue` (GraphQL gesperrt).
 - Einstellungen je Bereich: `App\Support\ModuleSettings` (Links, eingebettete Formulare in `FORMS`, Umfang der Ansicht) → Panels `settings/modules` auf der Profilseite, erreichbar über `ModuleSettings::url('recipes')` (`#tab-recipes`). Neue Einstellung eines Moduls dort eintragen (`shared` = gilt für den Haushalt).
 
+## Kein stiller Datenverlust
+- **API-Änderungen**: Was die App nicht mitschickt, bleibt. In `update*` nie `$data['x'] ?? null` speichern, sondern `$this->onlySent($request, $attributes)` (`ApiController`). Neuer bearbeitbarer Datensatz → Fall in `ApiKeepsUnsentFieldsTest::records()`.
+- JSON-Spalten (`items.content` usw.) nie ganz ersetzen: `['body' => $text] + ($item->content ?? [])`. Seitentexte vorher mit `PageRevisions::record()` sichern.
+- Zeilen löschen und neu anlegen nur in `DB::transaction()`.
+- **Zwei Personen gleichzeitig**: `App\Support\Editing\OverwriteGuard` vergleicht über `WatchesForms` (Livewire-Hook) jedes Formular, das mit `edit…()` öffnet und mit `save…()`/`update…()` speichert; andere Namen oder Füllen in `mount()` → selbst `OverwriteGuard::opened($this->getId(), $model)`. Seiten: `TextMerge` + `knownBody`, `EditingNow` = wer schreibt. API: `_known` (geladene Werte) bzw. `known_body`, Widerspruch = 409. Untertabellen (Tags, Rechnungszeilen) sind nicht abgedeckt.
+- App: `sync/changes.ts` schickt nur geänderte Felder (Spalte `synced` = letzter Stand des Servers). Formulare erst zeigen, wenn der gespeicherte Stand geladen ist. Felder, die die App nicht kennt, nicht senden.
+
 ## Geschützte Bereiche (Tresor)
 - **Prozesse ohne root** (`APP_USER` in `deploy.yml`): PM2 läuft als root, die App-Prozesse als `e11live` bzw. `e11staging`. Schreibbar sind nur `storage/` und `bootstrap/cache` – nie woanders hin schreiben. Artisan im Deploy nur über `as_app`. Antwortet die App danach nicht, startet der Deploy sie wieder als root und schlägt fehl.
 - **Von Mitgliedern eingegebene Adressen** (URL, Mailserver, WebSocket) nur über `App\Support\Security\PrivateNetwork` verbinden: `httpOptions($url, $householdId)` statt `Vpn::httpOptions()`,

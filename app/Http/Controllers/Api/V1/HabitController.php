@@ -69,7 +69,7 @@ class HabitController extends ApiController
     public function update(Request $request, int $habit): JsonResponse
     {
         $model = $this->find($habit);
-        $model->update($this->attributes($request));
+        $model->update($this->onlySent($request, $this->attributes($request), ['days', 'per_week']));
 
         return $this->ok($this->habitData($model, HabitTracker::logs(collect([$model]))[$model->id] ?? [], today()));
     }

@@ -38,6 +38,10 @@
         <x-primary-button type="button" x-on:click="finishWriting()" class="sticky end-0 shrink-0">{{ __('Finish') }}</x-primary-button>
     </div>
 
+    <p x-show="others.length > 0" x-cloak class="mb-4 rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200" role="status">
+        <span x-text="others.join(', ')" class="font-semibold"></span> {{ __('is writing here as well. Your changes are joined.') }}
+    </p>
+
     <div class="flex items-start gap-3">
         <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false">
             <button type="button" x-on:click="open = ! open; $nextTick(() => open && $refs.icon.focus())" class="rounded-lg p-1 text-3xl leading-none hover:bg-gray-100 dark:hover:bg-gray-700" aria-label="{{ __('Change the icon') }}" title="{{ __('Change the icon') }}">{{ $icon !== '' ? $icon : \App\Models\Item::DEFAULT_PAGE_ICON }}</button>

@@ -101,7 +101,7 @@ class HouseController extends ApiController
     public function updateMeter(Request $request, int $meter): JsonResponse
     {
         $model = $this->findMeter($meter);
-        $model->update($this->meterAttributes($request));
+        $model->update($this->onlySent($request, $this->meterAttributes($request)));
 
         return $this->ok($this->meterData($model->load('readings')));
     }

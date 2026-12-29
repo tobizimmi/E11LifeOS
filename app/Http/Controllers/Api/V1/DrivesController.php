@@ -37,7 +37,7 @@ class DrivesController extends ApiController
         if ($model->isGoogle()) {
             $model->update($request->validate(['name' => ['required', 'string', 'max:100']]));
         } else {
-            $model->update($this->attributes($request, $model));
+            $model->update($this->onlySent($request, $this->attributes($request, $model)));
         }
 
         return $this->ok($this->driveData($model->refresh()));

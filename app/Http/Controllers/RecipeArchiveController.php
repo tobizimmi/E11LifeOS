@@ -31,7 +31,7 @@ class RecipeArchiveController extends Controller
         $ids = collect(explode(',', (string) $request->query('ids', '')))
             ->map(fn ($id) => (int) trim((string) $id))->filter()->unique()->take(self::MAX_RECIPES)->values()->all();
 
-        $recipes = Recipe::query()->visibleTo($user, $household->id)->whereNull('archived_at')
+        $recipes = Recipe::query()->visibleTo($user, $household->id)->cookbook()->whereNull('archived_at')
             ->with('categories', 'tags')
             ->when($ids !== [], fn ($query) => $query->whereIn('recipes.id', $ids))
             ->when($ids === [] && $category, fn ($query) => $query->whereHas('categories', fn ($categories) => $categories->whereKey($category->id)))

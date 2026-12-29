@@ -93,13 +93,14 @@ class WorkController extends ApiController
         ]);
         $withTimes = in_array($data['type'], ['work', 'half_vacation'], true);
         $entry = $this->entry($date);
-        $entry->fill([
+        $values = [
             'type' => $data['type'],
             'starts_at' => $withTimes ? (($data['starts_at'] ?? null) ?: null) : null,
             'ends_at' => $withTimes ? (($data['ends_at'] ?? null) ?: null) : null,
             'break_minutes' => $withTimes ? (int) ($data['break_minutes'] ?? 0) : 0,
             'note' => trim((string) ($data['note'] ?? '')) ?: null,
-        ])->save();
+        ];
+        $entry->fill($entry->exists ? $this->onlySent($request, $values, $withTimes ? [] : ['starts_at', 'ends_at', 'break_minutes']) : $values)->save();
 
         return $this->ok($this->dayData($entry));
     }
@@ -155,7 +156,7 @@ class WorkController extends ApiController
             'overtime_start_minutes' => ['nullable', 'integer', 'between:-100000,100000'],
         ]);
         $profile = WorkProfile::for($this->user());
-        $profile->update([
+        $profile->update($this->onlySent($request, [
             'weekly_hours' => (float) $data['weekly_hours'],
             'work_days' => array_values(array_unique(array_map('intval', $data['work_days']))),
             'vacation_days' => (float) $data['vacation_days'],
@@ -163,7 +164,7 @@ class WorkController extends ApiController
             'carry_over_year' => today()->year,
             'state' => $data['state'],
             'overtime_start_minutes' => (int) ($data['overtime_start_minutes'] ?? 0),
-        ]);
+        ], $request->has('carry_over_days') ? ['carry_over_year'] : []));
 
         return $this->ok($this->settings($profile->refresh()));
     }

@@ -7,6 +7,7 @@ use App\Models\ExpenseGroup;
 use App\Models\ExpenseMember;
 use App\Support\Csv;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -92,11 +93,13 @@ class ExpenseSplitter
     public static function saveShares(Expense $expense, array $values): void
     {
         $amounts = self::split($expense->amount, $expense->split_mode, $values);
-        $expense->shares()->delete();
+        DB::transaction(function () use ($expense, $amounts, $values): void {
+            $expense->shares()->delete();
 
-        foreach ($amounts as $memberId => $amount) {
-            $expense->shares()->create(['expense_member_id' => $memberId, 'value' => $expense->split_mode === 'equal' ? 1 : (float) $values[$memberId], 'amount' => $amount]);
-        }
+            foreach ($amounts as $memberId => $amount) {
+                $expense->shares()->create(['expense_member_id' => $memberId, 'value' => $expense->split_mode === 'equal' ? 1 : (float) $values[$memberId], 'amount' => $amount]);
+            }
+        });
     }
 
     /**

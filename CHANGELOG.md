@@ -3,6 +3,47 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.311.0] – 2026-12-29
+
+### Neu
+- **Gemeinsam an einer Seite schreiben**: Zwei Personen können gleichzeitig auf derselben Seite schreiben. Oben steht, wer gerade noch schreibt, und die Texte werden alle paar Sekunden zusammengeführt. Ändern beide genau dieselben Wörter, bleiben beide Fassungen untereinander stehen.
+- **Gleichzeitig dasselbe Formular**: Hat jemand anderes inzwischen ein anderes Feld geändert, bleibt diese Änderung beim Speichern erhalten. Habt ihr dasselbe Feld geändert, sagt dir das Formular, was dort jetzt steht, bevor deine Fassung gilt. Längere Texte werden zusammengeführt.
+
+### Neu (App 1.10, Build 92)
+- Seiten, auf denen gerade noch jemand anderes schreibt, werden beim Speichern zusammengeführt, auch nach Änderungen ohne Internet.
+- Bei Rezepten und vielen Listen (z. B. Personen, Karten, Orte) fragt die App nach, wenn jemand dasselbe Feld inzwischen geändert hat.
+
+## [1.310.0] – 2026-12-29
+
+### Neu
+- **Frühere Versionen bei Rezepten**: Bei jeder Änderung bleiben die letzten drei Versionen erhalten, egal ob du im Browser oder in der App änderst. Im Rezept unter „…“ › „Frühere Versionen“ siehst du Zutaten und Schritte und holst eine Version zurück. Die jetzige bleibt dabei erhalten. Gehen Zutaten oder Schritte verloren, wird die Version davor immer gesichert, und die letzte vollständige wird nie verdrängt.
+
+### Behoben (Schutz vor Datenverlust)
+- **Bearbeiten in der App löscht nichts mehr nebenbei**: Was die App nicht mitschickt, bleibt jetzt überall unverändert. Verloren gingen bisher: Erinnerungszeit bei Gewohnheiten, Jahrestag bei Personen, Geburtsdatum bei Kindern, Name bei Sparplänen, Beschreibung bei Depots, Notiz bei geteilten Ausgaben, Daten bei Förderungen und Darlehens-Abrufen, Notizen bei Depot-Positionen.
+- **Kaufkurs**: Wer in der App eine Position aus Buchungen änderte, fror damit den Kaufkurs ein. Er folgt jetzt weiter den Buchungen, bis du ihn selbst änderst.
+- **Seiten**: Ein Häkchen setzen löscht nicht mehr Titelbild und Aussehen der Seite. Wird der ganze Text entfernt, bleibt die Fassung davor immer erhalten, auch bei Notizen und in Gruppen.
+- **Rechnungen und Aufteilungen** werden ganz oder gar nicht gespeichert, auch wenn etwas dazwischenkommt.
+
+### Behoben (App 1.10, Build 91)
+- Offline geänderte Einträge, Seiten und Reisen überschreiben nur noch das Feld, das du geändert hast, nicht mehr den ganzen Eintrag.
+- Bricht beim Laden einer Seite oder eines Rezepts die Verbindung ab, lässt sich nichts Leeres mehr darüber speichern.
+- Frühere Versionen bei Rezepten im Menü „…“.
+
+## [1.309.0] – 2026-12-29
+
+### Behoben
+- **Instagram-Import**: Instagram vergibt über „Teilen“ jetzt kürzere Links (`instagram.com/share/…`). Der Import findet den Beitrag dahinter wieder. Ist der Text gekürzt, sucht er in weiteren Quellen nach dem längeren. Klappt es nicht, steht da jetzt der Grund und was du tun kannst.
+- **Zutaten aus der App**: Rezepte, die in der App angelegt oder bearbeitet wurden, zeigten im Browser keine Zutaten, und beim Speichern dort gingen sie verloren. Menge, Einheit und Name werden jetzt richtig übernommen. Bestehende Rezepte zeigen ihre Zutaten wieder.
+- **Menü hinter den Rezepten**: Das Menü „…“ im Seitenkopf liegt jetzt vor dem Inhalt, auf allen Seiten.
+- Mehr Rezeptseiten lassen sich ohne KI lesen, auch wenn ihre Daten kleine Fehler haben.
+
+### Verbessert
+- **Importieren** steht auf dem Handy oben direkt neben „+“, nicht mehr im Menü.
+
+### Sicherheit
+- Rezepte, die ein anderer Haushalt mit dir teilt, ließen sich über die App-Schnittstelle ändern und löschen. Das geht jetzt nicht mehr, wie im Browser.
+- Der Import folgt Weiterleitungen nur zu geprüften öffentlichen Adressen, begrenzt die Größe von Seiten, Bildern und Archiven und nimmt nur echte Bilder an.
+
 ## [1.308.0] – 2026-12-28
 
 ### Neu

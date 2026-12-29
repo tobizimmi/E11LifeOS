@@ -101,7 +101,8 @@ class CollectionController extends ApiController
         $item->fill(array_filter([
             'title' => $data['title'] ?? null,
             'icon' => $data['icon'] ?? null,
-            'content' => $data['content'] ?? null,
+            // Subtasks, contract details and the like stay when only the text is sent.
+            'content' => isset($data['content']) ? [...($item->content ?? []), ...$data['content']] : null,
         ], fn ($value) => $value !== null));
 
         if (array_key_exists('parent_id', $data)) {

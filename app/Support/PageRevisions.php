@@ -30,8 +30,9 @@ class PageRevisions
 
         $last = PageRevision::where('item_id', $page->id)->latest('id')->first();
 
-        // Ongoing editing by the same person: the version from before they started is enough.
-        if (! $force && $last && $last->user_id === $user->id && $last->created_at?->gt(now()->subMinutes(self::QUIET_MINUTES))) {
+        // Ongoing editing by the same person: the version from before they started is enough,
+        // unless the whole text goes at once.
+        if (! $force && ! (trim($newBody) === '' && trim($body) !== '') && $last && $last->user_id === $user->id && $last->created_at?->gt(now()->subMinutes(self::QUIET_MINUTES))) {
             return;
         }
 

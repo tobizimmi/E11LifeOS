@@ -136,7 +136,9 @@ class FinanceReportsController extends ApiController
      */
     private function save(Request $request, FinancialReport $report): array
     {
-        $this->fill($report, $this->validated($request));
+        // What the app left out of an existing report stays as it is.
+        $known = $report->exists ? $report->only(['intro', 'paperless_instance_id', 'paperless_tag_ids', 'paperless_correspondent_id', 'paperless_document_type_id']) : [];
+        $this->fill($report, $this->validated($request) + $known);
         $report->next_run_at = $report->nextRunAfter(now());
         $report->save();
 

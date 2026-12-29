@@ -49,7 +49,7 @@ class WealthItemsController extends ApiController
 
     public function updateGoal(Request $request, int $goal): JsonResponse
     {
-        SavingsGoal::where('user_id', $this->user()->id)->findOrFail($goal)->update($this->goal($request));
+        SavingsGoal::where('user_id', $this->user()->id)->findOrFail($goal)->update($this->onlySent($request, $this->goal($request)));
 
         return $this->ok();
     }

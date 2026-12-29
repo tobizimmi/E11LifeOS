@@ -44,7 +44,7 @@ class PlaceController extends ApiController
     {
         $model = $this->find($place);
         $data = $this->validated($request);
-        $attributes = $this->attributes($data);
+        $attributes = $this->onlySent($request, $this->attributes($data));
 
         if (array_key_exists('private', $data) && $model->created_by === $this->user()->id) {
             $attributes['visibility'] = $data['private'] ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED;

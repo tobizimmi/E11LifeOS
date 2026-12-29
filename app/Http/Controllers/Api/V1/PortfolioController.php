@@ -235,14 +235,21 @@ class PortfolioController extends ApiController
         $this->authorizePosition($position);
         $data = $this->validatePosition($request, required: false);
 
+        // Older apps never read the notes and send them empty with every change.
+        if (($data['notes'] ?? null) === null) {
+            unset($data['notes']);
+        }
+
         // Positions built from transactions keep their quantity; the purchase price can be corrected by hand
         // (a persistent override that survives the next recalculation, plus optional purchase fees).
         if (! $position->manual) {
             $fees = (float) ($request->validate(['fees' => ['nullable', 'numeric', 'min:0']])['fees'] ?? 0);
-            $price = array_key_exists('avg_buy_price', $data) && (float) $position->quantity > 0
-                ? round((float) $data['avg_buy_price'] + $fees / (float) $position->quantity, 4)
-                : $position->cost_basis_override;
-            $position->update(['notes' => $data['notes'] ?? $position->notes, 'cost_basis_override' => $price, 'cost_basis_override_stale' => false]);
+            // The price that is shown anyway is no correction: written down it would stop following the bookings.
+            $corrected = array_key_exists('avg_buy_price', $data) && (float) $position->quantity > 0
+                && ($fees > 0 || $position->cost_basis_override_stale || $position->needsManualCost() || abs((float) $data['avg_buy_price'] - $position->effectiveBuyPrice()) > 0.00005);
+            $position->update(array_intersect_key($data, ['notes' => true]) + ($corrected
+                ? ['cost_basis_override' => round((float) $data['avg_buy_price'] + $fees / (float) $position->quantity, 4), 'cost_basis_override_stale' => false]
+                : []));
         } else {
             $position->update($data);
         }

@@ -170,9 +170,9 @@ class BrainSearch
      */
     private static function recipeDocument(Recipe $recipe): array
     {
-        $ingredients = collect($recipe->ingredients ?? [])
-            ->filter(fn ($ingredient) => is_array($ingredient) && ! ($ingredient['isSection'] ?? false))
-            ->map(fn (array $ingredient) => trim(($ingredient['amount'] ?? '').' '.($ingredient['unit'] ?? '').' '.($ingredient['name'] ?? '')))
+        $ingredients = collect($recipe->scaledIngredients())
+            ->reject(fn (array $ingredient) => $ingredient['isSection'])
+            ->map(fn (array $ingredient) => trim($ingredient['amount'].' '.$ingredient['unit'].' '.$ingredient['name']))
             ->implode(', ');
 
         return [

@@ -61,8 +61,8 @@
             <div class="lg:ps-64" data-view-level="{{ \App\Support\ViewLevel::of(auth()->user(), $levelArea) }}">
                 <!-- Page Heading -->
                 @if (isset($header))
-                    {{-- Large title on phones; once it scrolls away, the top bar shows it small (e11Chrome) --}}
-                    <header data-page-header class="border-b border-gray-200/70 bg-white/60 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/60"
+                    {{-- Large title on phones; once it scrolls away, the top bar shows it small (e11Chrome). Its menus open above the page, below the bars. --}}
+                    <header data-page-header class="relative z-20 border-b border-gray-200/70 bg-white/60 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/60"
                         x-data
                         x-init="$store.chrome.watch($el)">
                         @php($hasGuide = auth()->check() && \App\Support\Guide::keyFor(auth()->user(), request()->route()?->getName()) !== null)
@@ -91,7 +91,7 @@
                 <div
                     x-data="{ message: '', action: null, visible: false, timer: null }"
                     @if ($flashed = session('toast')) x-init="$nextTick(() => $dispatch('toast', {{ \Illuminate\Support\Js::from($flashed) }}))" @endif
-                    x-on:toast.window="message = $event.detail.message; action = $event.detail.action ?? null; visible = true; clearTimeout(timer); timer = setTimeout(() => visible = false, action ? 6000 : 4000)"
+                    x-on:toast.window="message = $event.detail.message; action = $event.detail.action ?? null; visible = true; clearTimeout(timer); timer = setTimeout(() => visible = false, $event.detail.stay ? 20000 : (action ? 6000 : 4000))"
                     x-show="visible"
                     x-cloak
                     x-transition.opacity

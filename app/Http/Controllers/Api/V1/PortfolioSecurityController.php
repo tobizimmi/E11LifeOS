@@ -125,7 +125,7 @@ class PortfolioSecurityController extends ApiController
         ]);
         $text = fn (string $key): ?string => trim((string) ($data[$key] ?? '')) ?: null;
 
-        InvestmentThesis::updateOrCreate(['user_id' => $this->user()->id, 'symbol' => $this->known($symbol)->symbol], [
+        InvestmentThesis::updateOrCreate(['user_id' => $this->user()->id, 'symbol' => $this->known($symbol)->symbol], $this->onlySent($request, [
             'stock_type' => $data['stock_type'] ?? null,
             'thesis' => $text('thesis'),
             'moat' => $text('moat'),
@@ -133,7 +133,7 @@ class PortfolioSecurityController extends ApiController
             'sell_if' => $text('sell_if'),
             'buy_below' => isset($data['buy_below']) ? (float) $data['buy_below'] : null,
             'review_on' => $data['review_on'] ?? null,
-        ]);
+        ]));
 
         return $this->ok();
     }

@@ -35,10 +35,14 @@ class OffersController extends ApiController
         ]);
 
         // The chains are stored as a JSON string through the query builder, like the web does.
-        Household::whereKey($this->household()->id)->update([
-            'offers_zip' => ($data['zip'] ?? null) ?: null,
-            'offers_chains' => json_encode(array_values($data['chains'] ?? [])),
-        ]);
+        $changes = [
+            ...(array_key_exists('zip', $data) ? ['offers_zip' => $data['zip'] ?: null] : []),
+            ...(array_key_exists('chains', $data) ? ['offers_chains' => json_encode(array_values($data['chains']))] : []),
+        ];
+
+        if ($changes !== []) {
+            Household::whereKey($this->household()->id)->update($changes);
+        }
 
         return $this->ok($this->settingsData());
     }

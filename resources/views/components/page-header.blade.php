@@ -2,7 +2,7 @@
 
 {{--
     Head of a page, the same everywhere: title on the left, the ONE main action on the right (a round
-    "+" on phones, with text from sm on), further actions in the slot before it.
+    "+" on phones, with text from sm on), further actions in the slot before it, a menu in the slot "after".
     The header is rendered outside of the page component: without $actionHref the button sends
     `page-primary`, and the page listens with x-on:page-primary.window="$wire.…".
     Detail pages pass :back="[url, label]".
@@ -24,4 +24,5 @@
             <button type="button" x-data x-on:click="$dispatch('page-primary')" class="{{ $classes }}" aria-label="{{ $action }}"><x-icon :name="$icon" class="h-5 w-5" stroke-width="2" /><span class="hidden sm:inline">{{ $action }}</span></button>
         @endif
     @endif
+    {{ $after ?? '' }}
 </div>

@@ -327,7 +327,7 @@ class AccountController extends ApiController
         }
 
         $attributes = [
-            'name' => trim((string) ($data['name'] ?? '')) ?: (string) parse_url($url, PHP_URL_HOST),
+            'name' => trim((string) (array_key_exists('name', $data) ? $data['name'] : $model?->name)) ?: (string) parse_url($url, PHP_URL_HOST),
             'url' => $url,
             'token' => $token,
             'shared' => (bool) ($data['shared'] ?? $model->shared ?? false),

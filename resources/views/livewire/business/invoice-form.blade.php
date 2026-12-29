@@ -4,7 +4,9 @@ use App\Livewire\Concerns\InteractsWithBusiness;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Invoice;
 use App\Models\Product;
+use App\Support\Editing\OverwriteGuard;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Volt\Component;
@@ -68,6 +70,7 @@ new #[Layout('layouts.app')] class extends Component
             }
 
             $this->invoiceId = $invoice->id;
+            OverwriteGuard::opened($this->getId(), $invoice);
             $this->type = $invoice->type;
             $this->relatedInvoiceId = $invoice->related_invoice_id;
             $this->validUntil = (string) $invoice->valid_until?->toDateString();
@@ -230,22 +233,25 @@ new #[Layout('layouts.app')] class extends Component
             ? ($this->invoices()->where('status', Invoice::DRAFT)->find($this->invoiceId) ?? abort(404))
             : new Invoice(['user_id' => $this->currentUser()->id, 'household_id' => $this->householdId, 'type' => $this->type, 'status' => Invoice::DRAFT]);
 
-        $invoice->fill($attributes)->save();
-        $invoice->items()->delete();
+        // All lines or none: an interruption must not leave a draft without its lines.
+        DB::transaction(function () use ($invoice, $attributes, $profile): void {
+            $invoice->fill($attributes)->save();
+            $invoice->items()->delete();
 
-        foreach ($this->items as $position => $item) {
-            $invoice->items()->create([
-                'position' => $position + 1,
-                'description' => trim($item['description']),
-                'quantity' => (float) $item['quantity'],
-                'unit' => trim($item['unit']) ?: null,
-                'unit_price' => round((float) $item['unit_price'], 2),
-                'discount_percent' => (float) ($item['discount'] ?: 0),
-                'vat_rate' => $profile->small_business ? 0 : (float) $item['vat_rate'],
-            ]);
-        }
+            foreach ($this->items as $position => $item) {
+                $invoice->items()->create([
+                    'position' => $position + 1,
+                    'description' => trim($item['description']),
+                    'quantity' => (float) $item['quantity'],
+                    'unit' => trim($item['unit']) ?: null,
+                    'unit_price' => round((float) $item['unit_price'], 2),
+                    'discount_percent' => (float) ($item['discount'] ?: 0),
+                    'vat_rate' => $profile->small_business ? 0 : (float) $item['vat_rate'],
+                ]);
+            }
 
-        $invoice->recalculate();
+            $invoice->recalculate();
+        });
 
         if ($issue) {
             if ($invoice->due_on && $invoice->due_on->lt(today())) {

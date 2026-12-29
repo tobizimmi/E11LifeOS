@@ -59,7 +59,7 @@ class RealEstateFinanceController extends ApiController
     public function updateSubsidy(Request $request, int $estate, int $subsidy): JsonResponse
     {
         $property = $this->find($estate);
-        $this->subsidy($property, $subsidy)->update($this->subsidyFields($request, $property));
+        $this->subsidy($property, $subsidy)->update($this->onlySent($request, $this->subsidyFields($request, $property)));
 
         return $this->ok($this->payload($property));
     }
@@ -103,7 +103,7 @@ class RealEstateFinanceController extends ApiController
     public function updateDraw(Request $request, int $estate, int $draw): JsonResponse
     {
         $property = $this->find($estate);
-        $this->draw($property, $draw)->update($this->drawFields($request, $property));
+        $this->draw($property, $draw)->update($this->onlySent($request, $this->drawFields($request, $property)));
 
         return $this->ok($this->payload($property));
     }

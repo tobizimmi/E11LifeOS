@@ -136,9 +136,9 @@ class SplitController extends ApiController
     {
         $model = $this->find($group);
         $entry = $model->expenses()->where('is_transfer', false)->findOrFail($expense);
-        [$attributes, $values] = $this->expenseInput($request, $model);
+        [$attributes, $values] = $this->expenseInput($request, $model, $entry);
 
-        $entry->update($attributes);
+        $entry->update($this->onlySent($request, $attributes));
         ExpenseSplitter::saveShares($entry->fresh(), $values);
 
         return $this->ok($this->groupData($model->id));
@@ -172,7 +172,7 @@ class SplitController extends ApiController
     /**
      * @return array{0: array<string, mixed>, 1: array<int, float>}
      */
-    private function expenseInput(Request $request, ExpenseGroup $group): array
+    private function expenseInput(Request $request, ExpenseGroup $group, ?Expense $entry = null): array
     {
         $memberIds = $group->members->pluck('id')->all();
         $data = $request->validate([
@@ -188,9 +188,10 @@ class SplitController extends ApiController
             'shares.*.value' => ['nullable', 'numeric', 'min:0'],
         ]);
 
-        $mode = $data['split_mode'] ?? 'equal';
-        // Without an explicit list everyone takes part equally.
-        $rows = $data['shares'] ?? array_map(fn (int $id) => ['member' => $id, 'value' => 1], $memberIds);
+        $mode = $data['split_mode'] ?? $entry->split_mode ?? 'equal';
+        // Without an explicit list the split stays; a new expense is shared equally by everyone.
+        $rows = $data['shares'] ?? $entry?->shares->map(fn (ExpenseShare $share): array => ['member' => $share->expense_member_id, 'value' => (float) $share->value])->all()
+            ?? array_map(fn (int $id) => ['member' => $id, 'value' => 1], $memberIds);
         $valid = ExpenseSplitter::validMemberIds($group, array_column($rows, 'member'));
         $values = collect($rows)->filter(fn (array $row) => in_array((int) $row['member'], $valid, true))
             ->mapWithKeys(fn (array $row) => [(int) $row['member'] => (float) ($row['value'] ?? 1)])->all();

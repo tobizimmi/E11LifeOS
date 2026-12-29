@@ -1,8 +1,11 @@
 <?php
 
+use App\Livewire\Concerns\AddsUploads;
 use App\Livewire\Concerns\DeletesWithUndo;
+use App\Models\HealthDocument;
 use App\Models\HealthEntry;
 use App\Models\HealthProfile;
+use App\Support\Life\HealthDocuments;
 use App\Support\Life\HealthPlan;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -13,16 +16,16 @@ use Livewire\Volt\Component;
 
 /**
  * Health of the family: an emergency card per person, check-ups and vaccinations by age,
- * medications with reminder times and doctor's appointments – private and encrypted.
+ * medications with reminder times, doctor's appointments and findings with their files – private and encrypted.
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use DeletesWithUndo;
+    use DeletesWithUndo, AddsUploads;
 
     #[Url(as: 'profile')]
     public ?int $profileId = null;
 
-    /** card, prevention, medications or appointments */
+    /** card, prevention, medications, appointments or documents */
     #[Url(except: 'card')]
     public string $tab = 'card';
 
@@ -40,9 +43,27 @@ new #[Layout('layouts.app')] class extends Component
      */
     public array $entry = [];
 
+    /**
+     * @var array{title: string, kind: string, document_on: string, doctor: string, notes: string, health_entry_id: string}
+     */
+    public array $document = [];
+
+    /**
+     * @var array<int, mixed>
+     */
+    public array $documentFiles = [];
+
+    public ?int $editingDocumentId = null;
+
+    public bool $showDocumentForm = false;
+
+    public string $documentKind = '';
+
+    public string $documentSearch = '';
+
     public function mount(): void
     {
-        if (! in_array($this->tab, ['card', 'prevention', 'medications', 'appointments'], true)) {
+        if (! in_array($this->tab, ['card', 'prevention', 'medications', 'appointments', 'documents'], true)) {
             $this->tab = 'card';
         }
 
@@ -60,6 +81,7 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         $this->resetEntry();
+        $this->resetDocument();
     }
 
     private function profile(): HealthProfile
@@ -74,6 +96,8 @@ new #[Layout('layouts.app')] class extends Component
         $this->isCreating = false;
         $this->fillPerson();
         $this->resetEntry();
+        $this->closeDocument();
+        $this->reset('documentKind', 'documentSearch');
     }
 
     public function cancelProfile(): void
@@ -173,6 +197,7 @@ new #[Layout('layouts.app')] class extends Component
     public function updatedTab(): void
     {
         $this->resetEntry();
+        $this->closeDocument();
     }
 
     public function addEntry(): void
@@ -234,6 +259,112 @@ new #[Layout('layouts.app')] class extends Component
         $this->deleteWithUndo($this->findEntry($id));
     }
 
+    private function resetDocument(): void
+    {
+        $this->editingDocumentId = null;
+        $this->document = ['title' => '', 'kind' => 'finding', 'document_on' => '', 'doctor' => '', 'notes' => '', 'health_entry_id' => ''];
+        $this->documentFiles = [];
+        $this->resetValidation();
+    }
+
+    public function closeDocument(): void
+    {
+        $this->resetDocument();
+        $this->showDocumentForm = false;
+    }
+
+    /** Also from an appointment or check-up, which the document then belongs to. */
+    public function newDocument(?int $entryId = null): void
+    {
+        $this->resetDocument();
+        $this->showDocumentForm = true;
+
+        if ($entryId !== null) {
+            $entry = $this->findEntry($entryId);
+            $this->tab = 'documents';
+            $this->document['health_entry_id'] = (string) $entry->id;
+            $this->document['document_on'] = (string) $entry->done_on?->toDateString();
+        }
+    }
+
+    public function updatedDocumentFiles(): void
+    {
+        $this->showDocumentForm = true;
+        $this->validateOnly('documentFiles', ['documentFiles' => ['array', 'max:'.HealthDocuments::MOST_FILES]]);
+        $this->validateOnly('documentFiles.*', ['documentFiles.*' => HealthDocuments::fileRules()]);
+    }
+
+    public function removeDocumentFile(int $index): void
+    {
+        unset($this->documentFiles[$index]);
+        $this->documentFiles = array_values($this->documentFiles);
+        $this->resetValidation();
+    }
+
+    public function addDocuments(): void
+    {
+        $profile = $this->profile();
+        $this->validate($this->documentRules($profile) + [
+            'documentFiles' => ['required', 'array', 'max:'.HealthDocuments::MOST_FILES],
+            'documentFiles.*' => HealthDocuments::fileRules(),
+        ], ['documentFiles.required' => __('Choose a file first.')], ['documentFiles.*' => __('File'), 'document.document_on' => __('Date')]);
+
+        $added = HealthDocuments::add($profile, $this->documentFiles, $this->document);
+
+        // The copy of the upload is not encrypted, so it does not wait for the nightly clean-up.
+        foreach ($this->documentFiles as $file) {
+            $file->delete();
+        }
+
+        $this->closeDocument();
+        $this->dispatch('toast', message: trans_choice('Document stored encrypted.|:count documents stored encrypted.', count($added)));
+    }
+
+    public function editDocument(int $id): void
+    {
+        $document = $this->findDocument($id);
+        $this->resetDocument();
+        $this->editingDocumentId = $document->id;
+        $this->showDocumentForm = true;
+        $this->document = [
+            'title' => $document->title,
+            'kind' => $document->kind,
+            'document_on' => (string) $document->document_on?->toDateString(),
+            'doctor' => (string) $document->doctor,
+            'notes' => (string) $document->notes,
+            'health_entry_id' => (string) $document->health_entry_id,
+        ];
+    }
+
+    public function updateDocument(): void
+    {
+        $document = $this->findDocument((int) $this->editingDocumentId);
+        $this->validate(['document.title' => ['required', 'string', 'max:255']] + $this->documentRules($this->profile()), attributes: ['document.title' => __('Title'), 'document.document_on' => __('Date')]);
+        $document->update(['title' => trim($this->document['title'])] + HealthDocuments::attributes($this->document));
+
+        $this->closeDocument();
+        $this->dispatch('toast', message: __('Saved.'));
+    }
+
+    public function deleteDocument(int $id): void
+    {
+        $this->deleteWithUndo($this->findDocument($id));
+        $this->closeDocument();
+    }
+
+    /**
+     * @return array<string, list<mixed>>
+     */
+    private function documentRules(HealthProfile $profile): array
+    {
+        return collect(HealthDocuments::rules($profile))->mapWithKeys(fn (array $rules, string $field): array => ['document.'.$field => $rules])->all();
+    }
+
+    private function findDocument(int $id): HealthDocument
+    {
+        return HealthDocument::where('health_profile_id', $this->profile()->id)->find($id) ?? abort(404);
+    }
+
     private function findEntry(int $id): HealthEntry
     {
         return $this->profile()->entries()->find($id) ?? abort(404);
@@ -249,6 +380,7 @@ new #[Layout('layouts.app')] class extends Component
             'profile' => $profile,
             'entries' => $profile ? $profile->entries()->get() : collect(),
             'suggestions' => $profile && $this->tab === 'prevention' ? HealthPlan::suggestions($profile) : [],
+            'documents' => $profile && $this->tab !== 'card' ? $profile->documents()->get() : collect(),
         ];
     }
 }; ?>
@@ -299,7 +431,7 @@ new #[Layout('layouts.app')] class extends Component
             @endif
 
             @if ($profile && ! $showProfileForm)
-                <x-section-nav :label="__('Health')" :active="$tab" :groups="['' => ['card' => ['🆘', __('Emergency card')], 'prevention' => ['🩺', __('Prevention')], 'medications' => ['💊', __('Medication')], 'appointments' => ['📅', __('Appointments')]]]" />
+                <x-section-nav :label="__('Health')" :active="$tab" :groups="['' => ['card' => ['🆘', __('Emergency card')], 'prevention' => ['🩺', __('Prevention')], 'medications' => ['💊', __('Medication')], 'appointments' => ['📅', __('Appointments')], 'documents' => ['📄', __('Findings & documents')]]]" />
 
                 @if ($tab === 'card')
                     <section class="rounded-2xl bg-white p-5 shadow-xs ring-2 ring-rose-200 dark:bg-gray-800 dark:ring-rose-900">
@@ -328,6 +460,8 @@ new #[Layout('layouts.app')] class extends Component
                         <p class="mt-4 text-xs text-gray-500 dark:text-gray-400">🔒 {{ __('Stored encrypted, only visible to you – and in the emergency folder to your trusted people.') }}</p>
                     </section>
                     <button type="button" wire:click="deleteProfile" wire:confirm="{{ __('Delete this person with all health data?') }}" class="text-sm text-red-600 hover:underline">{{ __('Delete person') }}</button>
+                @elseif ($tab === 'documents')
+                    @include('health.partials.documents')
                 @else
                     @if ($tab === 'prevention' && $suggestions !== [])
                         <section class="rounded-2xl bg-indigo-50 p-5 ring-1 ring-indigo-100 dark:bg-indigo-900/20 dark:ring-indigo-800">
@@ -386,6 +520,12 @@ new #[Layout('layouts.app')] class extends Component
                                         <span @class(['shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums', 'bg-red-50 text-red-800 dark:bg-red-900/40 dark:text-red-200' => $item->isOverdue(), 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => ! $item->isOverdue()])>{{ $item->next_due_on->format('d.m.Y') }}</span>
                                     @endif
                                     <button type="button" wire:click="deleteEntry({{ $item->id }})" @if ($undoQuestion = \App\Support\UndoDelete::question($item, __('Delete this entry?'))) wire:confirm="{{ $undoQuestion }}" @endif class="text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Delete') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                    <div class="flex w-full flex-wrap items-center gap-x-4 gap-y-1">
+                                        @foreach ($documents->where('health_entry_id', $item->id) as $document)
+                                            <a href="{{ route('health.documents.show', $document) }}" @if ($document->opensInBrowser()) target="_blank" rel="noopener" @endif class="inline-flex max-w-full items-center gap-1 py-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400 pointer-coarse:min-h-11"><span class="truncate">📄 {{ $document->title }}</span></a>
+                                        @endforeach
+                                        <button type="button" wire:click="newDocument({{ $item->id }})" class="inline-flex items-center gap-1 py-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400 pointer-coarse:min-h-11">🔒 {{ __('Upload finding') }}</button>
+                                    </div>
                                     <x-documents type="health_entry" :id="$item->id" />
                                 </x-swipe-delete>
                             @empty

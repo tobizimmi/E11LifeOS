@@ -1,24 +1,30 @@
 <?php
 
+use App\Livewire\Concerns\AddsUploads;
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Item;
 use App\Models\Recipe;
 use App\Models\RecipeCategory;
+use App\Models\RecipeDraft;
 use App\Support\Editing\OverwriteGuard;
 use App\Support\RecipeImages;
 use App\Support\RecipeMeals;
+use App\Support\Trash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Renderless;
+use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
-use Livewire\WithFileUploads;
 
 new #[Layout('layouts.app')] class extends Component
 {
+    use DeletesWithUndo;
     use InteractsWithHousehold;
-    use WithFileUploads;
+    use AddsUploads;
 
     /**
      * Null while creating a new recipe.
@@ -101,6 +107,14 @@ new #[Layout('layouts.app')] class extends Component
     /** Hint from the import, e.g. that only the photo of an Instagram post could be read. */
     public ?string $importNotice = null;
 
+    /** The draft (RecipeDraft) this new recipe is kept in until it is saved. */
+    #[Url(as: 'draft')]
+    public ?int $draftId = null;
+
+    /** Saved or discarded: a late keepDraft() must not begin a new draft. */
+    #[Locked]
+    public bool $finished = false;
+
     public function mount(?int $recipe = null): void
     {
         $this->resolveHousehold();
@@ -108,7 +122,7 @@ new #[Layout('layouts.app')] class extends Component
         if ($recipe === null) {
             $this->ingredients = [$this->emptyIngredient()];
             $this->steps = [''];
-            $this->fillFromDraft(session()->pull('recipe_draft'));
+            $this->fillFromDraft();
 
             return;
         }
@@ -132,32 +146,68 @@ new #[Layout('layouts.app')] class extends Component
         $this->nutrition = array_merge($this->nutrition, array_intersect_key(array_map(fn ($value) => is_numeric($value) ? (int) round((float) $value) : null, (array) $model->nutrition), $this->nutrition));
     }
 
+    /** The fields of the form a draft keeps. */
+    private const DRAFT_FIELDS = ['title', 'description', 'prepTime', 'cookTime', 'servings', 'difficulty', 'mealTypes', 'sourceUrl', 'tagsInput', 'isPrivate', 'ingredients', 'steps', 'categoryIds', 'nutrition', 'sourceType', 'importNotice'];
+
     /**
-     * Pre-fills a new recipe with the result of the import page.
-     *
-     * @param  array<string, mixed>|null  $draft
+     * Goes on with an import or a recipe that was begun.
      */
-    private function fillFromDraft(?array $draft): void
+    private function fillFromDraft(): void
     {
-        if (! $draft) {
+        $draft = $this->ownDraft();
+
+        if ($draft === null) {
+            $this->draftId = null;
+
             return;
         }
 
-        $this->title = (string) ($draft['title'] ?? '');
-        $this->description = (string) ($draft['description'] ?? '');
-        $this->servings = $draft['servings'] ?? null;
-        $this->prepTime = $draft['prepTime'] ?? null;
-        $this->cookTime = $draft['cookTime'] ?? null;
-        $this->sourceUrl = (string) ($draft['sourceUrl'] ?? '');
-        $this->sourceType = $draft['sourceType'] ?? null;
-        $this->importNotice = $draft['notice'] ?? null;
-        $this->ingredients = collect($draft['ingredients'] ?? [])->map(fn (array $ingredient) => $ingredient + $this->emptyIngredient())->all() ?: [$this->emptyIngredient()];
-        $this->steps = $draft['steps'] ?: [''];
-        $this->nutrition = array_merge($this->nutrition, array_map(fn ($value) => (int) round((float) $value), array_intersect_key($draft['nutrition'] ?? [], $this->nutrition)));
+        foreach (array_intersect_key($draft->data, array_flip(self::DRAFT_FIELDS)) as $field => $value) {
+            $this->{$field} = match ($field) {
+                'ingredients' => array_map(fn (array $ingredient): array => $ingredient + $this->emptyIngredient(), $value) ?: [$this->emptyIngredient()],
+                'steps' => $value ?: [''],
+                'nutrition' => array_merge($this->nutrition, array_intersect_key($value, $this->nutrition)),
+                default => $value,
+            };
+        }
 
-        // Only photos the import stored for this household.
-        $imagePath = (string) ($draft['imagePath'] ?? '');
-        $this->importedImagePath = str_starts_with($imagePath, 'recipes/'.$this->householdId.'/') ? $imagePath : null;
+        $this->importedImagePath = $draft->image_path;
+    }
+
+    private function ownDraft(): ?RecipeDraft
+    {
+        return $this->draftId === null ? null : RecipeDraft::where('user_id', Auth::id())->where('household_id', $this->householdId)->find($this->draftId);
+    }
+
+    /**
+     * Called while typing: a new recipe survives reloading, closing the page and an expired session.
+     */
+    #[Renderless]
+    public function keepDraft(): void
+    {
+        if ($this->recipeId !== null || $this->finished) {
+            return;
+        }
+
+        $data = $this->only(self::DRAFT_FIELDS);
+        $draft = $this->ownDraft();
+        $written = [$this->title, $this->description, $this->sourceUrl, $this->tagsInput, ...array_map(strval(...), $this->steps), ...array_map(fn (array $row): string => (string) ($row['name'] ?? ''), $this->ingredients)];
+
+        if ($draft === null && trim(implode('', $written)) === '') {
+            return;
+        }
+
+        $draft ??= new RecipeDraft(['household_id' => $this->householdId, 'user_id' => Auth::id()]);
+        $draft->fill(['title' => mb_substr(trim($this->title), 0, 500), 'data' => $data])->save();
+        $this->draftId = $draft->id;
+    }
+
+    /** Into the trash, from where it can be brought back. */
+    public function discardDraft(): void
+    {
+        $this->finished = true;
+        $this->deleteWithUndo($this->ownDraft(), __('Draft discarded.'), leaving: true);
+        $this->redirectRoute('recipes.index', navigate: true);
     }
 
     private function findRecipe(int $id): Recipe
@@ -357,11 +407,20 @@ new #[Layout('layouts.app')] class extends Component
             ->map(fn ($upload) => RecipeImages::store($upload, (int) $this->householdId));
         $attributes['additional_images'] = $keptPhotos->merge($addedPhotos)->values()->all() ?: null;
 
-        DB::transaction(function () use ($recipe, $attributes) {
+        $draft = $recipe->exists ? null : $this->ownDraft();
+
+        DB::transaction(function () use ($recipe, $attributes, $draft) {
             $recipe->fill($attributes)->save();
             $recipe->categories()->sync(array_map('intval', $this->categoryIds));
             $recipe->syncTagNames(explode(',', $this->tagsInput));
+
+            if ($draft !== null) {
+                // The recipe has taken over the photo.
+                $draft->image_path = $draft->image_path === $recipe->image_path ? null : $draft->image_path;
+                Trash::without(fn () => $draft->delete());
+            }
         });
+        $this->finished = true;
 
         if (array_key_exists('image_path', $attributes) && $oldImage && $oldImage !== $attributes['image_path']) {
             RecipeImages::delete($oldImage);
@@ -390,7 +449,7 @@ new #[Layout('layouts.app')] class extends Component
     </x-slot>
 
     <div class="py-6 sm:py-8">
-        <form wire:submit="save" @if (! $recipeId) data-draft="recipe" data-draft-restored="{{ __('Draft restored') }}" @endif class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        <form wire:submit="save" @if (! $recipeId) x-data x-on:input.debounce.1200ms="$wire.keepDraft()" x-on:change.debounce.1200ms="$wire.keepDraft()" x-on:click.debounce.1200ms="$wire.keepDraft()" @endif class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             @if ($importNotice)
                 <p class="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" role="status">{{ $importNotice }}</p>
             @endif
@@ -602,9 +661,15 @@ new #[Layout('layouts.app')] class extends Component
                 @endif
             </section>
 
+            @if (! $recipeId)
+                <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('What you enter is kept as a draft until you save. You find it under “Recipes” › “Drafts”. Newly chosen photos are only kept when you save.') }}</p>
+            @endif
             <div class="e11-actions e11-actions-bar flex items-center gap-3">
                 <x-primary-button wire:loading.attr="disabled" wire:target="photo,newPhotos,save">{{ $recipeId ? __('Save changes') : __('Create recipe') }}</x-primary-button>
                 <a href="{{ $recipeId ? route('recipes.show', $recipeId) : route('recipes.index') }}" wire:navigate class="text-sm text-gray-500 dark:text-gray-400 underline">{{ __('Cancel') }}</a>
+                @if ($draftId)
+                    <button type="button" x-on:click.stop wire:click="discardDraft" class="text-sm text-red-600 underline dark:text-red-400">{{ __('Discard draft') }}</button>
+                @endif
             </div>
         </form>
     </div>

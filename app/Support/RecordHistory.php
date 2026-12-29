@@ -30,7 +30,7 @@ class RecordHistory
 
     /** These have a history of their own, or are recalculated along with others. */
     private const WITHOUT = [
-        Models\Recipe::class, Models\Collection::class, Models\Attachment::class, Models\ExternalLink::class, Models\MealPlan::class, Models\Dashboard::class,
+        Models\Recipe::class, Models\RecipeDraft::class, Models\Collection::class, Models\Attachment::class, Models\ExternalLink::class, Models\MealPlan::class, Models\Dashboard::class,
         Models\FinanceDashboard::class, Models\SmartHomeDashboard::class, Models\PortfolioPosition::class, Models\ShoppingList::class, Models\ShoppingStore::class, Models\Cookbook::class,
     ];
 

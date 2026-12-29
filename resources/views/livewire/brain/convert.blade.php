@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\AddsUploads;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Collection;
 use App\Support\AiException;
@@ -9,14 +10,13 @@ use App\Support\SourceConversion;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
-use Livewire\WithFileUploads;
 
 /**
  * From a photo, a PDF, a text or a web address to a table or a page, with a look at it before anything is saved.
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use InteractsWithHousehold, WithFileUploads;
+    use InteractsWithHousehold, AddsUploads;
 
     /** @var array<int, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile> */
     public array $files = [];

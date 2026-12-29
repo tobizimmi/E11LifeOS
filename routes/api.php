@@ -151,6 +151,7 @@ use App\Http\Controllers\Api\V1\WeekReviewController;
 use App\Http\Controllers\Api\V1\WishlistController;
 use App\Http\Controllers\Api\V1\WorkController;
 use App\Http\Controllers\EmergencyFolderController;
+use App\Http\Controllers\HealthDocumentController;
 use App\Http\Controllers\HealthPdfController;
 use App\Http\Controllers\MealPlanPdfController;
 use App\Http\Controllers\RealEstateExposeController;
@@ -1271,6 +1272,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 Route::post('health/profiles/{profile}/adopt', [HealthController::class, 'adopt'])->whereNumber('profile')->name('health.entries.adopt');
                 Route::post('health/profiles/{profile}/entries/{entry}/done', [HealthController::class, 'done'])->whereNumber(['profile', 'entry'])->name('health.entries.done');
                 Route::post('health/profiles/{profile}/entries/{entry}/toggle', [HealthController::class, 'toggleActive'])->whereNumber(['profile', 'entry'])->name('health.entries.toggle');
+                Route::post('health/profiles/{profile}/documents', [HealthController::class, 'storeDocuments'])->whereNumber('profile')->middleware('throttle:api-30')->name('health.documents.store');
+                Route::put('health/profiles/{profile}/documents/{document}', [HealthController::class, 'updateDocument'])->whereNumber(['profile', 'document'])->name('health.documents.update');
+                Route::delete('health/profiles/{profile}/documents/{document}', [HealthController::class, 'destroyDocument'])->whereNumber(['profile', 'document'])->name('health.documents.destroy');
+                Route::get('health/documents/{document}', HealthDocumentController::class)->whereNumber('document')->name('health.documents.file');
                 Route::delete('health/profiles/{profile}/entries/{entry}', [HealthController::class, 'destroyEntry'])->whereNumber(['profile', 'entry'])->name('health.entries.destroy');
             });
 

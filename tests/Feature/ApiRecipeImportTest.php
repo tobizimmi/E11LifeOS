@@ -81,7 +81,7 @@ class ApiRecipeImportTest extends TestCase
                 $row('', '', 'Vanillafrosting', true), $row('0.5', '', 'Zitrone / Zitronen (Saft)'),
             ],
             'steps' => ['Teig kneten.', 'Aufrollen.'], 'nutrition' => ['calories' => 0, 'protein' => 0, 'carbs' => 0, 'fat' => 0, 'fiber' => 0],
-            'unclear' => ['70 g Puderzucker'],
+            'hasIngredientList' => true, 'unclear' => ['70 g Puderzucker'],
         ];
         $sent = [];
         $transporter = new Client(['handler' => function (RequestInterface $request) use (&$sent, $answer) {

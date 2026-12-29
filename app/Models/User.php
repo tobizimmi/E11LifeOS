@@ -95,11 +95,15 @@ class User extends Authenticatable implements HasPasskeys
             Vehicle::where('created_by', $user->id)->where('visibility', Item::VISIBILITY_PRIVATE)->delete();
             Contact::where('created_by', $user->id)->where('visibility', Item::VISIBILITY_PRIVATE)->delete();
 
+            // Drafts of recipes, one by one for their photos.
+            RecipeDraft::where('user_id', $user->id)->get()->each->delete();
+
             // Support requests with their files (the rows would go with the foreign key cascade).
             SupportTicket::where('user_id', $user->id)->get()->each->delete();
 
             // Business receipts are personal files; their rows go with the foreign key cascade.
             Storage::disk(BookkeepingEntry::RECEIPT_DISK)->deleteDirectory('business-receipts/'.$user->id);
+            Storage::disk(HealthDocument::DISK)->deleteDirectory(HealthDocument::FOLDER.'/'.$user->id);
         });
     }
 

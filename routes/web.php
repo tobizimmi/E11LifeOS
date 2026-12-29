@@ -22,6 +22,7 @@ use App\Http\Controllers\GoogleCalendarController;
 use App\Http\Controllers\GoogleDriveController;
 use App\Http\Controllers\GroupTripController;
 use App\Http\Controllers\GuidePdfController;
+use App\Http\Controllers\HealthDocumentController;
 use App\Http\Controllers\HealthPdfController;
 use App\Http\Controllers\InstagramPushController;
 use App\Http\Controllers\InvoicePdfController;
@@ -166,6 +167,7 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('provision', 'provision.index')->name('provision.index');
     Volt::route('health', 'health.index')->middleware([Security::SENSITIVE, 'sensitive.log:health'])->name('health.index');
     Route::get('health/{profile}/vaccinations.pdf', HealthPdfController::class)->whereNumber('profile')->middleware([Security::SENSITIVE, 'sensitive.log:health'])->name('health.vaccinations');
+    Route::get('health/documents/{document}', HealthDocumentController::class)->whereNumber('document')->middleware([Security::SENSITIVE, 'sensitive.log:health'])->name('health.documents.show');
     Volt::route('people', 'people.index')->name('people.index');
     Volt::route('places', 'places.index')->name('places.index');
     Volt::route('learnings', 'learnings.index')->name('learnings.index');

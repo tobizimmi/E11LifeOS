@@ -5539,7 +5539,6 @@
     "Take the household :name out of the group? What its people shared there is no longer shared.": "Den Haushalt :name aus der Gruppe nehmen? Was dessen Personen dort geteilt haben, ist dann nicht mehr geteilt.",
     "Leave with household": "Mit Haushalt austreten",
     "Remove household": "Haushalt entfernen",
-    "Invite link (valid until :date, for people with an account – a household owner can bring the whole household):": "Einladungslink (gültig bis :date, für Personen mit Konto – wer einen Haushalt verwaltet, kann den ganzen Haushalt mitbringen):",
     "No group yet. Create one to share single contents with friends or other households – everything else stays in your household.": "Noch keine Gruppe. Lege eine an, um einzelne Inhalte mit Freunden oder anderen Haushalten zu teilen – alles andere bleibt in deinem Haushalt.",
     "Your household :household is now in :group – everyone in it, also people joining later.": "Dein Haushalt :household ist jetzt in :group – mit allen Mitgliedern, auch mit denen, die später dazukommen.",
     "Households: :names": "Haushalte: :names",
@@ -11807,5 +11806,11 @@
     "Take it off my lists": "Aus meinen Listen nehmen",
     "Added: :who": "Eingetragen: :who",
     "Please accept the list first.": "Bitte nimm die Liste zuerst an.",
-    "Everyone in your household, always and without a tick: :names": "Alle in deinem Haushalt, immer und ohne Haken: :names"
+    "Everyone in your household, always and without a tick: :names": "Alle in deinem Haushalt, immer und ohne Haken: :names",
+    "Now an admin as well.": "Jetzt ebenfalls Admin.",
+    "Make :name an admin? Admins invite and remove people and can delete the group.": ":name zum Admin machen? Admins laden Personen ein, entfernen sie und können die Gruppe löschen.",
+    "Make admin": "Zum Admin machen",
+    "Invite more people": "Weitere Personen einladen",
+    "The link works for any number of people until :date. They need an account; a household owner can bring the whole household.": "Der Link gilt bis :date für beliebig viele Personen. Sie brauchen ein Konto, und wem ein Haushalt gehört, kann ihn ganz mitbringen.",
+    "Only an admin can invite more people: :names": "Weitere Personen einladen kann nur ein Admin: :names"
 }

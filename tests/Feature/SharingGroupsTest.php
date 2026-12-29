@@ -182,6 +182,30 @@ class SharingGroupsTest extends TestCase
         $this->assertSame($friend->currentHousehold()->id, $copy->household_id);
     }
 
+    public function test_the_invite_link_works_for_several_people_and_an_admin_makes_others_admin(): void
+    {
+        [$me] = $this->memberWithHousehold();
+        [$second] = $this->memberWithHousehold();
+        [$third] = $this->memberWithHousehold();
+        $group = ShareGroup::create(['name' => 'Verein', 'created_by' => $me->id]);
+        $group->members()->create(['user_id' => $me->id, 'role' => ShareGroup::ROLE_OWNER]);
+        $this->actingAs($me);
+        Volt::test('groups.index')->call('createInvite', $group->id);
+        $link = route('groups.join', $group->fresh()->invite_token);
+
+        foreach ([$second, $third] as $person) {
+            $this->actingAs($person);
+            Volt::test('groups.join', ['token' => basename($link)])->call('join');
+            Volt::test('groups.index')->assertDontSee($link)->assertSee('Weitere Personen einladen kann nur ein Admin: '.$me->name)->call('makeAdmin', $group->id, $person->id)->assertForbidden();
+            $this->actingAs($me);
+            Volt::test('groups.index')->assertSee($link)->assertSee('Weitere Personen einladen');
+        }
+
+        Volt::test('groups.index')->call('makeAdmin', $group->id, $second->id);
+        $this->actingAs($second);
+        Volt::test('groups.index')->assertSee($link);
+    }
+
     public function test_group_members_tick_off_and_add_to_a_shared_shopping_list(): void
     {
         [$me, , $friend, $group, $householdId] = $this->setUpGroup();

@@ -67,6 +67,12 @@ new #[Layout('layouts.app')] class extends Component
         $this->findOwnedGroup($id)->update(['invite_token' => null, 'invite_expires_at' => null]);
     }
 
+    public function makeAdmin(int $groupId, int $userId): void
+    {
+        $this->findOwnedGroup($groupId)->makeOwner($userId);
+        $this->dispatch('toast', message: __('Now an admin as well.'));
+    }
+
     public function removeMember(int $groupId, int $userId): void
     {
         $group = $this->findOwnedGroup($groupId);
@@ -178,6 +184,9 @@ new #[Layout('layouts.app')] class extends Component
                                     {{ $member->user->name }}
                                     @if ($member->user->households->pluck('id')->contains($householdId))<span class="text-xs text-emerald-700 dark:text-emerald-300" title="{{ __('In your household') }}">🏠</span>@endif
                                     @if ($member->role === \App\Models\ShareGroup::ROLE_OWNER)<span class="text-xs text-gray-500 dark:text-gray-400">({{ __('Admin') }})</span>@endif
+                                    @if ($isOwner && $member->role !== \App\Models\ShareGroup::ROLE_OWNER)
+                                        <button type="button" wire:click="makeAdmin({{ $group->id }}, {{ $member->user_id }})" wire:confirm="{{ __('Make :name an admin? Admins invite and remove people and can delete the group.', ['name' => $member->user->name]) }}" class="ms-1 min-h-8 text-xs text-indigo-600 underline dark:text-indigo-400">{{ __('Make admin') }}</button>
+                                    @endif
                                     @if ($isOwner && $member->user_id !== auth()->id())
                                         <button type="button" wire:click="removeMember({{ $group->id }}, {{ $member->user_id }})" wire:confirm="{{ __('Remove :name from the group?', ['name' => $member->user->name]) }}" class="ms-1 text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
                                     @endif
@@ -195,8 +204,9 @@ new #[Layout('layouts.app')] class extends Component
                         @endforeach
                         @if ($isOwner)
                             <div class="mt-3 border-t border-gray-100 pt-3 text-sm dark:border-gray-700">
+                                <p class="font-medium text-gray-900 dark:text-gray-100">{{ __('Invite more people') }}</p>
                                 @if ($group->hasValidInvite())
-                                    <p class="text-gray-600 dark:text-gray-300">{{ __('Invite link (valid until :date, for people with an account – a household owner can bring the whole household):', ['date' => $group->invite_expires_at?->format('d.m.Y')]) }}</p>
+                                    <p class="text-gray-600 dark:text-gray-300">{{ __('The link works for any number of people until :date. They need an account; a household owner can bring the whole household.', ['date' => $group->invite_expires_at?->format('d.m.Y')]) }}</p>
                                     <div class="mt-1 flex flex-wrap items-center gap-2" x-data="{ copied: false }">
                                         <input type="text" readonly value="{{ route('groups.join', $group->invite_token) }}" class="min-w-0 flex-1 rounded-md border-gray-300 text-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300" x-ref="link" @focus="$event.target.select()">
                                         <button type="button" class="text-indigo-600 underline dark:text-indigo-400" @click="navigator.clipboard.writeText($refs.link.value); copied = true" x-text="copied ? @js(__('Copied')) : @js(__('Copy'))"></button>
@@ -207,6 +217,8 @@ new #[Layout('layouts.app')] class extends Component
                                     <button type="button" wire:click="createInvite({{ $group->id }})" class="text-indigo-600 underline dark:text-indigo-400">🔗 {{ __('Create invite link') }}</button>
                                 @endif
                             </div>
+                        @else
+                            <p class="mt-3 border-t border-gray-100 pt-3 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300">{{ __('Only an admin can invite more people: :names', ['names' => $group->members->where('role', \App\Models\ShareGroup::ROLE_OWNER)->map(fn ($member) => $member->user->name)->implode(', ')]) }}</p>
                         @endif
                     </article>
                 @empty

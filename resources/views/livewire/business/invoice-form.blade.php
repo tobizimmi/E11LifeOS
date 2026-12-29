@@ -71,6 +71,7 @@ new #[Layout('layouts.app')] class extends Component
 
             $this->invoiceId = $invoice->id;
             OverwriteGuard::opened($this->getId(), $invoice);
+            OverwriteGuard::openedList($this->getId(), $invoice, 'items', $this->storedLines($invoice));
             $this->type = $invoice->type;
             $this->relatedInvoiceId = $invoice->related_invoice_id;
             $this->validUntil = (string) $invoice->valid_until?->toDateString();
@@ -170,6 +171,17 @@ new #[Layout('layouts.app')] class extends Component
         }
     }
 
+    /**
+     * @return list<array{description: string, quantity: float, unit: ?string, unit_price: float, discount_percent: float, vat_rate: float}>
+     */
+    private function storedLines(Invoice $invoice): array
+    {
+        return array_values($invoice->items()->get()->map(fn ($item): array => [
+            'description' => $item->description, 'quantity' => (float) $item->quantity, 'unit' => $item->unit ?: null, 'unit_price' => (float) $item->unit_price,
+            'discount_percent' => (float) $item->discount_percent, 'vat_rate' => (float) $item->vat_rate,
+        ])->all());
+    }
+
     public function save(bool $issue = false): void
     {
         $profile = $this->businessProfile() ?? abort(404);
@@ -236,18 +248,23 @@ new #[Layout('layouts.app')] class extends Component
         // All lines or none: an interruption must not leave a draft without its lines.
         DB::transaction(function () use ($invoice, $attributes, $profile): void {
             $invoice->fill($attributes)->save();
-            $invoice->items()->delete();
+            $lines = array_map(fn (array $item): array => [
+                'description' => trim($item['description']),
+                'quantity' => (float) $item['quantity'],
+                'unit' => trim($item['unit']) ?: null,
+                'unit_price' => round((float) $item['unit_price'], 2),
+                'discount_percent' => (float) ($item['discount'] ?: 0),
+                'vat_rate' => $profile->small_business ? 0.0 : (float) $item['vat_rate'],
+            ], array_values($this->items));
+            // Null: only someone else changed the lines, and theirs stay.
+            $lines = OverwriteGuard::rows($invoice, 'items', $lines, $this->storedLines($invoice));
 
-            foreach ($this->items as $position => $item) {
-                $invoice->items()->create([
-                    'position' => $position + 1,
-                    'description' => trim($item['description']),
-                    'quantity' => (float) $item['quantity'],
-                    'unit' => trim($item['unit']) ?: null,
-                    'unit_price' => round((float) $item['unit_price'], 2),
-                    'discount_percent' => (float) ($item['discount'] ?: 0),
-                    'vat_rate' => $profile->small_business ? 0 : (float) $item['vat_rate'],
-                ]);
+            if ($lines !== null) {
+                $invoice->items()->delete();
+
+                foreach ($lines as $position => $line) {
+                    $invoice->items()->create(['position' => $position + 1] + $line);
+                }
             }
 
             $invoice->recalculate();

@@ -2,6 +2,7 @@
 
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\RealEstate;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\Finance\AmountInput;
 use App\Support\RealEstate\EstateExpose;
 use Illuminate\Support\Facades\Auth;
@@ -53,6 +54,7 @@ new class extends Component
     {
         $this->resetValidation();
         $this->form = EstateExpose::inputs($this->estate(), $this->purpose, Auth::user());
+        OverwriteGuard::opened($this->getId(), $this->estate());
         $this->form['unit_id'] ??= '';
 
         foreach (self::NUMBERS as $key) {

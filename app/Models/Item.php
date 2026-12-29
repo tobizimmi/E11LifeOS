@@ -7,6 +7,7 @@ use App\Models\Concerns\SharedWithGroups;
 use App\Observers\ItemObserver;
 use App\Support\Collections\PropertyFormat;
 use App\Support\Collections\TitleColumn;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\Recurrence;
 use App\Support\Security\ProtectedCollections;
 use Database\Factories\ItemFactory;
@@ -795,13 +796,14 @@ class Item extends Model
      * Replaces the item's tags with the given names, creating missing household tags.
      *
      * @param  array<int, string>  $names
+     * @param  array<int, string>|null  $known  the tags shown before the change, if the caller knows them
      */
-    public function syncTagNames(array $names): void
+    public function syncTagNames(array $names, ?array $known = null): void
     {
-        $tagIds = collect($names)
-            ->map(fn (string $name) => Tag::normalizeName($name))
-            ->filter()
-            ->unique()
+        $clean = fn (array $names): array => array_values(collect($names)->map(fn (string $name) => Tag::normalizeName($name))->filter()->unique()->all());
+
+        // Tags someone else added or removed in the meantime stay as they are now.
+        $tagIds = collect(OverwriteGuard::members($this, 'tags', $clean($names), $this->tags()->pluck('name')->all(), $known === null ? null : $clean($known)))
             ->map(fn (string $name) => Tag::firstOrCreate(['household_id' => $this->household_id, 'name' => $name])->id)
             ->all();
 

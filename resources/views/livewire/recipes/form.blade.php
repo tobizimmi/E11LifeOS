@@ -141,6 +141,8 @@ new #[Layout('layouts.app')] class extends Component
         $this->isPrivate = $model->isPrivate();
         $this->tagsInput = $model->tags->sortBy('name')->pluck('name')->implode(', ');
         $this->categoryIds = $model->categories->pluck('id')->all();
+        OverwriteGuard::openedList($this->getId(), $model, 'tags', $model->tags->pluck('name')->all());
+        OverwriteGuard::openedList($this->getId(), $model, 'categories', array_map(intval(...), $this->categoryIds));
         $this->ingredients = collect($model->scaledIngredients())->map(fn (array $ingredient) => $ingredient)->all() ?: [$this->emptyIngredient()];
         $this->steps = $model->steps() ?: [''];
         $this->nutrition = array_merge($this->nutrition, array_intersect_key(array_map(fn ($value) => is_numeric($value) ? (int) round((float) $value) : null, (array) $model->nutrition), $this->nutrition));
@@ -411,7 +413,8 @@ new #[Layout('layouts.app')] class extends Component
 
         DB::transaction(function () use ($recipe, $attributes, $draft) {
             $recipe->fill($attributes)->save();
-            $recipe->categories()->sync(array_map('intval', $this->categoryIds));
+            $chosen = array_values(array_map(intval(...), $this->categoryIds));
+            $recipe->categories()->sync(OverwriteGuard::members($recipe, 'categories', $chosen, array_map(intval(...), $recipe->categories()->pluck('recipe_categories.id')->all())));
             $recipe->syncTagNames(explode(',', $this->tagsInput));
 
             if ($draft !== null) {

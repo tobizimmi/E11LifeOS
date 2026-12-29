@@ -6,6 +6,7 @@ use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Models\ShoppingStore;
 use App\Models\ShoppingWatch;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\Shopping\Offers;
 use App\Support\Shopping\OffersUnavailable;
 use App\Support\ShoppingLists;
@@ -47,6 +48,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->resolveHousehold();
         $household = Household::find($this->householdId);
         $this->zip = (string) $household->offers_zip;
+        OverwriteGuard::opened($this->getId(), $household);
         $this->chains = array_values($household->offers_chains ?? []);
         $this->listId = $this->targetList()->id;
     }
@@ -65,9 +67,9 @@ new #[Layout('layouts.app')] class extends Component
             'chains.*' => [Rule::in(array_keys(ShoppingStore::CHAINS))],
         ], attributes: ['zip' => __('Postcode')]);
 
-        Household::whereKey($this->householdId)->update([
+        Household::findOrFail($this->householdId)->update([
             'offers_zip' => $data['zip'] ?: null,
-            'offers_chains' => json_encode(array_values($data['chains'])),
+            'offers_chains' => array_values($data['chains']),
         ]);
         $this->dispatch('toast', message: __('Saved.'));
     }

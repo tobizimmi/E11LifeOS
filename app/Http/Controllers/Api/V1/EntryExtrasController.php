@@ -14,6 +14,7 @@ use App\Support\AiException;
 use App\Support\BrainAi;
 use App\Support\CollectionReport;
 use App\Support\Collections\EntryExport;
+use App\Support\Editing\TextMerge;
 use App\Support\EntryAi;
 use App\Support\Links;
 use App\Support\Security\ApiTaskLens;
@@ -49,7 +50,10 @@ class EntryExtrasController extends ApiController
         }
 
         if (array_key_exists('body', $data)) {
-            $entry->update(['content' => [...($entry->content ?? []), 'body' => (string) $data['body']]]);
+            // With the text it had shown, the app keeps what someone else wrote in the meantime.
+            $known = $request->input('known_body');
+            $body = is_string($known) ? TextMerge::merge($known, (string) $data['body'], $entry->body()) : (string) $data['body'];
+            $entry->update(['content' => [...($entry->content ?? []), 'body' => mb_substr($body, 0, 100000)]]);
         }
 
         if (isset($data['tags'])) {

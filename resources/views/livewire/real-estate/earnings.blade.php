@@ -2,6 +2,7 @@
 
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\RealEstate;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\Finance\AmountInput;
 use App\Support\RealEstate\EarningsValue;
 use Illuminate\Support\Facades\Auth;
@@ -30,6 +31,7 @@ new class extends Component
         $this->resolveHousehold();
         $this->realEstateId = $realEstateId;
         $this->form = EarningsValue::inputs($this->estate());
+        OverwriteGuard::opened($this->getId(), $this->estate());
 
         foreach (self::NUMBERS as $key) {
             $this->form[$key] = $this->form[$key] === null ? '' : AmountInput::format((float) $this->form[$key]);

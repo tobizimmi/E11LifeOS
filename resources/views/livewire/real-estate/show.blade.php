@@ -10,6 +10,7 @@ use App\Models\RealEstateDraw;
 use App\Models\RealEstateInvoice;
 use App\Models\RealEstateSubsidy;
 use App\Models\Transaction;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\AiException;
 use App\Support\Finance\FinanceReceiptAi;
 use App\Support\RealEstate\EstateEffect;
@@ -122,6 +123,7 @@ new #[Layout('layouts.app')] class extends Component
         ]))->map(fn ($value) => $value === null ? '' : (string) $value)->all();
         $this->details['purchase_date'] = (string) $model->purchase_date?->toDateString();
         $this->details['private'] = $model->isPrivate();
+        OverwriteGuard::opened($this->getId(), $model);
     }
 
     // ── Details, purchase & financing ────────────────────────────────────

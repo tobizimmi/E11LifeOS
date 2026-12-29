@@ -13,6 +13,7 @@ use App\Models\CollectionProperty;
 use App\Models\CollectionTemplate;
 use App\Models\Item;
 use App\Models\ShoppingListEntry;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\NoteMarkdown;
 use App\Models\CollectionView;
 use App\Support\BrainAi;
@@ -340,6 +341,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->collectionId = $model->id;
         $this->collectionName = $model->name;
         $this->collectionIcon = (string) $model->icon;
+        OverwriteGuard::opened($this->getId(), $model);
         $this->collectionDefaultView = (string) $model->default_view;
 
         // Livewire fills $embed before this runs (a second parameter would break the route).
@@ -488,9 +490,9 @@ new #[Layout('layouts.app')] class extends Component
         });
     }
 
-    public function updateTags(int $entryId, string $tags): void
+    public function updateTags(int $entryId, string $tags, ?string $known = null): void
     {
-        $this->findEntry($entryId)->syncTagNames(explode(',', $tags));
+        $this->findEntry($entryId)->syncTagNames(explode(',', $tags), $known === null ? null : explode(',', $known));
     }
 
     public function suggestEntryTags(int $entryId): void
@@ -1050,6 +1052,7 @@ new #[Layout('layouts.app')] class extends Component
         ];
         $this->formEntryId = $entry->id;
         $this->showEntryForm = true;
+        OverwriteGuard::openedList($this->getId(), $entry, 'tags', $entry->tags->pluck('name')->all());
     }
 
     public function closeEntryForm(): void
@@ -3325,7 +3328,7 @@ new #[Layout('layouts.app')] class extends Component
                             <input
                                 type="text"
                                 value="{{ $openEntry->tags->sortBy('name')->pluck('name')->implode(', ') }}"
-                                wire:change="updateTags({{ $openEntry->id }}, $event.target.value)"
+                                wire:change="updateTags({{ $openEntry->id }}, $event.target.value, $event.target.defaultValue)"
                                 wire:key="panel-tags-{{ $openEntry->id }}-{{ md5($openEntry->tags->sortBy('name')->pluck('name')->implode(',')) }}"
                                 placeholder="{{ __('e.g. garden, urgent') }}"
                                 aria-label="{{ __('Tags') }}"

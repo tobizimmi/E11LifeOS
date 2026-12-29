@@ -29,12 +29,100 @@ class OverwriteGuard
     /** @var array{form: string, saving: bool}|null the form whose action is running */
     private static ?array $running = null;
 
+    /** @var array<string, mixed> what the form had in the fields that were put together with other changes */
+    private static array $typed = [];
+
     /**
      * Remembers a record as the form starts from it.
      */
     public static function opened(string $form, Model $record): void
     {
-        Cache::put(self::key($form, $record), Crypt::encryptString((string) json_encode($record->getAttributes(), JSON_INVALID_UTF8_SUBSTITUTE)), now()->addHours(self::HOURS));
+        self::remember($form, $record, $record->getAttributes());
+    }
+
+    /**
+     * The same for what does not stand in the record itself: tags, categories, the lines of an invoice.
+     *
+     * @param  array<int, mixed>  $values
+     */
+    public static function openedList(string $form, Model $record, string $name, array $values): void
+    {
+        self::remember($form, $record, $values, $name);
+    }
+
+    /**
+     * Tags and the like: takes over what was added and removed here and keeps what others added and removed.
+     *
+     * @template TValue of int|string
+     *
+     * @param  list<TValue>  $mine
+     * @param  list<TValue>  $stored
+     * @param  list<TValue>|null  $known  what was shown before, if the caller knows it
+     * @return list<TValue>
+     */
+    public static function members(Model $record, string $name, array $mine, array $stored, ?array $known = null): array
+    {
+        $known ??= self::knownList($record, $name);
+
+        if ($known === null) {
+            return $mine;
+        }
+
+        if (self::$running !== null && Cache::has(self::key(self::$running['form'], $record, $name))) {
+            self::openedList(self::$running['form'], $record, $name, $mine);
+        }
+
+        return array_values(array_unique([
+            ...array_filter($stored, fn (int|string $value): bool => in_array($value, $mine, true) || ! in_array($value, $known, true)),
+            ...array_filter($mine, fn (int|string $value): bool => ! in_array($value, $known, true)),
+        ]));
+    }
+
+    /**
+     * Lines that are replaced as a whole: null when nothing was changed here, so that the stored ones stay.
+     *
+     * @template TRow of array<string, mixed>
+     *
+     * @param  list<TRow>  $mine
+     * @param  list<TRow>  $stored  in the same shape
+     * @return list<TRow>|null
+     */
+    public static function rows(Model $record, string $name, array $mine, array $stored): ?array
+    {
+        $known = self::knownList($record, $name);
+
+        if ($known === null || self::$running === null) {
+            return $mine;
+        }
+
+        if (self::same($mine, $known)) {
+            return self::same($stored, $known) ? $mine : null;
+        }
+
+        if (! self::same($stored, $known) && ! self::same($stored, $mine)) {
+            self::openedList(self::$running['form'], $record, $name, $stored);
+
+            throw new ChangedMeanwhile([$name => null]);
+        }
+
+        self::openedList(self::$running['form'], $record, $name, $mine);
+
+        return $mine;
+    }
+
+    /**
+     * @return array<int, mixed>|null
+     */
+    private static function knownList(Model $record, string $name): ?array
+    {
+        if (self::$running !== null) {
+            return self::$running['saving'] ? self::recall(self::$running['form'], $record, $name) : null;
+        }
+
+        $request = request();
+        $known = $request->is('api/v1/*') && $request->isMethod('PUT') ? $request->input('_known.'.$name) : null;
+
+        return is_array($known) && self::isMeant($record, $request->path()) ? array_values($known) : null;
     }
 
     public static function run(?string $form, bool $saving = false): void
@@ -70,23 +158,48 @@ class OverwriteGuard
      */
     public static function updated(Model $record): void
     {
-        if (self::$running !== null && Cache::has(self::key(self::$running['form'], $record))) {
-            self::opened(self::$running['form'], $record);
+        [$typed, self::$typed] = [self::$typed, []];
+        $known = self::$running !== null ? self::recall(self::$running['form'], $record) : null;
+
+        // Only the fields that were saved: the form still shows the old value of all others.
+        if (self::$running !== null && $known !== null) {
+            self::remember(self::$running['form'], $record, [...$known, ...$record->getChanges(), ...$typed]);
         }
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $values
+     */
+    private static function remember(string $form, Model $record, array $values, string $list = ''): void
+    {
+        Cache::put(self::key($form, $record, $list), Crypt::encryptString((string) json_encode($values, JSON_INVALID_UTF8_SUBSTITUTE)), now()->addHours(self::HOURS));
+    }
+
+    /**
+     * @return array<array-key, mixed>|null
+     */
+    private static function recall(string $form, Model $record, string $list = ''): ?array
+    {
+        $stored = Cache::get(self::key($form, $record, $list));
+        $values = is_string($stored) ? json_decode(Crypt::decryptString($stored), true) : null;
+
+        return is_array($values) ? $values : null;
     }
 
     private static function known(string $form, Model $record): ?Model
     {
-        $stored = Cache::get(self::key($form, $record));
-        $attributes = is_string($stored) ? json_decode(Crypt::decryptString($stored), true) : null;
+        $attributes = self::recall($form, $record);
 
-        return is_array($attributes) ? (clone $record)->setRawAttributes($attributes) : null;
+        return $attributes !== null ? (clone $record)->setRawAttributes($attributes) : null;
     }
 
     private static function reconcile(Model $record, Model $known): void
     {
         $stored = (clone $record)->setRawAttributes($record->getRawOriginal());
+        // What the form knows after the question: the other value of the fields it was about, no more.
+        $informed = clone $known;
         $clashes = [];
+        self::$typed = [];
 
         foreach (array_keys($record->getDirty()) as $name) {
             if (in_array($name, self::TECHNICAL, true) || ! array_key_exists($name, $known->getAttributes())) {
@@ -99,20 +212,27 @@ class OverwriteGuard
                 continue;
             }
 
-            if ($record instanceof Item && in_array($name, ['content', 'properties'], true) && is_array($mine)) {
-                $clash = false;
-                $record->setAttribute($name, self::contents((array) $before, $mine, (array) $theirs, $clash));
-                $clashes += $clash ? [$name => null] : [];
+            if (($record instanceof Item && in_array($name, ['content', 'properties'], true) && is_array($mine)) || (self::isMap($mine) && self::isMap($before) && self::isMap($theirs))) {
+                self::$typed[$name] = $record->getAttributes()[$name];
+                [$joined, $next, $clash] = self::contents((array) $before, (array) $mine, (array) $theirs);
+                $record->setAttribute($name, $joined);
+
+                if ($clash) {
+                    $clashes[$name] = null;
+                    $informed->setAttribute($name, $next);
+                }
             } elseif (self::same($mine, $before)) {
                 self::keep($record, $name);
             } elseif (self::isText($before, $mine, $theirs)) {
+                self::$typed[$name] = $record->getAttributes()[$name];
                 $record->setAttribute($name, TextMerge::merge((string) $before, (string) $mine, (string) $theirs));
             } else {
                 $clashes[$name] = self::shown($theirs);
+                $informed->setRawAttributes([...$informed->getAttributes(), $name => $record->getRawOriginal($name)]);
             }
         }
 
-        self::stopFor($clashes, fn () => self::opened((string) self::$running['form'], $stored));
+        self::stopFor($clashes, fn () => self::remember((string) self::$running['form'], $record, $informed->getAttributes()));
     }
 
     /**
@@ -167,29 +287,46 @@ class OverwriteGuard
      * @param  array<string, mixed>  $before
      * @param  array<string, mixed>  $mine
      * @param  array<string, mixed>  $theirs
-     * @return array<string, mixed>
+     * @return array{array<string, mixed>, array<string, mixed>, bool} the joined values, what the form knows after a question, whether one is needed
      */
-    private static function contents(array $before, array $mine, array $theirs, bool &$clash): array
+    private static function contents(array $before, array $mine, array $theirs): array
     {
-        $result = [];
+        [$result, $next, $clash] = [[], $before, false];
 
         foreach (array_keys($mine + $theirs) as $key) {
             [$was, $own, $other] = [$before[$key] ?? null, $mine[$key] ?? null, $theirs[$key] ?? null];
+
+            if (self::isMap($was) && self::isMap($own) && self::isMap($other)) {
+                [$result[$key], $next[$key], $inside] = self::contents($was, $own, $other);
+                $clash = $clash || $inside;
+
+                continue;
+            }
+
             $clashes = ! self::same($own, $was) && ! self::same($other, $was) && ! self::same($own, $other);
             $joined = $clashes && ($key === 'body' || self::isText($was, $own, $other));
-            $clash = $clash || ($clashes && ! $joined);
+
+            if ($clashes && ! $joined) {
+                [$clash, $next[$key]] = [true, $other];
+            }
             $value = match (true) {
                 self::same($own, $was) => $other,
                 $joined => TextMerge::merge((string) $was, (string) $own, (string) $other),
                 default => $own,
             };
 
-            if ($value !== null) {
+            if ($value !== null || array_key_exists($key, $mine)) {
                 $result[$key] = $value;
             }
         }
 
-        return $result;
+        return [$result, $next, $clash];
+    }
+
+    /** Values under names, which can be compared one by one; a list cannot. */
+    private static function isMap(mixed $value): bool
+    {
+        return is_array($value) && $value !== [] && ! array_is_list($value);
     }
 
     private static function keep(Model $record, string $name): void
@@ -263,8 +400,8 @@ class OverwriteGuard
         return preg_match('/(\d+)(?:\/[a-z-]+)?$/', $path, $match) === 1 && (int) $match[1] === (int) $record->getKey();
     }
 
-    private static function key(string $form, Model $record): string
+    private static function key(string $form, Model $record, string $list = ''): string
     {
-        return 'editing:'.sha1($form.'|'.$record->getTable().'|'.$record->getKey().'|'.auth()->id());
+        return 'editing:'.sha1($form.'|'.$record->getTable().'|'.$record->getKey().'|'.auth()->id().($list === '' ? '' : '|'.$list));
     }
 }

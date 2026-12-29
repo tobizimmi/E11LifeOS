@@ -5,6 +5,7 @@ use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Item;
 use App\Models\Vehicle;
 use App\Models\VehicleLog;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\Life\VehicleStats;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -70,6 +71,7 @@ new #[Layout('layouts.app')] class extends Component
     private function fillDetails(): void
     {
         $vehicle = $this->findVehicle();
+        OverwriteGuard::opened($this->getId(), $vehicle);
         $this->details = [
             'name' => $vehicle->name,
             'make_model' => (string) $vehicle->make_model,

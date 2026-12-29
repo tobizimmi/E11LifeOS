@@ -447,6 +447,16 @@ form.bg-gray-50 .e11-actions {
         @apply w-full text-sm border-collapse;
     }
 
+    /* A table wider than the page scrolls on its own, also while writing (.tableWrapper is Tiptap's). */
+    .note-table,
+    .note-editor .tableWrapper {
+        @apply relative max-w-full overflow-x-auto overscroll-x-contain;
+    }
+
+    .note-content .note-table-more {
+        @apply mt-1 min-h-9 text-sm text-indigo-600 underline disabled:opacity-50 dark:text-indigo-400;
+    }
+
     .note-content th:where(:not(.page-live *), .note-content .note-content *),
     .note-content td:where(:not(.page-live *), .note-content .note-content *) {
         @apply h-9 border border-gray-200 px-2 py-1 text-start dark:border-gray-700;

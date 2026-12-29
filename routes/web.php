@@ -49,6 +49,7 @@ use App\Http\Controllers\RecipeArchiveController;
 use App\Http\Controllers\RecipeCookbookController;
 use App\Http\Controllers\RecipeExportController;
 use App\Http\Controllers\RecipeImageController;
+use App\Http\Controllers\RecipeOriginalController;
 use App\Http\Controllers\RecipePdfController;
 use App\Http\Controllers\RentalDocumentController;
 use App\Http\Controllers\SearchSourceController;
@@ -331,6 +332,8 @@ Route::middleware(['auth', 'addon:recipes'])->group(function () {
     Route::get('recipes/archive.zip', RecipeArchiveController::class)->name('recipes.archive');
     Route::get('recipes/{recipe}/pdf', RecipePdfController::class)->whereNumber('recipe')->name('recipes.pdf');
     Route::get('recipes/{recipe}/export', RecipeExportController::class)->whereNumber('recipe')->name('recipes.export');
+    Route::get('recipes/{recipe}/originals/{index}', [RecipeOriginalController::class, 'recipe'])->whereNumber(['recipe', 'index'])->name('recipes.original');
+    Route::get('recipes/drafts/{draft}/originals/{index}', [RecipeOriginalController::class, 'draft'])->whereNumber(['draft', 'index'])->name('recipes.draft-original');
     Route::get('recipes/{recipe}/image', RecipeImageController::class)->whereNumber('recipe')->name('recipes.image');
     Route::get('recipes/{recipe}/photos/{index}', RecipeImageController::class)->whereNumber(['recipe', 'index'])->name('recipes.photo');
 });

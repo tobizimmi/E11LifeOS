@@ -104,4 +104,56 @@ class RecipeDraftsTest extends TestCase
         $this->assertTrue(Trash::restore(TrashEntry::sole()));
         $this->assertSame('Omas Kuchen', RecipeDraft::sole()->title);
     }
+
+    public function test_the_uploaded_pages_stay_with_the_recipe_for_the_household_only(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $household->setAddon('recipes', true);
+        [$stranger] = $this->memberWithHousehold();
+        $mate = $this->addMemberTo($household);
+        $this->mock(RecipeAi::class, function (MockInterface $ai): void {
+            $ai->shouldReceive('extractFromImages')->andReturn($this->answer());
+            $ai->shouldReceive('extractFromPdf')->andReturn($this->answer());
+        });
+        $disk = Storage::disk('local');
+        $this->actingAs($user);
+
+        Volt::test('recipes.import')->set('source', 'photo')->set('photos', [UploadedFile::fake()->image('eins.jpg', 1200, 900), UploadedFile::fake()->image('zwei.jpg')])->call('import');
+        $draft = RecipeDraft::sole();
+        $this->assertCount(2, $draft->original_images);
+        $form = Volt::test('recipes.form', ['draftId' => $draft->id])->assertSee('Original des Imports');
+        $this->get(route('recipes.draft-original', [$draft, 0]))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->actingAs($mate)->get(route('recipes.draft-original', [$draft, 0]))->assertNotFound();
+
+        $this->actingAs($user);
+        $form->call('save')->assertHasNoErrors();
+        $recipe = Recipe::sole();
+        $this->assertSame($draft->original_images, $recipe->original_images);
+        array_map($disk->assertExists(...), $recipe->original_images);
+        $this->get(route('recipes.show', $recipe))->assertOk()->assertSee('Original des Imports');
+        $this->actingAs($mate)->get(route('recipes.original', [$recipe, 1]))->assertOk();
+        $this->actingAs($stranger)->get(route('recipes.original', [$recipe, 1]))->assertNotFound();
+
+        // A copy has files of its own; one page can be removed; the rest goes with the recipe.
+        $this->actingAs($user);
+        $copy = $recipe->duplicateFor($user);
+        $this->assertCount(2, $copy->original_images);
+        $this->assertSame([], array_intersect($copy->original_images, $recipe->original_images));
+        [$first, $second] = $recipe->original_images;
+        Volt::test('recipes.show', ['recipe' => $recipe->id])->call('removeOriginal', 0);
+        $disk->assertMissing($first);
+        $this->assertSame([$second], $recipe->refresh()->original_images);
+        $recipe->delete();
+        $disk->assertMissing($second);
+        array_map($disk->assertExists(...), $copy->original_images);
+        $this->assertTrue(Trash::restore(TrashEntry::sole()));
+        $disk->assertExists($second);
+
+        // From the app, here a PDF.
+        $this->app['auth']->forgetGuards();
+        $this->withToken($this->postJson('/api/v1/auth/login', ['username' => $user->email, 'password' => 'password', 'device_name' => 'iPhone'])->json('data.token'));
+        $id = $this->post('/api/v1/recipes/import', ['source' => 'pdf', 'pdf' => UploadedFile::fake()->createWithContent('rezept.pdf', "%PDF-1.4\nx")], ['Accept' => 'application/json'])->assertCreated()->json('data.ids.0');
+        $this->getJson("/api/v1/recipes/{$id}")->assertOk()->assertJsonPath('data.originals', [['pdf' => true, 'path' => "/recipes/{$id}/originals/0"]]);
+        $this->assertSame("%PDF-1.4\nx", $this->get("/api/v1/recipes/{$id}/originals/0")->assertOk()->assertHeader('Content-Type', 'application/pdf')->streamedContent());
+    }
 }

@@ -8,6 +8,7 @@ use App\Support\RecipeAiException;
 use App\Support\RecipeFileImporter;
 use App\Support\RecipeFileImportException;
 use App\Support\RecipeImporter;
+use App\Support\RecipeOriginals;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -66,7 +67,12 @@ class RecipeImportController extends ApiController
             $recipe = $fileImporter->persist($draft, $household, $this->user());
 
             if ($source !== 'file') {
-                $recipe->forceFill(['source_type' => $draft['sourceType'] ?? null, 'image_path' => $draft['imagePath'] ?? $recipe->image_path])->save();
+                $originals = match ($source) {
+                    'photo' => array_values($request->file('photos', [])),
+                    'pdf' => [$this->upload($request, 'pdf')],
+                    default => [],
+                };
+                $recipe->forceFill(['original_images' => RecipeOriginals::keep($originals, $household->id) ?: null, 'source_type' => $draft['sourceType'] ?? null, 'image_path' => $draft['imagePath'] ?? $recipe->image_path])->save();
             }
 
             $recipes[] = $recipe;

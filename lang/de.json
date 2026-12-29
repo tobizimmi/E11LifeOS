@@ -11774,5 +11774,12 @@
     "Discard draft": "Entwurf verwerfen",
     "Not saved yet": "Noch nicht gespeichert",
     "Recipe draft": "Rezeptentwurf",
-    "What you enter is kept as a draft until you save. You find it under “Recipes” › “Drafts”. Newly chosen photos are only kept when you save.": "Deine Eingaben bleiben als Entwurf erhalten, bis du speicherst. Du findest sie unter „Rezepte“ › „Entwürfe“. Neu gewählte Fotos bleiben erst nach dem Speichern erhalten."
+    "What you enter is kept as a draft until you save. You find it under “Recipes” › “Drafts”. Newly chosen photos are only kept when you save.": "Deine Eingaben bleiben als Entwurf erhalten, bis du speicherst. Du findest sie unter „Rezepte“ › „Entwürfe“. Neu gewählte Fotos bleiben erst nach dem Speichern erhalten.",
+    "Original of the import": "Original des Imports",
+    "This is what the recipe was read from. If something is missing, look here.": "Daraus wurde das Rezept ausgelesen. Fehlt etwas, sieh hier nach.",
+    "Remove this original? The recipe itself stays.": "Dieses Original entfernen? Das Rezept bleibt.",
+    "Remove original": "Original entfernen",
+    "Page :number": "Seite :number",
+    "Original images": "Originale",
+    "Removed.": "Entfernt."
 }

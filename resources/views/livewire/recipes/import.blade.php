@@ -4,6 +4,7 @@ use App\Livewire\Concerns\AddsUploads;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\RecipeDraft;
 use App\Support\RecipeAi;
+use App\Support\RecipeOriginals;
 use App\Support\RecipeAiException;
 use App\Support\RecipeFileImporter;
 use App\Support\RecipeFileImportException;
@@ -89,7 +90,11 @@ new #[Layout('layouts.app')] class extends Component
         $draft['imagePath'] = ! empty($draft['imageUrl']) ? $importer->downloadImage($draft['imageUrl'], (int) $this->householdId) : null;
 
         // Kept on the server until it is saved or discarded: reloading or closing the page loses nothing.
-        $kept = RecipeDraft::fromImport($draft, (int) $this->householdId, (int) Auth::id());
+        $kept = RecipeDraft::fromImport($draft, (int) $this->householdId, (int) Auth::id(), RecipeOriginals::keep(match ($this->source) {
+            'photo' => $this->photos,
+            'pdf' => [$this->pdf],
+            default => [],
+        }, (int) $this->householdId));
         $this->redirectRoute('recipes.create', ['draft' => $kept->id], navigate: true);
     }
 

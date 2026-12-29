@@ -14,6 +14,7 @@ use App\Support\RecipeAiException;
 use App\Support\RecipeHistory;
 use App\Support\RecipeImporter;
 use App\Support\RecipeMeals;
+use App\Support\RecipeOriginals;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -297,6 +298,9 @@ class RecipeController extends ApiController
             // The original page can be asked for its values; an Instagram post has none.
             'nutrition_source' => filled($recipe->source_url) && ($recipe->nutritionValues() === [] || data_get($recipe->nutrition, 'estimated')) && ! InstagramPostReader::isInstagram((string) $recipe->source_url),
             'nutrition_ai' => RecipeAi::isConfigured() && ($recipe->ingredients ?? []) !== [],
+            // The photos or the PDF it was read from, only in the household that uploaded them.
+            'originals' => $recipe->household_id === $this->household()->id
+                ? array_map(fn (array $original): array => ['pdf' => $original['pdf'], 'path' => '/recipes/'.$recipe->id.'/originals/'.$original['index']], RecipeOriginals::of($recipe)) : [],
         ];
     }
 

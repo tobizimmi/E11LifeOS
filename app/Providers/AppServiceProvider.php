@@ -8,6 +8,8 @@ use App\Http\Middleware\LogSensitiveAccess;
 use App\Http\Middleware\RequireVault;
 use App\Models\User;
 use App\Support\AppSettings;
+use App\Support\Editing\OverwriteGuard;
+use App\Support\Editing\WatchesForms;
 use App\Support\Life\MapHttp;
 use App\Support\PrefixAwareSignedUploadUrl;
 use App\Support\RequestMemo;
@@ -38,6 +40,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
+use Livewire\ComponentHookRegistry;
 use Livewire\Livewire;
 use Psr\Http\Message\RequestInterface;
 
@@ -48,7 +51,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Before Livewire starts: it takes no further hooks afterwards.
+        ComponentHookRegistry::register(WatchesForms::class);
     }
 
     /**
@@ -62,6 +66,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Keys and mail settings entered on the admin page override .env.
         AppSettings::apply();
+
+        // Two people changing the same record must not overwrite each other.
+        Event::listen('eloquent.updating: *', fn (string $event, array $data) => OverwriteGuard::updating($data[0]));
+        Event::listen('eloquent.updated: *', fn (string $event, array $data) => OverwriteGuard::updated($data[0]));
 
         // Answers kept for a request (RequestMemo) are dropped as soon as their tables change.
         DB::listen(RequestMemo::watch(...));

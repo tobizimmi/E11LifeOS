@@ -3,6 +3,16 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.311.0] – 2026-12-29
+
+### Neu
+- **Gemeinsam an einer Seite schreiben**: Zwei Personen können gleichzeitig auf derselben Seite schreiben. Oben steht, wer gerade noch schreibt, und die Texte werden alle paar Sekunden zusammengeführt. Ändern beide genau dieselben Wörter, bleiben beide Fassungen untereinander stehen.
+- **Gleichzeitig dasselbe Formular**: Hat jemand anderes inzwischen ein anderes Feld geändert, bleibt diese Änderung beim Speichern erhalten. Habt ihr dasselbe Feld geändert, sagt dir das Formular, was dort jetzt steht, bevor deine Fassung gilt. Längere Texte werden zusammengeführt.
+
+### Neu (App 1.10, Build 92)
+- Seiten, auf denen gerade noch jemand anderes schreibt, werden beim Speichern zusammengeführt, auch nach Änderungen ohne Internet.
+- Bei Rezepten und vielen Listen (z. B. Personen, Karten, Orte) fragt die App nach, wenn jemand dasselbe Feld inzwischen geändert hat.
+
 ## [1.310.0] – 2026-12-29
 
 ### Neu

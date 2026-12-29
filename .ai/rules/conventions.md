@@ -140,6 +140,7 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
 - **API-Änderungen**: Was die App nicht mitschickt, bleibt. In `update*` nie `$data['x'] ?? null` speichern, sondern `$this->onlySent($request, $attributes)` (`ApiController`). Neuer bearbeitbarer Datensatz → Fall in `ApiKeepsUnsentFieldsTest::records()`.
 - JSON-Spalten (`items.content` usw.) nie ganz ersetzen: `['body' => $text] + ($item->content ?? [])`. Seitentexte vorher mit `PageRevisions::record()` sichern.
 - Zeilen löschen und neu anlegen nur in `DB::transaction()`.
+- **Zwei Personen gleichzeitig**: `App\Support\Editing\OverwriteGuard` vergleicht über `WatchesForms` (Livewire-Hook) jedes Formular, das mit `edit…()` öffnet und mit `save…()`/`update…()` speichert; andere Namen oder Füllen in `mount()` → selbst `OverwriteGuard::opened($this->getId(), $model)`. Seiten: `TextMerge` + `knownBody`, `EditingNow` = wer schreibt. API: `_known` (geladene Werte) bzw. `known_body`, Widerspruch = 409. Untertabellen (Tags, Rechnungszeilen) sind nicht abgedeckt.
 - App: `sync/changes.ts` schickt nur geänderte Felder (Spalte `synced` = letzter Stand des Servers). Formulare erst zeigen, wenn der gespeicherte Stand geladen ist. Felder, die die App nicht kennt, nicht senden.
 
 ## Geschützte Bereiche (Tresor)

@@ -5,6 +5,7 @@ use App\Livewire\Concerns\ProvidesLinkTargets;
 use App\Livewire\Concerns\StoresAttachments;
 use App\Models\Attachment;
 use App\Models\Item;
+use App\Support\Editing\TextMerge;
 use App\Support\InsertableLists;
 use App\Support\NoteMarkdown;
 use App\Support\PageRevisions;
@@ -33,7 +34,7 @@ new class extends Component
     /** File picked in the editor (see storeAttachment). */
     public $attachmentUpload = null;
 
-    /** The text the edit began with, to notice changes made meanwhile. */
+    /** The text the edit began with, to join it with changes made meanwhile. */
     #[Locked]
     public string $before = '';
 
@@ -63,12 +64,7 @@ new class extends Component
     {
         $this->validate(['body' => ['nullable', 'string', 'max:100000']]);
         $page = $this->source();
-
-        if ($page->body() !== $this->before) {
-            $this->addError('body', __('Someone changed this text in the meantime. Copy yours, close and try again.'));
-
-            return;
-        }
+        $this->body = mb_substr(TextMerge::merge($this->before, $this->body, $page->body()), 0, 100000);
 
         PageRevisions::record($page, Auth::user(), (string) $page->title, $this->body);
         $page->update(['content' => ['body' => $this->body] + ($page->content ?? [])]);

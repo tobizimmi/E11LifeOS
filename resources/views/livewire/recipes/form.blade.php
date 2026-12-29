@@ -4,6 +4,7 @@ use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Item;
 use App\Models\Recipe;
 use App\Models\RecipeCategory;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\RecipeImages;
 use App\Support\RecipeMeals;
 use Illuminate\Support\Facades\Auth;
@@ -114,6 +115,7 @@ new #[Layout('layouts.app')] class extends Component
 
         $model = $this->findRecipe($recipe);
         $this->recipeId = $model->id;
+        OverwriteGuard::opened($this->getId(), $model);
         $this->title = $model->title;
         $this->description = (string) $model->description;
         $this->prepTime = $model->prep_time;

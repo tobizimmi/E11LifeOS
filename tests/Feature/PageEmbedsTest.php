@@ -178,8 +178,8 @@ class PageEmbedsTest extends TestCase
         // Nobody's text is overwritten.
         $embed->call('edit');
         $source->fresh()->update(['content' => ['body' => 'Von jemand anderem']]);
-        $embed->set('body', 'Meins')->call('save')->assertHasErrors('body');
-        $this->assertSame('Von jemand anderem', $source->fresh()->body());
+        $embed->set('body', 'Meins')->call('save')->assertHasNoErrors();
+        $this->assertSame("Von jemand anderem\nMeins", $source->fresh()->body());
 
         $options = collect(Volt::test('pages.index')->call('edit', $page->id)->instance()->insertableLists());
         $this->assertTrue($options->contains('key', 'page:'.$source->id));

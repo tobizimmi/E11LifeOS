@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\Recipe;
+use App\Models\ShareGroup;
 use App\Models\User;
 use App\Support\RecipeImporter;
 use App\Support\Security\UrlGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Volt\Volt;
 use Mockery\MockInterface;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
@@ -112,6 +114,47 @@ class ApiRecipesTest extends TestCase
         $foreign = Recipe::factory()->create(['household_id' => $otherHousehold->id, 'created_by' => $other->id, 'title' => 'Fremd']);
         $this->putJson("/api/v1/recipes/{$foreign->id}", ['title' => 'Hack'], $headers)->assertNotFound();
         $this->deleteJson("/api/v1/recipes/{$foreign->id}", [], $headers)->assertNotFound();
+    }
+
+    public function test_lines_from_the_app_become_ingredients_everywhere(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $household->setAddon('recipes', true);
+        $headers = ['Authorization' => 'Bearer '.$this->tokenFor($user)];
+        $id = $this->postJson('/api/v1/recipes', ['title' => 'Kuchen', 'servings' => 2, 'ingredients' => ['Für den Teig:', '250 g Mehl', '2 Eier']], $headers)->assertCreated()
+            ->assertJsonPath('data.ingredients.1', ['amount' => '250', 'unit' => 'g', 'name' => 'Mehl'])->json('data.id');
+        $recipe = Recipe::findOrFail($id);
+        $this->assertSame([['Für den Teig', '', true], ['Mehl', '500', false], ['Eier', '4', false]], array_map(fn (array $row): array => [$row['name'], $row['amount'], $row['isSection']], $recipe->scaledIngredients(4)));
+
+        // What did not change keeps its row: the heading and a unit nobody knows.
+        $recipe->update(['ingredients' => [['name' => 'Belag', 'isSection' => true], ['amount' => '1', 'unit' => 'Kugel', 'name' => 'Mozzarella']]]);
+        $this->putJson("/api/v1/recipes/{$id}", ['ingredients' => ['Belag', '1 Kugel Mozzarella', '3 Tomaten']], $headers)->assertOk();
+        // MySQL keeps JSON keys in its own order.
+        $this->assertEquals([['name' => 'Belag', 'isSection' => true], ['amount' => '1', 'unit' => 'Kugel', 'name' => 'Mozzarella'], ['amount' => '3', 'unit' => '', 'name' => 'Tomaten']], $recipe->refresh()->ingredients);
+
+        // Recipes saved as lines before are read as well, also in the form of the browser.
+        $recipe->update(['ingredients' => ['250 g Mehl']]);
+        $this->actingAs($user);
+        Volt::test('recipes.form', ['recipe' => $id])->assertSet('ingredients.0.name', 'Mehl')->call('save');
+        $this->assertEquals([['amount' => '250', 'unit' => 'g', 'name' => 'Mehl']], $recipe->refresh()->ingredients);
+    }
+
+    public function test_recipes_shared_by_another_household_are_not_changed_or_deleted(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        [$friend, $other] = $this->memberWithHousehold();
+        $household->setAddon('recipes', true);
+        $recipe = Recipe::factory()->create(['household_id' => $other->id, 'created_by' => $friend->id, 'title' => 'Omas Kuchen', 'source_url' => 'https://rezepte.example/kuchen']);
+        $group = ShareGroup::factory()->create(['name' => 'Freunde', 'created_by' => $friend->id]);
+        $group->members()->create(['user_id' => $user->id, 'role' => ShareGroup::ROLE_MEMBER]);
+        $recipe->shareGroups()->attach($group, ['shared_by' => $friend->id]);
+        $headers = ['Authorization' => 'Bearer '.$this->tokenFor($user)];
+
+        $this->getJson("/api/v1/recipes/{$recipe->id}", $headers)->assertOk();
+        $this->putJson("/api/v1/recipes/{$recipe->id}", ['title' => 'Meiner'], $headers)->assertForbidden();
+        $this->postJson("/api/v1/recipes/{$recipe->id}/nutrition", ['from' => 'page'], $headers)->assertForbidden();
+        $this->deleteJson("/api/v1/recipes/{$recipe->id}", [], $headers)->assertForbidden();
+        $this->assertSame('Omas Kuchen', $recipe->fresh()?->title);
     }
 
     public function test_recipe_cover_image_is_listed_and_served(): void

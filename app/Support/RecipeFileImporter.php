@@ -22,6 +22,11 @@ class RecipeFileImporter
     /** Never read more than this many recipes from one file. */
     private const MAX_RECIPES = 500;
 
+    /** One recipe with its photo, and all of an archive, unpacked. */
+    private const MAX_ENTRY = 25_000_000;
+
+    private const MAX_UNPACKED = 300_000_000;
+
     public function __construct(private RecipeImporter $importer) {}
 
     /**
@@ -65,7 +70,7 @@ class RecipeFileImporter
                 'prep_time' => $draft['prepTime'] ?? null,
                 'cook_time' => $draft['cookTime'] ?? null,
                 'servings' => $draft['servings'] ?? null,
-                'source_url' => filled($draft['sourceUrl'] ?? null) ? mb_substr((string) $draft['sourceUrl'], 0, 2000) : null,
+                'source_url' => is_string($draft['sourceUrl'] ?? null) && preg_match('#^https?://#i', trim($draft['sourceUrl'])) ? mb_substr(trim($draft['sourceUrl']), 0, 2000) : null,
                 'source_type' => 'FILE',
                 'ingredients' => array_map(
                     fn (array $ingredient) => $ingredient['isSection']
@@ -130,17 +135,26 @@ class RecipeFileImporter
         }
 
         $drafts = [];
+        $unpacked = 0;
 
-        for ($index = 0; $index < $zip->numFiles; $index++) {
+        for ($index = 0; $index < $zip->numFiles && count($drafts) < self::MAX_RECIPES; $index++) {
             $name = (string) $zip->getNameIndex($index);
 
             if (str_ends_with($name, '/') || str_starts_with(basename($name), '.')) {
                 continue;
             }
 
-            $content = (string) $zip->getFromIndex($index);
+            // A small archive can unpack to more than the server holds.
+            $size = (int) ($zip->statIndex($index)['size'] ?? 0);
+
+            if ($size > self::MAX_ENTRY || $unpacked > self::MAX_UNPACKED) {
+                continue;
+            }
+
+            $content = (string) $zip->getFromIndex($index, self::MAX_ENTRY);
             // Paprika stores each recipe gzip-compressed; fall back to plain JSON.
-            $json = @gzdecode($content) ?: $content;
+            $json = @gzdecode($content, self::MAX_ENTRY) ?: $content;
+            $unpacked += strlen($json);
             $node = json_decode($json, true);
 
             if (is_array($node)) {
@@ -171,7 +185,7 @@ class RecipeFileImporter
             return null;
         }
 
-        if (trim((string) ($node['name'] ?? '')) === '') {
+        if (! is_scalar($node['name'] ?? null) || trim((string) $node['name']) === '') {
             return null;
         }
 
@@ -194,9 +208,9 @@ class RecipeFileImporter
             'servings' => $node['servings'] ?? null,
             'prepTime' => $this->minutes($node['prep_time'] ?? null),
             'cookTime' => $this->minutes($node['cook_time'] ?? null),
-            'ingredients' => $this->paprikaIngredients((string) ($node['ingredients'] ?? '')),
-            'steps' => preg_split('/\R+/u', (string) ($node['directions'] ?? '')) ?: [],
-            'nutrition' => RecipeNutrition::fromText('Nutrition kcal: '.($node['nutritional_info'] ?? '')),
+            'ingredients' => $this->paprikaIngredients(is_string($node['ingredients'] ?? null) ? $node['ingredients'] : ''),
+            'steps' => preg_split('/\R+/u', is_string($node['directions'] ?? null) ? $node['directions'] : '') ?: [],
+            'nutrition' => RecipeNutrition::fromText('Nutrition kcal: '.(is_scalar($node['nutritional_info'] ?? null) ? $node['nutritional_info'] : '')),
             'imageUrl' => null,
         ]);
 
@@ -223,7 +237,7 @@ class RecipeFileImporter
                     return ['name' => rtrim($line, ':'), 'isSection' => true];
                 }
 
-                return $this->importer->parseIngredient($line);
+                return RecipeImporter::parseIngredient($line);
             })
             ->values()
             ->all();
@@ -268,9 +282,10 @@ class RecipeFileImporter
      */
     private function strings(mixed $value): array
     {
-        $items = is_array($value) ? $value : explode(',', (string) $value);
+        $items = is_array($value) ? $value : (is_scalar($value) ? explode(',', (string) $value) : []);
 
         return collect($items)
+            ->filter(fn ($item) => is_scalar($item))
             ->map(fn ($item) => trim((string) $item))
             ->filter()
             ->unique()

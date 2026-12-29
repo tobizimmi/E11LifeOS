@@ -3,16 +3,20 @@
 namespace Tests\Feature;
 
 use App\Models\Recipe;
+use App\Support\InstagramPostReader;
 use App\Support\RecipeAi;
 use App\Support\RecipeAiException;
 use App\Support\RecipeImporter;
+use App\Support\RecipeNotFoundException;
 use App\Support\Security\UrlGuard;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Volt\Volt;
 use Mockery\MockInterface;
+use RuntimeException;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
 
@@ -181,6 +185,93 @@ class RecipeImportFromSourcesTest extends TestCase
         // Nothing readable at all: a clear hint.
         Volt::test('recipes.import')->set('url', 'https://www.instagram.com/p/Nothing1/')->call('import')
             ->assertSee('Instagram gibt den Text dieses Beitrags nicht heraus')->assertNoRedirect();
+    }
+
+    public function test_links_of_the_share_button_lead_to_the_post(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        $answer = ['found' => true, 'title' => 'Dal', 'description' => '', 'servings' => 2, 'prepTime' => 0, 'cookTime' => 15, 'ingredients' => [], 'steps' => ['Kochen.']];
+        $this->mock(RecipeAi::class, function (MockInterface $ai) use ($answer): void {
+            $ai->shouldReceive('extractFromText')->times(3)->with('Linsen-Dal mit 200 g roten Linsen und Kokosmilch')->andReturn($answer);
+            $ai->shouldReceive('extractFromText')->once()->with('Heute gibt es etwas Leckeres, Rezept im Video!')->andThrow(new RecipeNotFoundException('x'));
+        });
+        $caption = fn (string $text): PromiseInterface => Http::response('<meta property="og:description" content="1 likes - koch am 2. Oktober: &quot;'.$text.'&quot;">');
+        $login = '<meta property="og:description" content="Create an account or log in to Instagram - Share what you\'re into with the people who get you.">';
+        Http::fake([
+            // Straight to the post, by way of the login page, or named only in the page.
+            'www.instagram.com/share/EFhGdzHH*' => Http::response('', 302, ['Location' => '/reel/DReel1/?igsh=x']),
+            'www.instagram.com/share/reel/BLogin*' => Http::response('', 302, ['Location' => 'https://www.instagram.com/accounts/login/?next=%2Freel%2FDReel1%2F']),
+            'www.instagram.com/accounts/login/*' => Http::response($login),
+            'www.instagram.com/share/p/BPage*' => Http::response('<link rel="canonical" href="https://www.instagram.com/koch/reel/DReel1/">'),
+            'www.instagram.com/share/BNone*' => Http::response($login),
+            'www.instagram.com/share/BAway*' => Http::response('', 302, ['Location' => 'https://boese.example/reel/DReel1/']),
+            'www.instagram.com/reel/DReel1/*' => $caption('Linsen-Dal mit 200 g roten Linsen und Kokosmilch'),
+            'www.instagram.com/reel/DNoRecipe/*' => $caption('Heute gibt es etwas Leckeres, Rezept im Video!'),
+            'www.instagram.com/reel/DLogin/*' => Http::response($login),
+            '*' => Http::response('', 404),
+        ]);
+
+        foreach (['share/EFhGdzHHab', 'share/reel/BLogin1', 'share/p/BPage1'] as $path) {
+            Volt::test('recipes.import')->set('url', 'https://www.instagram.com/'.$path)->call('import')->assertRedirect(route('recipes.create'));
+            $this->assertSame(['Dal', 'https://www.instagram.com/reel/DReel1/'], [session('recipe_draft')['title'], session('recipe_draft')['sourceUrl']]);
+        }
+
+        foreach (['share/BNone1', 'share/BAway1'] as $path) {
+            Volt::test('recipes.import')->set('url', 'https://www.instagram.com/'.$path)->call('import')->assertSee('welcher Beitrag hinter diesem Link')->assertNoRedirect();
+        }
+
+        Volt::test('recipes.import')->set('url', 'https://www.instagram.com/reel/DNoRecipe/')->call('import')->assertSee('steht kein Rezept')->assertNoRedirect();
+        // The words of the login page are no post.
+        Volt::test('recipes.import')->set('url', 'https://www.instagram.com/reel/DLogin/')->call('import')->assertSee('gibt den Text dieses Beitrags nicht heraus')->assertNoRedirect();
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'boese.example'));
+    }
+
+    public function test_the_longest_text_wins_and_the_data_of_the_embed_page_is_read(): void
+    {
+        $context = json_encode(json_encode(['context' => ['media' => ['display_url' => 'https://scontent.cdninstagram.com/a.jpg', 'edge_media_to_caption' => ['edges' => [['node' => ['text' => "Pasta \"al limone\"\n250 g Nudeln, 2 Zitronen, 50 g Butter"]]]]]]]));
+        Http::fake([
+            'www.instagram.com/p/DLong1/embed/captioned/' => Http::response('<script>{"contextJSON":'.$context.'}</script>'),
+            'www.instagram.com/p/DLong1/*' => Http::response('<meta property="og:description" content="1 likes - koch: &quot;Pasta al limone 250 g Nu…">'),
+        ]);
+        $reader = new InstagramPostReader;
+        $post = $reader->resolve('https://www.instagram.com/koch/p/DLong1/?img_index=1');
+
+        $this->assertNotNull($post);
+        $this->assertSame(['caption' => "Pasta \"al limone\"\n250 g Nudeln, 2 Zitronen, 50 g Butter", 'imageUrl' => 'https://scontent.cdninstagram.com/a.jpg'], $reader->read($post));
+    }
+
+    public function test_structured_data_with_small_mistakes_is_still_read_without_the_ai(): void
+    {
+        $this->mock(RecipeAi::class, fn (MockInterface $ai) => $ai->shouldNotReceive('extractFromText'));
+        Http::fake(['rezepte.example/*' => Http::response("<script type=\"application/ld+json\"><!--\n{\"@type\":\"WebPage\",\"mainEntity\":{\"@type\":\"https://schema.org/Recipe\",\"name\":\"Suppe\",\"description\":[\"x\"],\"recipeIngredient\":[\"1 l Wasser\"],\"recipeInstructions\":\"Erst\nDann\"}}\n--></script>")]);
+        $draft = app(RecipeImporter::class)->fromUrl('https://rezepte.example/suppe');
+
+        $this->assertSame(['Suppe', [['amount' => '1', 'unit' => 'l', 'name' => 'Wasser', 'isSection' => false]]], [$draft['title'], $draft['ingredients']]);
+    }
+
+    public function test_pages_that_are_too_big_or_lead_inside_and_false_pictures_are_refused(): void
+    {
+        Storage::fake(Recipe::IMAGE_DISK);
+        Http::fake([
+            'rezepte.example/intern' => Http::response('', 302, ['Location' => 'http://router.local/admin']),
+            'rezepte.example/pfad.jpg' => Http::response(base_path('public/favicon.ico'), 200, ['Content-Type' => 'image/jpeg']),
+            'rezepte.example/gross' => Http::response(str_repeat('x', 20_000_001)),
+        ]);
+        $importer = app(RecipeImporter::class);
+
+        foreach (['https://rezepte.example/intern', 'https://rezepte.example/gross'] as $url) {
+            try {
+                $importer->fromUrl($url);
+                $this->fail('The page was read.');
+            } catch (RuntimeException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        // The answer is the path of a file on the server, not a picture.
+        $this->assertNull($importer->downloadImage('https://rezepte.example/pfad.jpg', 1));
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'router.local'));
     }
 
     public function test_photos_pdfs_and_text_are_sent_to_the_ai(): void

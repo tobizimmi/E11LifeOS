@@ -3,6 +3,21 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.309.0] – 2026-12-29
+
+### Behoben
+- **Instagram-Import**: Instagram vergibt über „Teilen“ jetzt kürzere Links (`instagram.com/share/…`). Der Import findet den Beitrag dahinter wieder. Ist der Text gekürzt, sucht er in weiteren Quellen nach dem längeren. Klappt es nicht, steht da jetzt der Grund und was du tun kannst.
+- **Zutaten aus der App**: Rezepte, die in der App angelegt oder bearbeitet wurden, zeigten im Browser keine Zutaten, und beim Speichern dort gingen sie verloren. Menge, Einheit und Name werden jetzt richtig übernommen. Bestehende Rezepte zeigen ihre Zutaten wieder.
+- **Menü hinter den Rezepten**: Das Menü „…“ im Seitenkopf liegt jetzt vor dem Inhalt, auf allen Seiten.
+- Mehr Rezeptseiten lassen sich ohne KI lesen, auch wenn ihre Daten kleine Fehler haben.
+
+### Verbessert
+- **Importieren** steht auf dem Handy oben direkt neben „+“, nicht mehr im Menü.
+
+### Sicherheit
+- Rezepte, die ein anderer Haushalt mit dir teilt, ließen sich über die App-Schnittstelle ändern und löschen. Das geht jetzt nicht mehr, wie im Browser.
+- Der Import folgt Weiterleitungen nur zu geprüften öffentlichen Adressen, begrenzt die Größe von Seiten, Bildern und Archiven und nimmt nur echte Bilder an.
+
 ## [1.308.0] – 2026-12-28
 
 ### Neu

@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.322.0] – 2026-12-29
+
+### Neu
+- **Seitenbaum am Handy ziehen**: Halte im Menü eine Seite oder Tabelle gedrückt und ziehe sie an ihre Stelle, auch in eine andere Seite.
+- **Hoch oder runter verschieben**: Statt des Fensters, das den Baum verdeckt, erscheint unten eine kleine Leiste mit ↑ und ↓. Der Eintrag ist markiert und bleibt sichtbar, auch nach „Verschieben in“.
+
+### Behoben
+- **Geschützte Tabellen** wie „Verträge & Dokumente“ lassen sich im Baum verschieben, ohne sie vorher zu entsperren. Öffnen, umbenennen und löschen geht weiter nur entsperrt.
+
 ## [1.321.1] – 2026-12-29
 
 ### Behoben

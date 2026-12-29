@@ -655,7 +655,7 @@ new #[Layout('layouts.app')] class extends Component
     public function addPageToShoppingList(int $id): void
     {
         $page = $this->findVisibleItem(Item::TYPE_NOTE, $id);
-        $entries = ShoppingLists::addFromText(ShoppingList::defaultFor((int) $this->householdId), $page->title, Auth::id());
+        $entries = ShoppingLists::addFromText(\App\Support\Shopping\MyLists::standard(Auth::user(), (int) $this->householdId), $page->title, Auth::id());
 
         if ($entries === []) {
             return;
@@ -787,7 +787,7 @@ new #[Layout('layouts.app')] class extends Component
 
         $text = (string) preg_replace(NoteMarkdown::DUE_PATTERN, '', $item['text']);
         $text = (string) preg_replace(NoteMarkdown::PERSON_PATTERN, '', $text);
-        $entries = ShoppingLists::addFromText(ShoppingList::defaultFor((int) $this->householdId), trim($text), Auth::id());
+        $entries = ShoppingLists::addFromText(\App\Support\Shopping\MyLists::standard(Auth::user(), (int) $this->householdId), trim($text), Auth::id());
 
         if ($entries === []) {
             return;

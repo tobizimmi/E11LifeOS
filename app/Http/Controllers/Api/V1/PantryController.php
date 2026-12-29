@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Household;
 use App\Models\Item;
-use App\Models\ShoppingList;
 use App\Support\Pantry;
+use App\Support\Shopping\MyLists;
 use App\Support\ShoppingLists;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -83,7 +83,7 @@ class PantryController extends ApiController
             ->filter(fn (array $row) => $itemId === null ? $row['low'] : $row['item']->id === $itemId);
         abort_if($itemId !== null && $rows->isEmpty(), 404);
 
-        $list = ShoppingList::defaultFor($household->id);
+        $list = MyLists::ownStandard($this->user(), $household->id);
 
         foreach ($rows as $row) {
             $missing = $row['minimum'] !== null ? max(1, $row['minimum'] - ($row['quantity'] ?? 0) + 1) : null;

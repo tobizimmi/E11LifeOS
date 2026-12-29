@@ -6,6 +6,7 @@ use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Models\ShoppingListReminder;
 use App\Models\ShoppingStore;
+use App\Support\Shopping\MyLists;
 use App\Support\Shopping\ShoppingNeeds;
 use App\Support\Shopping\ShoppingReminder;
 use App\Support\Shopping\ShoppingTrip;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Session;
 use Livewire\Attributes\Url;
@@ -81,19 +83,30 @@ new #[Layout('layouts.app')] class extends Component
      *
      * @var array<string, mixed>|null
      */
+    #[Locked]
     public ?array $lastDeleted = null;
 
     public function mount(): void
     {
         $this->resolveHousehold();
+        $this->listId === null ? null : $this->askFor($this->listId);
         $this->listId = $this->currentList()->id;
         $this->storesOpen = request()->boolean('stores');
     }
 
+    /** Of the household, or one another household shares with a group of the member. */
     private function currentList(): ShoppingList
     {
-        return ($this->listId ? ShoppingList::where('household_id', $this->householdId)->find($this->listId) : null)
-            ?? ShoppingList::defaultFor((int) $this->householdId);
+        return MyLists::accepted($this->currentUser(), (int) $this->householdId, $this->listId) ?? MyLists::standard($this->currentUser(), (int) $this->householdId);
+    }
+
+    /** For what only the household decides that owns the list: its name, store, links and plans. */
+    private function ownList(): ShoppingList
+    {
+        $list = $this->currentList();
+        abort_unless($list->household_id === $this->householdId, 403);
+
+        return $list;
     }
 
     private function findList(int $id): ShoppingList
@@ -103,7 +116,7 @@ new #[Layout('layouts.app')] class extends Component
 
     private function findEntry(int $id): ShoppingListEntry
     {
-        return ShoppingListEntry::where('household_id', $this->householdId)->findOrFail($id);
+        return MyLists::entries($this->currentUser(), (int) $this->householdId)->findOrFail($id);
     }
 
     private function findStore(int $id): ShoppingStore
@@ -113,8 +126,64 @@ new #[Layout('layouts.app')] class extends Component
 
     public function selectList(int $id): void
     {
-        $this->listId = $this->findList($id)->id;
+        abort_if(MyLists::find($this->currentUser(), (int) $this->householdId, $id) === null, 404);
+
+        if ($this->askFor($id)) {
+            return;
+        }
+
+        $this->listId = $id;
         $this->reset('editingId', 'sharing');
+    }
+
+    /** A shared list opened from a group or below: it is asked for first, the own list stays in view. */
+    private function askFor(int $id): bool
+    {
+        $list = MyLists::find($this->currentUser(), (int) $this->householdId, $id);
+
+        if ($list === null || MyLists::accepted($this->currentUser(), (int) $this->householdId, $id) !== null) {
+            return false;
+        }
+
+        MyLists::askAgain($this->currentUser(), $list);
+
+        return true;
+    }
+
+    private function sharedList(int $id): ShoppingList
+    {
+        $list = MyLists::find($this->currentUser(), (int) $this->householdId, $id);
+
+        return $list && $list->household_id !== $this->householdId ? $list : abort(404);
+    }
+
+    /** A shared list the member wants beside the own ones. */
+    public function acceptList(int $id): void
+    {
+        $list = $this->sharedList($id);
+        MyLists::accept($this->currentUser(), $list);
+        $this->selectList($list->id);
+        $this->dispatch('toast', message: __('“:list” is now at the top with your lists.', ['list' => $list->name]));
+    }
+
+    public function declineList(int $id): void
+    {
+        $list = $this->sharedList($id);
+        MyLists::decline($this->currentUser(), $list);
+
+        if ($this->listId === $list->id) {
+            $this->listId = MyLists::standard($this->currentUser(), (int) $this->householdId)->id;
+        }
+
+        $this->dispatch('toast', message: __('Taken from your lists. You find it below under “Lists shared with me”.'));
+    }
+
+    /** Where quick capture, voice and recipes put things, only for this member. */
+    public function makeStandard(): void
+    {
+        $list = $this->currentList();
+        MyLists::setStandard($this->currentUser(), (int) $this->householdId, $list);
+        $this->dispatch('toast', message: __('Quickly added items now go to “:list”.', ['list' => $list->name]));
     }
 
     // ── Entries ──────────────────────────────────────────────────────────
@@ -176,6 +245,8 @@ new #[Layout('layouts.app')] class extends Component
     {
         $list = $this->currentList();
 
+        abort_unless($list->household_id === $this->householdId, 403);
+
         foreach (ShoppingNeeds::for($this->currentUser(), $list) as $need) {
             if ($label === null || $need['label'] === $label) {
                 ShoppingLists::add($list, $need['label'], $need['quantity'], Auth::id());
@@ -194,7 +265,7 @@ new #[Layout('layouts.app')] class extends Component
             return;
         }
 
-        ShoppingTrip::plan(Auth::user() ?? abort(401), $this->currentList(), $date);
+        ShoppingTrip::plan(Auth::user() ?? abort(401), $this->ownList(), $date);
         $this->dispatch('toast', message: __('Shopping is planned: :day', ['day' => TaskInput::dueLabel($date)]));
     }
 
@@ -260,10 +331,10 @@ new #[Layout('layouts.app')] class extends Component
             return;
         }
 
-        $list = ShoppingList::where('household_id', $this->householdId)->find($this->lastDeleted['shopping_list_id']);
+        $list = MyLists::find($this->currentUser(), (int) $this->householdId, (int) $this->lastDeleted['shopping_list_id']);
 
         if ($list) {
-            ShoppingListEntry::create($this->lastDeleted + ['household_id' => $this->householdId, 'created_by' => Auth::id()]);
+            ShoppingListEntry::create($this->lastDeleted + ['household_id' => $list->household_id, 'created_by' => Auth::id()]);
         }
 
         $this->lastDeleted = null;
@@ -303,7 +374,8 @@ new #[Layout('layouts.app')] class extends Component
             'label' => trim($data['label']),
             'quantity' => trim((string) $data['quantity']) ?: null,
             'note' => trim((string) $data['note']) ?: null,
-            'shopping_list_id' => $this->findList((int) $data['list'])->id,
+            // Never from one household into another.
+            'shopping_list_id' => (int) $data['list'] === $entry->shopping_list_id ? $entry->shopping_list_id : (ShoppingList::where('household_id', $entry->household_id)->where('household_id', $this->householdId)->find((int) $data['list']) ?? abort(404))->id,
         ]);
         $this->editingId = null;
     }
@@ -335,7 +407,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function editList(): void
     {
-        $list = $this->currentList();
+        $list = $this->ownList();
         $this->resetValidation();
         $this->editingListId = $list->id;
         $this->listForm = ['name' => $list->name, 'icon' => $list->icon, 'store_id' => (string) $list->store_id, 'to_pantry' => (bool) $list->to_pantry];
@@ -373,7 +445,7 @@ new #[Layout('layouts.app')] class extends Component
         abort_if(ShoppingList::where('household_id', $this->householdId)->count() <= 1, 422);
         $this->deleteWithUndo($list);
         $this->listFormOpen = false;
-        $this->listId = ShoppingList::defaultFor((int) $this->householdId)->id;
+        $this->listId = MyLists::standard($this->currentUser(), (int) $this->householdId)->id;
     }
 
     public function sortLists(int $id, int $position): void
@@ -393,7 +465,7 @@ new #[Layout('layouts.app')] class extends Component
      */
     public function createShareLink(): void
     {
-        $list = $this->currentList();
+        $list = $this->ownList();
 
         if (! $list->share_token) {
             $list->update(['share_token' => Str::random(40)]);
@@ -408,12 +480,12 @@ new #[Layout('layouts.app')] class extends Component
     public function setShareLinkExpiry(string $days = ''): void
     {
         abort_unless(in_array($days, ['', '7', '30', '90'], true), 422);
-        $this->currentList()->forceFill(['share_expires_at' => $days === '' ? null : now()->addDays((int) $days)])->save();
+        $this->ownList()->forceFill(['share_expires_at' => $days === '' ? null : now()->addDays((int) $days)])->save();
     }
 
     public function revokeShareLink(): void
     {
-        $this->currentList()->update(['share_token' => null, 'share_expires_at' => null]);
+        $this->ownList()->update(['share_token' => null, 'share_expires_at' => null]);
         $this->sharing = false;
         $this->dispatch('toast', message: __('The public link no longer works.'));
     }
@@ -439,7 +511,7 @@ new #[Layout('layouts.app')] class extends Component
         // The current list without a store uses the new one right away.
         $list = $this->currentList();
 
-        if (! $list->store_id) {
+        if ($list->household_id === $this->householdId && ! $list->store_id) {
             $list->update(['store_id' => $store->id]);
         }
     }
@@ -474,7 +546,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function setListStore(string $storeId): void
     {
-        $this->currentList()->update(['store_id' => $storeId !== '' ? $this->findStore((int) $storeId)->id : null]);
+        $this->ownList()->update(['store_id' => $storeId !== '' ? $this->findStore((int) $storeId)->id : null]);
     }
 
     public function with(): array
@@ -485,9 +557,11 @@ new #[Layout('layouts.app')] class extends Component
             StoreRoute::settle($list->store);
         }
 
-        $lists = ShoppingList::where('household_id', $this->householdId)->orderBy('position')->orderBy('id')
-            ->withCount(['entries as open_count' => fn ($query) => $query->where('checked', false)])->get();
-        $entries = ShoppingListEntry::where('shopping_list_id', $list->id)->orderBy('checked')->latest()->get();
+        $user = $this->currentUser();
+        $isForeign = $list->household_id !== $this->householdId;
+        $lists = MyLists::shown($user, (int) $this->householdId);
+
+        $entries = ShoppingListEntry::where('shopping_list_id', $list->id)->with('creator:id,name')->orderBy('checked')->latest()->get();
         $aisles = ShoppingAisles::all();
         $order = array_flip($list->store?->aisleOrder() ?? array_keys($aisles));
         $open = $entries->where('checked', false);
@@ -504,19 +578,25 @@ new #[Layout('layouts.app')] class extends Component
                 ])
             : collect(['all' => ['key' => null, 'label' => null, 'icon' => null, 'entries' => $open->values()]]);
 
-        $needs = $this->shoppingMode ? [] : ShoppingNeeds::for($this->currentUser(), $list);
+        $needs = $this->shoppingMode || $isForeign ? [] : ShoppingNeeds::for($user, $list);
+        $standardId = MyLists::standard($user, (int) $this->householdId)->id;
 
         return [
+            'isForeign' => $isForeign,
+            // Beyond the household it is not obvious who wrote something down.
+            'showsAuthors' => ! $this->shoppingMode && ($isForeign || $list->shareGroups()->exists()),
+            'standardId' => $standardId,
+            'invitations' => MyLists::shared($user, (int) $this->householdId, 'invited'),
             'list' => $list->load('shareGroups'),
             'reminders' => $list->reminders()->get(),
             'lists' => $lists,
-            'sharedWithMe' => ShoppingList::query()->whereIn('id', ShoppingList::sharedIdsFor(Auth::user()))->where('household_id', '!=', $this->householdId)->with('household')->orderBy('name')->get(),
+            'sharedWithMe' => MyLists::shared($user, (int) $this->householdId, 'declined'),
             'entries' => $entries,
             'openCount' => $open->count(),
             'groups' => $groups->filter(fn (array $group) => $group['entries']->isNotEmpty()),
             'done' => $entries->where('checked', true)->values(),
             'total' => round((float) $open->sum('price'), 2),
-            'trip' => ShoppingTrip::for($list),
+            'trip' => $isForeign ? null : ShoppingTrip::for($list),
             'remindHour' => ShoppingReminder::hour(Auth::user()),
             'askFrom' => ShoppingTrip::threshold(Auth::user()),
             'aisles' => $aisles,
@@ -526,7 +606,7 @@ new #[Layout('layouts.app')] class extends Component
             'frequent' => $this->shoppingMode ? [] : array_values(array_filter(ShoppingLists::frequent((int) $this->householdId, $list->id, 12), fn (array $item): bool => ! in_array($item['label'], array_column($needs, 'label'), true))),
             'needs' => $needs,
             'suggestions' => ShoppingLists::suggestions((int) $this->householdId),
-            'shareUrl' => $list->share_token ? route('shopping-list.shared', $list->share_token) : null,
+            'shareUrl' => ! $isForeign && $list->share_token ? route('shopping-list.shared', $list->share_token) : null,
             'icons' => ShoppingList::ICONS,
         ];
     }
@@ -563,15 +643,28 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
             @endif
 
+            {{-- Lists of others wait for an answer, then they stand with the own ones --}}
+            @unless ($shoppingMode)
+                @foreach ($invitations as $invitation)
+                    <section wire:key="invitation-{{ $invitation->id }}" class="rounded-2xl bg-violet-50 p-4 ring-1 ring-violet-200 dark:bg-violet-900/30 dark:ring-violet-800">
+                        <p class="text-sm text-violet-950 dark:text-violet-100">{{ __(':name shares the shopping list “:list” with you', ['name' => $invitation->sharerName() ?? $invitation->household?->name ?? __('Someone'), 'list' => $invitation->icon.' '.$invitation->name]) }}@if ($invitation->open_count > 0) · {{ trans_choice(':count item still open|:count items still open', $invitation->open_count) }}@endif</p>
+                        <div class="mt-3 flex flex-wrap gap-2">
+                            <x-primary-button type="button" wire:click="acceptList({{ $invitation->id }})">{{ __('Accept') }}</x-primary-button>
+                            <x-secondary-button type="button" wire:click="declineList({{ $invitation->id }})">{{ __('Decline') }}</x-secondary-button>
+                        </div>
+                    </section>
+                @endforeach
+            @endunless
+
             {{-- Lists: tap to switch, drag to reorder (hidden while shopping) --}}
             @unless ($shoppingMode)
             <nav class="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="{{ __('Shopping lists') }}">
                 <ul class="flex min-w-max items-center gap-2" x-sort="$wire.sortLists($item, $position)" x-sort:config="{ filter: '.no-sort', animation: 150 }">
                     @foreach ($lists as $tab)
-                        <li wire:key="list-tab-{{ $tab->id }}" x-sort:item="{{ $tab->id }}">
+                        <li wire:key="list-tab-{{ $tab->id }}" @if ($tab->household_id === $this->householdId) x-sort:item="{{ $tab->id }}" @else class="no-sort" title="{{ $tab->household?->name }}" @endif>
                             <button type="button" wire:click="selectList({{ $tab->id }})" aria-current="{{ $tab->id === $list->id ? 'true' : 'false' }}"
                                 @class(['flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap ring-1 transition', 'bg-indigo-600 text-white ring-indigo-600 shadow-xs' => $tab->id === $list->id, 'bg-white text-gray-700 ring-gray-200 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-700' => $tab->id !== $list->id])>
-                                <span aria-hidden="true">{{ $tab->icon }}</span> {{ $tab->name }}
+                                <span aria-hidden="true">{{ $tab->icon }}</span> {{ \App\Support\Shopping\MyLists::label($tab, (int) $this->householdId) }}@if ($tab->id === $standardId && $lists->count() > 1)<x-icon name="star" class="h-3.5 w-3.5" /><span class="sr-only">{{ __('Standard list') }}</span>@endif
                                 @if ($tab->open_count > 0)
                                     <span @class(['rounded-full px-1.5 text-xs', 'bg-white/20' => $tab->id === $list->id, 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => $tab->id !== $list->id])>{{ $tab->open_count }}</span>
                                 @endif
@@ -591,13 +684,14 @@ new #[Layout('layouts.app')] class extends Component
                     <div class="flex min-w-0 items-center gap-2">
                         <span class="text-2xl" aria-hidden="true">{{ $list->icon }}</span>
                         <div class="min-w-0">
-                            <h3 class="truncate font-semibold text-gray-900 dark:text-gray-100">{{ $list->name }}</h3>
+                            <h3 class="truncate font-semibold text-gray-900 dark:text-gray-100">{{ \App\Support\Shopping\MyLists::label($list, (int) $this->householdId) }}</h3>
                             <p class="text-xs text-gray-500 dark:text-gray-400">
                                 {{ trans_choice(':count item still open|:count items still open', $openCount) }}
                                 @if ($total > 0) · {{ __('approx. :amount', ['amount' => $euro($total)]) }}@endif
                             </p>
                         </div>
                     </div>
+                    @unless ($isForeign)
                     <div class="flex w-full items-center gap-1 text-sm sm:w-auto sm:gap-2">
                         <label class="sr-only" for="list-store">{{ __('Store') }}</label>
                         <select id="list-store" wire:change="setListStore($event.target.value)" class="min-w-0 flex-1 rounded-lg border-gray-300 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
@@ -613,7 +707,22 @@ new #[Layout('layouts.app')] class extends Component
                         <button type="button" wire:click="{{ $shareUrl ? '$toggle(\'sharing\')' : 'createShareLink' }}" class="rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="{{ __('Share') }}" aria-label="{{ __('Share') }}"><x-icon name="share" class="h-5 w-5" /></button>
                         @endunless
                     </div>
+                    @endunless
                 </div>
+
+                @if (! $shoppingMode && ($isForeign || $lists->count() > 1))
+                    <div class="mt-2 flex flex-wrap items-center gap-x-4 text-sm">
+                        @if ($list->id === $standardId)
+                            <span class="inline-flex min-h-10 items-center gap-1.5 text-gray-600 dark:text-gray-300"><x-icon name="star" class="h-4 w-4 text-indigo-600 dark:text-indigo-400" /> {{ __('Your standard list: quickly added items go here.') }}</span>
+                        @else
+                            <button type="button" wire:click="makeStandard" class="inline-flex min-h-10 items-center gap-1.5 text-indigo-600 underline dark:text-indigo-400"><x-icon name="star" class="h-4 w-4" /> {{ __('Make it my standard list') }}</button>
+                        @endif
+                        @if ($isForeign)
+                            <span class="text-gray-500 dark:text-gray-400">{{ __('From the household “:name”. Everyone in the group sees your changes.', ['name' => $list->household?->name]) }}</span>
+                            <button type="button" wire:click="declineList({{ $list->id }})" class="min-h-10 text-gray-500 underline dark:text-gray-400">{{ __('Take it off my lists') }}</button>
+                        @endif
+                    </div>
+                @endif
 
                 @if ($sharing && $shareUrl && ! $shoppingMode)
                     <div class="mt-3 rounded-xl bg-gray-50 p-3 text-sm dark:bg-gray-900/50">
@@ -674,7 +783,7 @@ new #[Layout('layouts.app')] class extends Component
             @endif
 
             {{-- Going shopping as a part of the day --}}
-            @if (! $shoppingMode && ($openCount > 0 || $trip))
+            @if (! $shoppingMode && ! $isForeign && ($openCount > 0 || $trip))
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-sm" x-data="{ choose: false }">
                     <span class="text-gray-600 dark:text-gray-400">🗓️ {{ $trip ? __('Planned: :day', ['day' => $trip->dueDate() ? \App\Support\TaskInput::dueLabel($trip->dueDate()) : __('No date')]) : __('Plan the shopping?') }}</span>
                     @if ($trip)<button type="button" x-show="! choose" x-on:click="choose = true" class="min-h-10 text-indigo-600 underline dark:text-indigo-400">{{ __('Change') }}</button>@endif
@@ -767,6 +876,9 @@ new #[Layout('layouts.app')] class extends Component
                                                 @if ($entry->note || $entry->price)
                                                     <span class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ $entry->note }}@if ($entry->note && $entry->price) · @endif @if ($entry->price){{ $euro($entry->price) }}@endif</span>
                                                 @endif
+                                                @if ($showsAuthors && $entry->creator)
+                                                    <span class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ $entry->addedText() }}</span>
+                                                @endif
                                             </button>
                                             @if ($entry->quantity)
                                                 <span @class(['shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-gray-700 dark:bg-gray-700 dark:text-gray-200', 'text-xs' => ! $shoppingMode, 'text-sm' => $shoppingMode])>{{ $entry->quantity }}</span>
@@ -821,7 +933,7 @@ new #[Layout('layouts.app')] class extends Component
                         <h3 class="text-sm font-semibold text-gray-900 dark:text-gray-100">↪ {{ __('Lists shared with me') }}</h3>
                         <ul class="mt-2 flex flex-wrap gap-2">
                             @foreach ($sharedWithMe as $sharedList)
-                                <li wire:key="shared-list-{{ $sharedList->id }}"><a href="{{ route('groups.shopping', $sharedList) }}" wire:navigate class="inline-flex items-center gap-1 rounded-full bg-violet-50 px-3 py-1.5 text-sm text-violet-900 ring-1 ring-violet-200 hover:bg-violet-100 dark:bg-violet-900/30 dark:text-violet-100 dark:ring-violet-800">{{ $sharedList->icon }} {{ $sharedList->name }} <span class="text-xs text-violet-700 dark:text-violet-300">· {{ $sharedList->household?->name }}</span></a></li>
+                                <li wire:key="shared-list-{{ $sharedList->id }}"><button type="button" wire:click="selectList({{ $sharedList->id }})" class="inline-flex items-center gap-1 rounded-full bg-violet-50 px-3 py-1.5 text-sm text-violet-900 ring-1 ring-violet-200 hover:bg-violet-100 dark:bg-violet-900/30 dark:text-violet-100 dark:ring-violet-800">{{ $sharedList->icon }} {{ $sharedList->name }} <span class="text-xs text-violet-700 dark:text-violet-300">· {{ $sharedList->household?->name }}</span></button></li>
                             @endforeach
                         </ul>
                     </section>
@@ -845,10 +957,10 @@ new #[Layout('layouts.app')] class extends Component
                         <x-input-label for="edit-quantity" :value="__('Quantity')" />
                         <input id="edit-quantity" wire:model="edit.quantity" class="{{ $input }} mt-1">
                     </div>
-                    <div>
+                    <div @class(['hidden' => $isForeign])>
                         <x-input-label for="edit-list" :value="__('List')" />
                         <select id="edit-list" wire:model="edit.list" class="{{ $input }} mt-1">
-                            @foreach ($lists as $option)
+                            @foreach ($isForeign ? [$list] : $lists->where('household_id', $this->householdId) as $option)
                                 <option value="{{ $option->id }}">{{ $option->icon }} {{ $option->name }}</option>
                             @endforeach
                         </select>
@@ -858,6 +970,9 @@ new #[Layout('layouts.app')] class extends Component
                     <x-input-label for="edit-note" :value="__('Note (brand, variety …)')" />
                     <input id="edit-note" wire:model="edit.note" class="{{ $input }} mt-1">
                 </div>
+                @if (($editedEntry = $entries->firstWhere('id', $editingId)) && $editedEntry->addedText() !== '')
+                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Added: :who', ['who' => $editedEntry->addedText()]) }}</p>
+                @endif
             </form>
             <x-slot name="footer">
                 <x-primary-button form="edit-entry-form">{{ __('Save') }}</x-primary-button>
@@ -921,7 +1036,7 @@ new #[Layout('layouts.app')] class extends Component
             <x-slot name="footer">
                 <x-primary-button form="list-form">{{ __('Save') }}</x-primary-button>
                 <x-secondary-button type="button" wire:click="$set('listFormOpen', false)">{{ __('Cancel') }}</x-secondary-button>
-                @if ($editingListId && $lists->count() > 1)
+                @if ($editingListId && $lists->where('household_id', $this->householdId)->count() > 1)
                     <button type="button" wire:click="deleteList({{ $editingListId }})" class="ms-auto text-sm text-red-600 underline dark:text-red-400">{{ __('Delete list') }}</button>
                 @endif
             </x-slot>

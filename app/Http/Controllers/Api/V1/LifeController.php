@@ -10,7 +10,6 @@ use App\Models\FinanceBudget;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\SavingsGoal;
-use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Models\Space;
 use App\Models\Transaction;
@@ -26,6 +25,7 @@ use App\Support\InAppNotifications;
 use App\Support\NotificationTopics;
 use App\Support\QuickCapture;
 use App\Support\Security\ApiTaskLens;
+use App\Support\Shopping\MyLists;
 use App\Support\ShoppingLists;
 use App\Support\SmartCapture;
 use Illuminate\Http\JsonResponse;
@@ -246,11 +246,11 @@ class LifeController extends ApiController
     }
 
     /**
-     * The household's first shopping list with its open and checked items.
+     * The standard shopping list of the member with its open and checked items; the app keeps it offline.
      */
     public function shopping(): JsonResponse
     {
-        $list = ShoppingList::defaultFor($this->household()->id);
+        $list = MyLists::standard($this->user(), $this->household()->id);
 
         return $this->ok([
             'id' => $list->id,
@@ -263,7 +263,7 @@ class LifeController extends ApiController
     public function storeShopping(Request $request): JsonResponse
     {
         $data = $request->validate(['label' => ['required', 'string', 'max:120'], 'quantity' => ['nullable', 'string', 'max:40']]);
-        $entry = ShoppingLists::add(ShoppingList::defaultFor($this->household()->id), trim($data['label']), $data['quantity'] ?? null, $this->user()->id);
+        $entry = ShoppingLists::add(MyLists::standard($this->user(), $this->household()->id), trim($data['label']), $data['quantity'] ?? null, $this->user()->id);
 
         return $this->ok($this->entryData($entry), 201);
     }
@@ -275,7 +275,7 @@ class LifeController extends ApiController
     public function quickShopping(Request $request): JsonResponse
     {
         $data = $request->validate(['text' => ['required', 'string', 'max:500']]);
-        $list = ShoppingList::defaultFor($this->household()->id);
+        $list = MyLists::standard($this->user(), $this->household()->id);
         $entries = ShoppingLists::addFromText($list, $data['text'], $this->user()->id);
 
         return $this->ok([
@@ -319,7 +319,7 @@ class LifeController extends ApiController
 
         return match ($type) {
             'shopping' => $this->ok((function () use ($household, $text, $user) {
-                $entries = ShoppingLists::addFromText(ShoppingList::defaultFor($household->id), $text, $user->id);
+                $entries = ShoppingLists::addFromText(MyLists::standard($user, $household->id), $text, $user->id);
 
                 return ['added' => count($entries), 'message' => trans_choice(':count item added to the shopping list.|:count items added to the shopping list.', count($entries))];
             })(), 201),
@@ -364,7 +364,7 @@ class LifeController extends ApiController
 
     public function toggleShopping(int $entry): JsonResponse
     {
-        $item = ShoppingListEntry::where('household_id', $this->household()->id)->findOrFail($entry);
+        $item = MyLists::entries($this->user(), $this->household()->id)->findOrFail($entry);
         $item->update(['checked' => ! $item->checked]);
 
         return $this->ok($this->entryData($item));

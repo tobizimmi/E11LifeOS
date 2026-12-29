@@ -350,6 +350,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('shopping/lists', [ShoppingListsController::class, 'store'])->name('shopping.lists.store');
         Route::get('shopping/lists/{list}', [ShoppingListsController::class, 'show'])->whereNumber('list')->name('shopping.lists.show');
         Route::put('shopping/lists/{list}', [ShoppingListsController::class, 'update'])->whereNumber('list')->name('shopping.lists.update');
+        Route::put('shopping/lists/{list}/mine', [ShoppingListsController::class, 'mine'])->whereNumber('list')->name('shopping.lists.mine');
         Route::delete('shopping/lists/{list}', [ShoppingListsController::class, 'destroy'])->whereNumber('list')->name('shopping.lists.destroy');
         Route::post('shopping/lists/{list}/entries', [ShoppingListsController::class, 'addEntry'])->whereNumber('list')->name('shopping.lists.entries.store');
         Route::post('shopping/lists/{list}/finish', [ShoppingListsController::class, 'finish'])->whereNumber('list')->name('shopping.lists.finish');
@@ -853,6 +854,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('groups/{group}/households/{household}', [GroupJoinController::class, 'removeHousehold'])->whereNumber(['group', 'household'])->name('groups.households.destroy');
         Route::post('groups/{group}/invite', [GroupsController::class, 'createInvite'])->whereNumber('group')->name('groups.invite');
         Route::delete('groups/{group}/invite', [GroupsController::class, 'revokeInvite'])->whereNumber('group')->name('groups.invite.revoke');
+        Route::post('groups/{group}/members/{member}/admin', [GroupsController::class, 'makeAdmin'])->whereNumber(['group', 'member'])->name('groups.members.admin');
         Route::delete('groups/{group}/members/{member}', [GroupsController::class, 'removeMember'])->whereNumber(['group', 'member'])->name('groups.members.destroy');
         Route::post('groups/{group}/leave', [GroupsController::class, 'leave'])->whereNumber('group')->name('groups.leave');
         Route::delete('groups/{group}', [GroupsController::class, 'destroy'])->whereNumber('group')->name('groups.destroy');

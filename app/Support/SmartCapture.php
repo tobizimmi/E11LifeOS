@@ -5,13 +5,12 @@ namespace App\Support;
 use App\Models\BankAccount;
 use App\Models\HouseholdMode;
 use App\Models\Item;
-use App\Models\ShoppingList;
-use App\Models\ShoppingListEntry;
 use App\Models\SmartHomeEntity;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\Automation\AutomationEngine;
 use App\Support\Finance\Categorizer;
+use App\Support\Shopping\MyLists;
 use App\Support\SmartHome\EntityControl;
 use Illuminate\Support\Str;
 
@@ -99,7 +98,7 @@ class SmartCapture
 
         match ($undo['kind']) {
             'item' => Item::where('household_id', $householdId)->where('created_by', $user->id)->whereIn('id', $ids)->get()->each->delete(),
-            'shopping' => ShoppingListEntry::where('household_id', $householdId)->whereIn('id', $ids)->delete(),
+            'shopping' => MyLists::entries($user, $householdId)->where('created_by', $user->id)->whereIn('id', $ids)->get()->each->delete(),
             'expense' => Transaction::where('household_id', $householdId)->where('user_id', $user->id)->whereIn('id', $ids)->delete(),
             'mode' => ($mode = HouseholdMode::where('household_id', $householdId)->find($ids[0] ?? 0))
                 ? app(AutomationEngine::class)->setMode($householdId, $mode->key, ! $mode->active) : null,
@@ -182,7 +181,7 @@ class SmartCapture
             return null;
         }
 
-        $list = ShoppingList::defaultFor($householdId);
+        $list = MyLists::standard($user, $householdId);
         $ids = [];
 
         foreach ($items as $item) {

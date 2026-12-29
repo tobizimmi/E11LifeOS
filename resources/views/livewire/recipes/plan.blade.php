@@ -369,7 +369,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $stock = MealSuggestions::pantry(Auth::user(), (int) $this->householdId)['stock'];
         $this->selectedShopping = array_keys(array_filter($this->weekIngredients(), fn (array $ingredient) => ! MealSuggestions::inStock($ingredient['name'], $stock)));
-        $this->shoppingListId ??= ShoppingList::defaultFor((int) $this->householdId)->id;
+        $this->shoppingListId ??= \App\Support\Shopping\MyLists::standard(Auth::user(), (int) $this->householdId)->id;
         $this->choosingShopping = true;
     }
 
@@ -469,7 +469,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function addWeekToShoppingList(): void
     {
-        $list = ShoppingList::where('household_id', $this->householdId)->find($this->shoppingListId) ?? ShoppingList::defaultFor((int) $this->householdId);
+        $list = \App\Support\Shopping\MyLists::accepted(Auth::user(), (int) $this->householdId, $this->shoppingListId) ?? \App\Support\Shopping\MyLists::standard(Auth::user(), (int) $this->householdId);
         $ingredients = $this->weekIngredients();
         $added = 0;
 
@@ -634,14 +634,14 @@ new #[Layout('layouts.app')] class extends Component
                     <p class="font-medium text-gray-900 dark:text-gray-100">{{ __('Which ingredients do you need?') }}</p>
                     <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Scaled to the planned servings; equal ingredients are added up.') }}</p>
                     @php
-                        $shoppingLists = \App\Models\ShoppingList::where('household_id', $this->householdId)->orderBy('position')->orderBy('id')->get();
+                        $shoppingLists = \App\Support\Shopping\MyLists::shown(auth()->user(), (int) $this->householdId);
                     @endphp
                     @if ($shoppingLists->count() > 1)
                         <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                             {{ __('List') }}
                             <select wire:model="shoppingListId" class="rounded-md border-gray-300 py-1 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
                                 @foreach ($shoppingLists as $shoppingList)
-                                    <option value="{{ $shoppingList->id }}">{{ $shoppingList->icon }} {{ $shoppingList->name }}</option>
+                                    <option value="{{ $shoppingList->id }}">{{ $shoppingList->icon }} {{ \App\Support\Shopping\MyLists::label($shoppingList, (int) $this->householdId) }}</option>
                                 @endforeach
                             </select>
                         </label>

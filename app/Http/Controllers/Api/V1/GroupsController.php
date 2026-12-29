@@ -46,7 +46,7 @@ class GroupsController extends ApiController
 
     public function createInvite(int $group): JsonResponse
     {
-        $item = $this->owned($group);
+        $item = $this->inviting($group);
         $item->update(['invite_token' => Str::random(40), 'invite_expires_at' => now()->addDays(7)]);
 
         return $this->ok(['url' => route('groups.join', $item->invite_token), 'until' => $item->invite_expires_at?->toDateString()], 201);
@@ -54,7 +54,14 @@ class GroupsController extends ApiController
 
     public function revokeInvite(int $group): JsonResponse
     {
-        $this->owned($group)->update(['invite_token' => null, 'invite_expires_at' => null]);
+        $this->inviting($group)->update(['invite_token' => null, 'invite_expires_at' => null]);
+
+        return $this->ok();
+    }
+
+    public function makeAdmin(int $group, int $member): JsonResponse
+    {
+        $this->owned($group)->makeOwner($member);
 
         return $this->ok();
     }
@@ -62,7 +69,7 @@ class GroupsController extends ApiController
     public function removeMember(int $group, int $member): JsonResponse
     {
         $item = $this->owned($group);
-        abort_if($member === $this->user()->id, 422);
+        abort_if($member === $this->user()->id || $member === $item->created_by, 422);
         $row = $item->members()->where('user_id', $member)->firstOrFail();
         $item->removeMember($row->user);
 
@@ -99,7 +106,7 @@ class GroupsController extends ApiController
         $members = [];
 
         foreach ($group->members as $member) {
-            $members[] = ['user_id' => $member->user_id, 'name' => $member->user->name, 'owner' => $member->role === ShareGroup::ROLE_OWNER];
+            $members[] = ['user_id' => $member->user_id, 'name' => $member->user->name, 'owner' => $member->role === ShareGroup::ROLE_OWNER || $member->user_id === $group->created_by];
         }
 
         $households = [];
@@ -113,7 +120,8 @@ class GroupsController extends ApiController
             'name' => $group->name,
             'icon' => $group->icon ?: '👥',
             'owner' => $owner,
-            'invite' => $owner && $group->invite_token !== null ? ['url' => route('groups.join', $group->invite_token), 'until' => $group->invite_expires_at?->toDateString()] : null,
+            'may_invite' => $group->mayInvite($this->user()),
+            'invite' => $group->mayInvite($this->user()) && $group->hasValidInvite() ? ['url' => route('groups.join', $group->invite_token), 'until' => $group->invite_expires_at?->toDateString()] : null,
             'members' => $members,
             'households' => $households,
         ];
@@ -122,6 +130,14 @@ class GroupsController extends ApiController
     private function member(int $id): ShareGroup
     {
         return ShareGroup::query()->ofMember($this->user())->findOrFail($id);
+    }
+
+    private function inviting(int $id): ShareGroup
+    {
+        $group = $this->member($id);
+        abort_unless($group->mayInvite($this->user()), 403);
+
+        return $group;
     }
 
     private function owned(int $id): ShareGroup

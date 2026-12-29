@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Shopping\MyLists;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,12 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 #[Fillable(['share_group_id', 'shareable_type', 'shareable_id', 'shared_by'])]
 class Share extends Model
 {
+    protected static function booted(): void
+    {
+        // The bell must never keep a content from being shared.
+        static::created(fn (Share $share) => rescue(fn () => MyLists::invite($share)));
+    }
+
     /**
      * @return BelongsTo<ShareGroup, $this>
      */

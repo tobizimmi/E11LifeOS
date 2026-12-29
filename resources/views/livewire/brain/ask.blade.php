@@ -90,7 +90,7 @@ new #[Layout('layouts.app')] class extends Component
         match ($action['type']) {
             BrainAi::ACTION_TASK => QuickCapture::task($user, $householdId, $action['title'], $action['due']),
             BrainAi::ACTION_INBOX => QuickCapture::inbox($user, $householdId, $action['title']),
-            BrainAi::ACTION_SHOPPING => collect($action['items'])->each(fn (string $item) => ShoppingLists::add(ShoppingList::defaultFor($householdId), $item, null, $user->id)),
+            BrainAi::ACTION_SHOPPING => collect($action['items'])->each(fn (string $item) => ShoppingLists::add(\App\Support\Shopping\MyLists::standard($user, $householdId), $item, null, $user->id)),
         };
 
         $this->conversation[$turn]['actions'][$index]['done'] = true;

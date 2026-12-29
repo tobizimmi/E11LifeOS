@@ -87,7 +87,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $rows = Pantry::inventory(Auth::user(), (int) $this->householdId)
             ->filter(fn (array $row) => $itemId === null ? $row['low'] : $row['item']->id === $itemId);
-        $list = ShoppingList::defaultFor((int) $this->householdId);
+        $list = \App\Support\Shopping\MyLists::ownStandard(Auth::user(), (int) $this->householdId);
 
         foreach ($rows as $row) {
             $missing = $row['minimum'] !== null ? max(1, $row['minimum'] - ($row['quantity'] ?? 0) + 1) : null;

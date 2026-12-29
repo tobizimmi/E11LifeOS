@@ -125,7 +125,7 @@ class Sharing
     {
         return match ($type) {
             self::RECIPE => __('Group members can view and cook it, put it on their shopping list or save a copy, but not change or delete it.'),
-            self::SHOPPING => __('Group members can view the list, tick items off and add new ones.'),
+            self::SHOPPING => __('Group members see the list as you do, with quantities, notes and pinned notes. They can add, change, tick off and remove items, but not rename, share or delete the list.'),
             self::COLLECTION => __('Group members can view the shared entries, add new ones and tick them off, but not change the collection itself.'),
             default => __('Group members can view and edit it, but not delete it or share it further.'),
         };

@@ -41,6 +41,14 @@ new #[Layout('layouts.app')] class extends Component
         return $group;
     }
 
+    private function findInvitingGroup(int $id): ShareGroup
+    {
+        $group = $this->findGroup($id);
+        abort_unless($group->mayInvite(Auth::user()), 403);
+
+        return $group;
+    }
+
     public function create(): void
     {
         $data = $this->validate([
@@ -59,18 +67,25 @@ new #[Layout('layouts.app')] class extends Component
 
     public function createInvite(int $id): void
     {
-        $this->findOwnedGroup($id)->update(['invite_token' => Str::random(40), 'invite_expires_at' => now()->addDays(7)]);
+        $this->findInvitingGroup($id)->update(['invite_token' => Str::random(40), 'invite_expires_at' => now()->addDays(7)]);
     }
 
     public function revokeInvite(int $id): void
     {
-        $this->findOwnedGroup($id)->update(['invite_token' => null, 'invite_expires_at' => null]);
+        $this->findInvitingGroup($id)->update(['invite_token' => null, 'invite_expires_at' => null]);
+    }
+
+    public function makeAdmin(int $groupId, int $userId): void
+    {
+        $this->findOwnedGroup($groupId)->makeOwner($userId);
+        $this->dispatch('toast', message: __('Now an admin as well.'));
     }
 
     public function removeMember(int $groupId, int $userId): void
     {
         $group = $this->findOwnedGroup($groupId);
-        abort_if($userId === Auth::id(), 422);
+        // Nobody takes the group from the one who made it.
+        abort_if($userId === Auth::id() || $userId === $group->created_by, 422);
         $member = $group->members()->where('user_id', $userId)->firstOrFail();
         $group->removeMember($member->user);
     }
@@ -160,7 +175,8 @@ new #[Layout('layouts.app')] class extends Component
                 @endif
 
                 @forelse ($groups as $group)
-                    @php($isOwner = $group->members->contains(fn ($member) => $member->user_id === auth()->id() && $member->role === \App\Models\ShareGroup::ROLE_OWNER))
+                    @php($isOwner = $group->isOwner(auth()->user()))
+                    @php($isAdmin = fn ($member) => $member->role === \App\Models\ShareGroup::ROLE_OWNER || $member->user_id === $group->created_by)
                     <article wire:key="group-{{ $group->id }}" class="rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <h4 class="font-semibold text-gray-900 dark:text-gray-100">{{ $group->icon }} {{ $group->name }}</h4>
@@ -177,8 +193,11 @@ new #[Layout('layouts.app')] class extends Component
                                 <li wire:key="member-{{ $member->id }}" class="inline-flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700 dark:bg-gray-700 dark:text-gray-200">
                                     {{ $member->user->name }}
                                     @if ($member->user->households->pluck('id')->contains($householdId))<span class="text-xs text-emerald-700 dark:text-emerald-300" title="{{ __('In your household') }}">🏠</span>@endif
-                                    @if ($member->role === \App\Models\ShareGroup::ROLE_OWNER)<span class="text-xs text-gray-500 dark:text-gray-400">({{ __('Admin') }})</span>@endif
-                                    @if ($isOwner && $member->user_id !== auth()->id())
+                                    @if ($isAdmin($member))<span class="text-xs text-gray-500 dark:text-gray-400">({{ __('Admin') }})</span>@endif
+                                    @if ($isOwner && ! $isAdmin($member))
+                                        <button type="button" wire:click="makeAdmin({{ $group->id }}, {{ $member->user_id }})" wire:confirm="{{ __('Make :name an admin? Admins invite and remove people and can delete the group.', ['name' => $member->user->name]) }}" class="ms-1 min-h-8 text-xs text-indigo-600 underline dark:text-indigo-400">{{ __('Make admin') }}</button>
+                                    @endif
+                                    @if ($isOwner && $member->user_id !== auth()->id() && $member->user_id !== $group->created_by)
                                         <button type="button" wire:click="removeMember({{ $group->id }}, {{ $member->user_id }})" wire:confirm="{{ __('Remove :name from the group?', ['name' => $member->user->name]) }}" class="ms-1 text-gray-500 dark:text-gray-400 hover:text-red-600" aria-label="{{ __('Remove') }}">×</button>
                                     @endif
                                 </li>
@@ -193,10 +212,11 @@ new #[Layout('layouts.app')] class extends Component
                                 @endif
                             </div>
                         @endforeach
-                        @if ($isOwner)
+                        @if ($group->mayInvite(auth()->user()))
                             <div class="mt-3 border-t border-gray-100 pt-3 text-sm dark:border-gray-700">
+                                <p class="font-medium text-gray-900 dark:text-gray-100">{{ __('Invite more people') }}</p>
                                 @if ($group->hasValidInvite())
-                                    <p class="text-gray-600 dark:text-gray-300">{{ __('Invite link (valid until :date, for people with an account – a household owner can bring the whole household):', ['date' => $group->invite_expires_at?->format('d.m.Y')]) }}</p>
+                                    <p class="text-gray-600 dark:text-gray-300">{{ __('The link works for any number of people until :date. They need an account; a household owner can bring the whole household.', ['date' => $group->invite_expires_at?->format('d.m.Y')]) }}</p>
                                     <div class="mt-1 flex flex-wrap items-center gap-2" x-data="{ copied: false }">
                                         <input type="text" readonly value="{{ route('groups.join', $group->invite_token) }}" class="min-w-0 flex-1 rounded-md border-gray-300 text-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300" x-ref="link" @focus="$event.target.select()">
                                         <button type="button" class="text-indigo-600 underline dark:text-indigo-400" @click="navigator.clipboard.writeText($refs.link.value); copied = true" x-text="copied ? @js(__('Copied')) : @js(__('Copy'))"></button>
@@ -207,6 +227,8 @@ new #[Layout('layouts.app')] class extends Component
                                     <button type="button" wire:click="createInvite({{ $group->id }})" class="text-indigo-600 underline dark:text-indigo-400">🔗 {{ __('Create invite link') }}</button>
                                 @endif
                             </div>
+                        @else
+                            <p class="mt-3 border-t border-gray-100 pt-3 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300">{{ __('Only an admin can invite more people: :names', ['names' => $group->members->filter($isAdmin)->map(fn ($member) => $member->user->name)->implode(', ')]) }}</p>
                         @endif
                     </article>
                 @empty

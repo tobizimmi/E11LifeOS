@@ -54,6 +54,25 @@ class ShoppingListEntry extends Model
         return $this->belongsTo(ShoppingList::class, 'shopping_list_id');
     }
 
+    /**
+     * Who put it on the list and when: "Anna, today 14:05". The name is missing once the account is gone.
+     */
+    public function addedText(): string
+    {
+        $at = $this->created_at;
+        $day = match (true) {
+            $at === null => '',
+            $at->isToday() => __('today').' '.$at->format('H:i'),
+            $at->isYesterday() => __('yesterday').' '.$at->format('H:i'),
+            default => $at->format($at->isCurrentYear() ? 'd.m.' : 'd.m.Y'),
+        };
+
+        return implode(', ', array_filter([$this->creator?->name, $day], filled(...)));
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

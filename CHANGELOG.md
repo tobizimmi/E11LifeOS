@@ -3,6 +3,30 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.323.3] – 2026-12-29
+
+### Neu
+- **Weitere Admins in Gruppen**: Als Admin machst du andere Mitglieder ebenfalls zum Admin. Auch sie laden dann Personen ein.
+
+### Behoben
+- **Einladen in Gruppen**: Wer kein Admin ist, sah vom Einladungslink nichts und auch keinen Grund dafür. Jetzt steht dort, wer einladen kann. Bei Admins steht dabei, dass der Link für beliebig viele Personen gilt.
+- **Wer den Link sieht**: die Admins der Gruppe, immer auch die Person, die sie angelegt hat, und Admins von E11LifeOS in Gruppen, denen sie angehören. Die Person, die eine Gruppe angelegt hat, kann niemand entfernen.
+
+## [1.323.1] – 2026-12-29
+
+### Behoben
+- **Geteilte Einkaufslisten fragen immer zuerst**: Auch wenn du sie über eine Gruppe öffnest, siehst du den Inhalt erst nach „Annehmen“. Deine eigene Liste bleibt so lange stehen.
+- **Gleicher Name, verschiedene Listen**: Bei geteilten Listen steht dabei, von wem sie sind, zum Beispiel „Einkaufsliste · Anna“. So verwechselst du sie nicht mit deiner eigenen.
+- **Wer sieht das?** nennt jetzt die Personen in deinem Haushalt beim Namen. Sie sehen gemeinsame Listen immer, egal welche Gruppe angehakt ist.
+
+## [1.323.0] – 2026-12-29
+
+### Neu
+- **Geteilte Einkaufslisten annehmen**: Teilt jemand eine Einkaufsliste über eine Gruppe, bekommst du eine Einladung in der Glocke und auf der Einkaufsliste. Nach „Annehmen“ steht die Liste oben bei deinen eigenen.
+- **Dieselbe Ansicht für alle**: Geteilte Listen zeigen jetzt auch Mengen, Notizen, Abteilungen und angeheftete Notizen. Alle in der Gruppe können Artikel hinzufügen, ändern, scannen, abhaken und entfernen. Umbenennen, teilen und löschen kann nur der Haushalt, dem die Liste gehört.
+- **Wer hat es eingetragen?**: Auf geteilten Listen steht unter jedem Artikel, wer ihn wann eingetragen hat. Bei allen anderen Listen findest du es, wenn du den Artikel antippst.
+- **Standardliste**: Lege fest, auf welcher Liste schnell hinzugefügte Artikel landen, zum Beispiel über „+“, die Suche, Siri, Rezepte oder Seiten. Das gilt nur für dich und geht auch mit einer geteilten Liste. Vorrat und Geschenkideen bleiben immer in deinem Haushalt.
+
 ## [1.322.1] – 2026-12-29
 
 ### Geändert

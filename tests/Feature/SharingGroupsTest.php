@@ -182,6 +182,45 @@ class SharingGroupsTest extends TestCase
         $this->assertSame($friend->currentHousehold()->id, $copy->household_id);
     }
 
+    public function test_the_invite_link_works_for_several_people_and_an_admin_makes_others_admin(): void
+    {
+        [$me] = $this->memberWithHousehold();
+        [$second] = $this->memberWithHousehold();
+        [$third] = $this->memberWithHousehold();
+        $group = ShareGroup::create(['name' => 'Verein', 'created_by' => $me->id]);
+        $group->members()->create(['user_id' => $me->id, 'role' => ShareGroup::ROLE_OWNER]);
+        $this->actingAs($me);
+        Volt::test('groups.index')->call('createInvite', $group->id);
+        $link = route('groups.join', $group->fresh()->invite_token);
+
+        foreach ([$second, $third] as $person) {
+            $this->actingAs($person);
+            Volt::test('groups.join', ['token' => basename($link)])->call('join');
+            Volt::test('groups.index')->assertDontSee($link)->assertSee('Weitere Personen einladen kann nur ein Admin: '.$me->name)->call('makeAdmin', $group->id, $person->id)->assertForbidden();
+            $this->actingAs($me);
+            Volt::test('groups.index')->assertSee($link)->assertSee('Weitere Personen einladen');
+        }
+
+        Volt::test('groups.index')->call('makeAdmin', $group->id, $second->id);
+        $this->actingAs($second);
+        Volt::test('groups.index')->assertSee($link);
+
+        // Who made the group stays its admin, whatever the role says, and is not thrown out of it.
+        $group->members()->where('user_id', $me->id)->update(['role' => ShareGroup::ROLE_MEMBER]);
+        Volt::test('groups.index')->call('removeMember', $group->id, $me->id)->assertStatus(422);
+        $this->actingAs($me);
+        Volt::test('groups.index')->assertSee($link);
+
+        // An admin of the app sees the link where they belong to the group, and no groups of others.
+        $third->forceFill(['is_admin' => true])->save();
+        $this->actingAs($third->fresh());
+        Volt::test('groups.index')->assertSee($link)->call('deleteGroup', $group->id)->assertForbidden();
+        [$stranger] = $this->memberWithHousehold();
+        $stranger->forceFill(['is_admin' => true])->save();
+        $this->actingAs($stranger->fresh());
+        Volt::test('groups.index')->assertDontSee('Verein');
+    }
+
     public function test_group_members_tick_off_and_add_to_a_shared_shopping_list(): void
     {
         [$me, , $friend, $group, $householdId] = $this->setUpGroup();
@@ -194,7 +233,8 @@ class SharingGroupsTest extends TestCase
 
         $this->actingAs($friend);
         Volt::test('shopping-list.index')->assertSee('Grillparty');
-        Volt::test('groups.shopping', ['list' => $list])->assertSee('Kohle')
+        $this->get(route('groups.shopping', $list))->assertRedirect(route('shopping-list.index', ['list' => $list->id]));
+        Volt::test('shopping-list.index')->call('acceptList', $list->id)->assertSee('Kohle')
             ->call('toggle', $entry->id)->set('label', 'Würstchen')->call('add')->assertHasNoErrors();
         $this->assertTrue($entry->fresh()->checked);
         $this->assertTrue($list->entries()->where('label', 'Würstchen')->exists());

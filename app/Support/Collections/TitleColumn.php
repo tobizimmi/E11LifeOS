@@ -6,6 +6,7 @@ use App\Models\Collection;
 use App\Models\CollectionProperty;
 use App\Models\Item;
 use Illuminate\Support\Carbon;
+use Illuminate\View\ComponentAttributeBag;
 
 /**
  * The first column of a collection. An entry's title is always kept as readable text ("28.12.2026",
@@ -26,6 +27,18 @@ class TitleColumn
         $type = $collection?->title_options['type'] ?? null;
 
         return is_string($type) && in_array($type, self::TYPES, true) ? $type : CollectionProperty::TYPE_TEXT;
+    }
+
+    /**
+     * Attributes of a field for the first column. A number stays a text field, so "1.234,5" can be typed.
+     * Not a Blade partial: Livewire marks every condition in one with a comment, which would end the tag.
+     */
+    public static function inputAttributes(string $type): ComponentAttributeBag
+    {
+        return new ComponentAttributeBag(array_filter([
+            'type' => [CollectionProperty::TYPE_DATE => 'date', CollectionProperty::TYPE_EMAIL => 'email', CollectionProperty::TYPE_PHONE => 'tel'][$type] ?? 'text',
+            'inputmode' => [CollectionProperty::TYPE_NUMBER => 'decimal', CollectionProperty::TYPE_URL => 'url'][$type] ?? null,
+        ]));
     }
 
     public static function typeOf(?int $collectionId): string

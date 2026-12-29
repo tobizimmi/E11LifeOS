@@ -66,6 +66,7 @@
         @foreach ([["run('addRowAfter')", '+ '.__('Row')], ["run('deleteRow')", '− '.__('Row')], ["run('addColumnAfter')", '+ '.__('Column')], ["run('deleteColumn')", '− '.__('Column')], ["nudgeTableColumn(-24)", '↔ −'], ["nudgeTableColumn(24)", '↔ +'], ["run('deleteTable')", '🗑 '.__('Table')]] as [$call, $label])
             <button type="button" x-on:mousedown.prevent x-on:click="{{ $call }}" class="min-h-8 rounded-md bg-gray-100 px-2 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200">{{ $label }}</button>
         @endforeach
+        <button type="button" x-on:mousedown.prevent x-on:click="confirm(@js(__('The table becomes a collection in this place: with filters, sorting, sums and formulas. The table as it is now stays under “Versions”.'))) && tableToCollection()" class="min-h-8 rounded-md bg-indigo-50 px-2 font-medium text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/40 dark:text-indigo-200">{{ __('Filter, sort and calculate') }}</button>
     </div>
 
     <div wire:ignore wire:key="writing-editor" x-show="mode !== 'markdown'" class="mt-4">

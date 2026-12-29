@@ -11786,5 +11786,9 @@
     "Add further files": "Weitere Dateien hinzufügen",
     "In the trash for 30 days.": "Liegt 30 Tage im Papierkorb.",
     "The only file goes with the document. Delete the document instead.": "Die einzige Datei gehört fest zum Dokument. Lösche stattdessen das Dokument.",
-    "File of a health document": "Datei eines Gesundheitsdokuments"
+    "File of a health document": "Datei eines Gesundheitsdokuments",
+    "Filter, sort and calculate": "Filtern, sortieren und rechnen",
+    "The table becomes a collection in this place: with filters, sorting, sums and formulas. The table as it is now stays under “Versions”.": "Aus der Tabelle wird an dieser Stelle eine Sammlung: mit Filtern, Sortierung, Summen und Formeln. Die jetzige Tabelle bleibt unter „Versionen“ erhalten.",
+    "The page has changed meanwhile. Please try again.": "Die Seite wurde inzwischen geändert. Bitte versuche es noch einmal.",
+    "You can now filter, sort and calculate. The earlier table is under “Versions”.": "Jetzt kannst du filtern, sortieren und rechnen. Die frühere Tabelle findest du unter „Versionen“."
 }

@@ -3457,7 +3457,7 @@ new #[Layout('layouts.app')] class extends Component
                 <div>
                     <label for="form-title" class="sr-only">{{ $collection->titleName() }}</label>
                     <div class="flex gap-2">
-                        <input id="form-title" @include('collections.partials.title-input', ['type' => $titleColumn->type]) wire:model="form.title" autofocus x-init="$nextTick(() => $el.focus())" placeholder="{{ $collection->titleName() }}" class="block w-full rounded-lg border-gray-300 text-lg font-semibold shadow-xs focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" />
+                        <input id="form-title" {{ \App\Support\Collections\TitleColumn::inputAttributes($titleColumn->type) }} wire:model="form.title" autofocus x-init="$nextTick(() => $el.focus())" placeholder="{{ $collection->titleName() }}" class="block w-full rounded-lg border-gray-300 text-lg font-semibold shadow-xs focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" />
                         @if ($titleColumn->type === 'text')<x-voice-button for="form-title" />@endif
                     </div>
                     <x-input-error :messages="$errors->get('form.title')" class="mt-1" />

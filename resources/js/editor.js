@@ -1556,6 +1556,25 @@ function applyColwidthHints(editor, widthsByTable) {
     }
 }
 
+/** Which table of the text the cursor is in (from the top, -1 = none), and how many there are. */
+export function tablePlace(editor) {
+    const { from } = editor.state.selection;
+    let [index, count] = [-1, 0];
+
+    editor.state.doc.descendants((node, position) => {
+        if (node.type.name !== 'table') {
+            return true;
+        }
+
+        index = from > position && from < position + node.nodeSize ? count : index;
+        count++;
+
+        return false;
+    });
+
+    return { index, count };
+}
+
 /**
  * Widens or narrows the column the cursor is currently in by a fixed step (every cell of that
  * column together, like a resize-handle drag) — a tap-friendly alternative to the drag handle for

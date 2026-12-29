@@ -597,6 +597,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('pages/{page}/task', [PageActionsController::class, 'toTask'])->whereNumber('page')->name('pages.task');
         Route::post('pages/{page}/tasks', [PageActionsController::class, 'addTask'])->whereNumber('page')->name('pages.tasks.store');
         Route::post('pages/{page}/shopping', [PageActionsController::class, 'toShopping'])->whereNumber('page')->name('pages.shopping');
+        Route::post('pages/{page}/table', [PageActionsController::class, 'table'])->whereNumber('page')->name('pages.table');
         Route::post('pages/{page}/checklist', [PageActionsController::class, 'checklist'])->whereNumber('page')->name('pages.checklist');
         Route::get('attachments/{attachment}', [AttachmentController::class, 'show'])->whereNumber('attachment')->name('attachments.api.show');
 

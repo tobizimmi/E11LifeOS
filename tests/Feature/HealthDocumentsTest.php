@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\HealthDocument;
+use App\Models\HealthDocumentFile;
 use App\Models\HealthEntry;
 use App\Models\HealthProfile;
 use App\Models\TrashEntry;
@@ -113,7 +114,7 @@ class HealthDocumentsTest extends TestCase
         $this->assertNotSame(200, $response->getStatusCode());
     }
 
-    public function test_several_files_are_numbered_and_dangerous_types_refused(): void
+    public function test_several_files_belong_together_and_dangerous_types_are_refused(): void
     {
         [$user] = $this->memberWithHousehold();
         $this->profileFor($user->id);
@@ -124,7 +125,7 @@ class HealthDocumentsTest extends TestCase
             ->set('documentFiles', [$this->pdf('a.pdf'), UploadedFile::fake()->image('b.jpg')])->set('document.title', 'Labor')->call('addDocuments')->assertHasNoErrors()
             ->set('documentFiles', [$this->pdf('Arztbrief Mai.pdf')])->call('addDocuments')->assertHasNoErrors();
 
-        $this->assertSame(['Labor (1)', 'Labor (2)', 'Arztbrief Mai'], HealthDocument::orderBy('id')->get()->pluck('title')->all());
+        $this->assertSame([['Labor', 1], ['Arztbrief Mai', 0]], HealthDocument::withCount('files')->orderBy('id')->get()->map(fn (HealthDocument $document): array => [$document->title, $document->files_count])->all());
     }
 
     public function test_a_deleted_finding_and_a_deleted_person_come_back_with_their_files(): void
@@ -185,5 +186,65 @@ class HealthDocumentsTest extends TestCase
         $this->withToken($token($user->email))->postJson('/api/v1/auth/confirm-password', ['password' => 'password'])->assertOk();
         $this->deleteJson($address.'/'.$data[0]['id'])->assertOk()->assertJsonCount(0, 'data.documents');
         $this->assertSame(1, TrashEntry::count());
+    }
+
+    public function test_files_are_added_and_removed_later(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->profileFor($user->id);
+        $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+        $disk = Storage::disk(HealthDocument::DISK);
+        $page = Volt::test('health.index', ['tab' => 'documents'])->set('documentFiles', [$this->pdf('eins.pdf')])->set('document.title', 'MRT')->call('addDocuments');
+        $document = HealthDocument::sole();
+        $names = fn (): array => array_values(array_map(fn (HealthDocument|HealthDocumentFile $file): string => $file->original_name, $document->refresh()->allFiles()));
+
+        // The only file cannot be removed; new ones join it, also one after another.
+        $page->call('editDocument', $document->id)->call('removeStoredFile', 0)->assertStatus(422);
+        Volt::test('health.index', ['tab' => 'documents'])->call('editDocument', $document->id)
+            ->set('documentFiles', [$this->pdf('zwei.pdf')])->set('documentFiles', [UploadedFile::fake()->image('drei.jpg')])->call('updateDocument')->assertHasNoErrors()->assertSee('zwei.pdf');
+        $this->assertSame(['eins.pdf', 'zwei.pdf', 'drei.jpg'], $names());
+        $second = $document->files->first();
+        $this->assertStringNotContainsString('Meniskusriss', $this->raw($second->path));
+        $this->assertStringNotContainsString('zwei', (string) DB::table('health_document_files')->value('original_name'));
+        $this->assertSame(self::PDF, $this->get(route('health.documents.show', [$document, $second->id]))->assertOk()->streamedContent());
+
+        // Without the first one the next takes its place, and it comes back from the trash.
+        $first = $document->path;
+        Volt::test('health.index', ['tab' => 'documents'])->call('editDocument', $document->id)->call('removeStoredFile', 0);
+        $this->assertSame(['zwei.pdf', 'drei.jpg'], $names());
+        $disk->assertMissing($first);
+        $this->assertTrue(Trash::restore(TrashEntry::sole()));
+        $this->assertEqualsCanonicalizing(['eins.pdf', 'zwei.pdf', 'drei.jpg'], $names());
+        $disk->assertExists($first);
+
+        // The whole document goes and comes back with all of them.
+        $paths = array_map(fn (HealthDocument|HealthDocumentFile $file): string => $file->path, $document->allFiles());
+        $document->delete();
+        array_map($disk->assertMissing(...), $paths);
+        $this->assertTrue(Trash::restore(TrashEntry::sole()));
+        array_map($disk->assertExists(...), $paths);
+        $this->assertCount(3, HealthDocument::sole()->allFiles());
+
+        [$other] = $this->memberWithHousehold();
+        $this->actingAs($other)->withSession(['auth.password_confirmed_at' => time()])->get(route('health.documents.show', [$document->id, HealthDocumentFile::min('id')]))->assertNotFound();
+    }
+
+    public function test_the_app_adds_and_removes_files(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $profile = $this->profileFor($user->id);
+        $this->withToken($this->postJson('/api/v1/auth/login', ['username' => $user->email, 'password' => 'password', 'device_name' => 'iPhone'])->json('data.token'));
+        $this->postJson('/api/v1/auth/confirm-password', ['password' => 'password'])->assertOk();
+        $address = '/api/v1/health/profiles/'.$profile->id.'/documents';
+        $json = ['Accept' => 'application/json'];
+
+        // An app that does not know about several files gets documents of their own.
+        $this->post($address, ['kind' => 'lab', 'title' => 'Alt', 'files' => [$this->pdf(), $this->pdf()]], $json)->assertCreated()->assertJsonCount(2, 'data.documents');
+        $id = $this->post($address, ['kind' => 'lab', 'title' => 'Neu', 'together' => '1', 'document_on' => '2026-06-01', 'files' => [$this->pdf('a.pdf'), $this->pdf('b.pdf')]], $json)->assertCreated()->assertJsonCount(3, 'data.documents')->json('data.documents.0.id');
+        $files = $this->post("{$address}/{$id}/files", ['files' => [$this->pdf('c.pdf')]], $json)->assertCreated()->json('data.documents.0.files');
+        $this->assertSame(['a.pdf', 'b.pdf', 'c.pdf'], array_column($files, 'name'));
+        $this->assertSame(self::PDF, $this->get("/api/v1/health/documents/{$id}/{$files[2]['id']}")->assertOk()->streamedContent());
+        $this->deleteJson("{$address}/{$id}/files/{$files[1]['id']}")->assertOk()->assertJsonCount(2, 'data.documents.0.files');
+        $this->deleteJson("{$address}/{$id}/files/999")->assertNotFound();
     }
 }

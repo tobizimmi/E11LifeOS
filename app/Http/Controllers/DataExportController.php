@@ -219,8 +219,8 @@ class DataExportController extends Controller
                 ]
                 : [],
             'cashflow_entries' => CashflowEntry::where('user_id', $user->id)->orderBy('position')->get()->map->only(['kind', 'category', 'label', 'amount', 'value', 'productive']),
-            'health' => HealthProfile::where('user_id', $user->id)->with(['entries', 'documents'])->get()
-                ->map(fn (HealthProfile $profile) => $profile->only(['name', 'birth_date', 'sex', 'blood_type', 'allergies', 'conditions', 'insurance', 'emergency_contact', 'doctors']) + ['documents' => $profile->documents->map->only(['kind', 'title', 'doctor', 'document_on', 'notes', 'original_name', 'size'])->all(), 'entries' => $profile->entries->map->only(['kind', 'title', 'done_on', 'next_due_on', 'interval_months', 'time_of_day', 'times', 'dosage', 'active', 'notes'])->all()]),
+            'health' => HealthProfile::where('user_id', $user->id)->with(['entries', 'documents.files'])->get()
+                ->map(fn (HealthProfile $profile) => $profile->only(['name', 'birth_date', 'sex', 'blood_type', 'allergies', 'conditions', 'insurance', 'emergency_contact', 'doctors']) + ['documents' => $profile->documents->map->only(['kind', 'title', 'doctor', 'document_on', 'notes', 'original_name', 'size'])->all(), 'further_documents' => $profile->documents->flatMap->files->map->only(['health_document_id', 'original_name', 'size'])->all(), 'entries' => $profile->entries->map->only(['kind', 'title', 'done_on', 'next_due_on', 'interval_months', 'time_of_day', 'times', 'dosage', 'active', 'notes'])->all()]),
             'people' => $household
                 ? Contact::where('household_id', $household->id)->where('created_by', $user->id)->with('giftIdeas')->orderBy('name')->get()
                     ->map(fn (Contact $contact) => $contact->only(['name', 'relation', 'birthday', 'birth_year_known', 'anniversary', 'anniversary_label', 'phone', 'email', 'address', 'notes', 'visibility']) + ['gift_ideas' => $contact->giftIdeas->map->only(['title', 'url', 'price', 'status', 'occasion', 'given_on'])->all()])

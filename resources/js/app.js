@@ -2824,10 +2824,57 @@ function settleFixedBars() {
     }
 }
 
-window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
+function settleSoon() {
     turnTimers.forEach(clearTimeout);
     turnTimers = [50, 400, 900].map((wait) => setTimeout(settleFixedBars, wait));
+}
+
+window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
+    settleSoon();
 });
+
+/*
+ * The same happens with the keyboard: Safari pushes the page up for it and does not always take that
+ * back when it closes, or when the page changes while it is open. The tab bar then hangs in the middle.
+ * While somebody types it is hidden (it would only float above the keyboard), afterwards the bars are
+ * laid out anew, and also when the app comes back from the background.
+ */
+(() => {
+    const view = window.visualViewport;
+
+    if (!view || !window.matchMedia('(pointer: coarse)').matches) {
+        return;
+    }
+
+    let typing = false;
+    let quiet = null;
+
+    // Zooming in makes the visible part smaller as well, so it is counted out.
+    const keyboardIsOpen = () => window.innerHeight - view.height * view.scale > 120;
+    const isLeftBehind = () => !typing && Math.abs(view.scale - 1) < 0.01 && view.offsetTop > 1;
+
+    const check = () => {
+        const open = keyboardIsOpen();
+
+        if (open !== typing) {
+            typing = open;
+            document.documentElement.classList.toggle('e11-typing', typing);
+
+            if (!typing) {
+                settleSoon();
+            }
+        }
+
+        clearTimeout(quiet);
+        quiet = setTimeout(() => isLeftBehind() && settleFixedBars(), 250);
+    };
+
+    view.addEventListener('resize', check);
+    view.addEventListener('scroll', check);
+    document.addEventListener('livewire:navigated', check);
+    window.addEventListener('pageshow', (event) => event.persisted && settleSoon());
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && (check(), settleSoon()));
+})();
 
 // Ctrl/⌘ + Enter in a text field sends its form (like in mail apps).
 document.addEventListener('keydown', (event) => {

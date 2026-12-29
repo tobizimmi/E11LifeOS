@@ -1275,8 +1275,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 Route::post('health/profiles/{profile}/entries/{entry}/toggle', [HealthController::class, 'toggleActive'])->whereNumber(['profile', 'entry'])->name('health.entries.toggle');
                 Route::post('health/profiles/{profile}/documents', [HealthController::class, 'storeDocuments'])->whereNumber('profile')->middleware('throttle:api-30')->name('health.documents.store');
                 Route::put('health/profiles/{profile}/documents/{document}', [HealthController::class, 'updateDocument'])->whereNumber(['profile', 'document'])->name('health.documents.update');
+                Route::post('health/profiles/{profile}/documents/{document}/files', [HealthController::class, 'storeDocumentFiles'])->whereNumber(['profile', 'document'])->middleware('throttle:api-30')->name('health.documents.files.store');
+                Route::delete('health/profiles/{profile}/documents/{document}/files/{file}', [HealthController::class, 'destroyDocumentFile'])->whereNumber(['profile', 'document', 'file'])->name('health.documents.files.destroy');
                 Route::delete('health/profiles/{profile}/documents/{document}', [HealthController::class, 'destroyDocument'])->whereNumber(['profile', 'document'])->name('health.documents.destroy');
-                Route::get('health/documents/{document}', HealthDocumentController::class)->whereNumber('document')->name('health.documents.file');
+                Route::get('health/documents/{document}/{file?}', HealthDocumentController::class)->whereNumber(['document', 'file'])->name('health.documents.file');
                 Route::delete('health/profiles/{profile}/entries/{entry}', [HealthController::class, 'destroyEntry'])->whereNumber(['profile', 'entry'])->name('health.entries.destroy');
             });
 

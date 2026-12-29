@@ -222,6 +222,11 @@
     }
 }
 
+/* While the keyboard of a phone is open (app.js) the tab bar would float above it, in the middle of the page. */
+.e11-typing .e11-tab-bar {
+    display: none;
+}
+
 /*
  * Save / cancel of a long form: stays in reach at the bottom of the screen while the form is longer
  * than it (above the tab bar on phones), and sits in its place at the end.

@@ -3,7 +3,9 @@
 namespace App\Support\Life;
 
 use App\Models\HealthDocument;
+use App\Models\HealthDocumentFile;
 use App\Models\HealthProfile;
+use Closure;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -19,6 +21,9 @@ class HealthDocuments
 {
     /** Files of one upload. */
     public const MOST_FILES = 10;
+
+    /** Files of one finding, over time. */
+    public const MOST_FILES_OF_ONE = 50;
 
     /**
      * Rules for what is noted about a document; the entry must belong to the same profile.
@@ -46,46 +51,123 @@ class HealthDocuments
     }
 
     /**
-     * Stores the files encrypted, all or none. Several files with one title are numbered; without a title the name of the file is used.
+     * @return array<string, list<mixed>>
+     */
+    public static function moreFilesRules(HealthDocument $document, string $field): array
+    {
+        return [
+            $field => ['required', 'array', 'min:1', 'max:'.max(0, self::MOST_FILES_OF_ONE - 1 - $document->files()->count())],
+            $field.'.*' => self::fileRules(),
+        ];
+    }
+
+    /**
+     * Stores the files encrypted, all or none: as one finding, or (older apps) each as one of its own. Without
+     * a title the name of the file is used.
      *
      * @param  array<int, UploadedFile>  $files
      * @param  array<string, mixed>  $details  validated with rules()
      * @return list<HealthDocument>
      */
-    public static function add(HealthProfile $profile, array $files, array $details): array
+    public static function add(HealthProfile $profile, array $files, array $details, bool $together = true): array
     {
         $files = array_values($files);
         $title = trim((string) ($details['title'] ?? ''));
+
+        return self::storing($profile->user_id, $files, function (array $stored) use ($profile, $details, $title, $together): array {
+            $documents = [];
+
+            foreach ($together ? [array_shift($stored)] : $stored as $index => $file) {
+                $documents[] = HealthDocument::create(self::attributes($details) + $file + [
+                    'user_id' => $profile->user_id,
+                    'health_profile_id' => $profile->id,
+                    'title' => $title === ''
+                        ? (Str::limit(trim(pathinfo($file['original_name'], PATHINFO_FILENAME)), 255, '') ?: __('Document'))
+                        : (! $together && count($stored) > 1 ? Str::limit($title, 245, '').' ('.($index + 1).')' : $title),
+                ]);
+            }
+
+            if ($together) {
+                self::attach($documents[0], $stored);
+            }
+
+            return $documents;
+        });
+    }
+
+    /**
+     * Further files for a finding that is there already.
+     *
+     * @param  array<int, UploadedFile>  $files
+     */
+    public static function addFiles(HealthDocument $document, array $files): void
+    {
+        self::storing($document->user_id, array_values($files), fn (array $stored) => self::attach($document, $stored));
+    }
+
+    /**
+     * Removes one file of a finding, into the trash. 0 is the first one: the next file takes its place.
+     * The last file only goes with the finding.
+     */
+    public static function removeFile(HealthDocument $document, int $file): void
+    {
+        $further = $document->files()->get();
+        $going = $file === 0 ? $further->first() : $further->firstWhere('id', $file);
+        abort_if($going === null, $file === 0 ? 422 : 404, __('The only file goes with the document. Delete the document instead.'));
+
+        DB::transaction(function () use ($document, $going, $file): void {
+            if ($file === 0) {
+                $names = ['path', 'original_name', 'mime_type', 'size'];
+                [$first, $next] = [$document->only($names), $going->only($names)];
+                // Quietly: changing places is nothing anybody would want to take back as an earlier value.
+                $document->fill($next)->saveQuietly();
+                $going->fill($first)->saveQuietly();
+            }
+
+            $going->delete();
+        });
+        $document->unsetRelation('files');
+    }
+
+    /**
+     * @param  list<array{path: string, original_name: string, mime_type: string, size: int}>  $stored
+     */
+    private static function attach(HealthDocument $document, array $stored): void
+    {
+        foreach ($stored as $file) {
+            HealthDocumentFile::create($file + ['user_id' => $document->user_id, 'health_document_id' => $document->id]);
+        }
+
+        $document->unsetRelation('files');
+    }
+
+    /**
+     * Writes the files and then what belongs to them; if anything fails, neither stays.
+     *
+     * @template TResult
+     *
+     * @param  list<UploadedFile>  $files
+     * @param  Closure(list<array{path: string, original_name: string, mime_type: string, size: int}>): TResult  $save
+     * @return TResult
+     */
+    private static function storing(int $userId, array $files, Closure $save): mixed
+    {
         $stored = [];
 
         try {
-            return DB::transaction(function () use ($profile, $files, $details, $title, &$stored): array {
-                $documents = [];
+            foreach ($files as $file) {
+                $path = $file->storeAs(HealthDocument::FOLDER.'/'.$userId, Str::uuid().'.'.self::extension($file), HealthDocument::DISK);
 
-                foreach ($files as $index => $file) {
-                    $name = $file->getClientOriginalName();
-                    $path = $file->storeAs(HealthDocument::FOLDER.'/'.$profile->user_id, Str::uuid().'.'.self::extension($file), HealthDocument::DISK);
-
-                    if (! is_string($path)) {
-                        throw new RuntimeException('The file could not be stored.');
-                    }
-
-                    $stored[] = $path;
-                    $documents[] = HealthDocument::create(self::attributes($details) + [
-                        'user_id' => $profile->user_id,
-                        'health_profile_id' => $profile->id,
-                        'title' => $title === '' ? (Str::limit(trim(pathinfo($name, PATHINFO_FILENAME)), 255, '') ?: __('Document')) : (count($files) > 1 ? Str::limit($title, 245, '').' ('.($index + 1).')' : $title),
-                        'path' => $path,
-                        'original_name' => mb_substr($name, 0, 255),
-                        'mime_type' => $file->getMimeType() ?: 'application/octet-stream',
-                        'size' => (int) $file->getSize(),
-                    ]);
+                if (! is_string($path)) {
+                    throw new RuntimeException('The file could not be stored.');
                 }
 
-                return $documents;
-            });
+                $stored[] = ['path' => $path, 'original_name' => mb_substr($file->getClientOriginalName(), 0, 255), 'mime_type' => $file->getMimeType() ?: 'application/octet-stream', 'size' => (int) $file->getSize()];
+            }
+
+            return DB::transaction(fn (): mixed => $save($stored));
         } catch (Throwable $exception) {
-            Storage::disk(HealthDocument::DISK)->delete($stored);
+            Storage::disk(HealthDocument::DISK)->delete(array_column($stored, 'path'));
 
             throw $exception;
         }

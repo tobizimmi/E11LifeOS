@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.315.0] – 2026-12-29
+
+### Behoben
+- **Rezepte aus Fotos und PDFs**: Zutaten und Mengen gingen verloren, weil Fotos vor dem Auslesen zu stark verkleinert wurden. Sie werden jetzt in höherer Auflösung und gründlicher gelesen, auch wenn die Zutaten in mehreren Spalten und Gruppen stehen. Das kann etwas länger dauern.
+
+### Verbessert
+- War etwas nicht eindeutig lesbar, steht beim Rezept, was du prüfen solltest.
+- Auch Tabellen und Seiten aus Fotos werden genauer ausgelesen.
+
 ## [1.314.0] – 2026-12-29
 
 ### Neu

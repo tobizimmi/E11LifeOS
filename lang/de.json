@@ -11743,5 +11743,7 @@
     "Same as today": "Wie heute",
     "changed :day": "geändert am :day",
     "Fetch": "Holen",
-    "Only the newest :count are shown. Search for part of the name.": "Nur die neuesten :count werden angezeigt. Suche nach einem Teil des Namens."
+    "Only the newest :count are shown. Search for part of the name.": "Nur die neuesten :count werden angezeigt. Suche nach einem Teil des Namens.",
+    "Not everything was clearly readable. Please check: :lines": "Nicht alles war eindeutig lesbar. Bitte prüfen: :lines",
+    "No amounts were found for the ingredients. Please check them, or take the photo again from closer up.": "Zu den Zutaten wurden keine Mengen gefunden. Bitte prüfe sie oder fotografiere noch einmal näher."
 }

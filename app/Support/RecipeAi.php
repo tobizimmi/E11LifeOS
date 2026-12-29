@@ -24,7 +24,7 @@ class RecipeAi extends StructuredAi
             'found' => ['type' => 'boolean', 'description' => 'false if the input contains no recipe'],
             'title' => ['type' => 'string'],
             'description' => ['type' => 'string', 'description' => 'one or two sentences, empty if none'],
-            'servings' => ['type' => 'integer', 'description' => '0 if unknown'],
+            'servings' => ['type' => 'integer', 'description' => 'portions or pieces ("Stück"), 0 if unknown'],
             'prepTime' => ['type' => 'integer', 'description' => 'minutes, 0 if unknown'],
             'cookTime' => ['type' => 'integer', 'description' => 'minutes, 0 if unknown'],
             'ingredients' => [
@@ -55,8 +55,9 @@ class RecipeAi extends StructuredAi
                 'required' => ['calories', 'protein', 'carbs', 'fat', 'fiber'],
                 'additionalProperties' => false,
             ],
+            'unclear' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'ingredients or passages that are cut off or not readable for certain, in the language of the source; empty if everything is readable'],
         ],
-        'required' => ['found', 'title', 'description', 'servings', 'prepTime', 'cookTime', 'ingredients', 'steps', 'nutrition'],
+        'required' => ['found', 'title', 'description', 'servings', 'prepTime', 'cookTime', 'ingredients', 'steps', 'nutrition', 'unclear'],
         'additionalProperties' => false,
     ];
 
@@ -77,8 +78,10 @@ class RecipeAi extends StructuredAi
     ];
 
     private const RECIPE_INSTRUCTIONS = 'Extract the recipe. Keep the original language (usually German) and wording; '
-        .'split amount, unit and ingredient name; keep ingredient group headings as sections; '
-        .'one preparation step per entry without numbering; take over stated nutrition values per serving. Do not invent missing information.';
+        .'take over every ingredient with the amount and unit stated for it, split into amount, unit and name; '
+        .'ingredient lists are often set in several columns and groups: include all of them, group by group, each group heading as a section; '
+        .'the same ingredient may appear in several groups, keep each entry; '
+        .'one preparation step per entry without numbering; take over stated nutrition values per serving. Take over all steps and tips completely. Do not invent missing information.';
 
     /**
      * @return array<string, mixed>
@@ -104,7 +107,7 @@ class RecipeAi extends StructuredAi
             ->all();
         $content[] = ['type' => 'text', 'text' => self::RECIPE_INSTRUCTIONS.' The images show one recipe, possibly across several pages.'];
 
-        return $this->recipe($content);
+        return $this->recipe($content, 'medium');
     }
 
     /**
@@ -115,7 +118,7 @@ class RecipeAi extends StructuredAi
         return $this->recipe([
             ['type' => 'document', 'source' => ['type' => 'base64', 'mediaType' => 'application/pdf', 'data' => base64_encode($pdf)]],
             ['type' => 'text', 'text' => self::RECIPE_INSTRUCTIONS.' If the PDF contains several recipes, take the first one.'],
-        ]);
+        ], 'medium');
     }
 
     /**
@@ -140,11 +143,12 @@ class RecipeAi extends StructuredAi
 
     /**
      * @param  array<int, array<string, mixed>>  $content
+     * @param  'low'|'medium'|'high'  $effort
      * @return array<string, mixed>
      */
-    private function recipe(array $content): array
+    private function recipe(array $content, string $effort = 'low'): array
     {
-        $recipe = $this->ask($content, self::RECIPE_SCHEMA, 16000);
+        $recipe = $this->ask($content, self::RECIPE_SCHEMA, 16000, effort: $effort);
 
         if (! ($recipe['found'] ?? false)) {
             throw new RecipeNotFoundException(__('No recipe was found in the source.'));

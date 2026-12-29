@@ -176,17 +176,17 @@ class MealPlanController extends ApiController
     public function toShopping(Request $request): JsonResponse
     {
         [$from, $to] = $this->range($request);
-        $data = $request->validate(['indexes' => ['sometimes', 'array'], 'indexes.*' => ['integer', 'min:0']]);
+        $data = $request->validate(['indexes' => ['sometimes', 'array'], 'indexes.*' => ['integer', 'min:0'], 'list_id' => ['nullable', 'integer']]);
 
         $ingredients = $this->combinedIngredients($from, $to);
         $chosen = array_key_exists('indexes', $data) ? array_intersect_key($ingredients, array_flip($data['indexes'])) : $ingredients;
-        $list = MyLists::standard($this->user(), $this->household()->id);
+        $list = isset($data['list_id']) ? (MyLists::accepted($this->user(), $this->household()->id, (int) $data['list_id']) ?? abort(404)) : MyLists::standard($this->user(), $this->household()->id);
 
         foreach ($chosen as $ingredient) {
             ShoppingLists::add($list, $ingredient['name'], $ingredient['quantity'] !== '' ? mb_substr($ingredient['quantity'], 0, 255) : null, $this->user()->id);
         }
 
-        return $this->ok(['added' => count($chosen)]);
+        return $this->ok(['added' => count($chosen), 'list' => MyLists::label($list, $this->household()->id)]);
     }
 
     /**

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ApiToken;
 use App\Models\Household;
+use App\Models\Recipe;
 use App\Models\ShareGroup;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
@@ -171,6 +172,23 @@ class MyShoppingListsTest extends TestCase
         SmartCapture::capture($this->friend, $this->other->id, 'Einkauf: Ketchup');
         $this->assertSame($this->other->id, ShoppingListEntry::where('label', 'Ketchup')->sole()->household_id);
         Volt::actingAs($this->friend)->test('shopping-list.index')->assertDontSee('Grillfest')->call('selectList', $this->party->id)->assertNotFound();
+    }
+
+    public function test_the_ingredients_of_a_recipe_go_onto_a_chosen_shared_list(): void
+    {
+        $recipe = Recipe::factory()->create(['household_id' => $this->other->id, 'created_by' => $this->friend->id, 'title' => 'Fondue', 'servings' => 2, 'ingredients' => [['amount' => '400', 'unit' => 'g', 'name' => 'Gruyère', 'isSection' => false]]]);
+        $this->share();
+        $page = fn () => Volt::actingAs($this->friend)->test('recipes.show', ['recipe' => $recipe->id])->call('chooseIngredients');
+        $page()->assertSee('Auf welche Liste?')->assertDontSee('Grillfest')->assertSee('1 geteilte Liste wartet auf deine Antwort')
+            // Not accepted: nothing goes there.
+            ->set('shoppingListId', $this->party->id)->call('addToShoppingList');
+        $this->assertSame($this->other->id, ShoppingListEntry::where('label', 'Gruyère')->sole()->household_id);
+
+        MyLists::accept($this->friend, $this->party);
+        $page()->assertSee('Grillfest')->set('shoppingListId', $this->party->id)->assertSee('Auf „Grillfest · '.$this->owner->name.'“ setzen')->call('addToShoppingList');
+        $this->assertTrue($this->party->entries()->where('label', 'Gruyère')->exists());
+        $this->withToken(ApiToken::issue($this->friend, 'iPhone'))->postJson('/api/v1/meal-plan/shopping', ['list_id' => 999999])->assertNotFound();
+        $this->postJson('/api/v1/meal-plan/shopping', ['list_id' => $this->party->id])->assertOk();
     }
 
     public function test_the_app_accepts_chooses_and_changes(): void

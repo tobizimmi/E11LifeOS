@@ -485,7 +485,7 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         $this->choosingShopping = false;
-        $this->dispatch('toast', message: trans_choice(':count item added to the shopping list.|:count items added to the shopping list.', $added));
+        $this->dispatch('toast', message: trans_choice(':count item added to the shopping list.|:count items added to the shopping list.', $added).' ('.\App\Support\Shopping\MyLists::label($list, (int) $this->householdId).')');
     }
 
     /**
@@ -636,16 +636,7 @@ new #[Layout('layouts.app')] class extends Component
                     @php
                         $shoppingLists = \App\Support\Shopping\MyLists::shown(auth()->user(), (int) $this->householdId);
                     @endphp
-                    @if ($shoppingLists->count() > 1)
-                        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                            {{ __('List') }}
-                            <select wire:model="shoppingListId" class="rounded-md border-gray-300 py-1 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                                @foreach ($shoppingLists as $shoppingList)
-                                    <option value="{{ $shoppingList->id }}">{{ $shoppingList->icon }} {{ \App\Support\Shopping\MyLists::label($shoppingList, (int) $this->householdId) }}</option>
-                                @endforeach
-                            </select>
-                        </label>
-                    @endif
+                    <x-shopping-target :lists="$shoppingLists" :chosen="$shoppingListId" :household-id="(int) $this->householdId" />
                     <div class="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
                         @forelse ($weekIngredients as $index => $ingredient)
                             <label class="flex items-baseline gap-2 text-sm text-gray-800 dark:text-gray-200" wire:key="week-ingredient-{{ $index }}">
@@ -663,7 +654,7 @@ new #[Layout('layouts.app')] class extends Component
                         @endforelse
                     </div>
                     <div class="flex items-center gap-3 pt-2">
-                        <x-primary-button>{{ __('Add to shopping list') }}</x-primary-button>
+                        <x-primary-button>{{ __('Put on “:list”', ['list' => ($target = $shoppingLists->firstWhere('id', $shoppingListId) ?? $shoppingLists->first()) ? \App\Support\Shopping\MyLists::label($target, (int) $this->householdId) : __('Shopping list')]) }}</x-primary-button>
                         <button type="button" wire:click="$set('choosingShopping', false)" class="text-sm text-gray-500 underline">{{ __('Cancel') }}</button>
                     </div>
                 </form>

@@ -131,6 +131,30 @@ new #[Layout('layouts.app')] class extends Component
     }
 
     /**
+     * Another list: what only the former one had is needed there after all, what the new one has is not.
+     * Everything else stays as the member ticked it.
+     */
+    public function updatingShoppingListId(mixed $listId): void
+    {
+        $before = $this->openOnList();
+        $this->shoppingListId = is_numeric($listId) ? (int) $listId : null;
+        $after = $this->openOnList();
+        $chosen = array_map(intval(...), $this->selectedIngredients);
+
+        foreach ($this->findRecipe()->scaledIngredients($this->servings) as $index => $ingredient) {
+            $key = IngredientUnits::nameKey($ingredient['name']);
+
+            if ($ingredient['isSection'] || in_array($key, $before, true) === in_array($key, $after, true)) {
+                continue;
+            }
+
+            $chosen = in_array($key, $after, true) || in_array($index, $this->inPantry, true) ? array_diff($chosen, [$index]) : [...$chosen, $index];
+        }
+
+        $this->selectedIngredients = array_values(array_unique($chosen));
+    }
+
+    /**
      * Lower-case names of the open items on the chosen shopping list.
      *
      * @return list<string>
@@ -164,7 +188,7 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         $this->choosingIngredients = false;
-        $this->dispatch('toast', message: trans_choice(':count item added to the shopping list.|:count items added to the shopping list.', $added).' ('.$list->name.')');
+        $this->dispatch('toast', message: trans_choice(':count item added to the shopping list.|:count items added to the shopping list.', $added).' ('.\App\Support\Shopping\MyLists::label($list, (int) $this->householdId).')');
     }
 
     /**
@@ -624,16 +648,7 @@ new #[Layout('layouts.app')] class extends Component
                                 $shoppingLists = \App\Support\Shopping\MyLists::shown(auth()->user(), (int) $this->householdId);
                                 $alreadyOnList = \App\Support\Shopping\MyLists::entries(auth()->user(), (int) $this->householdId)->where('shopping_list_id', $shoppingListId)->where('checked', false)->pluck('label')->map(fn ($label) => \App\Support\IngredientUnits::nameKey($label))->all();
                             @endphp
-                            @if ($shoppingLists->count() > 1)
-                                <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                                    {{ __('List') }}
-                                    <select wire:model.live="shoppingListId" class="rounded-md border-gray-300 py-1 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200">
-                                        @foreach ($shoppingLists as $shoppingList)
-                                            <option value="{{ $shoppingList->id }}">{{ $shoppingList->icon }} {{ \App\Support\Shopping\MyLists::label($shoppingList, (int) $this->householdId) }}</option>
-                                        @endforeach
-                                    </select>
-                                </label>
-                            @endif
+                            <x-shopping-target :lists="$shoppingLists" :chosen="$shoppingListId" :household-id="(int) $this->householdId" />
                             @foreach ($ingredients as $index => $ingredient)
                                 @if ($ingredient['isSection'])
                                     <p class="pt-2 text-xs font-semibold uppercase text-gray-500">{{ $ingredient['name'] }}</p>
@@ -651,7 +666,7 @@ new #[Layout('layouts.app')] class extends Component
                                 @endif
                             @endforeach
                             <div class="flex items-center gap-3 pt-2">
-                                <x-primary-button>{{ __('Add to shopping list') }}</x-primary-button>
+                                <x-primary-button>{{ __('Put on “:list”', ['list' => ($target = $shoppingLists->firstWhere('id', $shoppingListId) ?? $shoppingLists->first()) ? \App\Support\Shopping\MyLists::label($target, (int) $this->householdId) : __('Shopping list')]) }}</x-primary-button>
                                 <button type="button" wire:click="$set('choosingIngredients', false)" class="text-sm text-gray-500 underline">{{ __('Cancel') }}</button>
                             </div>
                         </form>

@@ -87,6 +87,11 @@ class InsurancesController extends ApiController
             'notes' => ['nullable', 'string', 'max:5000'],
             'payment_key' => ['nullable', 'string', 'max:255'],
         ], attributes: ['premium' => __('Premium'), 'sum_insured' => __('Sum insured'), 'deductible' => __('Deductible'), 'notice_months' => __('Notice period')]);
+        // What the app left out of an existing insurance stays as it is.
+        if ($item !== null) {
+            $data += Insurances::details($item) + ['title' => $item->title];
+        }
+
         $label = $types[$data['type']]['label'] ?? __('Insurance');
 
         foreach (['premium', 'sum_insured', 'deductible'] as $field) {

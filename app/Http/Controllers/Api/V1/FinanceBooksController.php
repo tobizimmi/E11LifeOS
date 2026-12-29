@@ -33,12 +33,12 @@ class FinanceBooksController extends ApiController
             'amount' => ['required', 'numeric', 'between:-999999999,999999999'],
         ]);
 
-        $this->booking($transaction)->update([
+        $this->booking($transaction)->update($this->onlySent($request, [
             'booked_on' => $data['booked_on'],
             'counterparty' => trim((string) ($data['counterparty'] ?? '')) !== '' ? mb_substr(trim($data['counterparty']), 0, 255) : null,
             'purpose' => trim((string) ($data['purpose'] ?? '')) !== '' ? mb_substr(trim($data['purpose']), 0, 2000) : null,
             'amount' => round((float) $data['amount'], 2),
-        ]);
+        ]));
 
         return $this->ok();
     }

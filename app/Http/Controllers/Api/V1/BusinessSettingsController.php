@@ -24,10 +24,11 @@ class BusinessSettingsController extends ApiController
         $user = $this->user();
         $household = $user->currentHousehold() ?? abort(404);
 
-        $request->merge([
-            'iban' => strtoupper(str_replace(' ', '', (string) $request->input('iban'))),
-            'bic' => strtoupper(str_replace(' ', '', (string) $request->input('bic'))),
-        ]);
+        foreach (['iban', 'bic'] as $field) {
+            if ($request->has($field)) {
+                $request->merge([$field => strtoupper(str_replace(' ', '', (string) $request->input($field)))]);
+            }
+        }
 
         $data = $request->validate([
             'company_name' => ['required', 'string', 'max:255'],
@@ -60,6 +61,10 @@ class BusinessSettingsController extends ApiController
 
         foreach (['invoice_prefix', 'quote_prefix', 'credit_note_prefix'] as $prefix) {
             $data[$prefix] = (string) ($data[$prefix] ?? '');
+        }
+
+        if (BusinessProfile::where('user_id', $user->id)->exists()) {
+            $data = $this->onlySent($request, $data);
         }
 
         $profile = BusinessProfile::updateOrCreate(['user_id' => $user->id], ['household_id' => $household->id] + $data);

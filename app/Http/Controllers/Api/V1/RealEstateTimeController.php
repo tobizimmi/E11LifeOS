@@ -36,7 +36,8 @@ class RealEstateTimeController extends ApiController
     public function updateEntry(Request $request, int $estate, int $entry): JsonResponse
     {
         $property = $this->find($estate);
-        HelperTime::save($property, HelperTime::fromForm($this->entryData($request, $property)), $this->user(), $this->entry($property, $entry));
+        $model = $this->entry($property, $entry);
+        HelperTime::save($property, HelperTime::fromForm($this->entryData($request, $property) + $model->only(['break_minutes', 'budget_item_id', 'donated', 'note'])), $this->user(), $model);
 
         return $this->ok($this->payload($request, $property));
     }
@@ -99,7 +100,7 @@ class RealEstateTimeController extends ApiController
     {
         $property = $this->find($estate);
         $data = $this->helperData($request, $property);
-        HelperTime::updateHelper($this->helper($property, $helper), ['name' => trim($data['name']), 'hourly_rate' => (float) ($data['hourly_rate'] ?? 0), 'budget_item_id' => $data['budget_item_id'] ?? null, 'active' => $data['active'] ?? true]);
+        HelperTime::updateHelper($this->helper($property, $helper), $this->onlySent($request, ['name' => trim($data['name']), 'hourly_rate' => (float) ($data['hourly_rate'] ?? 0), 'budget_item_id' => $data['budget_item_id'] ?? null, 'active' => $data['active'] ?? true]));
 
         return $this->ok($this->payload($request, $property));
     }

@@ -6,10 +6,12 @@ use App\Models\Household;
 use App\Models\Recipe;
 use App\Models\RecipeCategory;
 use App\Models\RecipeNote;
+use App\Models\RecipeRevision;
 use App\Support\IngredientLines;
 use App\Support\InstagramPostReader;
 use App\Support\RecipeAi;
 use App\Support\RecipeAiException;
+use App\Support\RecipeHistory;
 use App\Support\RecipeImporter;
 use App\Support\RecipeMeals;
 use Illuminate\Http\JsonResponse;
@@ -115,6 +117,32 @@ class RecipeController extends ApiController
         $recipe->update(['nutrition' => $nutrition]);
 
         return $this->ok($this->detailData($recipe->load('categories:id,name')));
+    }
+
+    /**
+     * The states before the last changes, newest first.
+     */
+    public function revisions(Recipe $recipe): JsonResponse
+    {
+        $this->authorizeOwn($recipe);
+
+        return $this->ok($recipe->revisions()->with('user:id,name')->get()->map(fn (RecipeRevision $revision): array => [
+            'id' => $revision->id,
+            'title' => $revision->title(),
+            'description' => $revision->data['description'] ?? null,
+            'ingredients' => $revision->ingredientLines(),
+            'steps' => $revision->steps(),
+            'name' => $revision->user?->name,
+            'created_at' => $this->moment($revision->created_at),
+        ])->all());
+    }
+
+    public function restore(Recipe $recipe, int $revision): JsonResponse
+    {
+        $this->authorizeOwn($recipe);
+        RecipeHistory::restore($recipe, $recipe->revisions()->findOrFail($revision));
+
+        return $this->ok($this->detailData($recipe->refresh()->load('categories:id,name')));
     }
 
     public function addNote(Request $request, Recipe $recipe): JsonResponse

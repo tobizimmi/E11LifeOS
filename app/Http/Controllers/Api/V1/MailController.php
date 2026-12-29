@@ -707,10 +707,16 @@ class MailController extends ApiController
             unset($data['color']);
         }
 
-        $smtp = trim((string) ($data['smtp_host'] ?? ''));
-        $data['smtp_host'] = $smtp !== '' ? $smtp : null;
-        $data['smtp_encryption'] = $smtp !== '' ? ($data['smtp_encryption'] ?? 'ssl') : null;
-        $data['signature'] = trim((string) ($data['signature'] ?? '')) ?: null;
+        // What the app left out of an existing account (sending, signature) stays as it is.
+        if ($existing === null || array_key_exists('smtp_host', $data)) {
+            $smtp = trim((string) ($data['smtp_host'] ?? ''));
+            $data['smtp_host'] = $smtp !== '' ? $smtp : null;
+            $data['smtp_encryption'] = $smtp !== '' ? ($data['smtp_encryption'] ?? 'ssl') : null;
+        }
+
+        if ($existing === null || array_key_exists('signature', $data)) {
+            $data['signature'] = trim((string) ($data['signature'] ?? '')) ?: null;
+        }
 
         return $data;
     }

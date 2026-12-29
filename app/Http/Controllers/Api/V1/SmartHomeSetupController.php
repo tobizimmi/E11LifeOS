@@ -68,7 +68,7 @@ class SmartHomeSetupController extends ApiController
     {
         $this->owner();
         $model = $this->connection($connection);
-        $model->update($this->connectionData($request, $model));
+        $model->update($this->onlySent($request, $this->connectionData($request, $model)));
 
         return $this->ok(['id' => $model->id] + $this->test($model));
     }

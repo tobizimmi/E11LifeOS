@@ -298,6 +298,7 @@ class TripController extends ApiController
             'starts_at' => $booking->starts_at?->toIso8601String(),
             'ends_at' => $booking->ends_at?->toIso8601String(),
             'reference' => $booking->reference,
+            'notes' => $booking->notes,
             'paid' => (bool) $booking->paid,
         ];
     }

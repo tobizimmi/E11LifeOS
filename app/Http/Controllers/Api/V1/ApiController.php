@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\UndoDelete;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 /**
@@ -17,6 +18,19 @@ abstract class ApiController extends Controller
     protected function ok(mixed $data = null, int $status = 200): JsonResponse
     {
         return response()->json(['success' => true, 'data' => $data], $status);
+    }
+
+    /**
+     * For changes of a record: a field the app did not send stays as it is. An app that does not
+     * know a field yet, or forgot it, would otherwise empty it without anybody noticing.
+     *
+     * @param  array<string, mixed>  $attributes  what would be saved, under the names of the request
+     * @param  list<string>  $always  attributes that follow from others and are saved in any case
+     * @return array<string, mixed>
+     */
+    protected function onlySent(Request $request, array $attributes, array $always = []): array
+    {
+        return array_filter($attributes, fn (string $name): bool => $request->has($name) || in_array($name, $always, true), ARRAY_FILTER_USE_KEY);
     }
 
     /**

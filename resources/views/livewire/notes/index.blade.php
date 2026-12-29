@@ -6,6 +6,7 @@ use App\Models\Item;
 use App\Models\Space;
 use App\Support\NoteMarkdown;
 use App\Support\PageMover;
+use App\Support\PageRevisions;
 use App\Support\UndoDelete;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -98,7 +99,9 @@ new #[Layout('layouts.app')] class extends Component
             return;
         }
 
-        $this->findNote($this->editingId)->update(['title' => $title, 'content' => ['body' => trim($this->body)]]);
+        $note = $this->findNote($this->editingId);
+        PageRevisions::record($note, Auth::user(), $title, trim($this->body));
+        $note->update(['title' => $title, 'content' => ['body' => trim($this->body)] + ($note->content ?? [])]);
         $this->cancelEdit();
     }
 

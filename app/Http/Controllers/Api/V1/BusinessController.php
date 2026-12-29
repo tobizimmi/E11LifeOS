@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -105,6 +106,8 @@ class BusinessController extends ApiController
             'items.*.discount' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'items.*.vat_rate' => ['nullable', 'numeric', 'min:0', 'max:99'],
         ]);
+        // What the app left out of an existing draft stays as it is.
+        $data += $invoice->exists ? $invoice->only(['customer_id', 'subject', 'service_period', 'due_on', 'valid_until', 'intro', 'closing']) : [];
         $type = $invoice->type;
         $issue = ! empty($data['issue']);
         abort_if($issue && ! $profile->isCompleteForInvoices(), 422, __('Please complete your business details (address and tax number) in the settings first.'));
@@ -126,22 +129,26 @@ class BusinessController extends ApiController
             'closing' => trim((string) ($data['closing'] ?? '')) ?: null,
             'small_business' => $profile->small_business,
         ]);
-        $invoice->save();
-        $invoice->items()->delete();
 
-        foreach (array_values($data['items']) as $position => $item) {
-            $invoice->items()->create([
-                'position' => $position + 1,
-                'description' => trim($item['description']),
-                'quantity' => (float) $item['quantity'],
-                'unit' => trim((string) ($item['unit'] ?? '')) ?: null,
-                'unit_price' => round((float) $item['unit_price'], 2),
-                'discount_percent' => (float) ($item['discount'] ?? 0),
-                'vat_rate' => $profile->small_business ? 0 : (float) ($item['vat_rate'] ?? $profile->default_vat_rate),
-            ]);
-        }
+        // All lines or none: an interruption must not leave a draft without its lines.
+        DB::transaction(function () use ($invoice, $data, $profile): void {
+            $invoice->save();
+            $invoice->items()->delete();
 
-        $invoice->recalculate();
+            foreach (array_values($data['items']) as $position => $item) {
+                $invoice->items()->create([
+                    'position' => $position + 1,
+                    'description' => trim($item['description']),
+                    'quantity' => (float) $item['quantity'],
+                    'unit' => trim((string) ($item['unit'] ?? '')) ?: null,
+                    'unit_price' => round((float) $item['unit_price'], 2),
+                    'discount_percent' => (float) ($item['discount'] ?? 0),
+                    'vat_rate' => $profile->small_business ? 0 : (float) ($item['vat_rate'] ?? $profile->default_vat_rate),
+                ]);
+            }
+
+            $invoice->recalculate();
+        });
 
         if ($issue) {
             if ($invoice->due_on && Carbon::parse((string) $invoice->due_on)->lt(today())) {

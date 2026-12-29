@@ -38,7 +38,7 @@ class RealEstateRentalController extends ApiController
     public function updateTenant(Request $request, int $estate, int $tenant): JsonResponse
     {
         $property = $this->find($estate);
-        $this->tenant($property, $tenant)->update($this->tenantFields($request));
+        $this->tenant($property, $tenant)->update($this->onlySent($request, $this->tenantFields($request)));
 
         return $this->ok($this->payload($property, (int) today()->year));
     }

@@ -67,7 +67,7 @@ class OdysseyController extends ApiController
         ]);
 
         $plan = $this->plan($variant);
-        $plan->update([
+        $plan->update($this->onlySent($request, [
             'title' => $this->clean($data['title'] ?? null, 255),
             'summary' => $this->clean($data['summary'] ?? null, 5000),
             'years' => array_map(fn ($line) => mb_substr(trim((string) $line), 0, 500), is_array($data['years'] ?? null) ? $data['years'] : []),
@@ -76,7 +76,7 @@ class OdysseyController extends ApiController
             'next_step' => $this->clean($data['next_step'] ?? null, 500),
             'weather' => $this->clean($data['weather'] ?? null, 500),
             'gauges' => collect(OdysseyPlan::GAUGES)->mapWithKeys(fn (string $key) => [$key => max(0, min(OdysseyPlan::GAUGE_MAX, (int) ($data['gauges'][$key] ?? 0)))])->all(),
-        ]);
+        ]));
 
         return $this->ok($this->planData($plan->refresh(), $variant));
     }

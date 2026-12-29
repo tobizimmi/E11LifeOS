@@ -27,7 +27,9 @@ class PortfolioWriteController extends ApiController
     public function updatePortfolio(Request $request, int $portfolio): JsonResponse
     {
         $model = $this->portfolio($portfolio);
-        $model->update($this->portfolioFields($request));
+        $fields = $this->onlySent($request, $this->portfolioFields($request));
+        // Older apps never showed the saved broker and send it empty with every change.
+        $model->update(($fields['broker'] ?? null) === null ? array_diff_key($fields, ['broker' => true]) : $fields);
 
         return $this->ok($this->portfolioData($model));
     }

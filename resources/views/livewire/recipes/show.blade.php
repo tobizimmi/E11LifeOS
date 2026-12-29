@@ -12,6 +12,7 @@ use App\Support\Pantry;
 use App\Support\ShoppingLists;
 use App\Support\RecipeAi;
 use App\Support\RecipeAiException;
+use App\Support\RecipeHistory;
 use App\Support\RecipeImporter;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -66,6 +67,8 @@ new #[Layout('layouts.app')] class extends Component
     public string $planMealType = 'dinner';
 
     public bool $sharing = false;
+
+    public bool $showHistory = false;
 
     public int $myRating = 0;
 
@@ -248,6 +251,18 @@ new #[Layout('layouts.app')] class extends Component
         $this->dispatch('toast', message: __('Nutrition values taken over.'));
     }
 
+    /**
+     * Brings an earlier state back; the current one stays available.
+     */
+    public function restoreRevision(int $revisionId): void
+    {
+        $recipe = $this->ownRecipe();
+        RecipeHistory::restore($recipe, $recipe->revisions()->findOrFail($revisionId));
+        $this->servings = max(1, (int) $recipe->servings);
+        $this->reset('showHistory', 'choosingIngredients', 'selectedIngredients', 'inPantry', 'pantryUsage');
+        $this->dispatch('toast', message: __('The earlier version is back.'));
+    }
+
     public function createPublicLink(): void
     {
         $recipe = $this->ownRecipe();
@@ -346,6 +361,7 @@ new #[Layout('layouts.app')] class extends Component
         return [
             'recipe' => $recipe,
             'foreign' => $recipe->household_id !== $this->householdId,
+            'revisions' => $recipe->household_id === $this->householdId ? $recipe->revisions()->with('user')->get() : collect(),
             'averageRating' => $recipe->averageRating(),
             'otherRatings' => $recipe->ratings->where('user_id', '!=', Auth::id())->sortByDesc('updated_at')->values(),
             'photos' => $recipe->additionalImageUrls(),
@@ -453,6 +469,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <div class="my-1 border-t border-gray-100 dark:border-gray-700"></div>
                                         <button type="button" wire:click="$toggle('sharing')" class="{{ $menuItem }}"><span class="w-5 text-center">🔗</span> {{ __('Public link') }}</button>
                                         <button type="button" wire:click="duplicate" class="{{ $menuItem }}"><span class="w-5 text-center">⧉</span> {{ __('Duplicate') }}</button>
+                                        <button type="button" wire:click="$toggle('showHistory')" x-on:click="open = false" class="{{ $menuItem }}"><span class="w-5 text-center">🕓</span> {{ __('Earlier versions') }}</button>
                                         <button type="button" wire:click="toggleArchive" class="{{ $menuItem }}"><span class="w-5 text-center">🗄️</span> {{ $recipe->isArchived() ? __('Restore from archive') : __('Move to archive') }}</button>
                                         <div class="my-1 border-t border-gray-100 dark:border-gray-700"></div>
                                         <button type="button" wire:click="delete" wire:confirm="{{ __('Delete this recipe?') }}" class="{{ $menuItem }} text-red-600 dark:text-red-400"><span class="w-5 text-center">🗑️</span> {{ __('Delete') }}</button>
@@ -479,6 +496,43 @@ new #[Layout('layouts.app')] class extends Component
                                 <button type="button" wire:click="createPublicLink" class="rounded-md bg-emerald-600 px-3 py-2 font-medium text-white hover:bg-emerald-700">🔗 {{ __('Create public link') }}</button>
                             @endif
                         </div>
+                    @endif
+
+                    @if ($showHistory && ! $foreign)
+                        <section class="rounded-md bg-gray-50 p-3 text-sm dark:bg-gray-900/40" aria-label="{{ __('Earlier versions') }}">
+                            <div class="flex items-center justify-between gap-3">
+                                <h2 class="font-medium text-gray-900 dark:text-gray-100">{{ __('Earlier versions') }}</h2>
+                                <button type="button" wire:click="$set('showHistory', false)" class="text-gray-600 underline dark:text-gray-300">{{ __('Close') }}</button>
+                            </div>
+                            <p class="mt-1 text-gray-600 dark:text-gray-400">{{ __('The last three versions are kept automatically whenever the recipe changes.') }}</p>
+                            <ul class="mt-2 divide-y divide-gray-200 dark:divide-gray-700">
+                                @forelse ($revisions as $revision)
+                                    <li wire:key="recipe-revision-{{ $revision->id }}" class="py-2" x-data="{ shown: false }">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <button type="button" x-on:click="shown = ! shown" :aria-expanded="shown" class="min-w-0 flex-1 text-start text-gray-700 dark:text-gray-300">
+                                                {{ $revision->created_at?->translatedFormat('j. M Y, H:i') }}@if ($revision->user) · {{ $revision->user->name }}@endif
+                                                <span class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ $revision->title() }} · {{ trans_choice(':count ingredient|:count ingredients', count($revision->ingredientLines())) }} · {{ trans_choice(':count step|:count steps', count($revision->steps())) }}</span>
+                                            </button>
+                                            <button type="button" wire:click="restoreRevision({{ $revision->id }})" wire:confirm="{{ __('Bring this version back? The current one is kept as an earlier version.') }}" class="rounded-lg px-3 py-1.5 font-medium text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50 dark:text-indigo-300 dark:ring-indigo-800 dark:hover:bg-gray-700">{{ __('Restore') }}</button>
+                                        </div>
+                                        <div x-show="shown" x-cloak class="mt-2 max-h-72 space-y-3 overflow-auto rounded-lg bg-white p-3 text-gray-700 ring-1 ring-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700">
+                                            <ul class="list-disc ps-5">
+                                                @foreach ($revision->ingredientLines() as $line)
+                                                    <li>{{ $line }}</li>
+                                                @endforeach
+                                            </ul>
+                                            <ol class="list-decimal space-y-1 ps-5">
+                                                @foreach ($revision->steps() as $line)
+                                                    <li>{{ $line }}</li>
+                                                @endforeach
+                                            </ol>
+                                        </div>
+                                    </li>
+                                @empty
+                                    <li class="py-2 text-gray-600 dark:text-gray-400">{{ __('No earlier version yet. The first one is kept with the next change.') }}</li>
+                                @endforelse
+                            </ul>
+                        </section>
                     @endif
 
                     @if ($planning)

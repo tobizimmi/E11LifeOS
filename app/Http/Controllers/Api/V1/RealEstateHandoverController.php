@@ -40,7 +40,7 @@ class RealEstateHandoverController extends ApiController
     public function update(Request $request, int $estate, int $handover): JsonResponse
     {
         $property = $this->find($estate);
-        $this->handover($property, $handover)->update($this->fields($request, $property));
+        $this->handover($property, $handover)->update($this->onlySent($request, $this->fields($request, $property)));
 
         return $this->ok($this->payload($property));
     }

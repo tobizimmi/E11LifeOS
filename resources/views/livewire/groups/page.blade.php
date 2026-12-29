@@ -3,6 +3,7 @@
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Item;
 use App\Support\NoteMarkdown;
+use App\Support\PageRevisions;
 use App\Support\Sharing;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -63,6 +64,7 @@ new #[Layout('layouts.app')] class extends Component
         ], attributes: ['title' => __('Title')]);
 
         $page = $this->page();
+        PageRevisions::record($page, Auth::user(), $data['title'], (string) $data['body']);
         $page->update(['title' => $data['title'], 'content' => array_merge($page->content ?? [], ['body' => (string) $data['body']])]);
         $this->editing = false;
         $this->dispatch('toast', message: __('Saved.'));

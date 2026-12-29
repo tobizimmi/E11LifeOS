@@ -92,7 +92,7 @@ class SmartHomeDashboardsController extends ApiController
 
         $model->update([
             'name' => trim($data['name']),
-            'icon' => trim((string) ($data['icon'] ?? '')) ?: null,
+            'icon' => $request->has('icon') ? (trim((string) $data['icon']) ?: null) : $model->icon,
             // Only the creator can make a dashboard personal – otherwise it would vanish for them.
             'personal' => isset($data['personal']) && $model->created_by === $this->user()->id ? (bool) $data['personal'] : $model->personal,
         ]);

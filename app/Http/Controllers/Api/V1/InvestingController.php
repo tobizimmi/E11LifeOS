@@ -87,7 +87,7 @@ class InvestingController extends ApiController
     public function updateSavingsPlan(Request $request, int $plan): JsonResponse
     {
         $model = $this->plans()->find($plan) ?? abort(404);
-        $attributes = $this->planAttributes($request);
+        $attributes = $this->onlySent($request, $this->planAttributes($request));
         $rescheduled = $model->frequency !== $attributes['frequency'] || $model->day_of_month !== $attributes['day_of_month'];
         $model->update($attributes + ($rescheduled ? ['next_date' => SavingsPlans::firstDate($attributes['frequency'], $attributes['day_of_month'])] : []));
 

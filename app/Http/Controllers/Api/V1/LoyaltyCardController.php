@@ -48,7 +48,7 @@ class LoyaltyCardController extends ApiController
     {
         $model = $this->find($card);
         $data = $this->validated($request);
-        $attributes = $this->attributes($data);
+        $attributes = $this->onlySent($request, $this->attributes($data));
 
         // Only the person who added a card decides whether it is private.
         if (array_key_exists('private', $data) && $model->created_by === $this->user()->id) {

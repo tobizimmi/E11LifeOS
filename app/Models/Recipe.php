@@ -7,6 +7,7 @@ use App\Models\Concerns\SharedWithGroups;
 use App\Support\IngredientAmount;
 use App\Support\IngredientLines;
 use App\Support\Links;
+use App\Support\RecipeHistory;
 use App\Support\RecipeImages;
 use Database\Factories\RecipeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -60,6 +61,10 @@ class Recipe extends Model
 
     protected static function booted(): void
     {
+        static::updating(function (Recipe $recipe): void {
+            RecipeHistory::note($recipe);
+        });
+
         static::deleted(function (Recipe $recipe) {
             Links::forget(Links::RECIPE, $recipe->id);
             RecipeImages::delete($recipe->image_path);
@@ -111,6 +116,16 @@ class Recipe extends Model
     public function notes(): HasMany
     {
         return $this->hasMany(RecipeNote::class);
+    }
+
+    /**
+     * The last states before a change, see {@see RecipeHistory}.
+     *
+     * @return HasMany<RecipeRevision, $this>
+     */
+    public function revisions(): HasMany
+    {
+        return $this->hasMany(RecipeRevision::class)->latest('id');
     }
 
     public function mealPlans(): HasMany

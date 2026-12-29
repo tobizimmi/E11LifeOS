@@ -601,7 +601,7 @@ new #[Layout('layouts.app')] class extends Component
         $body = NoteMarkdown::toggleTask($page->body(), $index);
 
         if ($body !== null) {
-            $page->update(['content' => ['body' => $body]]);
+            $page->update(['content' => ['body' => $body] + ($page->content ?? [])]);
         }
     }
 

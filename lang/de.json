@@ -5837,7 +5837,7 @@
     "Steps": "Schritte",
     "Tag any page with #vorlage to make it a template for your household.": "Versieh eine Seite mit #vorlage, dann wird sie zur Vorlage für euren Haushalt.",
     "Templates": "Vorlagen",
-    "The earlier version is back.": "Die frühere Version ist wiederhergestellt.",
+    "The earlier version is back.": "Die frühere Version ist zurück.",
     "Three questions for the day": "Drei Fragen für den Tag",
     "To-dos": "To-dos",
     "Today was good because": "Heute war gut, weil",
@@ -11667,5 +11667,10 @@
     "Done again.": "Wiederholt.",
     "Instagram does not say which post is behind this link. Copy the link of the post itself (“…” › “Link”), or paste the post text into “Post text”.": "Instagram verrät nicht, welcher Beitrag hinter diesem Link steckt. Kopiere den Link des Beitrags selbst („…“ › „Link“) oder füge den Beitragstext unter „Beitragstext“ ein.",
     "There is no recipe in the text Instagram gives out. It is often shortened, or the recipe is in the comments or the video. Copy the full text into “Post text” or import a screenshot as photo.": "In dem Text, den Instagram herausgibt, steht kein Rezept. Oft ist er gekürzt, oder das Rezept steht in den Kommentaren oder im Video. Kopiere den ganzen Text in „Beitragstext“ oder importiere einen Screenshot als Foto.",
-    "This picture could not be read. Use a JPEG or PNG, for example a screenshot.": "Dieses Bild ließ sich nicht lesen. Nimm ein JPEG oder PNG, zum Beispiel einen Screenshot."
+    "This picture could not be read. Use a JPEG or PNG, for example a screenshot.": "Dieses Bild ließ sich nicht lesen. Nimm ein JPEG oder PNG, zum Beispiel einen Screenshot.",
+    "The last three versions are kept automatically whenever the recipe changes.": "Bei jeder Änderung bleiben die letzten drei Versionen automatisch erhalten.",
+    ":count ingredient|:count ingredients": ":count Zutat|:count Zutaten",
+    ":count step|:count steps": ":count Schritt|:count Schritte",
+    "Bring this version back? The current one is kept as an earlier version.": "Diese Version zurückholen? Die jetzige bleibt als frühere Version erhalten.",
+    "No earlier version yet. The first one is kept with the next change.": "Noch keine frühere Version. Die erste entsteht mit der nächsten Änderung."
 }

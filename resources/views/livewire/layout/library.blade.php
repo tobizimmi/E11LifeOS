@@ -40,6 +40,9 @@ new class extends Component
 
     public bool $arranging = false;
 
+    /** Instead of its menu a small bar moves the chosen node, so that the tree stays in view. */
+    public bool $moving = false;
+
     /**
      * @var array<string, string>
      */
@@ -66,24 +69,39 @@ new class extends Component
     public function moveTo(string $parentId): void
     {
         $this->moveNode($this->chosen, ctype_digit($parentId) ? (int) $parentId : null, 100000);
+        $this->startMoving();
     }
 
     public function shift(int $by): void
     {
-        $this->tree()->shift($this->chosen, $by < 0 ? -1 : 1);
+        $this->tree()->shift($this->chosen, $by < 0 ? -1 : 1) || $this->dispatch('toast', message: __('This cannot be moved there.'));
+        $this->showChosen();
+    }
+
+    public function startMoving(): void
+    {
+        $this->moving = true;
+        $this->showChosen();
+    }
+
+    /** Opens the pages above the chosen node and scrolls to it. */
+    private function showChosen(): void
+    {
+        $this->dispatch('tree-show', key: $this->chosen, path: array_column($this->tree()->path($this->chosen), 'key'));
     }
 
     public function openMenu(string $key): void
     {
         $node = $this->tree()->node($key) ?? abort(404);
         $this->chosen = $key;
+        $this->moving = false;
         $this->name = $node['title'];
         $this->icon = LibraryTree::isMark($node) ? '' : (string) $this->record()->icon;
     }
 
     public function closeMenu(): void
     {
-        $this->reset('chosen', 'name', 'icon');
+        $this->reset('chosen', 'name', 'icon', 'moving');
     }
 
     private function record(): Item|Collection|LibraryMark
@@ -323,7 +341,7 @@ new class extends Component
                             @if ($library->children($place) === [])
                                 <p class="px-2 text-xs text-gray-500 dark:text-gray-400">{{ $section === 'pages' ? __('No shared pages yet.') : __('Pages and tables only you can see.') }}</p>
                             @endif
-                            <x-library-branch :library="$library" :place="$place" :current="$current" :open-keys="$openKeys" :sort-group="'tree-'.$place" />
+                            <x-library-branch :library="$library" :place="$place" :current="$current" :open-keys="$openKeys" :moving="$moving ? $chosen : ''" :sort-group="'tree-'.$place" />
                         @endif
                     </div>
                 </section>
@@ -331,7 +349,16 @@ new class extends Component
         </div>
     @endif
 
-    @if ($node)
+    @if ($node && $moving)
+        @php($neighbours = array_column($library->children($library->placeOf($node)), 'key'))
+        {{-- In place of the menu, which would cover the tree on a phone. --}}
+        <div id="tree-moving" wire:key="tree-moving" role="toolbar" aria-label="{{ __('Move') }}" class="sticky bottom-0 z-20 mt-3 flex items-center gap-1 rounded-xl bg-white p-2 shadow-lg ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
+            <span class="min-w-0 flex-1 truncate px-1 text-sm font-medium text-gray-900 dark:text-gray-100">{{ $node['type'] === 'divider' ? __('Divider') : $node['title'] }}</span>
+            <button type="button" wire:click="shift(-1)" @disabled(($neighbours[0] ?? null) === $node['key']) class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-lg text-gray-800 disabled:opacity-30 dark:bg-gray-700 dark:text-gray-100" aria-label="{{ __('Move up') }}">↑</button>
+            <button type="button" wire:click="shift(1)" @disabled(end($neighbours) === $node['key']) class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-lg text-gray-800 disabled:opacity-30 dark:bg-gray-700 dark:text-gray-100" aria-label="{{ __('Move down') }}">↓</button>
+            <button type="button" wire:click="closeMenu" class="min-h-11 shrink-0 rounded-lg px-2 text-sm font-medium text-indigo-700 dark:text-indigo-300">{{ __('Finish') }}</button>
+        </div>
+    @elseif ($node)
         @php($isMark = LibraryTree::isMark($node))
         @php($nodeName = $node['type'] === 'divider' ? __('Divider') : $node['title'])
         @teleport('body')
@@ -359,8 +386,7 @@ new class extends Component
                 <button type="button" wire:click="addMark('heading')" class="{{ $action }}"><x-icon name="bars-3" class="h-5 w-5" /> {{ __('Heading above it') }}</button>
                 <button type="button" wire:click="addMark('divider')" class="{{ $action }}"><span class="w-5 text-center" aria-hidden="true">—</span> {{ __('Line above it') }}</button>
                 @endunless
-                <button type="button" wire:click="shift(-1)" class="{{ $action }}"><span class="w-5 text-center" aria-hidden="true">↑</span> {{ __('Move up') }}</button>
-                <button type="button" wire:click="shift(1)" class="{{ $action }}"><span class="w-5 text-center" aria-hidden="true">↓</span> {{ __('Move down') }}</button>
+                <button type="button" wire:click="startMoving" class="{{ $action }}"><span class="w-5 text-center" aria-hidden="true">↕</span> {{ __('Move up or down') }}</button>
             </div>
             <label class="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-200">{{ __('Move into') }}
                 <select wire:key="move-{{ $node['key'] }}-{{ $node['parent'] }}" wire:change="moveTo($event.target.value)" class="mt-1 block w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">

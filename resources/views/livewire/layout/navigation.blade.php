@@ -179,6 +179,7 @@ new class extends Component
         x-on:pointermove="drawerMove($event)"
         x-on:pointerup="drawerEnd()"
         x-on:pointercancel="drawerEnd()"
+        x-on:row-picked-up="drawerDrag = null"
         :class="{ 'max-lg:-translate-x-full': ! sidebarOpen, 'max-lg:invisible': ! sidebarOpen }"
         class="e11-material fixed inset-y-0 start-0 z-50 flex w-72 touch-pan-y flex-col border-e border-gray-200/70 bg-white/95 backdrop-blur-sm max-lg:invisible max-lg:-translate-x-full max-lg:pb-[env(safe-area-inset-bottom)] max-lg:shadow-xl max-lg:transition-[translate,visibility] max-lg:duration-300 max-lg:ease-[cubic-bezier(0.32,0.72,0,1)] lg:z-40 lg:w-64 lg:bg-white/90 dark:border-gray-800 dark:bg-gray-900" aria-label="{{ __('Main navigation') }}">
         <div class="flex h-14 items-center justify-between gap-2 px-4">

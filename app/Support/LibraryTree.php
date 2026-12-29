@@ -80,7 +80,7 @@ class LibraryTree
      *
      * @param  Node  $node
      */
-    private function placeOf(array $node): string
+    public function placeOf(array $node): string
     {
         return $node['parent'] !== null && isset($this->nodes['page:'.$node['parent']]) ? 'page:'.$node['parent'] : ($node['private'] ? 'private' : 'shared');
     }
@@ -190,7 +190,8 @@ class LibraryTree
     {
         $node = $this->nodes[$key] ?? null;
 
-        if ($node === null || ! $this->mayChange($node)) {
+        // Also a protected table while the areas are closed: its place says nothing about what is in it.
+        if ($node === null) {
             return false;
         }
 
@@ -268,7 +269,7 @@ class LibraryTree
     }
 
     /**
-     * A protected collection only changes while the protected areas are open.
+     * A protected collection is only renamed, copied or deleted while the protected areas are open.
      *
      * @param  Node  $node
      */

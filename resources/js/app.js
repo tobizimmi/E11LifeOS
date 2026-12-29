@@ -1939,6 +1939,29 @@ window.E11LongPressSort = {
     },
 };
 
+/** The tree of pages in the side menu: a finger holds the row itself, the mouse pulls at its handle. */
+window.E11TreeSort = {
+    ...window.E11LongPressSort,
+    ...(window.matchMedia('(hover: hover)').matches ? {} : { handle: null }),
+    onChoose(event) {
+        window.E11LongPressSort.onChoose(event);
+        // The drawer around it would take the same finger for a swipe that closes it.
+        document.getElementById('e11-sidebar')?.dispatchEvent(new CustomEvent('row-picked-up'));
+    },
+};
+
+// Holding a row there is for moving it, not for the browser's menu of a link.
+document.addEventListener('contextmenu', (event) => {
+    if (event.target.closest?.('.e11-tree') && !window.matchMedia('(hover: hover)').matches) {
+        event.preventDefault();
+    }
+});
+
+// The node that is being moved stays in view, after the pages above it have opened.
+window.addEventListener('tree-show', (event) => {
+    setTimeout(() => document.querySelector(`[data-tree="${CSS.escape(event.detail.key)}"]`)?.firstElementChild?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80);
+});
+
 window.E11Haptic = (duration = 8) => {
     try {
         navigator.vibrate?.(duration);

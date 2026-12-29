@@ -158,6 +158,14 @@ class ShareGroup extends Model
     }
 
     /**
+     * Another admin, who may invite and remove people as well.
+     */
+    public function makeOwner(int $userId): void
+    {
+        $this->members()->where('user_id', $userId)->firstOrFail()->update(['role' => self::ROLE_OWNER]);
+    }
+
+    /**
      * Takes a member out of the group together with everything they shared in it (unless they stay
      * a member through their household). When the last owner leaves, the longest member becomes
      * owner; an empty group is deleted.

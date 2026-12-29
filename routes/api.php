@@ -854,6 +854,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('groups/{group}/households/{household}', [GroupJoinController::class, 'removeHousehold'])->whereNumber(['group', 'household'])->name('groups.households.destroy');
         Route::post('groups/{group}/invite', [GroupsController::class, 'createInvite'])->whereNumber('group')->name('groups.invite');
         Route::delete('groups/{group}/invite', [GroupsController::class, 'revokeInvite'])->whereNumber('group')->name('groups.invite.revoke');
+        Route::post('groups/{group}/members/{member}/admin', [GroupsController::class, 'makeAdmin'])->whereNumber(['group', 'member'])->name('groups.members.admin');
         Route::delete('groups/{group}/members/{member}', [GroupsController::class, 'removeMember'])->whereNumber(['group', 'member'])->name('groups.members.destroy');
         Route::post('groups/{group}/leave', [GroupsController::class, 'leave'])->whereNumber('group')->name('groups.leave');
         Route::delete('groups/{group}', [GroupsController::class, 'destroy'])->whereNumber('group')->name('groups.destroy');

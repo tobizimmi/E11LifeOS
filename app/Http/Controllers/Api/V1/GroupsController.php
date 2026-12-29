@@ -59,6 +59,13 @@ class GroupsController extends ApiController
         return $this->ok();
     }
 
+    public function makeAdmin(int $group, int $member): JsonResponse
+    {
+        $this->owned($group)->makeOwner($member);
+
+        return $this->ok();
+    }
+
     public function removeMember(int $group, int $member): JsonResponse
     {
         $item = $this->owned($group);
@@ -113,7 +120,7 @@ class GroupsController extends ApiController
             'name' => $group->name,
             'icon' => $group->icon ?: '👥',
             'owner' => $owner,
-            'invite' => $owner && $group->invite_token !== null ? ['url' => route('groups.join', $group->invite_token), 'until' => $group->invite_expires_at?->toDateString()] : null,
+            'invite' => $owner && $group->hasValidInvite() ? ['url' => route('groups.join', $group->invite_token), 'until' => $group->invite_expires_at?->toDateString()] : null,
             'members' => $members,
             'households' => $households,
         ];

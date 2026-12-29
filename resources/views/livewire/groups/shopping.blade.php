@@ -3,6 +3,7 @@
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
+use App\Support\Modules\ModuleAccess;
 use App\Support\Sharing;
 use App\Support\ShoppingLists;
 use Illuminate\Http\RedirectResponse;
@@ -28,8 +29,8 @@ new #[Layout('layouts.app')] class extends Component
         $this->resolveHousehold();
         $found = $this->list($list->id);
 
-        // Lists of the own household open in the normal shopping list.
-        if ($found->household_id === $this->householdId) {
+        // The normal shopping list shows it just like the own ones; this page is for members without that area.
+        if ($found->household_id === $this->householdId || ModuleAccess::allows($this->currentUser(), 'shopping')) {
             abort(new RedirectResponse(route('shopping-list.index', ['list' => $found->id])));
         }
 

@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Household;
-use App\Models\ShoppingList;
 use App\Models\ShoppingStore;
+use App\Support\Shopping\MyLists;
 use App\Support\Shopping\StoreRoute;
 use App\Support\ShoppingAisles;
 use Illuminate\Http\JsonResponse;
@@ -27,7 +27,7 @@ class ShoppingStoresController extends ApiController
         $household = $this->household();
         $name = trim($request->validate(['name' => ['required', 'string', 'max:60']])['name']);
         $store = ShoppingStore::firstOrCreate(['household_id' => $household->id, 'name' => $name], ['position' => (int) ShoppingStore::where('household_id', $household->id)->max('position') + 1]);
-        ShoppingList::defaultFor($household->id)->update(['store_id' => $store->id]);
+        MyLists::ownStandard($this->user(), $household->id)->update(['store_id' => $store->id]);
 
         return $this->ok($this->data(), 201);
     }
@@ -58,7 +58,7 @@ class ShoppingStoresController extends ApiController
     public function choose(Request $request): JsonResponse
     {
         $id = $request->validate(['store_id' => ['present', 'nullable', 'integer']])['store_id'];
-        ShoppingList::defaultFor($this->household()->id)->update(['store_id' => $id !== null ? $this->find((int) $id)->id : null]);
+        MyLists::ownStandard($this->user(), $this->household()->id)->update(['store_id' => $id !== null ? $this->find((int) $id)->id : null]);
 
         return $this->ok($this->data());
     }
@@ -69,7 +69,7 @@ class ShoppingStoresController extends ApiController
     private function data(): array
     {
         $household = $this->household();
-        $list = ShoppingList::defaultFor($household->id)->load('store');
+        $list = MyLists::ownStandard($this->user(), $household->id)->load('store');
 
         if ($list->store instanceof ShoppingStore) {
             StoreRoute::settle($list->store);

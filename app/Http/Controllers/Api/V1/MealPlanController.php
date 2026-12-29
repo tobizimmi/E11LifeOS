@@ -6,8 +6,8 @@ use App\Models\Household;
 use App\Models\Item;
 use App\Models\MealPlan;
 use App\Models\Recipe;
-use App\Models\ShoppingList;
 use App\Support\MealSuggestions;
+use App\Support\Shopping\MyLists;
 use App\Support\ShoppingIngredients;
 use App\Support\ShoppingLists;
 use Illuminate\Http\JsonResponse;
@@ -180,7 +180,7 @@ class MealPlanController extends ApiController
 
         $ingredients = $this->combinedIngredients($from, $to);
         $chosen = array_key_exists('indexes', $data) ? array_intersect_key($ingredients, array_flip($data['indexes'])) : $ingredients;
-        $list = ShoppingList::defaultFor($this->household()->id);
+        $list = MyLists::standard($this->user(), $this->household()->id);
 
         foreach ($chosen as $ingredient) {
             ShoppingLists::add($list, $ingredient['name'], $ingredient['quantity'] !== '' ? mb_substr($ingredient['quantity'], 0, 255) : null, $this->user()->id);

@@ -118,7 +118,7 @@ new #[Layout('layouts.app')] class extends Component
 
     public function chooseIngredients(): void
     {
-        $this->shoppingListId ??= ShoppingList::defaultFor((int) $this->householdId)->id;
+        $this->shoppingListId ??= \App\Support\Shopping\MyLists::standard(Auth::user(), (int) $this->householdId)->id;
         $onList = $this->openOnList();
         $recipe = $this->findRecipe();
         $this->inPantry = Pantry::covered($recipe, $this->servings, Auth::user(), (int) $this->householdId);
@@ -137,7 +137,7 @@ new #[Layout('layouts.app')] class extends Component
      */
     private function openOnList(): array
     {
-        return ShoppingListEntry::where('household_id', $this->householdId)->where('shopping_list_id', $this->shoppingListId)->where('checked', false)
+        return \App\Support\Shopping\MyLists::entries(Auth::user(), (int) $this->householdId)->where('shopping_list_id', $this->shoppingListId)->where('checked', false)
             ->pluck('label')->map(fn (string $label) => IngredientUnits::nameKey($label))->all();
     }
 
@@ -147,7 +147,7 @@ new #[Layout('layouts.app')] class extends Component
      */
     public function addToShoppingList(): void
     {
-        $list = ShoppingList::where('household_id', $this->householdId)->find($this->shoppingListId) ?? ShoppingList::defaultFor((int) $this->householdId);
+        $list = \App\Support\Shopping\MyLists::find(Auth::user(), (int) $this->householdId, $this->shoppingListId) ?? \App\Support\Shopping\MyLists::standard(Auth::user(), (int) $this->householdId);
         $recipe = $this->findRecipe();
         $ingredients = $recipe->scaledIngredients($this->servings);
         $added = 0;
@@ -324,7 +324,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->pantryUsage = [];
 
         if ($addLowToList && $low !== []) {
-            $list = ShoppingList::defaultFor((int) $this->householdId);
+            $list = \App\Support\Shopping\MyLists::ownStandard(Auth::user(), (int) $this->householdId);
 
             foreach ($low as $name) {
                 ShoppingLists::add($list, $name, null, Auth::id(), ['note' => __('Pantry')]);
@@ -621,8 +621,8 @@ new #[Layout('layouts.app')] class extends Component
                         <form wire:submit="addToShoppingList" class="mt-3 space-y-2">
                             <p class="text-sm text-gray-600 dark:text-gray-400">{{ __('Which ingredients do you need?') }}</p>
                             @php
-                                $shoppingLists = \App\Models\ShoppingList::where('household_id', $this->householdId)->orderBy('position')->orderBy('id')->get();
-                                $alreadyOnList = \App\Models\ShoppingListEntry::where('shopping_list_id', $shoppingListId)->where('checked', false)->pluck('label')->map(fn ($label) => \App\Support\IngredientUnits::nameKey($label))->all();
+                                $shoppingLists = \App\Support\Shopping\MyLists::shown(auth()->user(), (int) $this->householdId);
+                                $alreadyOnList = \App\Support\Shopping\MyLists::entries(auth()->user(), (int) $this->householdId)->where('shopping_list_id', $shoppingListId)->where('checked', false)->pluck('label')->map(fn ($label) => \App\Support\IngredientUnits::nameKey($label))->all();
                             @endphp
                             @if ($shoppingLists->count() > 1)
                                 <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">

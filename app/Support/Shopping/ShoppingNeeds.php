@@ -38,7 +38,7 @@ class ShoppingNeeds
     private const STAPLES = ['wasser', 'leitungswasser', 'salz', 'pfeffer', 'water', 'salt', 'pepper'];
 
     /**
-     * Only for the first list, which is the one for groceries.
+     * Only for the standard list of the member, which is the one for groceries.
      *
      * @return list<Need>
      */
@@ -46,7 +46,8 @@ class ShoppingNeeds
     {
         $householdId = $list->household_id;
 
-        if ($list->id !== ShoppingList::defaultFor($householdId)->id) {
+        // Pantry, meals and habits are those of the own household: not for a list of others.
+        if ($user->currentHousehold()?->id !== $householdId || $list->id !== MyLists::ownStandard($user, $householdId)->id) {
             return [];
         }
 

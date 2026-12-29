@@ -350,6 +350,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('shopping/lists', [ShoppingListsController::class, 'store'])->name('shopping.lists.store');
         Route::get('shopping/lists/{list}', [ShoppingListsController::class, 'show'])->whereNumber('list')->name('shopping.lists.show');
         Route::put('shopping/lists/{list}', [ShoppingListsController::class, 'update'])->whereNumber('list')->name('shopping.lists.update');
+        Route::put('shopping/lists/{list}/mine', [ShoppingListsController::class, 'mine'])->whereNumber('list')->name('shopping.lists.mine');
         Route::delete('shopping/lists/{list}', [ShoppingListsController::class, 'destroy'])->whereNumber('list')->name('shopping.lists.destroy');
         Route::post('shopping/lists/{list}/entries', [ShoppingListsController::class, 'addEntry'])->whereNumber('list')->name('shopping.lists.entries.store');
         Route::post('shopping/lists/{list}/finish', [ShoppingListsController::class, 'finish'])->whereNumber('list')->name('shopping.lists.finish');

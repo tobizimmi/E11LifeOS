@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\ShoppingList;
 use App\Models\ShoppingListReminder;
+use App\Support\Shopping\MyLists;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -12,15 +13,15 @@ use Illuminate\Http\Request;
  */
 class ShoppingNotesController extends ApiController
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        return $this->ok($this->list()->reminders()->get()->map(fn (ShoppingListReminder $note): array => $this->data($note))->all());
+        return $this->ok($this->list($request)->reminders()->get()->map(fn (ShoppingListReminder $note): array => $this->data($note))->all());
     }
 
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate(['text' => ['required', 'string', 'max:255']]);
-        $note = $this->list()->reminders()->create(['text' => trim($data['text'])]);
+        $note = $this->list($request)->reminders()->create(['text' => trim($data['text'])]);
 
         return $this->ok($this->data($note), 201);
     }
@@ -38,14 +39,22 @@ class ShoppingNotesController extends ApiController
         return $this->deleted($this->find($note));
     }
 
-    private function list(): ShoppingList
+    /** The list the app names, otherwise the standard one. */
+    private function list(Request $request): ShoppingList
     {
-        return ShoppingList::defaultFor(($this->user()->currentHousehold() ?? abort(404))->id);
+        $id = $request->validate(['list' => ['sometimes', 'integer']])['list'] ?? null;
+
+        return $id === null ? MyLists::standard($this->user(), $this->householdId()) : (MyLists::find($this->user(), $this->householdId(), (int) $id) ?? abort(404));
+    }
+
+    private function householdId(): int
+    {
+        return $this->user()->currentHousehold()->id ?? abort(404);
     }
 
     private function find(int $id): ShoppingListReminder
     {
-        return ShoppingListReminder::where('shopping_list_id', $this->list()->id)->findOrFail($id);
+        return MyLists::notes($this->user(), $this->householdId())->findOrFail($id);
     }
 
     /**

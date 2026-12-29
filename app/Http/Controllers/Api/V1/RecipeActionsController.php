@@ -7,6 +7,7 @@ use App\Models\Recipe;
 use App\Models\RecipeRating;
 use App\Models\ShoppingList;
 use App\Support\Pantry;
+use App\Support\Shopping\MyLists;
 use App\Support\ShoppingLists;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,7 +72,7 @@ class RecipeActionsController extends ApiController
 
         if ($restock) {
             foreach ($low as $name) {
-                ShoppingLists::add(ShoppingList::defaultFor($household->id), $name, null, $this->user()->id, ['note' => __('Pantry')]);
+                ShoppingLists::add(MyLists::ownStandard($this->user(), $household->id), $name, null, $this->user()->id, ['note' => __('Pantry')]);
             }
         }
 
@@ -86,7 +87,7 @@ class RecipeActionsController extends ApiController
         $model = $this->find($recipe);
         $data = $request->validate(['servings' => ['nullable', 'integer', 'between:1,99'], 'indexes' => ['required', 'array', 'min:1', 'max:200'], 'indexes.*' => ['integer', 'min:0'], 'list_id' => ['nullable', 'integer']]);
         $household = $this->household();
-        $list = isset($data['list_id']) ? ShoppingList::where('household_id', $household->id)->findOrFail($data['list_id']) : ShoppingList::defaultFor($household->id);
+        $list = isset($data['list_id']) ? (MyLists::find($this->user(), $household->id, (int) $data['list_id']) ?? abort(404)) : MyLists::standard($this->user(), $household->id);
         $ingredients = $model->scaledIngredients($this->servings($request, $model));
         $added = 0;
 
@@ -111,6 +112,7 @@ class RecipeActionsController extends ApiController
         $servings = $this->servings($request, $model);
         $covered = Pantry::covered($model, $servings, $this->user(), $this->household()->id);
         $items = [];
+        $standard = MyLists::standard($this->user(), $this->household()->id)->id;
 
         foreach ($model->scaledIngredients($servings) as $index => $row) {
             $items[] = ['name' => $row['name'], 'amount' => trim($row['amount'].' '.$row['unit']), 'section' => $row['isSection'], 'have' => in_array($index, $covered, true)];
@@ -119,7 +121,8 @@ class RecipeActionsController extends ApiController
         return $this->ok([
             'servings' => $servings,
             'items' => $items,
-            'lists' => ShoppingList::where('household_id', $this->household()->id)->orderBy('position')->orderBy('id')->get(['id', 'name', 'icon'])
+            // The standard list first: the app chooses that one.
+            'lists' => MyLists::shown($this->user(), $this->household()->id)->sortByDesc(fn (ShoppingList $list): bool => $list->id === $standard)->values()
                 ->map(fn (ShoppingList $list): array => ['id' => $list->id, 'name' => $list->name, 'icon' => $list->icon])->all(),
         ]);
     }

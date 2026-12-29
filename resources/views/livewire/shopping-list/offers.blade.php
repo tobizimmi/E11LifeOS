@@ -56,7 +56,7 @@ new #[Layout('layouts.app')] class extends Component
     private function targetList(): ShoppingList
     {
         return ($this->listId ? ShoppingList::where('household_id', $this->householdId)->find($this->listId) : null)
-            ?? ShoppingList::defaultFor((int) $this->householdId);
+            ?? \App\Support\Shopping\MyLists::ownStandard(Auth::user(), (int) $this->householdId);
     }
 
     public function saveSettings(): void

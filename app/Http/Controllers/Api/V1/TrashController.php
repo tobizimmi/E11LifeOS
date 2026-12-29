@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Models\RecordVersion;
 use App\Models\TrashEntry;
+use App\Support\RecordHistory;
 use App\Support\Trash;
 use Illuminate\Http\JsonResponse;
 
@@ -21,6 +23,24 @@ class TrashController extends ApiController
                 'by' => $entry->user_id === $this->user()->id ? null : $entry->user?->name, 'mine' => $entry->user_id === $this->user()->id,
             ])->all(),
         ]);
+    }
+
+    /**
+     * Earlier values of changed records.
+     */
+    public function versions(): JsonResponse
+    {
+        return $this->ok(RecordHistory::of($this->user())->with('user:id,name')->latest('id')->limit(200)->get()->map(fn (RecordVersion $version): array => [
+            'id' => $version->id, 'title' => $version->title, 'kind' => Trash::kind($version)['label'], 'icon' => Trash::kind($version)['icon'],
+            'fields' => RecordHistory::describe($version), 'changed_at' => $this->moment($version->created_at), 'by' => $version->user_id === $this->user()->id ? null : $version->user?->name,
+        ])->all());
+    }
+
+    public function bringBack(int $version): JsonResponse
+    {
+        abort_unless(RecordHistory::restore(RecordHistory::of($this->user())->findOrFail($version)), 422, __('It is not there any more. Look in the trash.'));
+
+        return $this->ok();
     }
 
     public function restore(int $entry): JsonResponse

@@ -2,6 +2,7 @@
 
 namespace App\Support\Editing;
 
+use App\Support\Trash;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
@@ -22,8 +23,6 @@ class ChangedMeanwhile extends ConflictHttpException
 
     private static function label(string $name): string
     {
-        $label = ucfirst(str_replace('_', ' ', (string) preg_replace('/_(on|at|id)$/', '', $name)));
-
-        return __($label);
+        return Trash::fieldLabel($name);
     }
 }

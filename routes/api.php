@@ -218,6 +218,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // Takes back a deletion: the token comes with the answer of the delete endpoints.
         Route::post('undo', UndoController::class)->name('undo');
         Route::get('trash', [TrashController::class, 'index'])->name('trash.index');
+        Route::get('trash/versions', [TrashController::class, 'versions'])->name('trash.versions');
+        Route::post('trash/versions/{version}/restore', [TrashController::class, 'bringBack'])->whereNumber('version')->name('trash.versions.restore');
         Route::post('trash/{entry}/restore', [TrashController::class, 'restore'])->whereNumber('entry')->name('trash.restore');
         Route::delete('trash/{entry}', [TrashController::class, 'destroy'])->whereNumber('entry')->name('trash.destroy');
 

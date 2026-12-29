@@ -12,6 +12,7 @@ use App\Support\Editing\OverwriteGuard;
 use App\Support\Editing\WatchesForms;
 use App\Support\Life\MapHttp;
 use App\Support\PrefixAwareSignedUploadUrl;
+use App\Support\RecordHistory;
 use App\Support\RequestMemo;
 use App\Support\ResponseCompression;
 use App\Support\Security\EncryptedFilesystemAdapter;
@@ -70,6 +71,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Before any model is used: the trash has to see a deletion first.
         Trash::watch();
+        RecordHistory::watch();
 
         // Two people changing the same record must not overwrite each other.
         Event::listen('eloquent.updating: *', fn (string $event, array $data) => OverwriteGuard::updating($data[0]));

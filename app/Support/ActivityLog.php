@@ -62,7 +62,7 @@ class ActivityLog
                     continue;
                 }
 
-                $members ??= HouseholdMember::where('household_id', $item->household_id)->with('user:id,name')->get()->pluck('user.name', 'user_id')->all();
+                $members ??= self::members($item);
 
                 self::add($item, 'changed', [
                     'property' => $property->name,
@@ -105,9 +105,17 @@ class ActivityLog
     }
 
     /**
+     * @return array<int, string>
+     */
+    public static function members(Item $item): array
+    {
+        return HouseholdMember::where('household_id', $item->household_id)->with('user:id,name')->get()->pluck('user.name', 'user_id')->all();
+    }
+
+    /**
      * @param  array<int, string>  $members
      */
-    private static function text(CollectionProperty $property, mixed $value, array $members, ?string $time = null, ?string $end = null): ?string
+    public static function text(CollectionProperty $property, mixed $value, array $members, ?string $time = null, ?string $end = null): ?string
     {
         if ($value === null) {
             return null;

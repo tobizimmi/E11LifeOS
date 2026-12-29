@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\RecordVersion;
 use App\Models\TrashEntry;
+use App\Support\RecordHistory;
 use App\Support\Trash;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -16,6 +18,17 @@ new #[Layout('layouts.app')] class extends Component
     public string $search = '';
 
     public int $shown = 50;
+
+    /** "" = deleted, "changed" = earlier values */
+    #[Url(except: '')]
+    public string $view = '';
+
+    public function bringBack(int $id): void
+    {
+        $version = RecordHistory::of(Auth::user())->findOrFail($id);
+        $title = $version->title;
+        $this->dispatch('toast', message: RecordHistory::restore($version) ? __('Back again: :title', ['title' => $title]) : __('It is not there any more. Look in the trash.'));
+    }
 
     public function restore(int $id): void
     {
@@ -39,10 +52,17 @@ new #[Layout('layouts.app')] class extends Component
 
     public function with(): array
     {
+        if ($this->view === 'changed') {
+            $versions = RecordHistory::of(Auth::user())->with('user:id,name')->latest('id')->limit(1000)->get();
+            $found = trim($this->search) === '' ? $versions : $versions->filter(fn (RecordVersion $version): bool => mb_stripos($version->title.' '.Trash::kind($version)['label'], trim($this->search)) !== false)->values();
+
+            return ['entries' => collect(), 'versions' => $found->take($this->shown), 'more' => $found->count() > $this->shown, 'any' => $versions->isNotEmpty(), 'own' => false];
+        }
+
         $entries = Trash::of(Auth::user())->with('user:id,name')->latest('id')->limit(2000)->get();
         $found = trim($this->search) === '' ? $entries : $entries->filter(fn (TrashEntry $entry): bool => mb_stripos($entry->title.' '.Trash::kind($entry)['label'], trim($this->search)) !== false)->values();
 
-        return ['entries' => $found->take($this->shown), 'more' => $found->count() > $this->shown, 'any' => $entries->isNotEmpty(), 'own' => $entries->contains('user_id', Auth::id())];
+        return ['entries' => $found->take($this->shown), 'versions' => collect(), 'more' => $found->count() > $this->shown, 'any' => $entries->isNotEmpty(), 'own' => $entries->contains('user_id', Auth::id())];
     }
 }; ?>
 
@@ -53,7 +73,12 @@ new #[Layout('layouts.app')] class extends Component
 
     <div class="py-4 sm:py-6">
         <div class="mx-auto max-w-3xl space-y-4 px-4 sm:px-6 lg:px-8">
-            <p class="text-sm text-gray-600 dark:text-gray-400">{{ __('What you delete stays here for 30 days with its files. What the whole household could see, everyone in it can bring back.') }}</p>
+            <div class="flex rounded-xl bg-gray-200/70 p-1 text-sm dark:bg-gray-700/60" role="group" aria-label="{{ __('What to show') }}">
+                @foreach (['' => __('Deleted'), 'changed' => __('Changed')] as $key => $label)
+                    <button type="button" wire:click="$set('view', '{{ $key }}')" aria-pressed="{{ $view === $key ? 'true' : 'false' }}" class="min-h-10 flex-1 rounded-lg font-medium {{ $view === $key ? 'bg-white text-gray-900 shadow-xs dark:bg-gray-800 dark:text-gray-100' : 'text-gray-600 dark:text-gray-300' }}">{{ $label }}</button>
+                @endforeach
+            </div>
+            <p class="text-sm text-gray-600 dark:text-gray-400">{{ $view === 'changed' ? __('What stood in a field before it was changed or emptied stays here for 30 days. Pages and recipes keep their earlier versions themselves.') : __('What you delete stays here for 30 days with its files. What the whole household could see, everyone in it can bring back.') }}</p>
 
             @if ($any)
                 <div class="flex flex-wrap items-center gap-3">
@@ -64,8 +89,35 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
             @endif
 
-            @if ($entries->isEmpty())
-                <div class="rounded-2xl bg-white p-8 text-center text-sm text-gray-600 shadow-xs dark:bg-gray-800 dark:text-gray-400">{{ $any ? __('Nothing found.') : __('The trash is empty.') }}</div>
+            @if ($view === 'changed' && $versions->isNotEmpty())
+                <ul class="divide-y divide-gray-100 overflow-hidden rounded-2xl bg-white shadow-xs dark:divide-gray-700 dark:bg-gray-800">
+                    @foreach ($versions as $version)
+                        @php($kind = \App\Support\Trash::kind($version))
+                        <li wire:key="version-{{ $version->id }}" class="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3">
+                            <span class="text-xl" aria-hidden="true">{{ $kind['icon'] }}</span>
+                            <div class="min-w-0 flex-1 basis-48">
+                                <p class="truncate font-medium text-gray-900 dark:text-gray-100">{{ $version->title }}</p>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ $kind['label'] }} · {{ $version->created_at?->translatedFormat('j. M, H:i') }}@if ($version->user_id !== auth()->id() && $version->user) · {{ $version->user->name }}@endif</p>
+                                <dl class="mt-1.5 space-y-1 text-sm">
+                                    @forelse (\App\Support\RecordHistory::describe($version) as $row)
+                                        <div>
+                                            <dt class="inline font-medium text-gray-700 dark:text-gray-300">{{ $row['label'] }}:</dt>
+                                            <dd class="inline whitespace-pre-line text-gray-700 dark:text-gray-300">{{ $row['before'] !== '' ? $row['before'] : '…' }} <span class="text-gray-500 dark:text-gray-400">({{ __('now') }}: {{ $row['now'] !== '' ? \Illuminate\Support\Str::limit($row['now'], 80) : __('empty') }})</span></dd>
+                                        </div>
+                                    @empty
+                                        <div class="text-gray-500 dark:text-gray-400">{{ __('It is not there any more. Look in the trash.') }}</div>
+                                    @endforelse
+                                </dl>
+                            </div>
+                            <button type="button" wire:click="bringBack({{ $version->id }})" wire:confirm="{{ __('Bring these values back? What stands there now is kept as an earlier version.') }}" class="min-h-10 rounded-lg px-3 text-sm font-medium text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50 dark:text-indigo-300 dark:ring-indigo-800 dark:hover:bg-gray-700">{{ __('Restore') }}</button>
+                        </li>
+                    @endforeach
+                </ul>
+                @if ($more)
+                    <button type="button" wire:click="$set('shown', {{ $shown + 50 }})" class="min-h-11 w-full text-sm text-indigo-700 underline dark:text-indigo-300">{{ __('Show more') }}</button>
+                @endif
+            @elseif ($entries->isEmpty())
+                <div class="rounded-2xl bg-white p-8 text-center text-sm text-gray-600 shadow-xs dark:bg-gray-800 dark:text-gray-400">{{ $any ? __('Nothing found.') : ($view === 'changed' ? __('Nothing has been changed yet.') : __('The trash is empty.')) }}</div>
             @else
                 <ul class="divide-y divide-gray-100 overflow-hidden rounded-2xl bg-white shadow-xs dark:divide-gray-700 dark:bg-gray-800">
                     @foreach ($entries as $entry)

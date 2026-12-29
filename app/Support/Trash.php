@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models;
 use App\Models\Collection;
 use App\Models\Item;
+use App\Models\RecordVersion;
 use App\Models\TrashEntry;
 use App\Models\User;
 use App\Support\Security\Vault;
@@ -28,7 +29,7 @@ class Trash
     public const DAYS = 30;
 
     /** Never kept: only of use while the record exists. */
-    private const LEFT_OUT = ['collection_changes', 'shares', 'trash_entries'];
+    private const LEFT_OUT = ['collection_changes', 'record_versions', 'shares', 'trash_entries'];
 
     private const DISKS = ['secure', 'local'];
 
@@ -209,10 +210,8 @@ class Trash
         $files = self::putAside($kept['rows'], $folder);
         Storage::disk('secure')->put('trash/'.$folder.'/data', serialize($kept + ['files' => $files]));
 
-        $attributes = $record->getAttributes();
-        $shared = $record instanceof Item || array_key_exists('visibility', $attributes) ? ($attributes['visibility'] ?? '') === Item::VISIBILITY_SHARED : isset($attributes['household_id']) && ! isset($attributes['user_id']);
         self::$last = TrashEntry::create([
-            'user_id' => $user->id, 'household_id' => $attributes['household_id'] ?? null, 'shared' => $shared,
+            'user_id' => $user->id, ...self::audience($record),
             'kind' => class_basename($record), 'area' => self::areaOf($record), 'title' => self::titleOf($record),
             'parts' => count(array_filter($kept['rows'], fn (array $row): bool => $row[0] === 'items')) - ($record instanceof Item ? 1 : 0), 'files' => count($files), 'folder' => $folder,
         ]);
@@ -268,10 +267,52 @@ class Trash
      */
     public static function of(User $user): Builder
     {
-        $areas = array_filter([Vault::FINANCE, Vault::HEALTH, Vault::DOCUMENTS, Vault::SMART_HOME], fn (string $area): bool => ! Vault::hidesArea($user, $area));
+        return TrashEntry::query()->visibleTo($user, $user->currentHousehold()?->id)->tap(fn (Builder $query) => self::openAreas($query, $user));
+    }
 
-        return TrashEntry::query()->visibleTo($user, $user->currentHousehold()?->id)
-            ->where(fn (Builder $query) => $query->whereNull('area')->orWhereIn('area', $areas));
+    /**
+     * Leaves out what belongs to a protected area that is closed right now.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    public static function openAreas(Builder $query, User $user): void
+    {
+        $areas = array_filter([Vault::FINANCE, Vault::HEALTH, Vault::DOCUMENTS, Vault::SMART_HOME], fn (string $area): bool => ! Vault::hidesArea($user, $area));
+        $query->where(fn (Builder $query) => $query->whereNull('area')->orWhereIn('area', $areas));
+    }
+
+    /**
+     * Whose it was: a stop belongs to those who see the trip, a tenant to those who see the house.
+     *
+     * @return array{household_id: ?int, shared: bool}
+     */
+    public static function audience(Model $record): array
+    {
+        $whole = match (true) {
+            isset($record->getAttributes()['trip_id']) && ! isset($record->getAttributes()['household_id']) => Models\Trip::find($record->getAttribute('trip_id')),
+            isset($record->getAttributes()['real_estate_id']) => Models\RealEstate::find($record->getAttribute('real_estate_id')),
+            default => null,
+        } ?? $record;
+        $attributes = $whole->getAttributes();
+
+        return [
+            'household_id' => $attributes['household_id'] ?? null,
+            'shared' => array_key_exists('visibility', $attributes) ? $attributes['visibility'] === Item::VISIBILITY_SHARED : isset($attributes['household_id']) && ! isset($attributes['user_id']),
+        ];
+    }
+
+    /**
+     * @return list<class-string<Model>>
+     */
+    public static function kinds(): array
+    {
+        return array_keys(self::KINDS);
+    }
+
+    /** "move_in_on" as somebody would say it. */
+    public static function fieldLabel(string $name): string
+    {
+        return __(ucfirst(str_replace('_', ' ', (string) preg_replace('/_(on|at|id)$/', '', $name))));
     }
 
     /**
@@ -341,21 +382,21 @@ class Trash
     /**
      * @return array{label: string, icon: string}
      */
-    public static function kind(TrashEntry $entry): array
+    public static function kind(TrashEntry|RecordVersion $entry): array
     {
         [$label, $icon] = self::KINDS['App\\Models\\'.$entry->kind] ?? ['Entry', '📄'];
 
         return ['label' => __($label), 'icon' => $icon];
     }
 
-    private static function areaOf(Model $record): ?string
+    public static function areaOf(Model $record): ?string
     {
         $collection = $record instanceof Item ? $record->collection : $record;
 
         return $collection instanceof Collection && $collection->protected ? Vault::FINANCE : self::KINDS[$record::class][2];
     }
 
-    private static function titleOf(Model $record): string
+    public static function titleOf(Model $record): string
     {
         foreach (['title', 'name', 'label', 'original_name', 'vendor', 'description', 'counterparty', 'number', 'body', 'symbol', 'provider', 'url'] as $field) {
             $value = array_key_exists($field, $record->getAttributes()) ? rescue(fn (): mixed => $record->getAttribute($field), null, false) : null;

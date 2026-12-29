@@ -8,6 +8,7 @@ use App\Models\Household;
 use App\Models\Item;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
+use App\Support\PageRevisions;
 use App\Support\PropertyDisplay;
 use App\Support\Sharing;
 use App\Support\ShoppingLists;
@@ -60,7 +61,8 @@ class SharedContentController extends ApiController
     {
         $model = $this->findPage($page);
         $data = $request->validate(['title' => ['required', 'string', 'max:255'], 'body' => ['nullable', 'string', 'max:100000']]);
-        $model->update(['title' => $data['title'], 'content' => [...($model->content ?? []), 'body' => (string) ($data['body'] ?? '')]]);
+        PageRevisions::record($model, $this->user(), $data['title'], array_key_exists('body', $data) ? (string) $data['body'] : $model->body());
+        $model->update(['title' => $data['title'], 'content' => [...($model->content ?? []), ...(array_key_exists('body', $data) ? ['body' => (string) $data['body']] : [])]]);
 
         return $this->ok($this->pageData($model));
     }

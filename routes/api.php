@@ -1343,6 +1343,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('recipes/{recipe}/export', RecipeExportController::class)->whereNumber('recipe')->middleware('throttle:api-30')->name('recipes.export.api');
             Route::get('recipes/zip', RecipeArchiveController::class)->middleware('throttle:api-20')->name('recipes.zip.api');
             Route::post('recipes/{recipe}/nutrition', [RecipeController::class, 'nutrition'])->whereNumber('recipe')->middleware('throttle:api-20')->name('recipes.nutrition');
+            Route::get('recipes/{recipe}/revisions', [RecipeController::class, 'revisions'])->whereNumber('recipe')->name('recipes.revisions');
+            Route::post('recipes/{recipe}/revisions/{revision}/restore', [RecipeController::class, 'restore'])->whereNumber(['recipe', 'revision'])->name('recipes.revisions.restore');
             Route::put('recipes/{recipe}', [RecipeController::class, 'update'])->whereNumber('recipe')->name('recipes.update');
             Route::post('recipes/{recipe}/notes', [RecipeController::class, 'addNote'])->whereNumber('recipe')->name('recipes.notes.store');
             Route::put('recipes/{recipe}/notes/{note}', [RecipeController::class, 'updateNote'])->whereNumber(['recipe', 'note'])->name('recipes.notes.update');

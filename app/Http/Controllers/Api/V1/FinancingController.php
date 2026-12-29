@@ -174,10 +174,14 @@ class FinancingController extends ApiController
             $data[$field] = null;
         }
 
-        $data['balance_on'] = ($data['balance'] ?? null) === null ? null : $data['balance_on'];
+        if (! $financing->exists || array_key_exists('balance', $data)) {
+            $data['balance_on'] = ($data['balance'] ?? null) === null ? null : $data['balance_on'];
+        }
 
         foreach (['amount', 'down_payment', 'final_payment'] as $field) {
-            $data[$field] ??= 0;
+            if (! $financing->exists || array_key_exists($field, $data)) {
+                $data[$field] ??= 0;
+            }
         }
 
         $financing->fill($data)->save();

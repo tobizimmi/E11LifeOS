@@ -38,7 +38,7 @@ class BusinessExtrasController extends ApiController
     public function updateProduct(Request $request, int $product): JsonResponse
     {
         $this->profile();
-        $this->product($product)->update($this->productFields($request));
+        $this->product($product)->update($this->onlySent($request, $this->productFields($request)));
 
         return $this->ok($this->productList());
     }
@@ -66,7 +66,7 @@ class BusinessExtrasController extends ApiController
     public function updateTime(Request $request, int $entry): JsonResponse
     {
         $this->profile();
-        $this->openEntry($entry)->update($this->timeFields($request));
+        $this->openEntry($entry)->update($this->onlySent($request, $this->timeFields($request), ['started_at', 'ended_at', 'minutes']));
 
         return $this->ok();
     }

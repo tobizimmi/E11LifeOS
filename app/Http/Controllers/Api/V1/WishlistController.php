@@ -45,8 +45,8 @@ class WishlistController extends ApiController
     {
         $model = $this->find($wish);
         $data = $this->validated($request);
-        $attributes = $this->attributes($data);
-        $linkChanged = $attributes['url'] !== $model->url;
+        $attributes = $this->onlySent($request, $this->attributes($data));
+        $linkChanged = array_key_exists('url', $attributes) && $attributes['url'] !== $model->url;
 
         if (array_key_exists('private', $data) && $model->created_by === $this->user()->id) {
             $attributes['visibility'] = $data['private'] ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED;

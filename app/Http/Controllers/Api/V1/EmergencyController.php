@@ -66,7 +66,7 @@ class EmergencyController extends ApiController
             'expires_on' => ['nullable', 'date_format:Y-m-d'],
             'remind_days' => ['nullable', 'integer', 'between:1,365'],
         ]);
-        $model->update($this->attributes($data));
+        $model->update($this->onlySent($request, $this->attributes($data)));
 
         return $this->ok($this->entryData($model));
     }

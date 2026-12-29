@@ -45,7 +45,7 @@ class LearningController extends ApiController
     {
         $model = $this->find($lesson);
         $data = $this->validated($request);
-        $attributes = $this->attributes($data);
+        $attributes = $this->onlySent($request, $this->attributes($data));
 
         if (array_key_exists('shared', $data) && $model->created_by === $this->user()->id) {
             $attributes['visibility'] = $data['shared'] ? Item::VISIBILITY_SHARED : Item::VISIBILITY_PRIVATE;

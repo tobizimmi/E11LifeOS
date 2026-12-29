@@ -55,7 +55,8 @@ class AutomationEditorController extends ApiController
     public function update(Request $request, int $automation): JsonResponse
     {
         $model = $this->find($automation);
-        $model->change($this->form($request), $this->user());
+        $form = $this->form($request);
+        $model->change($request->has('conditions') ? $form : ['conditions' => $model->conditions ?? []] + $form, $this->user());
 
         return $this->ok($this->definition($model));
     }

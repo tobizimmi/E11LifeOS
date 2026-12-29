@@ -40,7 +40,13 @@ class ContactController extends ApiController
     {
         $model = $this->find($person);
         $data = $this->validated($request);
-        $attributes = $this->attributes($data);
+
+        // Older apps claim with every change that the year is known; without a new date it stays as it was.
+        if (($data['birthday'] ?? null) === $model->birthday?->toDateString()) {
+            unset($data['birth_year_known']);
+        }
+
+        $attributes = $this->onlySent($request, $this->attributes($data));
 
         if (array_key_exists('private', $data) && $model->created_by === $this->user()->id) {
             $attributes['visibility'] = $data['private'] ? Item::VISIBILITY_PRIVATE : Item::VISIBILITY_SHARED;

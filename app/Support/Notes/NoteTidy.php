@@ -103,7 +103,7 @@ class NoteTidy
             }
 
             $this->redirectLinks($pages->slice(1)->pluck('id')->all(), $keep->id);
-            $keep->refresh()->update(['content' => ['body' => $texts->implode("\n\n---\n\n")]]);
+            $keep->refresh()->update(['content' => ['body' => $texts->implode("\n\n---\n\n")] + ($keep->content ?? [])]);
             $pages->slice(1)->each(fn (Item $page) => $page->fresh()?->delete());
 
             return $keep;

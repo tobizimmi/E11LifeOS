@@ -44,7 +44,14 @@ class CareerController extends ApiController
     public function update(Request $request, int $entry): JsonResponse
     {
         $model = $this->entries()->findOrFail($entry);
-        $model->update($this->attributes($request));
+        $attributes = $this->onlySent($request, $this->attributes($request), ['details']);
+
+        // Of the details as well: what the app left out stays, as long as the kind is the same.
+        if ($attributes['type'] === $model->type) {
+            $attributes['details'] = [...array_filter($model->details ?? [], fn (string $key): bool => ! $request->has($key), ARRAY_FILTER_USE_KEY), ...($attributes['details'] ?? [])] ?: null;
+        }
+
+        $model->update($attributes);
 
         return $this->ok($this->entryData($model->refresh()));
     }
@@ -76,7 +83,8 @@ class CareerController extends ApiController
             'desired_location' => ['nullable', 'string', 'max:150'],
         ]);
         $keys = ['headline', 'summary', 'skills', 'languages', 'contact', 'desired_role', 'desired_location'];
-        $this->user()->update(['career_profile' => array_combine($keys, array_map(fn (string $key) => trim((string) ($data[$key] ?? '')), $keys))]);
+        $known = CareerPlanner::profile($this->user());
+        $this->user()->update(['career_profile' => array_combine($keys, array_map(fn (string $key) => trim((string) (array_key_exists($key, $data) ? $data[$key] : $known[$key])), $keys))]);
 
         return $this->ok(CareerPlanner::profile($this->user()->refresh()));
     }

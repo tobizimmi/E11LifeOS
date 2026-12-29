@@ -78,7 +78,7 @@ class KidController extends ApiController
 
     public function update(Request $request, int $kid): JsonResponse
     {
-        $this->findKid($kid)->update($this->kidAttributes($request));
+        $this->findKid($kid)->update($this->onlySent($request, $this->kidAttributes($request)));
 
         return $this->index();
     }
@@ -99,7 +99,7 @@ class KidController extends ApiController
 
     public function updateChore(Request $request, int $chore): JsonResponse
     {
-        $this->findChore($chore)->update($this->choreAttributes($request));
+        $this->findChore($chore)->update($this->onlySent($request, $this->choreAttributes($request)));
 
         return $this->index();
     }

@@ -86,13 +86,14 @@ class DocumentsController extends ApiController
         $client = $this->client($request);
 
         return $this->guard(function () use ($client, $document, $data) {
-            $client->update($document, [
+            // Tags, sender, type or date that the app left out stay as they are in paperless.
+            $client->update($document, array_intersect_key([
                 'title' => trim($data['title']),
                 'tags' => array_values(array_unique(array_map('intval', $data['tags'] ?? []))),
                 'correspondent' => $data['correspondent'] ?? null,
                 'document_type' => $data['document_type'] ?? null,
                 'created' => ($data['created'] ?? null) ?: null,
-            ]);
+            ], $data));
 
             return $this->ok($client->document($document));
         });

@@ -86,7 +86,8 @@ class ApiEverydayModulesTest extends TestCase
         $this->postJson("/api/v1/wishlist/{$id}/decide", ['status' => 'open'], $headers)->assertOk();
         $this->assertNull(WishlistItem::find($id)->decided_at);
 
-        $this->putJson("/api/v1/wishlist/{$id}", ['title' => 'E-Bike', 'priority' => 'need', 'category' => 'hobby'], $headers)->assertOk()->assertJsonPath('data.title', 'E-Bike')->assertJsonPath('data.price', null);
+        $this->putJson("/api/v1/wishlist/{$id}", ['title' => 'E-Bike', 'priority' => 'need', 'category' => 'hobby'], $headers)->assertOk()->assertJsonPath('data.title', 'E-Bike')->assertJsonPath('data.price', 900);
+        $this->putJson("/api/v1/wishlist/{$id}", ['title' => 'E-Bike', 'priority' => 'need', 'category' => 'hobby', 'price' => null], $headers)->assertOk()->assertJsonPath('data.title', 'E-Bike')->assertJsonPath('data.price', null);
         $this->postJson('/api/v1/wishlist', ['title' => 'X', 'priority' => 'urgent', 'category' => 'hobby'], $headers)->assertStatus(422);
 
         $data = $this->getJson('/api/v1/wishlist', $headers)->assertOk()->json('data');
@@ -160,7 +161,8 @@ class ApiEverydayModulesTest extends TestCase
         $this->putJson("/api/v1/gifts/{$giftId}", ['status' => 'given'], $headers)->assertOk()->assertJsonPath('data.status', 'given');
 
         $this->postJson("/api/v1/people/{$id}/contacted", [], $headers)->assertOk()->assertJsonPath('data.last_contact_on', today()->toDateString());
-        $this->putJson("/api/v1/people/{$id}", ['name' => 'Anna M.', 'phone' => '0123'], $headers)->assertOk()->assertJsonPath('data.name', 'Anna M.')->assertJsonPath('data.relation', null);
+        $this->putJson("/api/v1/people/{$id}", ['name' => 'Anna M.', 'phone' => '0123'], $headers)->assertOk()->assertJsonPath('data.name', 'Anna M.')->assertJsonPath('data.relation', 'Schwester');
+        $this->putJson("/api/v1/people/{$id}", ['name' => 'Anna M.', 'phone' => '0123', 'relation' => null], $headers)->assertOk()->assertJsonPath('data.name', 'Anna M.')->assertJsonPath('data.relation', null);
 
         $people = $this->getJson('/api/v1/people', $headers)->assertOk()->json('data');
         $this->assertCount(1, $people);
@@ -199,7 +201,8 @@ class ApiEverydayModulesTest extends TestCase
         $this->postJson("/api/v1/places/{$id}/rate", ['stars' => 0], $headers)->assertOk()->assertJsonPath('data.rating', null);
         $this->postJson("/api/v1/places/{$id}/rate", ['stars' => 6], $headers)->assertStatus(422);
 
-        $this->putJson("/api/v1/places/{$id}", ['name' => 'Trattoria Roma', 'category' => 'restaurant'], $headers)->assertOk()->assertJsonPath('data.city', null)->assertJsonPath('data.visited', true);
+        $this->putJson("/api/v1/places/{$id}", ['name' => 'Trattoria Roma', 'category' => 'restaurant'], $headers)->assertOk()->assertJsonPath('data.city', 'Rom')->assertJsonPath('data.visited', true);
+        $this->putJson("/api/v1/places/{$id}", ['name' => 'Trattoria Roma', 'category' => 'restaurant', 'city' => null], $headers)->assertOk()->assertJsonPath('data.city', null)->assertJsonPath('data.visited', true);
 
         $data = $this->getJson('/api/v1/places', $headers)->assertOk()->json('data');
         $this->assertCount(1, $data['places']);

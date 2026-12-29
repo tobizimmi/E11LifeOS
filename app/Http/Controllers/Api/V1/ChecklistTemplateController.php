@@ -86,7 +86,7 @@ class ChecklistTemplateController extends ApiController
             'name' => $name,
             'icon' => trim((string) ($data['icon'] ?? '')) ?: ($quantities ? '🧳' : '📋'),
             'visibility' => $visibility,
-            'tasks' => [['title' => $name, 'offset' => -1, 'subtasks' => array_values(array_map(fn (array $item) => trim($item['label']), $data['items']))]],
+            'tasks' => [['title' => $name, 'offset' => (int) ($existing->tasks[0]['offset'] ?? -1), 'subtasks' => array_values(array_map(fn (array $item) => trim($item['label']), $data['items']))]],
             'packing' => $quantities
                 ? array_values(array_map(fn (array $item) => [trim($item['label']), $item['category'] ?? 'other', (int) ($item['quantity'] ?? 1), (bool) ($item['scale'] ?? false)], $data['items']))
                 : null,

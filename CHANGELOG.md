@@ -3,6 +3,22 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.310.0] – 2026-12-29
+
+### Neu
+- **Frühere Versionen bei Rezepten**: Bei jeder Änderung bleiben die letzten drei Versionen erhalten, egal ob du im Browser oder in der App änderst. Im Rezept unter „…“ › „Frühere Versionen“ siehst du Zutaten und Schritte und holst eine Version zurück. Die jetzige bleibt dabei erhalten. Gehen Zutaten oder Schritte verloren, wird die Version davor immer gesichert, und die letzte vollständige wird nie verdrängt.
+
+### Behoben (Schutz vor Datenverlust)
+- **Bearbeiten in der App löscht nichts mehr nebenbei**: Was die App nicht mitschickt, bleibt jetzt überall unverändert. Verloren gingen bisher: Erinnerungszeit bei Gewohnheiten, Jahrestag bei Personen, Geburtsdatum bei Kindern, Name bei Sparplänen, Beschreibung bei Depots, Notiz bei geteilten Ausgaben, Daten bei Förderungen und Darlehens-Abrufen, Notizen bei Depot-Positionen.
+- **Kaufkurs**: Wer in der App eine Position aus Buchungen änderte, fror damit den Kaufkurs ein. Er folgt jetzt weiter den Buchungen, bis du ihn selbst änderst.
+- **Seiten**: Ein Häkchen setzen löscht nicht mehr Titelbild und Aussehen der Seite. Wird der ganze Text entfernt, bleibt die Fassung davor immer erhalten, auch bei Notizen und in Gruppen.
+- **Rechnungen und Aufteilungen** werden ganz oder gar nicht gespeichert, auch wenn etwas dazwischenkommt.
+
+### Behoben (App 1.10, Build 91)
+- Offline geänderte Einträge, Seiten und Reisen überschreiben nur noch das Feld, das du geändert hast, nicht mehr den ganzen Eintrag.
+- Bricht beim Laden einer Seite oder eines Rezepts die Verbindung ab, lässt sich nichts Leeres mehr darüber speichern.
+- Frühere Versionen bei Rezepten im Menü „…“.
+
 ## [1.309.0] – 2026-12-29
 
 ### Behoben

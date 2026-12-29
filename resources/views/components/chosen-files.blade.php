@@ -8,7 +8,7 @@
                     <img src="{{ $file->temporaryUrl() }}" alt="" class="h-10 w-10 rounded-md object-cover">
                 @endif
                 <span class="max-w-40 truncate">{{ $file->getClientOriginalName() }}</span>
-                <button type="button" wire:click="removeUpload('{{ $field }}', {{ $index }})" class="inline-flex h-7 w-7 items-center justify-center text-gray-500 hover:text-red-600 dark:text-gray-400 pointer-coarse:h-11 pointer-coarse:w-11" aria-label="{{ __('Remove') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                <button type="button" wire:click="dropUpload('{{ $field }}', {{ $index }})" class="inline-flex h-7 w-7 items-center justify-center text-gray-500 hover:text-red-600 dark:text-gray-400 pointer-coarse:h-11 pointer-coarse:w-11" aria-label="{{ __('Remove') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
             </li>
         @endforeach
     </ul>

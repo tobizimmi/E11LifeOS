@@ -85,7 +85,7 @@ class OwnedFilesTest extends TestCase
 
         Volt::actingAs($user)->test('support.index')
             ->set('files', [UploadedFile::fake()->image('eins.jpg')])->set('files', [UploadedFile::fake()->image('zwei.jpg')])->assertCount('files', 2)
-            ->call('removeUpload', 'files', 0)->assertCount('files', 1)
-            ->call('removeUpload', 'files', 5)->assertStatus(422);
+            ->call('dropUpload', 'files', 0)->assertCount('files', 1)
+            ->call('dropUpload', 'files', 5)->assertStatus(422);
     }
 }

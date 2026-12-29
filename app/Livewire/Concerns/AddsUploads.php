@@ -28,7 +28,7 @@ trait AddsUploads
     }
 
     /** The button of x-chosen-files; only for fields that hold uploads. */
-    public function removeUpload(string $field, int $index): void
+    public function dropUpload(string $field, int $index): void
     {
         abort_unless(property_exists($this, $field) && is_array($this->{$field}) && ($this->{$field}[$index] ?? null) instanceof TemporaryUploadedFile, 422);
 

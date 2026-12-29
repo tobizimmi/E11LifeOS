@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.312.0] – 2026-12-29
+
+### Neu
+- **Papierkorb**: Gelöschtes bleibt 30 Tage erhalten, egal ob im Browser oder in der App gelöscht: Seiten, Aufgaben, ganze Tabellen mit allen Einträgen, Rezepte, Reisen, Immobilien, Buchungen und vieles mehr, immer mit Bildern und Dateien. Du findest ihn unter „Profil & Einstellungen“ › „Deine Daten“. Was der ganze Haushalt sehen konnte, kann auch jeder daraus zurückholen. Geschütztes ist nur nach Face ID oder Passwort zu sehen.
+- **Rückgängig auch mit Dateien**: Einträge mit Bildern oder Dateien lassen sich nach dem Löschen direkt zurückholen und fragen nicht mehr extra nach.
+
 ## [1.311.0] – 2026-12-29
 
 ### Neu

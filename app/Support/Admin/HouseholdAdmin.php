@@ -17,6 +17,7 @@ use App\Models\Trip;
 use App\Models\User;
 use App\Support\InAppNotifications;
 use App\Support\Security\SecurityLog;
+use App\Support\Trash;
 use App\Support\WebPush;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -162,6 +163,12 @@ class HouseholdAdmin
      * deleted accounts.
      */
     public static function delete(User $admin, Household $household, bool $withAccounts): int
+    {
+        // Closed for good: nothing of it goes to the trash.
+        return Trash::without(fn (): int => self::deleteForGood($admin, $household, $withAccounts));
+    }
+
+    private static function deleteForGood(User $admin, Household $household, bool $withAccounts): int
     {
         $memberIds = $household->members()->pluck('user_id');
         $id = $household->id;

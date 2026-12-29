@@ -6,6 +6,7 @@ use App\Events\HouseholdItemsChanged;
 use App\Models\Attachment;
 use App\Models\ExternalLink;
 use App\Models\Item;
+use App\Models\TrashEntry;
 use App\Models\User;
 use App\Support\Collections\CollectionHistory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,7 +20,8 @@ use Illuminate\Support\Str;
 /**
  * Deleting without asking first, because it can be taken back for ten minutes: the row is kept with
  * everything the database deletes or detaches along with it (comments, tags, links, references).
- * Only files are gone for good – records with files still ask ({@see question()}).
+ * Most kinds of records go to the trash with their files ({@see Trash}); of the others files are
+ * gone for good, so they still ask ({@see question()}).
  */
 class UndoDelete
 {
@@ -33,6 +35,12 @@ class UndoDelete
      */
     public static function delete(User $user, Model $record): ?string
     {
+        if (Trash::covers($record)) {
+            $entry = DB::transaction(fn (): ?TrashEntry => Trash::delete($user, $record));
+
+            return $entry ? self::token(['user' => $user->id, 'trash' => $entry->id]) : null;
+        }
+
         if (self::hasFiles($record)) {
             $record->delete();
 
@@ -40,22 +48,43 @@ class UndoDelete
         }
 
         return DB::transaction(function () use ($user, $record): string {
-            $table = $record->getTable();
-            $dependents = self::dependents($table, [$record->getKey()]);
-            $rows = [[$table, (array) DB::table($table)->where('id', $record->getKey())->first()], ...$dependents['rows'], ...self::linkRows($record)];
-            $references = $dependents['references'];
+            $kept = self::snapshot($record);
 
             // The preview picture of a bookmark is deleted with it; the link itself is what matters.
-            if ($table === 'bookmarks') {
-                $rows[0][1]['image_path'] = null;
+            if ($record->getTable() === 'bookmarks') {
+                $kept['rows'][0][1]['image_path'] = null;
             }
 
             $record->delete();
-            $token = Str::random(40);
-            Cache::put(self::key($token), Crypt::encryptString(serialize(['user' => $user->id, 'rows' => $rows, 'references' => $references])), now()->addMinutes(self::MINUTES));
 
-            return $token;
+            return self::token(['user' => $user->id] + $kept);
         });
+    }
+
+    /**
+     * The row of a record with everything the database deletes or detaches along with it.
+     *
+     * @param  list<string>  $without  tables that are left out
+     * @return array{rows: list<array{0: string, 1: array<string, mixed>}>, references: list<array{0: string, 1: string, 2: list<mixed>, 3: mixed}>}
+     */
+    public static function snapshot(Model $record, array $without = []): array
+    {
+        $table = $record->getTable();
+        $dependents = self::dependents($table, [$record->getKey()], $without);
+        $rows = [[$table, (array) DB::table($table)->where('id', $record->getKey())->first()], ...$dependents['rows']];
+
+        return ['rows' => [...$rows, ...self::documentRows($rows), ...self::linkRows($record)], 'references' => $dependents['references']];
+    }
+
+    /**
+     * @param  array<string, mixed>  $kept
+     */
+    private static function token(array $kept): string
+    {
+        $token = Str::random(40);
+        Cache::put(self::key($token), Crypt::encryptString(serialize($kept)), now()->addMinutes(self::MINUTES));
+
+        return $token;
     }
 
     /**
@@ -63,10 +92,7 @@ class UndoDelete
      */
     public static function tokenForStep(User $user, int $collectionId, string $step): string
     {
-        $token = Str::random(40);
-        Cache::put(self::key($token), Crypt::encryptString(serialize(['user' => $user->id, 'collection' => $collectionId, 'step' => $step])), now()->addMinutes(self::MINUTES));
-
-        return $token;
+        return self::token(['user' => $user->id, 'collection' => $collectionId, 'step' => $step]);
     }
 
     /**
@@ -87,23 +113,40 @@ class UndoDelete
             return CollectionHistory::takeBack($user, $kept['collection'], $kept['step']);
         }
 
-        return DB::transaction(function () use ($kept): bool {
-            [$table, $main] = $kept['rows'][0];
+        if (isset($kept['trash'])) {
+            $entry = TrashEntry::where('user_id', $user->id)->find($kept['trash']);
+
+            return $entry !== null && Trash::restore($entry);
+        }
+
+        return self::putBack($kept['rows'], $kept['references']);
+    }
+
+    /**
+     * Writes the rows of a snapshot back; false when the record exists again or belongs to something that is gone.
+     *
+     * @param  list<array{0: string, 1: array<string, mixed>}>  $rows
+     * @param  list<array{0: string, 1: string, 2: list<mixed>, 3: mixed}>  $references
+     */
+    public static function putBack(array $rows, array $references): bool
+    {
+        return DB::transaction(function () use ($rows, $references): bool {
+            [$table, $main] = $rows[0];
 
             if (DB::table($table)->where('id', $main['id'])->exists()) {
                 return false;
             }
 
-            // What it belonged to may be gone by now.
-            if (DB::table($table)->insertOrIgnore($main) === 0) {
+            // What it only pointed to (a space, a category) may be gone by now; what it belonged to must exist.
+            if (DB::table($table)->insertOrIgnore(self::withoutLostReferences($table, $main)) === 0) {
                 return false;
             }
 
-            foreach (array_slice($kept['rows'], 1) as [$name, $row]) {
+            foreach (array_slice($rows, 1) as [$name, $row]) {
                 DB::table($name)->insertOrIgnore($row);
             }
 
-            foreach ($kept['references'] as [$name, $column, $ids, $id]) {
+            foreach ($references as [$name, $column, $ids, $id]) {
                 // Untouched since: still empty, or (subpages) moved up to the parent of the deleted page.
                 DB::table($name)->whereIn('id', $ids)->where(fn ($query) => $query->whereNull($column)->when(($main[$column] ?? null) !== null, fn ($query) => $query->orWhere($column, $main[$column])))->update([$column => $id]);
             }
@@ -117,13 +160,31 @@ class UndoDelete
     }
 
     /**
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private static function withoutLostReferences(string $table, array $row): array
+    {
+        foreach (self::foreignKeys() as $parent => $children) {
+            foreach ($children as [$child, $column, $action]) {
+                if ($child === $table && $action === 'set null' && ($row[$column] ?? null) !== null && ! DB::table($parent)->where('id', $row[$column])->exists()) {
+                    $row[$column] = null;
+                }
+            }
+        }
+
+        return $row;
+    }
+
+    /**
      * Whether something would be lost for good with the record.
      */
     public static function hasFiles(Model $record): bool
     {
-        return ($record instanceof Item && $record->attachments()->exists())
+        // In the trash the files wait as well.
+        return ! Trash::covers($record) && (($record instanceof Item && $record->attachments()->exists())
             || self::hasOwnFiles($record)
-            || ExternalLink::where('linkable_type', Str::snake(class_basename($record)))->where('linkable_id', $record->getKey())->whereNotNull('path')->exists();
+            || ExternalLink::where('linkable_type', Str::snake(class_basename($record)))->where('linkable_id', $record->getKey())->whereNotNull('path')->exists());
     }
 
     private static function hasOwnFiles(Model $record): bool
@@ -141,7 +202,7 @@ class UndoDelete
     {
         $records = collect($records);
 
-        if (! $first = $records->first()) {
+        if (! ($first = $records->first()) || Trash::covers($first)) {
             return [];
         }
 
@@ -166,37 +227,59 @@ class UndoDelete
      * foreign keys.
      *
      * @param  array<int, mixed>  $ids
+     * @param  list<string>  $without
      * @return array{rows: list<array{0: string, 1: array<string, mixed>}>, references: list<array{0: string, 1: string, 2: list<mixed>, 3: mixed}>}
      */
-    private static function dependents(string $table, array $ids): array
+    private static function dependents(string $table, array $ids, array $without = []): array
     {
         $rows = [];
         $references = [];
 
         foreach (self::foreignKeys()[$table] ?? [] as [$child, $column, $action]) {
-            foreach ($ids as $id) {
-                $found = DB::table($child)->where($column, $id)->get();
-                $childIds = $found->pluck('id')->filter()->values()->all();
+            if (in_array($child, $without, true)) {
+                continue;
+            }
 
-                if ($action === 'set null' && $childIds !== []) {
-                    $references[] = [$child, $column, $childIds, $id];
-                }
+            foreach (array_chunk($ids, 500) as $some) {
+                $found = DB::table($child)->whereIn($column, $some)->get();
 
-                if ($action !== 'cascade') {
+                if ($found->isEmpty()) {
                     continue;
                 }
 
-                foreach ($found as $row) {
-                    $rows[] = [$child, (array) $row];
+                if ($action === 'set null') {
+                    foreach ($found->whereNotNull('id')->groupBy($column) as $id => $group) {
+                        $references[] = [$child, $column, $group->pluck('id')->all(), $id];
+                    }
                 }
 
-                $below = self::dependents($child, $childIds);
-                $rows = [...$rows, ...$below['rows']];
-                $references = [...$references, ...$below['references']];
+                // Files of a deleted entry are cleared away later on, although their row stays at first.
+                if ($action === 'cascade' || $child === 'attachments') {
+                    array_push($rows, ...$found->map(fn (object $row): array => [$child, (array) $row])->all());
+                }
+
+                if ($action === 'cascade') {
+                    $below = self::dependents($child, $found->pluck('id')->filter()->values()->all(), $without);
+                    array_push($rows, ...$below['rows']);
+                    array_push($references, ...$below['references']);
+                }
             }
         }
 
         return ['rows' => $rows, 'references' => $references];
+    }
+
+    /**
+     * Documents hanging on any of the rows; they name the kind of record instead of a foreign key.
+     *
+     * @param  list<array{0: string, 1: array<string, mixed>}>  $rows
+     * @return list<array{0: string, 1: array<string, mixed>}>
+     */
+    private static function documentRows(array $rows): array
+    {
+        return collect($rows)->groupBy('0')->flatMap(fn (Collection $group, string $table) => $group->pluck('1.id')->filter()->chunk(500)->flatMap(
+            fn (Collection $ids) => DB::table('external_links')->where('linkable_type', Str::singular($table))->whereIn('linkable_id', $ids)->get()->map(fn (object $row): array => ['external_links', (array) $row]),
+        ))->values()->all();
     }
 
     /**
@@ -206,15 +289,13 @@ class UndoDelete
      */
     private static function linkRows(Model $record): array
     {
-        $rows = DB::table('external_links')->where('linkable_type', Str::snake(class_basename($record)))->where('linkable_id', $record->getKey())->get()->map(fn (object $row): array => ['external_links', (array) $row]);
-
         $type = $record instanceof Item ? Links::ITEM : LinkTargets::typeOf($record);
 
         if ($type !== null) {
-            $rows = $rows->concat(DB::table('links')->where(fn ($query) => $query->where('from_type', $type)->where('from_id', $record->getKey()))->orWhere(fn ($query) => $query->where('to_type', $type)->where('to_id', $record->getKey()))->get()->map(fn (object $row): array => ['links', (array) $row]));
+            return DB::table('links')->where(fn ($query) => $query->where('from_type', $type)->where('from_id', $record->getKey()))->orWhere(fn ($query) => $query->where('to_type', $type)->where('to_id', $record->getKey()))->get()->map(fn (object $row): array => ['links', (array) $row])->values()->all();
         }
 
-        return $rows->values()->all();
+        return [];
     }
 
     /**

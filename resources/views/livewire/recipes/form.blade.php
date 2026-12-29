@@ -10,6 +10,7 @@ use App\Models\RecipeDraft;
 use App\Support\Editing\OverwriteGuard;
 use App\Support\RecipeImages;
 use App\Support\RecipeMeals;
+use App\Support\RecipeOriginals;
 use App\Support\Trash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -410,6 +411,7 @@ new #[Layout('layouts.app')] class extends Component
         $attributes['additional_images'] = $keptPhotos->merge($addedPhotos)->values()->all() ?: null;
 
         $draft = $recipe->exists ? null : $this->ownDraft();
+        $attributes += $draft?->original_images ? ['original_images' => $draft->original_images] : [];
 
         DB::transaction(function () use ($recipe, $attributes, $draft) {
             $recipe->fill($attributes)->save();
@@ -418,7 +420,8 @@ new #[Layout('layouts.app')] class extends Component
             $recipe->syncTagNames(explode(',', $this->tagsInput));
 
             if ($draft !== null) {
-                // The recipe has taken over the photo.
+                // The recipe has taken over the photo and the originals.
+                $draft->original_images = null;
                 $draft->image_path = $draft->image_path === $recipe->image_path ? null : $draft->image_path;
                 Trash::without(fn () => $draft->delete());
             }
@@ -440,6 +443,7 @@ new #[Layout('layouts.app')] class extends Component
 
         return [
             'recipe' => $recipe,
+            'originals' => ($source = $recipe ?? $this->ownDraft()) ? RecipeOriginals::of($source) : [],
             'categories' => RecipeCategory::where('household_id', $this->householdId)->orderBy('position')->orderBy('name')->get(),
             'canChangeVisibility' => ! $recipe || $recipe->visibilityCanBeChangedBy(Auth::user()),
         ];
@@ -460,6 +464,9 @@ new #[Layout('layouts.app')] class extends Component
                 <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">{{ $recipeId ? __('Edit recipe') : __('New recipe') }}</h1>
                 <a href="{{ $recipeId ? route('recipes.show', $recipeId) : route('recipes.index') }}" wire:navigate class="text-sm text-gray-500 dark:text-gray-400 underline">{{ __('Cancel') }}</a>
             </div>
+
+            {{-- To compare while checking the import. --}}
+            <x-recipe-originals :originals="$originals" :open="! $recipeId" />
 
             <section class="rounded-lg bg-white dark:bg-gray-800 p-5 shadow-xs space-y-4">
                 <div>

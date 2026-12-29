@@ -6,6 +6,8 @@ use App\Models\MealPlan;
 use App\Models\Recipe;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
+use App\Support\RecipeImages;
+use App\Support\RecipeOriginals;
 use App\Support\IngredientUnits;
 use App\Support\InstagramPostReader;
 use App\Support\Pantry;
@@ -347,6 +349,17 @@ new #[Layout('layouts.app')] class extends Component
         $this->dispatch('toast', message: __('Recipe saved to the cookbook.'));
     }
 
+    public function removeOriginal(int $index): void
+    {
+        $recipe = $this->ownRecipe();
+        $originals = $recipe->original_images ?? [];
+        $path = $originals[$index] ?? abort(404);
+        unset($originals[$index]);
+        $recipe->update(['original_images' => array_values($originals) ?: null]);
+        RecipeImages::delete($path);
+        $this->dispatch('toast', message: __('Removed.'));
+    }
+
     public function delete(): void
     {
         $this->ownRecipe()->delete();
@@ -361,6 +374,8 @@ new #[Layout('layouts.app')] class extends Component
         return [
             'recipe' => $recipe,
             'foreign' => $recipe->household_id !== $this->householdId,
+            // Not for groups the recipe is shared with.
+            'originals' => $recipe->household_id === $this->householdId ? RecipeOriginals::of($recipe) : [],
             'revisions' => $recipe->household_id === $this->householdId ? $recipe->revisions()->with('user')->get() : collect(),
             'averageRating' => $recipe->averageRating(),
             'otherRatings' => $recipe->ratings->where('user_id', '!=', Auth::id())->sortByDesc('updated_at')->values(),
@@ -824,6 +839,8 @@ new #[Layout('layouts.app')] class extends Component
                     </ul>
                 @endif
             </section>
+
+            <x-recipe-originals :originals="$originals" removable />
 
             @if ($recipe->source_url)
                 <p class="text-sm text-gray-500 dark:text-gray-400">

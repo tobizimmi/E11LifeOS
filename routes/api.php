@@ -159,6 +159,7 @@ use App\Http\Controllers\RealEstatePhotoController;
 use App\Http\Controllers\RealEstateYearController;
 use App\Http\Controllers\RecipeArchiveController;
 use App\Http\Controllers\RecipeExportController;
+use App\Http\Controllers\RecipeOriginalController;
 use App\Http\Controllers\RecipePdfController;
 use App\Http\Controllers\RentalDocumentController;
 use App\Http\Controllers\SmartHomeWebhookController;
@@ -1349,6 +1350,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('recipes', [RecipeController::class, 'index'])->name('recipes.index');
             Route::post('recipes', [RecipeController::class, 'store'])->name('recipes.store');
             Route::get('recipes/{recipe}', [RecipeController::class, 'show'])->whereNumber('recipe')->name('recipes.show');
+            Route::get('recipes/{recipe}/originals/{index}', [RecipeOriginalController::class, 'recipe'])->whereNumber(['recipe', 'index'])->name('recipes.original.api');
             Route::get('recipes/{recipe}/image', [RecipeController::class, 'image'])->whereNumber('recipe')->name('recipes.image.api');
             Route::get('recipes/{recipe}/pdf', RecipePdfController::class)->whereNumber('recipe')->middleware('throttle:api-30')->name('recipes.pdf.api');
             Route::get('recipes/{recipe}/export', RecipeExportController::class)->whereNumber('recipe')->middleware('throttle:api-30')->name('recipes.export.api');

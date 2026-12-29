@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.319.0] – 2026-12-29
+
+### Neu
+- **Original am Rezept**: Fotos und PDFs, aus denen du ein Rezept importierst, bleiben am Rezept erhalten. Beim Prüfen stehen sie gleich daneben, später am Ende des Rezepts unter „Original des Imports“. Fehlt etwas, siehst du dort nach. Sehen kann sie nur dein Haushalt, auch wenn du das Rezept teilst.
+
+### Sicherheit
+- Ein ungenutzter Zugang zu Dateien, den Laravel von sich aus anbietet, ist abgeschaltet.
+
 ## [1.318.0] – 2026-12-29
 
 ### Sicherheit

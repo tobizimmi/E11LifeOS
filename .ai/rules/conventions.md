@@ -141,6 +141,7 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
 - JSON-Spalten (`items.content` usw.) nie ganz ersetzen: `['body' => $text] + ($item->content ?? [])`. Seitentexte vorher mit `PageRevisions::record()` sichern.
 - Zeilen löschen und neu anlegen nur in `DB::transaction()`.
 - **Zwei Personen gleichzeitig**: `App\Support\Editing\OverwriteGuard` vergleicht über `WatchesForms` (Livewire-Hook) jedes Formular, das mit `edit…()` öffnet und mit `save…()`/`update…()` speichert; andere Namen oder Füllen in `mount()` → selbst `OverwriteGuard::opened($this->getId(), $model)`. Seiten: `TextMerge` + `knownBody`, `EditingNow` = wer schreibt. API: `_known` (geladene Werte) bzw. `known_body`, Widerspruch = 409. Untertabellen (Tags, Rechnungszeilen) sind nicht abgedeckt.
+- **Papierkorb**: `App\Support\Trash` sichert beim Löschen eines Models (Ereignis `deleting`, egal wo) Zeile, Abhängiges und Dateien für 30 Tage. Neue löschbare Datensätze in `Trash::KINDS` eintragen. Löschen per Query (`->where()->delete()`) umgeht ihn: Models einzeln löschen. Reines Aufräumen in `Trash::without()`.
 - App: `sync/changes.ts` schickt nur geänderte Felder (Spalte `synced` = letzter Stand des Servers). Formulare erst zeigen, wenn der gespeicherte Stand geladen ist. Felder, die die App nicht kennt, nicht senden.
 
 ## Geschützte Bereiche (Tresor)

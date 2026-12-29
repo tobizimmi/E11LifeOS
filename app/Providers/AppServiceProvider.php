@@ -18,6 +18,7 @@ use App\Support\Security\EncryptedFilesystemAdapter;
 use App\Support\Security\LoginLock;
 use App\Support\Security\SecurityLog;
 use App\Support\Symbols;
+use App\Support\Trash;
 use Facades\Livewire\Features\SupportFileUploads\GenerateSignedUploadUrl;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\PasswordReset;
@@ -66,6 +67,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Keys and mail settings entered on the admin page override .env.
         AppSettings::apply();
+
+        // Before any model is used: the trash has to see a deletion first.
+        Trash::watch();
 
         // Two people changing the same record must not overwrite each other.
         Event::listen('eloquent.updating: *', fn (string $event, array $data) => OverwriteGuard::updating($data[0]));

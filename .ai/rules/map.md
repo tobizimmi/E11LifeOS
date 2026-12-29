@@ -57,3 +57,4 @@ So findet man ein Modul schnell: `resources/views/livewire/<modul>/` + `grep -ri
 - **Backups/DB**: `app/Support/Backup/*`, `DatabaseDump`, `DatabaseDump`.
 - **Mobile-API**: `routes/api.php`, Tests `tests/Feature/Api*Test.php` (Muster für neue Endpunkte).
 - **Suche**: globale Palette `livewire/search-palette.blade.php`, `BrainSearch`.
+- **Papierkorb**: `Trash` (zentral über Model-Ereignisse), `UndoDelete` (Schnappschuss/Zurückschreiben), Model `TrashEntry`, Seite `trash.index`, API `trash`, `trash:prune`.

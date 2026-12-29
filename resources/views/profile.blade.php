@@ -51,7 +51,7 @@
             <nav x-bind:class="{ 'max-lg:hidden': ! list }" class="space-y-4 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto lg:pb-4 @if ($start !== 'account') max-lg:hidden @endif" aria-label="{{ __('Settings') }}">
                 <input type="search" x-model="search" placeholder="{{ __('Search settings …') }}" aria-label="{{ __('Search settings') }}" class="block w-full rounded-xl border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200">
                 @php($entry = 'flex min-h-11 w-full items-center gap-3 px-4 text-start text-sm font-medium lg:rounded-lg lg:px-3')
-                @php($words = ['account' => 'name e-mail passwort schriftgröße kontrast anzeige konto löschen password text size contrast', 'security' => 'zwei-faktor passkey geräte app anmeldung two-factor devices login', 'notifications' => 'push erinnerung briefing wochenrückblick ruhezeiten reminder digest quiet', 'connections' => 'paperless google kalender calendar', 'data' => 'export download speicher storage'])
+                @php($words = ['account' => 'name e-mail passwort schriftgröße kontrast anzeige konto löschen password text size contrast', 'security' => 'zwei-faktor passkey geräte app anmeldung two-factor devices login', 'notifications' => 'push erinnerung briefing wochenrückblick ruhezeiten reminder digest quiet', 'connections' => 'paperless google kalender calendar', 'data' => 'export download speicher storage papierkorb gelöscht wiederherstellen trash'])
                 @foreach (collect([['label' => __('General'), 'entries' => collect($general)->map(fn ($row, $key) => ['key' => $key, 'icon' => $row[0], 'label' => $row[1], 'words' => mb_strtolower($row[1]).' '.$words[$key]])->values()]])->concat($modules->groupBy('group')->map(fn ($entries, $group) => ['label' => \App\Support\Navigation::groups()[$group], 'entries' => $entries])->values()) as $section)
                     <div x-data="{ words: @js($section['entries']->pluck('words')) }" x-show="search.trim() === '' || words.some((text) => text.includes(search.trim().toLowerCase()))">
                         <h2 class="mb-1 px-3 text-xs font-semibold text-gray-500 dark:text-gray-400">{{ $section['label'] }}</h2>
@@ -191,6 +191,12 @@
             <div x-show="tab === 'data'" @if ($start !== 'data') x-cloak @endif data-tab="data" class="space-y-4">
             <div class="p-4 sm:p-6 bg-white dark:bg-gray-800 shadow-xs rounded-2xl">
                 <livewire:profile.data-overview />
+            </div>
+
+            <div class="p-4 sm:p-6 bg-white dark:bg-gray-800 shadow-xs rounded-2xl">
+                <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">🗑️ {{ __('Trash') }}</h2>
+                <p class="mt-1 max-w-xl text-sm text-gray-600 dark:text-gray-400">{{ __('What you delete stays here for 30 days with its files. What the whole household could see, everyone in it can bring back.') }}</p>
+                <a href="{{ route('trash.index') }}" wire:navigate class="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-indigo-700 underline dark:text-indigo-300">{{ __('Open the trash') }}</a>
             </div>
 
             <div class="p-4 sm:p-6 bg-white dark:bg-gray-800 shadow-xs rounded-2xl">

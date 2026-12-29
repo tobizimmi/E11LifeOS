@@ -636,7 +636,6 @@ new #[Layout('layouts.app')] class extends Component
                     @php
                         $shoppingLists = \App\Support\Shopping\MyLists::shown(auth()->user(), (int) $this->householdId);
                     @endphp
-                    <x-shopping-target :lists="$shoppingLists" :chosen="$shoppingListId" :household-id="(int) $this->householdId" />
                     <div class="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
                         @forelse ($weekIngredients as $index => $ingredient)
                             <label class="flex items-baseline gap-2 text-sm text-gray-800 dark:text-gray-200" wire:key="week-ingredient-{{ $index }}">
@@ -653,9 +652,13 @@ new #[Layout('layouts.app')] class extends Component
                             <p class="text-sm text-gray-500">{{ __('The planned recipes have no ingredients.') }}</p>
                         @endforelse
                     </div>
-                    <div class="flex items-center gap-3 pt-2">
-                        <x-primary-button>{{ __('Put on “:list”', ['list' => ($target = $shoppingLists->firstWhere('id', $shoppingListId) ?? $shoppingLists->first()) ? \App\Support\Shopping\MyLists::label($target, (int) $this->householdId) : __('Shopping list')]) }}</x-primary-button>
-                        <button type="button" wire:click="$set('choosingShopping', false)" class="text-sm text-gray-500 underline">{{ __('Cancel') }}</button>
+                    {{-- Right above the button: with many ingredients the question was out of sight at the top. --}}
+                    <div class="scroll-mb-32 scroll-mt-24 pt-2">
+                        <x-shopping-target :lists="$shoppingLists" :chosen="$shoppingListId" :household-id="(int) $this->householdId" />
+                        <div class="flex items-center gap-3 pt-2">
+                            <x-primary-button>{{ __('Put on “:list”', ['list' => ($target = $shoppingLists->firstWhere('id', $shoppingListId) ?? $shoppingLists->first()) ? \App\Support\Shopping\MyLists::label($target, (int) $this->householdId) : __('Shopping list')]) }}</x-primary-button>
+                            <button type="button" wire:click="$set('choosingShopping', false)" class="text-sm text-gray-500 underline">{{ __('Cancel') }}</button>
+                        </div>
                     </div>
                 </form>
             @endif

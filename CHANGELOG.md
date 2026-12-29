@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.324.2] – 2026-12-30
+
+### Behoben
+- **Rezepte: „Auf welche Liste?“ ist jetzt immer zu sehen**: Bei Rezepten mit vielen Zutaten stand die Frage außerhalb des sichtbaren Bereichs, und die Zutaten landeten still auf der Standardliste. Jetzt steht sie direkt über dem Knopf, auch im Essensplan.
+
 ## [1.324.1] – 2026-12-29
 
 ### Behoben

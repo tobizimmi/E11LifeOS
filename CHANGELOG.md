@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.324.1] – 2026-12-29
+
+### Behoben
+- **Einkaufslisten oben in der Leiste** lassen sich am Handy wieder flüssig nach links und rechts wischen. Das Verschieben per Ziehen ist dafür weggefallen. Die geöffnete Liste rückt von selbst ins Bild.
+- **Leiste unten am Handy**: „Bereiche“ sitzt auf schmalen Geräten und bei großer Schrift nicht mehr so nah am Rand.
+
 ## [1.324.0] – 2026-12-29
 
 ### Neu

@@ -33,9 +33,7 @@ class ShoppingListsTest extends TestCase
         $drugstore = ShoppingList::where('name', 'Drogerie')->sole();
         $this->assertSame(['Zahnpasta'], $drugstore->entries()->pluck('label')->all());
 
-        $component->call('selectList', $weekly->id)->assertSee('Milch')->assertDontSee('Zahnpasta')
-            ->call('sortLists', $drugstore->id, 0);
-        $this->assertSame(['Drogerie', 'Einkaufsliste'], ShoppingList::orderBy('position')->pluck('name')->all());
+        $component->call('selectList', $weekly->id)->assertSee('Milch')->assertDontSee('Zahnpasta');
 
         // Move an item to another list in the edit sheet.
         $milk = ShoppingListEntry::where('label', 'Milch')->sole();

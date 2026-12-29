@@ -105,8 +105,9 @@ class ShoppingLists
      */
     public static function frequent(int $householdId, ?int $listId = null, int $limit = 10): array
     {
-        $open = ShoppingListEntry::where('household_id', $householdId)->where('checked', false)
-            ->when($listId, fn ($query) => $query->where('shopping_list_id', $listId))
+        // The list may be one another household shares.
+        $open = ShoppingListEntry::where('checked', false)
+            ->when($listId, fn ($query) => $query->where('shopping_list_id', $listId), fn ($query) => $query->where('household_id', $householdId))
             ->pluck('label')->map(fn (string $label) => mb_strtolower(trim($label)))->all();
 
         return DB::table('shopping_item_stats')->where('household_id', $householdId)

@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api\V1;
 use App\Models\Household;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
+use App\Models\ShoppingListReminder;
 use App\Models\ShoppingStore;
 use App\Support\ProductLookup;
+use App\Support\Shopping\MyLists;
 use App\Support\Shopping\ShoppingNeeds;
 use App\Support\Shopping\ShoppingReminder;
 use App\Support\Shopping\ShoppingScan;
@@ -28,11 +30,13 @@ class ShoppingListsController extends ApiController
     public function index(): JsonResponse
     {
         $household = $this->household();
-        ShoppingList::defaultFor($household->id);
+        $standard = MyLists::standard($this->user(), $household->id)->id;
 
         return $this->ok([
-            'lists' => ShoppingList::where('household_id', $household->id)->withCount(['entries as open_count' => fn ($query) => $query->where('checked', false)])
-                ->orderBy('position')->orderBy('id')->get()->map(fn (ShoppingList $list): array => $this->listData($list))->all(),
+            // The standard list comes first: the app keeps the first one offline.
+            'lists' => MyLists::shown($this->user(), $household->id)->sortByDesc(fn (ShoppingList $list): bool => $list->id === $standard)->values()->map(fn (ShoppingList $list): array => $this->listData($list))->all(),
+            'invitations' => MyLists::shared($this->user(), $household->id, 'invited')->map(fn (ShoppingList $list): array => $this->listData($list) + ['from' => $list->sharerName()])->all(),
+            'shared' => MyLists::shared($this->user(), $household->id, 'declined')->map(fn (ShoppingList $list): array => $this->listData($list))->all(),
             'icons' => ShoppingList::ICONS,
             'ask' => ['from' => ShoppingTrip::threshold($this->user()), 'choices' => ShoppingTrip::CHOICES, 'hour' => ShoppingReminder::hour($this->user()), 'hours' => ShoppingReminder::HOURS],
             'stores' => ShoppingStore::where('household_id', $household->id)->orderBy('position')->orderBy('id')->get(['id', 'name'])
@@ -43,15 +47,36 @@ class ShoppingListsController extends ApiController
 
     public function show(int $list): JsonResponse
     {
-        $model = $this->find($list);
+        $model = $this->open($list);
+        $isForeign = $model->household_id !== $this->household()->id;
 
         return $this->ok($this->listData($model) + [
-            'items' => ShoppingListEntry::where('shopping_list_id', $model->id)->orderBy('checked')->orderBy('position')->orderBy('id')->get()
+            'items' => ShoppingListEntry::where('shopping_list_id', $model->id)->with('creator:id,name')->orderBy('checked')->orderBy('position')->orderBy('id')->get()
                 ->map(fn (ShoppingListEntry $entry): array => $this->entryData($entry))->all(),
-            'frequent' => ShoppingLists::frequent($model->household_id, $model->id, 12),
-            'trip' => $this->tripData($model),
+            'frequent' => ShoppingLists::frequent($this->household()->id, $model->id, 12),
             'needs' => ShoppingNeeds::for($this->user(), $model),
-        ]);
+            'notes' => $model->reminders()->get()->map(fn (ShoppingListReminder $note): array => ['id' => $note->id, 'text' => $note->text, 'done' => $note->done_at !== null])->all(),
+        ] + ($isForeign ? [] : ['trip' => $this->tripData($model)]));
+    }
+
+    /**
+     * What a list is for this member: the standard one, or whether a shared one stands with the own ones.
+     */
+    public function mine(Request $request, int $list): JsonResponse
+    {
+        $model = $this->open($list);
+        $data = $request->validate(['standard' => ['sometimes', 'accepted'], 'accepted' => ['sometimes', 'boolean']]);
+
+        if (isset($data['standard'])) {
+            MyLists::setStandard($this->user(), $this->household()->id, $model);
+        }
+
+        if (isset($data['accepted'])) {
+            abort_if($model->household_id === $this->household()->id, 422);
+            $data['accepted'] ? MyLists::accept($this->user(), $model) : MyLists::decline($this->user(), $model);
+        }
+
+        return $this->index();
     }
 
     /**
@@ -98,7 +123,7 @@ class ShoppingListsController extends ApiController
      */
     public function addEntry(Request $request, int $list): JsonResponse
     {
-        $model = $this->find($list);
+        $model = $this->open($list);
         $data = $request->validate(['text' => ['required_without:label', 'string', 'max:500'], 'label' => ['required_without:text', 'string', 'max:255'], 'quantity' => ['nullable', 'string', 'max:255']]);
         $entries = isset($data['label'])
             ? [ShoppingLists::add($model, $data['label'], $data['quantity'] ?? null, $this->user()->id)]
@@ -120,7 +145,12 @@ class ShoppingListsController extends ApiController
         ]);
 
         if (isset($data['list_id'])) {
-            $data['shopping_list_id'] = $this->find((int) $data['list_id'])->id;
+            // Never from one household into another.
+            if ((int) $data['list_id'] !== $model->shopping_list_id) {
+                abort_unless($model->household_id === $this->household()->id, 422, __('This cannot be moved there.'));
+                $data['shopping_list_id'] = $this->find((int) $data['list_id'])->id;
+            }
+
             unset($data['list_id']);
         }
 
@@ -147,7 +177,7 @@ class ShoppingListsController extends ApiController
     public function finish(Request $request, int $list): JsonResponse
     {
         $action = $request->validate(['action' => ['required', 'in:clear,uncheck']])['action'];
-        $done = ShoppingListEntry::where('shopping_list_id', $this->find($list)->id)->where('checked', true)->get();
+        $done = ShoppingListEntry::where('shopping_list_id', $this->open($list)->id)->where('checked', true)->get();
 
         ShoppingTrip::refill(function () use ($done, $action): void {
             foreach ($done as $entry) {
@@ -168,7 +198,7 @@ class ShoppingListsController extends ApiController
      */
     public function scan(Request $request, int $list): JsonResponse
     {
-        $model = $this->find($list);
+        $model = $this->open($list);
         $data = $request->validate(['code' => ['required', 'string', 'max:500'], 'name' => ['nullable', 'string', 'max:255']]);
         $code = ProductLookup::barcodeFrom($data['code']);
 
@@ -274,6 +304,12 @@ class ShoppingListsController extends ApiController
         return $data;
     }
 
+    /** Also one another household shares; what only its owners decide asks find(). */
+    private function open(int $id): ShoppingList
+    {
+        return MyLists::find($this->user(), $this->household()->id, $id) ?? abort(404);
+    }
+
     private function find(int $id): ShoppingList
     {
         return ShoppingList::where('household_id', $this->household()->id)->findOrFail($id);
@@ -281,7 +317,7 @@ class ShoppingListsController extends ApiController
 
     private function findEntry(int $id): ShoppingListEntry
     {
-        return ShoppingListEntry::where('household_id', $this->household()->id)->findOrFail($id);
+        return MyLists::entries($this->user(), $this->household()->id)->findOrFail($id);
     }
 
     private function household(): Household
@@ -294,6 +330,8 @@ class ShoppingListsController extends ApiController
      */
     private function listData(ShoppingList $list): array
     {
+        $isForeign = $list->household_id !== $this->household()->id;
+
         return [
             'id' => $list->id,
             'name' => $list->name,
@@ -301,7 +339,13 @@ class ShoppingListsController extends ApiController
             'store_id' => $list->store_id,
             'to_pantry' => (bool) $list->to_pantry,
             'open_count' => (int) ($list->getAttribute('open_count') ?? $list->entries()->where('checked', false)->count()),
-            'share_url' => $list->share_token ? route('shopping-list.shared', $list->share_token) : null,
+            'standard' => $list->id === MyLists::standard($this->user(), $this->household()->id)->id,
+            // More than the household writes on it: then each item says who added it.
+            'together' => $isForeign || $list->shareGroups()->exists(),
+            // Set for a list of another household.
+            'household' => $isForeign ? $list->household()->value('name') : null,
+            'aisle_order' => $list->store instanceof ShoppingStore ? $list->store->aisleOrder() : null,
+            'share_url' => ! $isForeign && $list->share_token ? route('shopping-list.shared', $list->share_token) : null,
             'share_expires_at' => $this->moment($list->getAttribute('share_expires_at')),
         ];
     }
@@ -311,6 +355,6 @@ class ShoppingListsController extends ApiController
      */
     private function entryData(ShoppingListEntry $entry): array
     {
-        return ['id' => $entry->id, 'list_id' => $entry->shopping_list_id, 'label' => $entry->label, 'quantity' => $entry->quantity, 'note' => $entry->note, 'aisle' => $entry->aisle, 'checked' => (bool) $entry->checked];
+        return ['id' => $entry->id, 'list_id' => $entry->shopping_list_id, 'label' => $entry->label, 'quantity' => $entry->quantity, 'note' => $entry->note, 'aisle' => $entry->aisle, 'checked' => (bool) $entry->checked, 'by' => $entry->creator?->name, 'at' => $this->moment($entry->created_at)];
     }
 }

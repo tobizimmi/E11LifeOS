@@ -4,6 +4,7 @@ use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Support\ProductLookup;
+use App\Support\Shopping\MyLists;
 use App\Support\Shopping\ShoppingScan;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -45,8 +46,7 @@ new #[Layout('layouts.app')] class extends Component
 
     private function currentList(): ShoppingList
     {
-        return ($this->listId ? ShoppingList::where('household_id', $this->householdId)->find($this->listId) : null)
-            ?? ShoppingList::defaultFor((int) $this->householdId);
+        return MyLists::find($this->currentUser(), (int) $this->householdId, $this->listId) ?? MyLists::standard($this->currentUser(), (int) $this->householdId);
     }
 
     public function scan(string $code): void
@@ -114,7 +114,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         abort_unless(in_array($id, $this->scanned, true), 404);
 
-        return ShoppingListEntry::where('household_id', $this->householdId)->findOrFail($id);
+        return MyLists::entries($this->currentUser(), (int) $this->householdId)->findOrFail($id);
     }
 
     private function remember(ShoppingListEntry $entry): void
@@ -124,10 +124,10 @@ new #[Layout('layouts.app')] class extends Component
 
     public function with(): array
     {
-        $entries = ShoppingListEntry::where('household_id', $this->householdId)->whereKey($this->scanned)->get()->keyBy('id');
+        $entries = MyLists::entries($this->currentUser(), (int) $this->householdId)->whereKey($this->scanned)->get()->keyBy('id');
 
         return [
-            'lists' => ShoppingList::where('household_id', $this->householdId)->orderBy('position')->orderBy('id')->get(['id', 'name', 'icon']),
+            'lists' => MyLists::shown($this->currentUser(), (int) $this->householdId),
             'entries' => collect($this->scanned)->map(fn (int $id): ?ShoppingListEntry => $entries->get($id))->filter()->values(),
         ];
     }

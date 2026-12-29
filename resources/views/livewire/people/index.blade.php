@@ -179,7 +179,7 @@ new #[Layout('layouts.app')] class extends Component
     public function giftToShopping(int $id): void
     {
         $gift = $this->findGift($id);
-        ShoppingLists::add(ShoppingList::defaultFor((int) $this->householdId), $gift->title, null, Auth::id(), ['note' => __('Gift for :name', ['name' => $gift->contact->name]), 'price' => $gift->price]);
+        ShoppingLists::add(\App\Support\Shopping\MyLists::ownStandard(Auth::user(), (int) $this->householdId), $gift->title, null, Auth::id(), ['note' => __('Gift for :name', ['name' => $gift->contact->name]), 'price' => $gift->price]);
         $this->dispatch('toast', message: __(':item is on the shopping list.', ['item' => $gift->title]));
     }
 

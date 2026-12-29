@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Collection;
-use App\Models\ShoppingList;
 use App\Support\AiException;
 use App\Support\BrainAi;
 use App\Support\BrainSearch;
 use App\Support\QuickCapture;
+use App\Support\Shopping\MyLists;
 use App\Support\ShoppingLists;
 use App\Support\SourceAi;
 use App\Support\SourceConversion;
@@ -103,7 +103,7 @@ class BrainController extends ApiController
         match ($action['type']) {
             BrainAi::ACTION_TASK => QuickCapture::task($this->user(), $household->id, $action['title'], $action['due']),
             BrainAi::ACTION_INBOX => QuickCapture::inbox($this->user(), $household->id, $action['title']),
-            BrainAi::ACTION_SHOPPING => collect($action['items'])->each(fn (string $item) => ShoppingLists::add(ShoppingList::defaultFor($household->id), $item, null, $this->user()->id)),
+            BrainAi::ACTION_SHOPPING => collect($action['items'])->each(fn (string $item) => ShoppingLists::add(MyLists::standard($this->user(), $household->id), $item, null, $this->user()->id)),
             default => abort(422, __('This action is not valid.')),
         };
 

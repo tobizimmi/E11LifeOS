@@ -194,7 +194,8 @@ class SharingGroupsTest extends TestCase
 
         $this->actingAs($friend);
         Volt::test('shopping-list.index')->assertSee('Grillparty');
-        Volt::test('groups.shopping', ['list' => $list])->assertSee('Kohle')
+        $this->get(route('groups.shopping', $list))->assertRedirect(route('shopping-list.index', ['list' => $list->id]));
+        Volt::test('shopping-list.index')->call('selectList', $list->id)->assertSee('Kohle')
             ->call('toggle', $entry->id)->set('label', 'Würstchen')->call('add')->assertHasNoErrors();
         $this->assertTrue($entry->fresh()->checked);
         $this->assertTrue($list->entries()->where('label', 'Würstchen')->exists());

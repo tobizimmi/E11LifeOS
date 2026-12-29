@@ -9,7 +9,6 @@ use App\Models\MailAccount;
 use App\Models\MailDraft;
 use App\Models\MailMessage;
 use App\Models\PaperlessInstance;
-use App\Models\ShoppingList;
 use App\Support\AiException;
 use App\Support\Mail\MailAdvisor;
 use App\Support\Mail\MailAttachmentImport;
@@ -27,6 +26,7 @@ use App\Support\Mail\MimeMessage;
 use App\Support\Paperless\PaperlessUploader;
 use App\Support\QuickCapture;
 use App\Support\Security\VirusScanner;
+use App\Support\Shopping\MyLists;
 use App\Support\ShoppingLists;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -376,7 +376,7 @@ class MailController extends ApiController
     public function toShopping(int $message): JsonResponse
     {
         $model = $this->message($message);
-        $list = ShoppingList::defaultFor($this->householdId());
+        $list = MyLists::standard($this->user(), $this->householdId());
         $lines = collect(preg_split('/\R/u', (string) $model->body_text) ?: [])
             ->map(fn (string $line): string => trim((string) preg_replace('/^[\s\-*•·–]+/u', '', $line)))
             ->filter(fn (string $line): bool => $line !== '' && mb_strlen($line) <= 80)

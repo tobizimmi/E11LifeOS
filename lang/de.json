@@ -11793,5 +11793,18 @@
     "You can now filter, sort and calculate. The earlier table is under “Versions”.": "Jetzt kannst du filtern, sortieren und rechnen. Die frühere Tabelle findest du unter „Versionen“.",
     "Move up or down": "Hoch oder runter verschieben",
     "Move": "Verschieben",
-    "Every sign-in of the app has its own line. The phone you are using is at the top; open the app shortly before if you are not sure.": "Jede Anmeldung der App hat eine eigene Zeile. Das Handy, das du gerade benutzt, steht oben. Öffne im Zweifel kurz vorher die App."
+    "Every sign-in of the app has its own line. The phone you are using is at the top; open the app shortly before if you are not sure.": "Jede Anmeldung der App hat eine eigene Zeile. Das Handy, das du gerade benutzt, steht oben. Öffne im Zweifel kurz vorher die App.",
+    "Group members see the list as you do, with quantities, notes and pinned notes. They can add, change, tick off and remove items, but not rename, share or delete the list.": "Gruppenmitglieder sehen die Liste wie du, mit Mengen, Notizen und angehefteten Notizen. Sie können Artikel hinzufügen, ändern, abhaken und entfernen, aber die Liste nicht umbenennen, teilen oder löschen.",
+    ":name shares the shopping list “:list” with you": ":name teilt die Einkaufsliste „:list“ mit dir",
+    "Accept it and it stands beside your own lists.": "Nimm sie an, dann steht sie neben deinen eigenen Listen.",
+    "Standard list": "Standardliste",
+    "“:list” is now at the top with your lists.": "„:list“ steht jetzt oben bei deinen Listen.",
+    "Taken from your lists. You find it below under “Lists shared with me”.": "Nicht mehr bei deinen Listen. Du findest sie unten unter „Mit mir geteilte Listen“.",
+    "Quickly added items now go to “:list”.": "Schnell hinzugefügte Artikel landen jetzt auf „:list“.",
+    "Your standard list: quickly added items go here.": "Deine Standardliste: Schnell hinzugefügte Artikel landen hier.",
+    "Make it my standard list": "Als meine Standardliste festlegen",
+    "From the household “:name”. Everyone in the group sees your changes.": "Aus dem Haushalt „:name“. Alle in der Gruppe sehen deine Änderungen.",
+    "Take it off my lists": "Aus meinen Listen nehmen",
+    "Add it to my lists": "Zu meinen Listen hinzufügen",
+    "Added: :who": "Eingetragen: :who"
 }

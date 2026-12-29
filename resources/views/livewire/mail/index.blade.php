@@ -1159,7 +1159,7 @@ new #[Layout('layouts.app')] class extends Component
             return;
         }
 
-        $list = ShoppingList::defaultFor((int) $this->householdId);
+        $list = \App\Support\Shopping\MyLists::standard(Auth::user(), (int) $this->householdId);
         $lines = collect(preg_split('/\R/u', (string) $message->body_text) ?: [])
             ->map(fn (string $line) => trim((string) preg_replace('/^[\s\-*•·–]+/u', '', $line)))
             ->filter(fn (string $line) => $line !== '' && mb_strlen($line) <= 80)

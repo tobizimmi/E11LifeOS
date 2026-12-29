@@ -6,7 +6,6 @@ use App\Events\HouseholdItemsChanged;
 use App\Models\Household;
 use App\Models\Item;
 use App\Models\PageRevision;
-use App\Models\ShoppingList;
 use App\Models\Space;
 use App\Support\ConvertsToTask;
 use App\Support\NoteMarkdown;
@@ -14,6 +13,7 @@ use App\Support\PageBookmarks;
 use App\Support\PageLook;
 use App\Support\PageRevisions;
 use App\Support\Pages\NoteTables;
+use App\Support\Shopping\MyLists;
 use App\Support\ShoppingLists;
 use App\Support\TaskPages;
 use Illuminate\Database\Eloquent\Builder;
@@ -133,7 +133,7 @@ class PageActionsController extends ApiController
     {
         $model = $this->find($page);
 
-        return $this->ok(['added' => count(ShoppingLists::addFromText(ShoppingList::defaultFor((int) $model->household_id), $model->title, $this->user()->id))]);
+        return $this->ok(['added' => count(ShoppingLists::addFromText(MyLists::standard($this->user(), (int) $model->household_id), $model->title, $this->user()->id))]);
     }
 
     /**
@@ -150,7 +150,7 @@ class PageActionsController extends ApiController
 
         if ($data['to'] === 'shopping') {
             $text = (string) preg_replace([NoteMarkdown::DUE_PATTERN, NoteMarkdown::PERSON_PATTERN], '', $item['text']);
-            abort_if(ShoppingLists::addFromText(ShoppingList::defaultFor((int) $model->household_id), trim($text), $this->user()->id) === [], 422);
+            abort_if(ShoppingLists::addFromText(MyLists::standard($this->user(), (int) $model->household_id), trim($text), $this->user()->id) === [], 422);
             $body = $item['done'] ? null : NoteMarkdown::toggleTask($model->body(), $index);
         } else {
             $text = (string) preg_replace_callback(NoteMarkdown::DUE_PATTERN, fn (array $match) => NoteMarkdown::parseDue($match[1])?->format('d.m.Y') ?? $match[1], $item['text']);

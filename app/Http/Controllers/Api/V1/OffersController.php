@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Household;
-use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Models\ShoppingStore;
 use App\Models\ShoppingWatch;
+use App\Support\Shopping\MyLists;
 use App\Support\Shopping\Offers;
 use App\Support\Shopping\OffersUnavailable;
 use App\Support\ShoppingLists;
@@ -86,7 +86,7 @@ class OffersController extends ApiController
 
             if ($data['for_list'] ?? false) {
                 // Capped at six items: each uncached term is an external call.
-                ShoppingListEntry::where('shopping_list_id', ShoppingList::defaultFor($household->id)->id)->where('checked', false)->orderBy('label')->limit(6)->pluck('label')
+                ShoppingListEntry::where('shopping_list_id', MyLists::standard($this->user(), $household->id)->id)->where('checked', false)->orderBy('label')->limit(6)->pluck('label')
                     ->each(function (string $label) use (&$sections, $offers, $zip, $chains) {
                         $found = $offers->search($label, $zip, $chains, 6);
 
@@ -126,7 +126,7 @@ class OffersController extends ApiController
         $validTo = ($data['valid_to'] ?? null) ? Carbon::parse($data['valid_to'])->format('d.m.') : null;
         $note = trim(__('Offer').' '.($data['store'] ?? '').($validTo ? ' '.__('until :date', ['date' => $validTo]) : ''));
 
-        $entry = ShoppingLists::add(ShoppingList::defaultFor($this->household()->id), $label, $data['unit'] ?? null, $this->user()->id, [
+        $entry = ShoppingLists::add(MyLists::standard($this->user(), $this->household()->id), $label, $data['unit'] ?? null, $this->user()->id, [
             'note' => $note,
             'price' => isset($data['price']) ? round((float) $data['price'], 2) : null,
         ]);

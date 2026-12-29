@@ -9,7 +9,6 @@ use App\Models\CollectionTemplate;
 use App\Models\CollectionView;
 use App\Models\Household;
 use App\Models\Item;
-use App\Models\ShoppingList;
 use App\Support\Collections\AutoNumbers;
 use App\Support\Collections\CollectionHistory;
 use App\Support\Collections\ColorRules;
@@ -29,6 +28,7 @@ use App\Support\CollectionTemplates;
 use App\Support\ConvertsToTask;
 use App\Support\LinkTargets;
 use App\Support\Security\ApiTaskLens;
+use App\Support\Shopping\MyLists;
 use App\Support\ShoppingLists;
 use App\Support\SourceAi;
 use Illuminate\Http\JsonResponse;
@@ -443,7 +443,7 @@ class CollectionSetupController extends ApiController
     public function itemToShopping(int $item): JsonResponse
     {
         $entry = $this->entry($item);
-        ShoppingLists::add(ShoppingList::defaultFor((int) $entry->household_id), $entry->title, null, $this->user()->id);
+        ShoppingLists::add(MyLists::standard($this->user(), (int) $entry->household_id), $entry->title, null, $this->user()->id);
 
         return $this->ok();
     }

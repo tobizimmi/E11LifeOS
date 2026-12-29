@@ -85,7 +85,7 @@ new class extends Component
     public function addToShopping(): void
     {
         abort_if($this->householdId === null || trim($this->query) === '', 422);
-        $list = \App\Models\ShoppingList::defaultFor($this->householdId);
+        $list = \App\Support\Shopping\MyLists::standard(Auth::user(), $this->householdId);
         \App\Support\ShoppingLists::add($list, trim($this->query), null, Auth::id());
         $this->finish(__(':item is on the list “:list”.', ['item' => trim($this->query), 'list' => $list->name]));
     }

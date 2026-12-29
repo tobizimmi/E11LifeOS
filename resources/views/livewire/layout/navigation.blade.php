@@ -153,7 +153,7 @@ new class extends Component
 
     {{-- Phone tab bar: start, two modules of choice, "create" in the middle and all areas --}}
     <nav class="e11-material e11-tab-bar fixed inset-x-0 bottom-0 z-30 border-t border-gray-200/70 bg-white/90 backdrop-blur-sm lg:hidden dark:border-gray-800 dark:bg-gray-900/90" style="padding-bottom: env(safe-area-inset-bottom)" aria-label="{{ __('Quick navigation') }}">
-        <ul class="mx-auto grid max-w-md grid-cols-5 text-[0.6875rem]">
+        <ul class="e11-tab-bar-items mx-auto grid max-w-md grid-cols-5">
             <x-tab-bar-item :href="route('dashboard')" icon="home" :label="__('Start')" :active="$currentRoute === 'dashboard'" />
             @if (isset($navTabs[0]))
                 <x-tab-bar-item :href="route($navModules[$navTabs[0]]['route'])" :icon="$navModules[$navTabs[0]]['icon']" :label="$navModules[$navTabs[0]]['label']" :active="$navActive($navTabs[0])" :badge="$navBadges[$navTabs[0]] ?? 0" />

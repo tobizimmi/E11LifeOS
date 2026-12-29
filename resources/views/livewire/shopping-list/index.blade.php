@@ -448,18 +448,6 @@ new #[Layout('layouts.app')] class extends Component
         $this->listId = MyLists::standard($this->currentUser(), (int) $this->householdId)->id;
     }
 
-    public function sortLists(int $id, int $position): void
-    {
-        $lists = ShoppingList::where('household_id', $this->householdId)->orderBy('position')->orderBy('id')->get();
-        $moved = $lists->firstWhere('id', $id) ?? abort(404);
-        $lists = $lists->reject(fn (ShoppingList $list) => $list->id === $id)->values();
-        $lists->splice(max(0, min($position, $lists->count())), 0, [$moved]);
-
-        foreach ($lists as $index => $list) {
-            $list->update(['position' => $index]);
-        }
-    }
-
     /**
      * Link for people outside the household (e.g. whoever goes shopping); any member can create or turn it off.
      */
@@ -656,12 +644,13 @@ new #[Layout('layouts.app')] class extends Component
                 @endforeach
             @endunless
 
-            {{-- Lists: tap to switch, drag to reorder (hidden while shopping) --}}
+            {{-- Lists: tap to switch, swipe sideways for more (hidden while shopping). The open one is always in view. --}}
             @unless ($shoppingMode)
-            <nav class="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="{{ __('Shopping lists') }}">
-                <ul class="flex min-w-max items-center gap-2" x-sort="$wire.sortLists($item, $position)" x-sort:config="{ filter: '.no-sort', animation: 150 }">
+            <nav class="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="{{ __('Shopping lists') }}" x-data
+                x-effect="$wire.listId; $nextTick(() => { const open = $el.querySelector('[aria-current=true]'); if (open) $el.scrollTo({ left: $el.scrollLeft + open.getBoundingClientRect().left - $el.getBoundingClientRect().left - ($el.clientWidth - open.offsetWidth) / 2, behavior: 'smooth' }) })">
+                <ul class="flex min-w-max items-center gap-2">
                     @foreach ($lists as $tab)
-                        <li wire:key="list-tab-{{ $tab->id }}" @if ($tab->household_id === $this->householdId) x-sort:item="{{ $tab->id }}" @else class="no-sort" title="{{ $tab->household?->name }}" @endif>
+                        <li wire:key="list-tab-{{ $tab->id }}" @if ($tab->household_id !== $this->householdId) title="{{ $tab->household?->name }}" @endif>
                             <button type="button" wire:click="selectList({{ $tab->id }})" aria-current="{{ $tab->id === $list->id ? 'true' : 'false' }}"
                                 @class(['flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap ring-1 transition', 'bg-indigo-600 text-white ring-indigo-600 shadow-xs' => $tab->id === $list->id, 'bg-white text-gray-700 ring-gray-200 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-700' => $tab->id !== $list->id])>
                                 <span aria-hidden="true">{{ $tab->icon }}</span> {{ \App\Support\Shopping\MyLists::label($tab, (int) $this->householdId) }}@if ($tab->id === $standardId && $lists->count() > 1)<x-icon name="star" class="h-3.5 w-3.5" /><span class="sr-only">{{ __('Standard list') }}</span>@endif
@@ -671,7 +660,7 @@ new #[Layout('layouts.app')] class extends Component
                             </button>
                         </li>
                     @endforeach
-                    <li class="no-sort">
+                    <li>
                         <button type="button" wire:click="newList" class="rounded-full border border-dashed border-gray-300 px-3 py-1.5 text-sm text-gray-500 hover:bg-white dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-800">＋ {{ __('New list') }}</button>
                     </li>
                 </ul>

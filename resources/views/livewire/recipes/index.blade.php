@@ -192,12 +192,16 @@ new #[Layout('layouts.app')] class extends Component
 <div>
     <x-slot name="header">
         <x-page-header :title="__('Recipes')" :action="__('New recipe')" :action-href="route('recipes.create')">
-            <x-header-more :links="[
+            @php($more = [
                 [route('recipes.plan'), 'calendar-days', __('Meal plan'), null],
                 [route('recipes.planner'), 'sparkles', __('AI planner'), 'normal'],
-                [route('recipes.import'), 'link', __('Import'), 'normal'],
                 [\App\Support\ModuleSettings::url('recipes'), 'cog-6-tooth', __('Settings'), null],
-            ]" />
+            ])
+            <x-header-more :links="$more" only="wide" />
+            {{-- On phones: import, new recipe, then the menu. --}}
+            <a href="{{ route('recipes.import') }}" wire:navigate class="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-gray-700 shadow-xs ring-1 ring-gray-200 sm:hidden dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-700" aria-label="{{ __('Import') }}" title="{{ __('Import') }}"><x-icon name="link" class="size-5" /></a>
+            <x-header-link class="max-sm:hidden" :href="route('recipes.import')" icon="link" :label="__('Import')" />
+            <x-slot:after><x-header-more :links="$more" only="phone" /></x-slot:after>
         </x-page-header>
     </x-slot>
 

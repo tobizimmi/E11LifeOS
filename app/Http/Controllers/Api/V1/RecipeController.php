@@ -6,6 +6,7 @@ use App\Models\Household;
 use App\Models\Recipe;
 use App\Models\RecipeCategory;
 use App\Models\RecipeNote;
+use App\Support\IngredientLines;
 use App\Support\InstagramPostReader;
 use App\Support\RecipeAi;
 use App\Support\RecipeAiException;
@@ -58,7 +59,7 @@ class RecipeController extends ApiController
         $categoryIds = $this->categoryIds($data);
         unset($data['category_ids']);
 
-        $recipe = new Recipe($data);
+        $recipe = new Recipe($this->withRows($data));
         $recipe->household_id = $this->household()->id;
         $recipe->created_by = $this->user()->id;
         $recipe->save();
@@ -73,13 +74,13 @@ class RecipeController extends ApiController
 
     public function update(Request $request, Recipe $recipe): JsonResponse
     {
-        $this->authorizeRecipe($recipe);
+        $this->authorizeOwn($recipe);
 
         $data = $this->validatedRecipe($request, creating: false);
         $categoryIds = $this->categoryIds($data);
         unset($data['category_ids']);
 
-        $recipe->fill($data);
+        $recipe->fill($this->withRows($data, $recipe));
         $recipe->save();
         if ($categoryIds !== null) {
             $recipe->categories()->sync($categoryIds);
@@ -95,7 +96,7 @@ class RecipeController extends ApiController
      */
     public function nutrition(Request $request, Recipe $recipe, RecipeImporter $importer, RecipeAi $ai): JsonResponse
     {
-        $this->authorizeRecipe($recipe);
+        $this->authorizeOwn($recipe);
         $from = $request->validate(['from' => ['required', 'in:page,ai']])['from'];
         abort_if($from === 'page' && blank($recipe->source_url), 404);
 
@@ -158,7 +159,7 @@ class RecipeController extends ApiController
 
     public function destroy(Recipe $recipe): JsonResponse
     {
-        $this->authorizeRecipe($recipe);
+        $this->authorizeOwn($recipe);
         // Its photo is gone with it, so there is no way back.
         $recipe->delete();
 
@@ -179,7 +180,27 @@ class RecipeController extends ApiController
     }
 
     /**
-     * Only recipes the member can see in their household may be edited or removed.
+     * The app sends lines; kept are amount, unit and name, which the shopping list and pantry need.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withRows(array $data, ?Recipe $recipe = null): array
+    {
+        return isset($data['ingredients']) ? ['ingredients' => IngredientLines::rows($data['ingredients'], $recipe->ingredients ?? [])] + $data : $data;
+    }
+
+    /**
+     * Recipes of another household shared with a group may be used, not changed or deleted.
+     */
+    private function authorizeOwn(Recipe $recipe): void
+    {
+        $this->authorizeRecipe($recipe);
+        abort_unless($recipe->household_id === $this->household()->id, 403);
+    }
+
+    /**
+     * Only recipes the member can see.
      */
     private function authorizeRecipe(Recipe $recipe): void
     {
@@ -201,9 +222,9 @@ class RecipeController extends ApiController
             'prep_time' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000'],
             'cook_time' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000'],
             'difficulty' => ['sometimes', 'nullable', 'in:easy,medium,hard'],
-            'ingredients' => ['sometimes', 'nullable', 'array'],
+            'ingredients' => ['sometimes', 'nullable', 'array', 'max:200'],
             'ingredients.*' => ['string', 'max:500'],
-            'instructions' => ['sometimes', 'nullable', 'array'],
+            'instructions' => ['sometimes', 'nullable', 'array', 'max:100'],
             'instructions.*' => ['string', 'max:5000'],
             'meal_types' => ['sometimes', 'nullable', 'array'],
             'meal_types.*' => [Rule::in(RecipeMeals::TYPES)],
@@ -236,13 +257,13 @@ class RecipeController extends ApiController
     private function detailData(Recipe $recipe): array
     {
         return $this->listData($recipe) + [
-            'ingredients' => $recipe->ingredients ?? [],
+            'ingredients' => IngredientLines::rows($recipe->ingredients ?? []),
             'instructions' => $recipe->instructions ?? [],
             'nutrition' => $recipe->nutrition,
             // Private: only the member's own notes.
             'notes' => $recipe->notes()->where('user_id', $this->user()->id)->latest('id')->get()->map($this->noteData(...))->all(),
             // The original page can be asked for its values; an Instagram post has none.
-            'nutrition_source' => filled($recipe->source_url) && ($recipe->nutritionValues() === [] || data_get($recipe->nutrition, 'estimated')) && ! InstagramPostReader::shortcode((string) $recipe->source_url),
+            'nutrition_source' => filled($recipe->source_url) && ($recipe->nutritionValues() === [] || data_get($recipe->nutrition, 'estimated')) && ! InstagramPostReader::isInstagram((string) $recipe->source_url),
             'nutrition_ai' => RecipeAi::isConfigured() && ($recipe->ingredients ?? []) !== [],
         ];
     }

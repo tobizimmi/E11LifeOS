@@ -2,14 +2,13 @@
 
 namespace App\Support;
 
-use App\Support\Security\UrlGuard;
+use App\Support\Security\AddressNotAllowed;
+use App\Support\Security\PublicPage;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
-use Psr\Http\Message\UriInterface;
 use Throwable;
 
 /**
@@ -27,6 +26,9 @@ class RecipeImporter
      */
     private const MAX_PAGE_TEXT = 50000;
 
+    /** Pages and pictures beyond that are not read. */
+    private const MAX_BYTES = 20_000_000;
+
     /**
      * Units recognised when splitting "200 g Mehl" into amount, unit and name.
      */
@@ -39,11 +41,11 @@ class RecipeImporter
      */
     public function fromUrl(string $url, ?string $caption = null): array
     {
-        if ($shortcode = InstagramPostReader::shortcode($url)) {
-            return $this->fromInstagram($url, $shortcode, $caption);
+        if (InstagramPostReader::isInstagram($url)) {
+            return $this->fromInstagram($url, $caption);
         }
 
-        $html = $this->fetch($url)->body();
+        $html = PublicPage::text($this->fetch($url));
 
         $schema = $this->jsonLdRecipe($html) ?? $this->microdataRecipe($html);
         $draft = $schema ? $this->draftFromSchema($schema) : $this->normalize($this->ai->extractFromText($this->pageText($html)));
@@ -63,7 +65,7 @@ class RecipeImporter
      */
     public function nutritionFromUrl(string $url): array
     {
-        $html = $this->fetch($url)->body();
+        $html = PublicPage::text($this->fetch($url));
         $schema = $this->jsonLdRecipe($html) ?? $this->microdataRecipe($html);
 
         return ($schema ? $this->draftFromSchema($schema)['nutrition'] : []) ?: RecipeNutrition::fromText($this->pageText($html));
@@ -74,9 +76,17 @@ class RecipeImporter
      *
      * @return array<string, mixed>
      */
-    private function fromInstagram(string $url, string $shortcode, ?string $caption = null): array
+    private function fromInstagram(string $url, ?string $caption = null): array
     {
-        $post = $this->instagram->read($shortcode, $url);
+        $address = $this->instagram->resolve($url);
+
+        if ($address === null && blank($caption)) {
+            throw new RecipeAiException(__('Instagram does not say which post is behind this link. Copy the link of the post itself (“…” › “Link”), or paste the post text into “Post text”.'));
+        }
+
+        // Links of the share button run out; the one of the post stays.
+        $url = $address['url'] ?? $url;
+        $post = $address !== null ? $this->instagram->read($address) : ['caption' => null, 'imageUrl' => null];
         // A pasted caption is complete; Instagram's own description is often shortened.
         $post['caption'] = filled($caption) ? $caption : $post['caption'];
 
@@ -93,7 +103,14 @@ class RecipeImporter
             throw new RecipeAiException(__('Instagram does not give out the text of this post. Paste the post text into “Post text” or import a screenshot as photo.'));
         }
 
-        $draft = $this->normalize($this->ai->extractFromText($post['caption']));
+        try {
+            $draft = $this->normalize($this->ai->extractFromText($post['caption']));
+        } catch (RecipeNotFoundException $exception) {
+            throw blank($caption)
+                ? new RecipeNotFoundException(__('There is no recipe in the text Instagram gives out. It is often shortened, or the recipe is in the comments or the video. Copy the full text into “Post text” or import a screenshot as photo.'), previous: $exception)
+                : $exception;
+        }
+
         $draft['imageUrl'] = $post['imageUrl'];
 
         return ['sourceUrl' => $url, 'sourceType' => 'INSTAGRAM'] + $draft;
@@ -153,17 +170,18 @@ class RecipeImporter
      */
     public function normalize(array $raw): array
     {
+        $text = fn (string $key): string => is_scalar($raw[$key] ?? null) ? (string) $raw[$key] : '';
         $positive = fn ($value) => is_numeric($value) && (int) $value > 0 ? (int) $value : null;
 
         return [
-            'title' => Str::limit(trim(strip_tags(html_entity_decode((string) ($raw['title'] ?? '')))), 500, '') ?: __('Imported recipe'),
-            'description' => trim(strip_tags(html_entity_decode((string) ($raw['description'] ?? '')))),
+            'title' => Str::limit(trim(strip_tags(html_entity_decode($text('title')))), 500, '') ?: __('Imported recipe'),
+            'description' => trim(strip_tags(html_entity_decode($text('description')))),
             'servings' => $positive($raw['servings'] ?? null),
             'prepTime' => $positive($raw['prepTime'] ?? null),
             'cookTime' => $positive($raw['cookTime'] ?? null),
             'ingredients' => collect($raw['ingredients'] ?? [])
-                ->map(fn ($ingredient) => is_string($ingredient) ? $this->parseIngredient($ingredient) : $ingredient)
-                ->filter(fn ($ingredient) => is_array($ingredient) && trim((string) ($ingredient['name'] ?? '')) !== '')
+                ->map(fn ($ingredient) => is_string($ingredient) ? self::parseIngredient($ingredient) : $ingredient)
+                ->filter(fn ($ingredient) => is_array($ingredient) && is_scalar($ingredient['name'] ?? null) && trim((string) $ingredient['name']) !== '')
                 ->map(fn (array $ingredient) => [
                     'amount' => mb_substr(trim((string) ($ingredient['amount'] ?? '')), 0, 50),
                     'unit' => mb_substr(trim((string) ($ingredient['unit'] ?? '')), 0, 50),
@@ -174,6 +192,7 @@ class RecipeImporter
                 ->values()
                 ->all(),
             'steps' => collect($raw['steps'] ?? [])
+                ->filter(fn ($step) => is_scalar($step))
                 ->map(fn ($step) => trim(strip_tags(html_entity_decode((string) $step))))
                 ->filter()
                 ->take(100)
@@ -189,7 +208,7 @@ class RecipeImporter
      *
      * @return array{amount: string, unit: string, name: string}
      */
-    public function parseIngredient(string $line): array
+    public static function parseIngredient(string $line): array
     {
         $line = trim(preg_replace('/\s+/u', ' ', html_entity_decode($line)));
 
@@ -206,31 +225,19 @@ class RecipeImporter
         return ['amount' => '', 'unit' => '', 'name' => $line];
     }
 
-    private function fetch(string $url, ?string $referer = null): Response
-    {
-        $this->assertPublicUrl($url);
-
-        return Http::timeout(20)
-            ->withHeaders(array_filter([
-                'User-Agent' => 'Mozilla/5.0 (compatible; E11LifeOS recipe import)',
-                'Accept-Language' => 'de,en;q=0.5',
-                'Referer' => $referer,
-            ]))
-            ->withOptions(['allow_redirects' => [
-                'max' => 5,
-                'on_redirect' => fn ($request, $response, UriInterface $uri) => $this->assertPublicUrl((string) $uri),
-            ]])
-            ->get($url)
-            ->throw();
-    }
-
     /**
      * Only public http(s) addresses: the server must not be used to reach the local network.
      */
-    private function assertPublicUrl(string $url): void
+    private function fetch(string $url, ?string $referer = null): Response
     {
-        if (! UrlGuard::hasValidShape($url) || ! UrlGuard::isPublicHost((string) parse_url($url, PHP_URL_HOST))) {
-            throw new RecipeAiException(__('This address cannot be imported.'));
+        try {
+            return PublicPage::get($url, array_filter([
+                'User-Agent' => 'Mozilla/5.0 (compatible; E11LifeOS recipe import)',
+                'Accept-Language' => 'de,en;q=0.5',
+                'Referer' => $referer,
+            ]), self::MAX_BYTES)['response'];
+        } catch (AddressNotAllowed $exception) {
+            throw new RecipeAiException(__('This address cannot be imported.'), previous: $exception);
         }
     }
 
@@ -242,7 +249,7 @@ class RecipeImporter
         preg_match_all('#<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>#si', $html, $matches);
 
         foreach ($matches[1] as $json) {
-            $recipe = $this->findRecipeNode(json_decode(trim($json), true));
+            $recipe = $this->findRecipeNode(self::looseJson($json));
 
             if ($recipe) {
                 return $recipe;
@@ -250,6 +257,16 @@ class RecipeImporter
         }
 
         return null;
+    }
+
+    /**
+     * Many pages put line breaks inside the texts of their data or wrap it in a comment.
+     */
+    private static function looseJson(string $json): mixed
+    {
+        $json = trim((string) preg_replace('#^\s*(?:<!--|/\*\s*<!\[CDATA\[\s*\*/|//\s*<!\[CDATA\[|<!\[CDATA\[)|(?:-->|/\*\s*\]\]>\s*\*/|//\s*\]\]>|\]\]>)\s*$#', '', $json));
+
+        return json_decode($json, true) ?? json_decode((string) preg_replace('/[\x00-\x1F]+/', ' ', $json), true);
     }
 
     /**
@@ -261,11 +278,11 @@ class RecipeImporter
             return null;
         }
 
-        if (in_array('Recipe', (array) ($node['@type'] ?? []), true)) {
+        if (array_intersect(['Recipe', 'http://schema.org/Recipe', 'https://schema.org/Recipe'], array_filter((array) ($node['@type'] ?? []), is_string(...))) !== []) {
             return $node;
         }
 
-        foreach (array_merge((array) ($node['@graph'] ?? []), array_is_list($node) ? $node : []) as $child) {
+        foreach (array_merge((array) ($node['@graph'] ?? []), isset($node['mainEntity']) ? [$node['mainEntity']] : [], array_is_list($node) ? $node : []) as $child) {
             if ($found = $this->findRecipeNode($child)) {
                 return $found;
             }
@@ -323,7 +340,7 @@ class RecipeImporter
             } elseif (is_array($instruction) && array_is_list($instruction)) {
                 array_map($collectSteps, $instruction);
             } elseif (is_array($instruction)) {
-                $steps[] = (string) ($instruction['text'] ?? $instruction['name'] ?? '');
+                $steps[] = $instruction['text'] ?? $instruction['name'] ?? '';
             }
         };
         $collectSteps($schema['recipeInstructions'] ?? []);

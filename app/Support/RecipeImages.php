@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
+use Intervention\Image\Interfaces\ImageInterface;
+use RuntimeException;
+use Throwable;
 
 /**
  * Stores recipe photos downscaled (max. 1600 px) as JPEG on the private disk.
@@ -16,14 +19,15 @@ class RecipeImages
 {
     public const MAX_SIZE = 1600;
 
+    private const MAX_PIXELS = 80_000_000;
+
     /**
      * @param  UploadedFile|string  $image  An upload or raw image bytes (e.g. from the import).
      * @return string Path on Recipe::IMAGE_DISK.
      */
     public static function store(UploadedFile|string $image, int $householdId): string
     {
-        $manager = new ImageManager(new Driver);
-        $decoded = $image instanceof UploadedFile ? $manager->read($image->getRealPath()) : $manager->read($image);
+        $decoded = self::decode($image);
 
         $path = sprintf('recipes/%d/%s.jpg', $householdId, Str::uuid());
         Storage::disk(Recipe::IMAGE_DISK)->put(
@@ -35,13 +39,33 @@ class RecipeImages
     }
 
     /**
+     * Only real pictures of a size the server can hold: the bytes may come from any page or file, and
+     * the library would also take a path or a tiny file that unpacks to a huge picture.
+     */
+    private static function decode(UploadedFile|string $image): ImageInterface
+    {
+        $bytes = $image instanceof UploadedFile ? (string) file_get_contents($image->getRealPath()) : $image;
+        $size = @getimagesizefromstring($bytes);
+
+        if ($size === false || $size[0] * $size[1] > self::MAX_PIXELS) {
+            throw new RuntimeException('not a picture or too big');
+        }
+
+        return (new ImageManager(new Driver))->read($bytes);
+    }
+
+    /**
      * Photo or screenshot prepared for the Claude API: JPEG, long edge at most 1568 px.
      *
      * @return array{data: string, mediaType: string}
      */
     public static function forAi(UploadedFile $image): array
     {
-        $decoded = (new ImageManager(new Driver))->read($image->getRealPath());
+        try {
+            $decoded = self::decode($image);
+        } catch (Throwable $exception) {
+            throw new RecipeAiException(__('This picture could not be read. Use a JPEG or PNG, for example a screenshot.'), previous: $exception);
+        }
 
         return ['data' => (string) $decoded->orient()->scaleDown(1568, 1568)->toJpeg(85), 'mediaType' => 'image/jpeg'];
     }

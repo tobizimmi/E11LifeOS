@@ -147,7 +147,7 @@ class RecipeAi extends StructuredAi
         $recipe = $this->ask($content, self::RECIPE_SCHEMA, 16000);
 
         if (! ($recipe['found'] ?? false)) {
-            $this->fail(__('No recipe was found in the source.'));
+            throw new RecipeNotFoundException(__('No recipe was found in the source.'));
         }
 
         return $recipe;

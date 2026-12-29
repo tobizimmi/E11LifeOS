@@ -351,7 +351,7 @@ new #[Layout('layouts.app')] class extends Component
             'photos' => $recipe->additionalImageUrls(),
             'nutritionValues' => $recipe->nutritionValues(),
             'nutritionSource' => (int) $recipe->household_id === (int) $this->householdId && filled($recipe->source_url)
-                && ($recipe->nutritionValues() === [] || ($recipe->nutrition['estimated'] ?? false)) && ! InstagramPostReader::shortcode((string) $recipe->source_url),
+                && ($recipe->nutritionValues() === [] || ($recipe->nutrition['estimated'] ?? false)) && ! InstagramPostReader::isInstagram((string) $recipe->source_url),
             'aiAvailable' => RecipeAi::isConfigured(),
             'upcomingPlans' => MealPlan::query()->visibleTo(Auth::user(), (int) $this->householdId)
                 ->where('recipe_id', $recipe->id)

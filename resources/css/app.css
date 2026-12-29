@@ -222,6 +222,16 @@
     }
 }
 
+/*
+ * Five places side by side: away from the round corners of the display, and with large text only as
+ * large as a fifth of a narrow phone allows, otherwise the last one runs into the edge.
+ */
+.e11-tab-bar-items {
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+    font-size: clamp(9.5px, 2.9vw, 0.6875rem);
+}
+
 /* While the keyboard of a phone is open (app.js) the tab bar would float above it, in the middle of the page. */
 .e11-typing .e11-tab-bar {
     display: none;

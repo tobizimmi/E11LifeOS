@@ -152,9 +152,21 @@ class ShareGroup extends Model
         return true;
     }
 
+    /**
+     * An admin of the group. Who made it always is one, as long as they are in it.
+     */
     public function isOwner(User $user): bool
     {
-        return $this->members()->where('user_id', $user->id)->where('role', self::ROLE_OWNER)->exists();
+        return $this->members()->where('user_id', $user->id)
+            ->when($this->created_by !== $user->id, fn (Builder $query) => $query->where('role', self::ROLE_OWNER))->exists();
+    }
+
+    /**
+     * Who sees and makes the invite link: the admins of the group, and admins of the whole app in groups they belong to.
+     */
+    public function mayInvite(User $user): bool
+    {
+        return $this->isOwner($user) || ($user->isAdmin() && $this->hasMember($user));
     }
 
     /**

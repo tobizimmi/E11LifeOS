@@ -204,6 +204,21 @@ class SharingGroupsTest extends TestCase
         Volt::test('groups.index')->call('makeAdmin', $group->id, $second->id);
         $this->actingAs($second);
         Volt::test('groups.index')->assertSee($link);
+
+        // Who made the group stays its admin, whatever the role says, and is not thrown out of it.
+        $group->members()->where('user_id', $me->id)->update(['role' => ShareGroup::ROLE_MEMBER]);
+        Volt::test('groups.index')->call('removeMember', $group->id, $me->id)->assertStatus(422);
+        $this->actingAs($me);
+        Volt::test('groups.index')->assertSee($link);
+
+        // An admin of the app sees the link where they belong to the group, and no groups of others.
+        $third->forceFill(['is_admin' => true])->save();
+        $this->actingAs($third->fresh());
+        Volt::test('groups.index')->assertSee($link)->call('deleteGroup', $group->id)->assertForbidden();
+        [$stranger] = $this->memberWithHousehold();
+        $stranger->forceFill(['is_admin' => true])->save();
+        $this->actingAs($stranger->fresh());
+        Volt::test('groups.index')->assertDontSee('Verein');
     }
 
     public function test_group_members_tick_off_and_add_to_a_shared_shopping_list(): void

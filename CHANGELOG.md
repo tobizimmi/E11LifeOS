@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.322.1] – 2026-12-29
+
+### Geändert
+- **App freigeben**: Unter „Geschützte Bereiche“ steht bei jeder Anmeldung der App, wann sie zuletzt benutzt wurde. Das Handy, das du gerade benutzt, steht oben.
+
 ## [1.322.0] – 2026-12-29
 
 ### Neu

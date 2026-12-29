@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.321.1] – 2026-12-29
+
+### Behoben
+- **Neuer Eintrag in einer Sammlung**: Statt des Titelfelds erschien im Browser Programmtext, und der Titel ließ sich nicht eingeben. Das Feld funktioniert wieder.
+
 ## [1.321.0] – 2026-12-29
 
 ### Neu

@@ -42,7 +42,7 @@
 
                     <div>
                         <label for="title" class="text-sm font-medium">{{ $form->collection->titleName() }} <span class="text-red-600" aria-hidden="true">*</span></label>
-                        <input id="title" name="title" @include('collections.partials.title-input', ['type' => \App\Support\Collections\TitleColumn::type($form->collection)]) required maxlength="255" value="{{ old('title') }}" class="{{ $input }}">
+                        <input id="title" name="title" {{ \App\Support\Collections\TitleColumn::inputAttributes(\App\Support\Collections\TitleColumn::type($form->collection)) }} required maxlength="255" value="{{ old('title') }}" class="{{ $input }}">
                         @error('title')<p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>@enderror
                     </div>
 

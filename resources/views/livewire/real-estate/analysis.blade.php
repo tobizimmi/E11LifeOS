@@ -3,6 +3,7 @@
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\RealEstate;
 use App\Models\RealEstateAnalysis;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\RealEstate\ProfitabilityAnalysis;
 use App\Support\RealEstate\RealEstateLink;
 use Illuminate\Support\Facades\Auth;
@@ -45,6 +46,7 @@ new #[Layout('layouts.app')] class extends Component
 
         if ($saved) {
             $this->fill(['title' => $saved->title]);
+            OverwriteGuard::opened($this->getId(), $saved);
             $this->setRenoItems($saved->inputs['renovation_items'] ?? []);
             $this->setInputs(array_merge(ProfitabilityAnalysis::defaults(), $saved->inputs));
         } elseif ($realEstate) {

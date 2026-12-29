@@ -61,6 +61,39 @@ class BackupTest extends TestCase
         $zip->close();
     }
 
+    public function test_many_backups_of_one_day_do_not_push_out_earlier_days(): void
+    {
+        File::ensureDirectoryExists($this->directory);
+        config(['backup.keep' => 3]);
+        foreach (['2026-01-01-031500', '2026-01-02-031500', '2026-01-03-031500', '2026-01-04-031500', '2026-01-04-120000', '2026-01-04-130000'] as $at) {
+            File::put($this->directory."/e11lifeos-{$at}.zip", 'alt');
+        }
+        $this->travelTo('2026-01-04 14:00');
+        $this->artisan('backup:run', ['--local' => true])->assertSuccessful();
+
+        $this->assertSame(['2026-01-02-031500', '2026-01-03-031500', '2026-01-04-130000', '2026-01-04-140000'], array_map(fn (string $file): string => substr(basename($file, '.zip'), 10), File::glob($this->directory.'/e11lifeos-*.zip')));
+    }
+
+    public function test_the_database_alone_is_kept_every_two_hours_and_copied_off_the_server(): void
+    {
+        [, $household] = $this->memberWithHousehold();
+        Item::factory()->note()->for($household)->create(['title' => 'Zwischenstand']);
+        File::ensureDirectoryExists($this->directory.'/database');
+        foreach (range(1, 24) as $hour) {
+            File::put($this->directory.sprintf('/database/e11lifeos-db-2026-01-01-%02d0000.sql.gz', $hour), 'alt');
+        }
+        config(['backup.remote_url' => 'https://dav.example.com/e11/', 'backup.encryption_password' => 'sehr-geheim']);
+        Http::fake(['dav.example.com/*' => Http::sequence()->push('', 201)->push('<d:multistatus xmlns:d="DAV:"/>', 207)]);
+
+        $this->artisan('backup:database')->assertSuccessful();
+
+        $files = File::glob($this->directory.'/database/*');
+        $this->assertCount(24, $files);
+        $this->assertStringContainsString('Zwischenstand', (string) gzdecode((string) File::get((string) end($files))));
+        $this->assertStringEndsWith('.sql.gz.enc', Http::recorded()[0][0]->url());
+        $this->assertStringNotContainsString('Zwischenstand', Http::recorded()[0][0]->body());
+    }
+
     public function test_an_admin_starts_a_backup_and_sees_whether_the_copy_off_the_server_worked(): void
     {
         [$admin] = $this->memberWithHousehold();

@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Concerns\AddsUploads;
 use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\RealEstate;
@@ -7,6 +8,7 @@ use App\Models\RealEstateApplicant;
 use App\Models\RealEstateHandover;
 use App\Models\RealEstateTenant;
 use App\Models\RealEstateUtilityStatement;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\Addons;
 use App\Support\Finance\AmountInput;
 use App\Support\RealEstate\Landlord;
@@ -20,7 +22,6 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
-use Livewire\WithFileUploads;
 
 /**
  * Letting of a property: tenants and leases (index rent, tenant portal), rent received (matched
@@ -29,7 +30,7 @@ use Livewire\WithFileUploads;
  */
 new class extends Component
 {
-    use DeletesWithUndo, InteractsWithHousehold, WithFileUploads;
+    use DeletesWithUndo, InteractsWithHousehold, AddsUploads;
 
     public const SECTIONS = ['tenants', 'units', 'rent', 'utilities', 'handovers', 'applicants', 'contract'];
 
@@ -128,6 +129,7 @@ new class extends Component
         $this->resolveHousehold();
         $realEstate = $this->realEstate($realEstateId);
         $this->realEstateId = $realEstate->id;
+        OverwriteGuard::opened($this->getId(), $realEstate);
         $this->section = in_array($this->section, self::SECTIONS, true) ? $this->section : 'tenants';
         $this->year = $this->year >= 2000 && $this->year <= 2100 ? $this->year : (int) now()->year;
         $this->landlord = [
@@ -545,6 +547,10 @@ new class extends Component
         $realEstate = $this->realEstate();
         $existing = $realEstate->utilityStatements()->where('year', $this->year)->first();
         $decimal = fn (mixed $value, int $places = 2): string => (float) $value === 0.0 ? '' : number_format((float) $value, $places, ',', '');
+
+        if ($existing !== null) {
+            OverwriteGuard::opened($this->getId(), $existing);
+        }
 
         $this->statement = [
             'period_start' => $existing?->period_start->toDateString() ?? $this->year.'-01-01',
@@ -1215,6 +1221,7 @@ new class extends Component
                         <input type="file" wire:model="handoverPhotos" multiple accept="image/*" capture="environment" class="mt-1 block w-full text-sm">
                         <x-input-error :messages="array_merge($errors->get('handoverPhotos'), $errors->get('handoverPhotos.*'))" class="mt-1" />
                     </label>
+                    <x-chosen-files field="handoverPhotos" :files="$handoverPhotos" />
 
                     <div class="e11-actions flex flex-wrap gap-2">
                         <x-primary-button wire:loading.attr="disabled" wire:target="handoverPhotos,saveHandover">{{ __('Save') }}</x-primary-button>

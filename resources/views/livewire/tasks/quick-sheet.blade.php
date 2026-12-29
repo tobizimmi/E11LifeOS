@@ -4,6 +4,7 @@ use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Collection;
 use App\Models\CollectionProperty;
 use App\Models\Item;
+use App\Support\Editing\TextMerge;
 use App\Support\QuickCapture;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -117,9 +118,10 @@ new class extends Component
     /**
      * Called while typing (debounced) – notes save themselves.
      */
-    public function saveNotes(string $notes): void
+    public function saveNotes(string $notes, ?string $known = null): void
     {
         $task = $this->task();
+        $notes = $known === null ? $notes : TextMerge::merge($known, $notes, $task->body());
         $task->update(['content' => ['body' => mb_substr($notes, 0, 100000)] + ($task->content ?? [])]);
     }
 
@@ -254,7 +256,7 @@ new class extends Component
                 <label class="block">
                     <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">📝 {{ __('Notes') }}</span>
                     <textarea rows="4" wire:key="quick-notes-{{ $task->id }}"
-                        x-on:input.debounce.700ms="$wire.saveNotes($event.target.value).then(() => $dispatch('task-autosaved'))"
+                        x-on:input.debounce.700ms="const known = $event.target.e11Known ?? $event.target.defaultValue; $event.target.e11Known = $event.target.value; $wire.saveNotes($event.target.value, known).then(() => $dispatch('task-autosaved'))"
                         placeholder="{{ __('Add notes … (saves automatically)') }}"
                         class="w-full rounded-lg border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">{{ $task->body() }}</textarea>
                 </label>

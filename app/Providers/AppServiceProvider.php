@@ -6,12 +6,15 @@ use App\Http\Middleware\EnsureAddonEnabled;
 use App\Http\Middleware\EnsureModuleAllowed;
 use App\Http\Middleware\LogSensitiveAccess;
 use App\Http\Middleware\RequireVault;
+use App\Models\Household;
 use App\Models\User;
 use App\Support\AppSettings;
 use App\Support\Editing\OverwriteGuard;
 use App\Support\Editing\WatchesForms;
 use App\Support\Life\MapHttp;
+use App\Support\OwnedFiles;
 use App\Support\PrefixAwareSignedUploadUrl;
+use App\Support\RecordHistory;
 use App\Support\RequestMemo;
 use App\Support\ResponseCompression;
 use App\Support\Security\EncryptedFilesystemAdapter;
@@ -70,10 +73,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Before any model is used: the trash has to see a deletion first.
         Trash::watch();
+        RecordHistory::watch();
 
         // Two people changing the same record must not overwrite each other.
         Event::listen('eloquent.updating: *', fn (string $event, array $data) => OverwriteGuard::updating($data[0]));
         Event::listen('eloquent.updated: *', fn (string $event, array $data) => OverwriteGuard::updated($data[0]));
+        array_map(OwnedFiles::watch(...), [User::class, Household::class]);
 
         // Answers kept for a request (RequestMemo) are dropped as soon as their tables change.
         DB::listen(RequestMemo::watch(...));

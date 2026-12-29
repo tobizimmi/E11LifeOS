@@ -2,6 +2,7 @@
 
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\RealEstate;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\RealEstate\LeaseTexts;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
@@ -30,6 +31,7 @@ new class extends Component
         $this->resolveHousehold();
         $this->realEstateId = $this->realEstate($realEstateId)->id;
         $this->texts = LeaseTexts::for($this->realEstate());
+        OverwriteGuard::openedList($this->getId(), $this->realEstate(), 'lease_texts', LeaseTexts::rows($this->texts));
     }
 
     private function realEstate(?int $id = null): RealEstate

@@ -3,6 +3,68 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.319.0] – 2026-12-29
+
+### Neu
+- **Original am Rezept**: Fotos und PDFs, aus denen du ein Rezept importierst, bleiben am Rezept erhalten. Beim Prüfen stehen sie gleich daneben, später am Ende des Rezepts unter „Original des Imports“. Fehlt etwas, siehst du dort nach. Sehen kann sie nur dein Haushalt, auch wenn du das Rezept teilst.
+
+### Sicherheit
+- Ein ungenutzter Zugang zu Dateien, den Laravel von sich aus anbietet, ist abgeschaltet.
+
+## [1.318.0] – 2026-12-29
+
+### Sicherheit
+- **Vorrat**: Über die Schnittstelle der App konnte ein angemeldetes Mitglied eines anderen Haushalts auf demselben Server unter bestimmten Umständen gemeinsame Einträge ändern oder löschen. Das ist geschlossen. Zwei neue automatische Prüfungen rufen ab jetzt bei jeder Änderung alle Aktionen als fremde Person auf.
+- **Belege und andere Fotos** gehen ohne Aufnahmeort und Kameradaten an die KI.
+- **Konto oder Haushalt löschen** entfernt jetzt wirklich alle zugehörigen Dateien, auch Tagebuchfotos, Logos und angehängte Dokumente. Dateien gemeinsamer Seiten bleiben.
+
+### Behoben
+- **Übergabeprotokoll**: Nacheinander aufgenommene Fotos ersetzten sich gegenseitig. Jetzt kommen sie dazu und lassen sich einzeln entfernen. Ebenso bei Anfragen an den Support und in Tabellen.
+- **Belege, Lohnsteuerbescheinigung, Depotauszüge und Dokumente für Tabellen** werden gründlicher ausgelesen, und auch sehr große Fotos funktionieren.
+
+## [1.317.0] – 2026-12-29
+
+### Verbessert
+- **Gleichzeitig bearbeiten, letzte Lücken geschlossen**: Ändern zwei Personen zugleich Schlagwörter oder Kategorien, bleiben beide Änderungen erhalten. Rechnungszeilen, Miteigentümer und Vertragstexte werden nicht mehr ungefragt ersetzt. Auch Formulare, die schon mit der Seite gefüllt sind (Immobilien, Reisen, Fahrzeuge, Tabellen, Küchenregeln und weitere), behalten, was andere inzwischen geändert haben.
+
+### Behoben
+- Fragt die App nach, weil jemand dasselbe Feld geändert hat, und du speicherst noch einmal, wird nur dieses eine Feld überschrieben. Bisher gingen dabei auch andere Änderungen der zweiten Person verloren.
+
+## [1.316.0] – 2026-12-29
+
+### Neu
+- **Befunde & Dokumente im Gesundheitsbereich**: Lade zu jeder Person Befunde, Laborwerte, Arztbriefe oder Bilder als PDF oder Foto hoch, mit Datum, Arzt und Notiz. Auf Wunsch gehört ein Dokument zu einem Termin oder einer Vorsorge. Dateien, Titel, Arzt und Dateiname sind verschlüsselt gespeichert. Nur du siehst sie, und nur solange der Bereich entsperrt ist. Nichts davon geht an Paperless oder die KI.
+- **Entwürfe für Rezepte**: Ein importiertes oder begonnenes Rezept bleibt erhalten, auch wenn du die Seite neu lädst oder schließt. Es steht in der Rezeptliste oben unter „Entwürfe“, bis du es speicherst oder verwirfst.
+
+### Behoben
+- **Rezept aus mehreren Fotos**: Nacheinander ausgewählte Fotos ersetzten sich gegenseitig, sodass nur die letzte Seite gelesen wurde. Jetzt kommen sie dazu. Du siehst, wie viele Fotos gewählt sind, und kannst einzelne entfernen. Dasselbe gilt für Mail-Anhänge, weitere Rezeptfotos und „Tabelle oder Seite erstellen“.
+- Fehlt auf den Fotos die Zutatenliste, sagt die App das deutlich.
+- **Listen nach dem Löschen**: Ging es danach zurück zur Liste, stand das Gelöschte dort noch, bis man neu lud. Jetzt ist die Liste gleich aktuell.
+
+## [1.315.0] – 2026-12-29
+
+### Behoben
+- **Rezepte aus Fotos und PDFs**: Zutaten und Mengen gingen verloren, weil Fotos vor dem Auslesen zu stark verkleinert wurden. Sie werden jetzt in höherer Auflösung und gründlicher gelesen, auch wenn die Zutaten in mehreren Spalten und Gruppen stehen. Das kann etwas länger dauern.
+
+### Verbessert
+- War etwas nicht eindeutig lesbar, steht beim Rezept, was du prüfen solltest.
+- Auch Tabellen und Seiten aus Fotos werden genauer ausgelesen.
+
+## [1.314.0] – 2026-12-29
+
+### Neu
+- **Einzelnes aus dem Backup holen** (für Administratoren): Im Papierkorb unter „Backup“ wählst du einen Stand, suchst einen Eintrag und holst nur diesen. Was es heute nicht mehr gibt, landet mit Dateien unter „Gelöscht“ und lässt sich von dort zurückholen. Was heute anders aussieht, bekommt die alten Werte als frühere Version. Überschrieben wird nichts. Gefunden wird nur, was du auch in der App sehen darfst.
+
+## [1.313.0] – 2026-12-29
+
+### Neu
+- **Frühere Werte zurückholen**: Wird in einem Eintrag etwas überschrieben oder geleert, bleibt der alte Wert 30 Tage erhalten: bei Personen, Reisen, Immobilien, Verträgen und anderen Tabellen, Aufgaben, Finanzen, Gesundheit und vielem mehr. Im Papierkorb unter „Geändert“ siehst du, was vorher dort stand und was jetzt dort steht, und holst es zurück.
+- **Datenbank-Sicherung alle zwei Stunden**: Zusätzlich zur nächtlichen Sicherung, zwei Tage lang aufbewahrt und verschlüsselt außer Haus kopiert, wenn das eingerichtet ist.
+
+### Verbessert
+- **Nächtliche Sicherungen** werden nach Tagen aufbewahrt. Bisher konnten viele Updates an einem Tag ältere Sicherungen verdrängen.
+- Der Systemzustand sagt deutlich, wenn keine Kopie außerhalb des Servers eingerichtet ist.
+
 ## [1.312.0] – 2026-12-29
 
 ### Neu

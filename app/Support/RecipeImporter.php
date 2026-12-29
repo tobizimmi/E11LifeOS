@@ -132,7 +132,7 @@ class RecipeImporter
     {
         $prepared = array_map(fn (UploadedFile $image) => RecipeImages::forAi($image), $images);
 
-        return ['sourceType' => 'IMAGE'] + $this->normalize($this->ai->extractFromImages($prepared));
+        return ['sourceType' => 'IMAGE'] + $this->checked($this->ai->extractFromImages($prepared), count($prepared));
     }
 
     /**
@@ -140,7 +140,35 @@ class RecipeImporter
      */
     public function fromPdf(UploadedFile $pdf): array
     {
-        return ['sourceType' => 'PDF'] + $this->normalize($this->ai->extractFromPdf((string) file_get_contents($pdf->getRealPath())));
+        return ['sourceType' => 'PDF'] + $this->checked($this->ai->extractFromPdf((string) file_get_contents($pdf->getRealPath())));
+    }
+
+    /**
+     * The draft of a photo or PDF, with a hint when something could not be read for certain.
+     *
+     * @param  array<string, mixed>  $raw
+     * @return array<string, mixed>
+     */
+    private function checked(array $raw, int $pictures = 0): array
+    {
+        $draft = $this->normalize($raw);
+        $unclear = collect(is_array($raw['unclear'] ?? null) ? $raw['unclear'] : [])
+            ->filter(fn ($line) => is_string($line) && trim($line) !== '')
+            ->map(fn (string $line) => Str::limit(trim($line), 120))
+            ->take(8);
+        $ingredients = collect($draft['ingredients'])->reject(fn (array $ingredient) => $ingredient['isSection']);
+
+        if ($ingredients->isEmpty() || ($raw['hasIngredientList'] ?? true) === false) {
+            $draft['notice'] = $pictures > 0
+                ? trans_choice('There is no list of ingredients on the photo. Is a page missing? Then import again and choose all pages together.|There is no list of ingredients on the :count photos. Is a page missing? Then import again and choose all pages together.', $pictures)
+                : __('No list of ingredients was found. Please check the ingredients.');
+        } elseif ($unclear->isNotEmpty()) {
+            $draft['notice'] = __('Not everything was clearly readable. Please check: :lines', ['lines' => $unclear->implode('; ')]);
+        } elseif ($ingredients->count() > 2 && $ingredients->every(fn (array $ingredient) => $ingredient['amount'] === '')) {
+            $draft['notice'] = __('No amounts were found for the ingredients. Please check them, or take the photo again from closer up.');
+        }
+
+        return $draft;
     }
 
     /**
@@ -182,6 +210,7 @@ class RecipeImporter
             'ingredients' => collect($raw['ingredients'] ?? [])
                 ->map(fn ($ingredient) => is_string($ingredient) ? self::parseIngredient($ingredient) : $ingredient)
                 ->filter(fn ($ingredient) => is_array($ingredient) && is_scalar($ingredient['name'] ?? null) && trim((string) $ingredient['name']) !== '')
+                ->map(self::withAmount(...))
                 ->map(fn (array $ingredient) => [
                     'amount' => mb_substr(trim((string) ($ingredient['amount'] ?? '')), 0, 50),
                     'unit' => mb_substr(trim((string) ($ingredient['unit'] ?? '')), 0, 50),
@@ -201,6 +230,23 @@ class RecipeImporter
             'nutrition' => RecipeNutrition::clean($raw['nutrition'] ?? []),
             'imageUrl' => is_string($raw['imageUrl'] ?? null) ? $raw['imageUrl'] : null,
         ];
+    }
+
+    /**
+     * "200 g Mehl" delivered as the name alone is split, so that the amount can be scaled.
+     *
+     * @param  array<array-key, mixed>  $ingredient
+     * @return array<array-key, mixed>
+     */
+    private static function withAmount(array $ingredient): array
+    {
+        if (! empty($ingredient['isSection']) || trim(($ingredient['amount'] ?? '').($ingredient['unit'] ?? '')) !== '') {
+            return $ingredient;
+        }
+
+        $split = self::parseIngredient((string) $ingredient['name']);
+
+        return $split['name'] === '' ? $ingredient : $split + $ingredient;
     }
 
     /**

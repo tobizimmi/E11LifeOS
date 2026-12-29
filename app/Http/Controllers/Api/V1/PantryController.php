@@ -100,9 +100,10 @@ class PantryController extends ApiController
 
     private function find(int $itemId): Item
     {
-        $collection = Pantry::collectionFor($this->household()->id);
+        // Without a pantry there is nothing to find; asking for "no collection" would find any page.
+        $collection = Pantry::collectionFor($this->household()->id) ?? abort(404);
 
-        return Item::query()->visibleTo($this->user())->where('collection_id', $collection?->id)->find($itemId) ?? abort(404);
+        return Item::query()->forHousehold($this->household()->id)->visibleTo($this->user())->where('collection_id', $collection->id)->find($itemId) ?? abort(404);
     }
 
     private function household(): Household

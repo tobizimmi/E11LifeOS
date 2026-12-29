@@ -2,6 +2,7 @@
 
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Household;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\MealRules;
 use Livewire\Volt\Component;
 
@@ -28,6 +29,7 @@ new class extends Component
 
     private function load(): void
     {
+        OverwriteGuard::opened($this->getId(), Household::findOrFail($this->householdId));
         $rules = MealRules::of((int) $this->householdId);
         $this->days = array_replace(array_fill(1, 7, ''), $rules->days);
         $this->veggie = $rules->veggie;

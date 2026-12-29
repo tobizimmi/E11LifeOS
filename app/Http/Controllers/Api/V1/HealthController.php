@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Models\HealthDocument;
 use App\Models\HealthEntry;
 use App\Models\HealthProfile;
+use App\Support\Life\HealthDocuments;
 use App\Support\Life\HealthPlan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,6 +22,7 @@ class HealthController extends ApiController
     {
         return $this->ok([
             'blood_types' => HealthProfile::BLOOD_TYPES,
+            'document_kinds' => HealthDocument::kindLabels(),
             'profiles' => HealthProfile::where('user_id', $this->user()->id)->orderBy('id')->get()->map(fn (HealthProfile $profile) => $this->profileData($profile))->all(),
         ]);
     }
@@ -124,6 +127,40 @@ class HealthController extends ApiController
     }
 
     /**
+     * Findings and documents: one or more files with the same details.
+     */
+    public function storeDocuments(Request $request, int $profile): JsonResponse
+    {
+        $model = $this->findProfile($profile);
+        $data = $request->validate(HealthDocuments::rules($model) + [
+            'files' => ['required', 'array', 'min:1', 'max:'.HealthDocuments::MOST_FILES],
+            'files.*' => HealthDocuments::fileRules(),
+        ]);
+        HealthDocuments::add($model, $request->file('files'), $data);
+
+        return $this->ok($this->profileData($model->refresh()), 201);
+    }
+
+    public function updateDocument(Request $request, int $profile, int $document): JsonResponse
+    {
+        $model = $this->findProfile($profile);
+        $file = $this->findDocument($model, $document);
+        $rules = HealthDocuments::rules($model);
+        $data = $request->validate(['title' => ['sometimes', 'required', 'string', 'max:255'], 'kind' => ['sometimes', ...$rules['kind']]] + $rules);
+        $file->update($this->onlySent($request, ['title' => trim((string) ($data['title'] ?? ''))] + HealthDocuments::attributes($data)));
+
+        return $this->ok($this->profileData($model->refresh()));
+    }
+
+    public function destroyDocument(int $profile, int $document): JsonResponse
+    {
+        $model = $this->findProfile($profile);
+        $this->findDocument($model, $document)->delete();
+
+        return $this->ok($this->profileData($model->refresh()));
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function profileAttributes(Request $request): array
@@ -146,6 +183,11 @@ class HealthController extends ApiController
     private function findEntry(HealthProfile $profile, int $id): HealthEntry
     {
         return HealthEntry::where('health_profile_id', $profile->id)->findOrFail($id);
+    }
+
+    private function findDocument(HealthProfile $profile, int $id): HealthDocument
+    {
+        return HealthDocument::where('health_profile_id', $profile->id)->findOrFail($id);
     }
 
     private function findProfile(int $id): HealthProfile
@@ -183,6 +225,18 @@ class HealthController extends ApiController
                 'active' => (bool) $entry->getAttribute('active'),
                 'notes' => $entry->getAttribute('notes'),
                 'overdue' => $entry instanceof HealthEntry && $entry->isOverdue(),
+            ])->all(),
+            'documents' => $profile->documents()->get()->map(fn (HealthDocument $document): array => [
+                'id' => $document->id,
+                'kind' => $document->kind,
+                'title' => $document->title,
+                'doctor' => $document->doctor,
+                'notes' => $document->notes,
+                'document_on' => $this->day($document->document_on),
+                'health_entry_id' => $document->health_entry_id,
+                'file' => $document->original_name,
+                'mime_type' => $document->mime_type,
+                'size' => $document->sizeLabel(),
             ])->all(),
             'suggestions' => HealthPlan::suggestions($profile),
         ];

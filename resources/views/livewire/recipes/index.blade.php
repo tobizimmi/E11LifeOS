@@ -1,9 +1,11 @@
 <?php
 
+use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Recipe;
 use App\Support\Pantry;
 use App\Models\RecipeCategory;
+use App\Models\RecipeDraft;
 use App\Models\Tag;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
@@ -14,6 +16,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] class extends Component
 {
+    use DeletesWithUndo;
     use InteractsWithHousehold;
 
     #[Url(as: 'q', except: '')]
@@ -131,6 +134,11 @@ new #[Layout('layouts.app')] class extends Component
         $recipe->favoritedBy()->toggle([Auth::id() => ['created_at' => now()]]);
     }
 
+    public function discardDraft(int $id): void
+    {
+        $this->deleteWithUndo(RecipeDraft::where('user_id', Auth::id())->where('household_id', $this->householdId)->find($id), __('Draft discarded.'));
+    }
+
     public function with(): array
     {
         $user = Auth::user();
@@ -171,6 +179,7 @@ new #[Layout('layouts.app')] class extends Component
         }
 
         return [
+            'drafts' => RecipeDraft::where('user_id', $user->id)->where('household_id', $this->householdId)->latest('updated_at')->get(),
             'recipes' => $recipes,
             'total' => $total,
             'pantryMatches' => $pantryMatches,
@@ -247,6 +256,23 @@ new #[Layout('layouts.app')] class extends Component
                 </label>
             </div>
             </x-filter-panel>
+
+            @if ($drafts->isNotEmpty())
+                <section aria-labelledby="drafts-heading" class="rounded-2xl bg-white p-4 shadow-xs ring-1 ring-gray-200/60 dark:bg-gray-800 dark:ring-gray-700">
+                    <h3 id="drafts-heading" class="text-sm font-medium text-gray-700 dark:text-gray-300">📝 {{ __('Drafts') }}</h3>
+                    <ul class="mt-1 divide-y divide-gray-100 dark:divide-gray-700">
+                        @foreach ($drafts as $draft)
+                            <li wire:key="recipe-draft-{{ $draft->id }}" class="flex items-center gap-3">
+                                <a href="{{ route('recipes.create', ['draft' => $draft->id]) }}" wire:navigate class="min-w-0 flex-1 py-2 hover:text-indigo-600">
+                                    <span class="block truncate text-sm font-medium text-gray-900 dark:text-gray-100">{{ $draft->title ?: __('Untitled') }}</span>
+                                    <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('Not saved yet') }} · {{ $draft->updated_at?->locale(app()->getLocale())->diffForHumans() }}</span>
+                                </a>
+                                <button type="button" wire:click="discardDraft({{ $draft->id }})" class="inline-flex items-center justify-center text-gray-500 hover:text-red-600 dark:text-gray-400 pointer-coarse:min-h-11 pointer-coarse:min-w-11" aria-label="{{ __('Discard draft') }}" title="{{ __('Discard draft') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
 
             @if ($expiring->isNotEmpty())
                 <div class="flex flex-wrap items-center gap-3 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-100 dark:bg-amber-900/20 dark:text-amber-200 dark:ring-amber-900/40">

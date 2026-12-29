@@ -12,6 +12,7 @@ use App\Models\TripBooking;
 use App\Models\TripFeedback;
 use App\Models\TripPackingItem;
 use App\Models\TripPlace;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\Life\TripDiscover;
 use App\Support\Life\TripFeedbackBox;
 use App\Models\TripStop;
@@ -174,6 +175,7 @@ new #[Layout('layouts.app')] class extends Component
     private function fillDetails(): void
     {
         $trip = $this->findTrip();
+        OverwriteGuard::opened($this->getId(), $trip);
         $this->details = [
             'title' => $trip->title, 'destination' => (string) $trip->destination,
             'starts_on' => $trip->starts_on->toDateString(), 'ends_on' => $trip->ends_on->toDateString(),

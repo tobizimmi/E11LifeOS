@@ -3,6 +3,7 @@
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Trip;
 use App\Models\TripParticipant;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\Life\GroupTrip;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -55,6 +56,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->resolveHousehold();
         $trip = $this->findTrip($trip->id);
         $this->tripId = $trip->id;
+        OverwriteGuard::opened($this->getId(), $trip);
         $this->folder = ['meeting_point' => (string) $trip->meeting_point, 'organizer_contact' => (string) $trip->organizer_contact, 'group_info' => (string) $trip->group_info, 'share_references' => $trip->share_references];
         $options = GroupTrip::folderOptions($trip);
         $this->folderShows = ['plan' => $options['plan'], 'ideas' => $options['ideas'], 'notes' => $options['notes']];

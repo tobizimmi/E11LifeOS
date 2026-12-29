@@ -40,10 +40,10 @@ class WebDavTarget
     /**
      * Deletes the oldest backup copies beyond $keep; returns how many.
      */
-    public function prune(int $keep): int
+    public function prune(int $keep, string $prefix = 'e11lifeos-2', string $ending = '.zip.enc'): int
     {
         $response = $this->request()->withHeaders(['Depth' => '1'])->send('PROPFIND', $this->url)->throw();
-        preg_match_all('#<(?:[a-z0-9]+:)?href>([^<]*e11lifeos-[^<]*\.zip\.enc)</(?:[a-z0-9]+:)?href>#i', $response->body(), $matches);
+        preg_match_all('#<(?:[a-z0-9]+:)?href>([^<]*'.preg_quote($prefix, '#').'[^<]*'.preg_quote($ending, '#').')</(?:[a-z0-9]+:)?href>#i', $response->body(), $matches);
         $names = collect($matches[1])->map(fn (string $href) => rawurldecode(basename($href)))->unique()->sort()->values();
         $old = $names->slice(0, max(0, $names->count() - $keep));
 

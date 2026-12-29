@@ -11,6 +11,7 @@ use App\Models\Space;
 use App\Models\Tag;
 use App\Models\User;
 use App\Models\ChecklistTemplate;
+use App\Support\Editing\TextMerge;
 use App\Support\BrainAi;
 use App\Support\ChecklistTemplates;
 use App\Support\Links;
@@ -682,9 +683,9 @@ new #[Layout('layouts.app')] class extends Component
         $task->save();
     }
 
-    public function updateTags(int $taskId, string $tags): void
+    public function updateTags(int $taskId, string $tags, ?string $known = null): void
     {
-        $this->findTask($taskId)->syncTagNames(explode(',', $tags));
+        $this->findTask($taskId)->syncTagNames(explode(',', $tags), $known === null ? null : explode(',', $known));
     }
 
     public function suggestTags(int $taskId): void
@@ -700,9 +701,10 @@ new #[Layout('layouts.app')] class extends Component
         $this->tagSuggestions = array_values(array_diff($this->tagSuggestions, [$name]));
     }
 
-    public function saveNotes(int $taskId, string $notes): void
+    public function saveNotes(int $taskId, string $notes, ?string $known = null): void
     {
         $task = $this->findTask($taskId);
+        $notes = $known === null ? $notes : TextMerge::merge($known, $notes, $task->body());
         $task->update(['content' => ['body' => mb_substr($notes, 0, 100000)] + ($task->content ?? [])]);
     }
 
@@ -1568,7 +1570,7 @@ new #[Layout('layouts.app')] class extends Component
                         <textarea
                             rows="4"
                             wire:key="task-notes-{{ $openTask->id }}-{{ md5($openTask->body()) }}"
-                            x-on:change="$wire.saveNotes({{ $openTask->id }}, $event.target.value)"
+                            x-on:change="$wire.saveNotes({{ $openTask->id }}, $event.target.value, $event.target.e11Known ?? $event.target.defaultValue); $event.target.e11Known = $event.target.value"
                             placeholder="{{ __('Add notes …') }}"
                             class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 text-sm"
                         >{{ $openTask->body() }}</textarea>
@@ -1578,7 +1580,7 @@ new #[Layout('layouts.app')] class extends Component
                     <div @if ($openTask->tags->isEmpty()) data-level="normal" @endif>
                         <label for="task-tags" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"># {{ __('Tags') }}</label>
                         <div class="flex gap-1.5">
-                            <input id="task-tags" type="text" value="{{ $openTask->tags->sortBy('name')->pluck('name')->implode(', ') }}" wire:key="task-tags-{{ $openTask->id }}-{{ md5($openTask->tags->sortBy('name')->pluck('name')->implode(',')) }}" wire:change="updateTags({{ $openTask->id }}, $event.target.value)" placeholder="{{ __('e.g. garden, urgent') }}" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 text-sm" />
+                            <input id="task-tags" type="text" value="{{ $openTask->tags->sortBy('name')->pluck('name')->implode(', ') }}" wire:key="task-tags-{{ $openTask->id }}-{{ md5($openTask->tags->sortBy('name')->pluck('name')->implode(',')) }}" wire:change="updateTags({{ $openTask->id }}, $event.target.value, $event.target.defaultValue)" placeholder="{{ __('e.g. garden, urgent') }}" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 text-sm" />
                             @if ($aiAvailable)
                                 <button type="button" wire:click="suggestTags({{ $openTask->id }})" wire:loading.attr="disabled" wire:target="suggestTags" class="shrink-0 rounded-lg px-2.5 text-sm ring-1 ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700" title="{{ __('Suggest tags') }}" aria-label="{{ __('Suggest tags') }}">✨</button>
                             @endif

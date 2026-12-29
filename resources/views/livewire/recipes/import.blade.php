@@ -1,7 +1,10 @@
 <?php
 
+use App\Livewire\Concerns\AddsUploads;
 use App\Livewire\Concerns\InteractsWithHousehold;
+use App\Models\RecipeDraft;
 use App\Support\RecipeAi;
+use App\Support\RecipeOriginals;
 use App\Support\RecipeAiException;
 use App\Support\RecipeFileImporter;
 use App\Support\RecipeFileImportException;
@@ -10,12 +13,11 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
-use Livewire\WithFileUploads;
 
 new #[Layout('layouts.app')] class extends Component
 {
     use InteractsWithHousehold;
-    use WithFileUploads;
+    use AddsUploads;
 
     /**
      * "link", "file", "photo", "pdf" or "text".
@@ -87,8 +89,20 @@ new #[Layout('layouts.app')] class extends Component
 
         $draft['imagePath'] = ! empty($draft['imageUrl']) ? $importer->downloadImage($draft['imageUrl'], (int) $this->householdId) : null;
 
-        session()->put('recipe_draft', $draft);
-        $this->redirectRoute('recipes.create', navigate: true);
+        // Kept on the server until it is saved or discarded: reloading or closing the page loses nothing.
+        $kept = RecipeDraft::fromImport($draft, (int) $this->householdId, (int) Auth::id(), RecipeOriginals::keep(match ($this->source) {
+            'photo' => $this->photos,
+            'pdf' => [$this->pdf],
+            default => [],
+        }, (int) $this->householdId));
+        $this->redirectRoute('recipes.create', ['draft' => $kept->id], navigate: true);
+    }
+
+    public function removePhoto(int $index): void
+    {
+        unset($this->photos[$index]);
+        $this->photos = array_values($this->photos);
+        $this->resetValidation();
     }
 
     /**
@@ -183,11 +197,19 @@ new #[Layout('layouts.app')] class extends Component
                         <p wire:loading wire:target="photos" class="mt-1 text-xs text-gray-500">{{ __('Uploading …') }}</p>
                         <div class="mt-2 flex flex-wrap gap-2">
                             @foreach ($photos as $index => $photo)
-                                @if (method_exists($photo, 'isPreviewable') && $photo->isPreviewable())
-                                    <img wire:key="import-photo-{{ $index }}" src="{{ $photo->temporaryUrl() }}" alt="" class="h-20 w-20 rounded-md object-cover" />
-                                @endif
+                                <div wire:key="import-photo-{{ $index }}" class="relative">
+                                    @if (method_exists($photo, 'isPreviewable') && $photo->isPreviewable())
+                                        <img src="{{ $photo->temporaryUrl() }}" alt="" class="h-24 w-24 rounded-md object-cover" />
+                                    @else
+                                        <div class="flex h-24 w-24 items-center justify-center rounded-md bg-gray-100 text-xs text-gray-500 dark:bg-gray-700 dark:text-gray-300">{{ __('Photo') }}</div>
+                                    @endif
+                                    <button type="button" wire:click="removePhoto({{ $index }})" class="absolute end-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-gray-700 shadow-sm" aria-label="{{ __('Remove photo') }}"><x-icon name="x-mark" class="h-4 w-4" stroke-width="2" /></button>
+                                </div>
                             @endforeach
                         </div>
+                        @if ($photos !== [])
+                            <p class="mt-2 text-sm text-gray-700 dark:text-gray-300" role="status">{{ trans_choice(':count photo chosen. Choose again to add further pages.|:count photos chosen. Choose again to add further pages.', count($photos)) }}</p>
+                        @endif
                         <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ __('Up to :count images, e.g. several cookbook pages. Handwritten recipes work too.', ['count' => \App\Support\RecipeAi::MAX_IMAGES]) }}</p>
                         <x-input-error :messages="array_merge($errors->get('photos'), $errors->get('photos.*'))" class="mt-1" />
                     </div>

@@ -6,6 +6,7 @@ use App\Models\RealEstate;
 use App\Models\RealEstateLeaseText;
 use App\Models\RealEstateRentChange;
 use App\Models\RealEstateTenant;
+use App\Support\Editing\OverwriteGuard;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -115,6 +116,10 @@ class LeaseTexts
      */
     public static function save(RealEstate $realEstate, array $texts): void
     {
+        if (OverwriteGuard::rows($realEstate, 'lease_texts', self::rows($texts), self::rows(self::for($realEstate))) === null) {
+            return;
+        }
+
         DB::transaction(function () use ($realEstate, $texts): void {
             self::keepForTenants($realEstate);
             $realEstate->leaseTexts()->delete();
@@ -130,6 +135,19 @@ class LeaseTexts
                 }
             }
         });
+    }
+
+    /**
+     * Clauses and annexes one after another, to compare them.
+     *
+     * @param  array{clauses: list<array{title: string, body: string}>, annexes?: list<array{title: string, body: string}>}  $texts
+     * @return list<array{kind: string, title: string, body: string}>
+     */
+    public static function rows(array $texts): array
+    {
+        $rows = fn (string $kind, array $list): array => array_map(fn (array $row): array => ['kind' => $kind, 'title' => trim((string) $row['title']), 'body' => trim((string) $row['body'])], array_values($list));
+
+        return [...$rows(RealEstateLeaseText::CLAUSE, $texts['clauses']), ...$rows(RealEstateLeaseText::ANNEX, $texts['annexes'] ?? [])];
     }
 
     public static function reset(RealEstate $realEstate): void

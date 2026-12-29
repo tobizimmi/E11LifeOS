@@ -38,6 +38,8 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
 - `User::currentHousehold()`, `hasPaperless()`, `Addons::allowed()` merken sich ihre Antwort pro Request (`App\Support\RequestMemo`); Schreibzugriffe auf
   `household*`/`paperless_instances` verwerfen sie automatisch. Neue „fragt jede Seite x-mal"-Antworten dort ablegen und die Tabelle in `TABLES` ergänzen.
 - Die App läuft als `php -S` mit 4 Workern (PM2, `PHP_CLI_SERVER_WORKERS`). Langes (IMAP, KI) in Schritte teilen oder in die Queue.
+- `set_time_limit()` nur mit `! app()->runningInConsole()`: Im Testlauf gilt es für den ganzen Prozess und bricht spätere Tests ab („Premature end of PHP process“).
+- KI mit Fotos/PDFs (`StructuredAi::ask`): `effort: 'medium'` und Bilder über `RecipeImages::forAi` (bis 2576 px); mit `low` oder kleineren Bildern fehlen Zeilen und Mengen.
 
 - Antworten werden in `App\Support\ResponseCompression` (letzter Listener auf `RequestHandled`) mit gzip gepackt – nicht als Middleware, sonst fehlt Livewires Skript.
 - Graue Schrift: `text-gray-500 dark:text-gray-400` (nie `text-gray-400` im Hellen, Kontrast zu schwach).
@@ -140,8 +142,15 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
 - **API-Änderungen**: Was die App nicht mitschickt, bleibt. In `update*` nie `$data['x'] ?? null` speichern, sondern `$this->onlySent($request, $attributes)` (`ApiController`). Neuer bearbeitbarer Datensatz → Fall in `ApiKeepsUnsentFieldsTest::records()`.
 - JSON-Spalten (`items.content` usw.) nie ganz ersetzen: `['body' => $text] + ($item->content ?? [])`. Seitentexte vorher mit `PageRevisions::record()` sichern.
 - Zeilen löschen und neu anlegen nur in `DB::transaction()`.
-- **Zwei Personen gleichzeitig**: `App\Support\Editing\OverwriteGuard` vergleicht über `WatchesForms` (Livewire-Hook) jedes Formular, das mit `edit…()` öffnet und mit `save…()`/`update…()` speichert; andere Namen oder Füllen in `mount()` → selbst `OverwriteGuard::opened($this->getId(), $model)`. Seiten: `TextMerge` + `knownBody`, `EditingNow` = wer schreibt. API: `_known` (geladene Werte) bzw. `known_body`, Widerspruch = 409. Untertabellen (Tags, Rechnungszeilen) sind nicht abgedeckt.
+- **Zwei Personen gleichzeitig**: `App\Support\Editing\OverwriteGuard` vergleicht über `WatchesForms` (Livewire-Hook) jedes Formular, das mit `edit…()` öffnet und mit `save…()`/`update…()` speichert; andere Namen oder Füllen in `mount()` → selbst `OverwriteGuard::opened($this->getId(), $model)`. Seiten: `TextMerge` + `knownBody`, `EditingNow` = wer schreibt. API: `_known` (geladene Werte) bzw. `known_body`, Widerspruch = 409. Tags/Kategorien: `OverwriteGuard::members()` (in `syncTagNames()` eingebaut), Zeilen, die als Ganzes ersetzt werden: `rows()`; beim Öffnen `openedList()` aufrufen. Direkt speichernde Felder geben den gezeigten Wert mit (`$event.target.defaultValue`). Ein einzelnes Feld, das beim Verlassen sofort speichert: der Letzte gewinnt, der alte Wert liegt unter „Geändert“.
 - **Papierkorb**: `App\Support\Trash` sichert beim Löschen eines Models (Ereignis `deleting`, egal wo) Zeile, Abhängiges und Dateien für 30 Tage. Neue löschbare Datensätze in `Trash::KINDS` eintragen. Löschen per Query (`->where()->delete()`) umgeht ihn: Models einzeln löschen. Reines Aufräumen in `Trash::without()`.
+- **Frühere Werte**: `App\Support\RecordHistory` notiert bei jedem `updated` eines Mitglieds die überschriebenen Felder aller Arten aus `Trash::KINDS` (30 Tage, Papierkorb › „Geändert“). Zähler, Markierungen und Berechnetes gehören in `TECHNICAL`.
+- **Einzelnes aus Backups**: `Backup/BackupSearch` + `Backup/DumpReader` (liest Zeilen aus dem SQL, legt sie in Papierkorb bzw. frühere Versionen; nur Admin, nur eigene Sicht).
+- **Fremde Datensätze**: `Item::visibleTo()` grenzt NICHT auf den Haushalt ein, immer mit `forHousehold()`. Nie `where('…_id', $x?->id)`: `null` findet alles ohne Zuordnung. `ForeignRecordsAreOutOfReachTest` ruft alle Aktionen und API-Adressen als fremde Person auf.
+- **Dateien beim Löschen von Konto/Haushalt**: `OwnedFiles` findet sie über Spalten `*path`, `*photos`, `*images`; neue Dateispalten so nennen.
+- **Mehrere Dateien wählen**: Trait `AddsUploads` statt `WithFileUploads`, sonst ersetzt die zweite Auswahl die erste (Handy!). Anzeige mit Entfernen-Knopf: `<x-chosen-files>`.
+- **Rezeptentwürfe**: `RecipeDraft` (Import und neues Rezept, `keepDraft()` beim Tippen, `?draft=ID`); nie nur in der Sitzung ablegen.
+- **Sicherungen**: `backup:run` (nachts, eine je Tag), `backup:database` (alle 2 Std., `Backup/DatabaseSnapshots`).
 - App: `sync/changes.ts` schickt nur geänderte Felder (Spalte `synced` = letzter Stand des Servers). Formulare erst zeigen, wenn der gespeicherte Stand geladen ist. Felder, die die App nicht kennt, nicht senden.
 
 ## Geschützte Bereiche (Tresor)

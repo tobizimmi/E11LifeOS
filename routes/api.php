@@ -151,6 +151,7 @@ use App\Http\Controllers\Api\V1\WeekReviewController;
 use App\Http\Controllers\Api\V1\WishlistController;
 use App\Http\Controllers\Api\V1\WorkController;
 use App\Http\Controllers\EmergencyFolderController;
+use App\Http\Controllers\HealthDocumentController;
 use App\Http\Controllers\HealthPdfController;
 use App\Http\Controllers\MealPlanPdfController;
 use App\Http\Controllers\RealEstateExposeController;
@@ -158,6 +159,7 @@ use App\Http\Controllers\RealEstatePhotoController;
 use App\Http\Controllers\RealEstateYearController;
 use App\Http\Controllers\RecipeArchiveController;
 use App\Http\Controllers\RecipeExportController;
+use App\Http\Controllers\RecipeOriginalController;
 use App\Http\Controllers\RecipePdfController;
 use App\Http\Controllers\RentalDocumentController;
 use App\Http\Controllers\SmartHomeWebhookController;
@@ -218,6 +220,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         // Takes back a deletion: the token comes with the answer of the delete endpoints.
         Route::post('undo', UndoController::class)->name('undo');
         Route::get('trash', [TrashController::class, 'index'])->name('trash.index');
+        Route::get('trash/versions', [TrashController::class, 'versions'])->name('trash.versions');
+        Route::post('trash/versions/{version}/restore', [TrashController::class, 'bringBack'])->whereNumber('version')->name('trash.versions.restore');
         Route::post('trash/{entry}/restore', [TrashController::class, 'restore'])->whereNumber('entry')->name('trash.restore');
         Route::delete('trash/{entry}', [TrashController::class, 'destroy'])->whereNumber('entry')->name('trash.destroy');
 
@@ -1269,6 +1273,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 Route::post('health/profiles/{profile}/adopt', [HealthController::class, 'adopt'])->whereNumber('profile')->name('health.entries.adopt');
                 Route::post('health/profiles/{profile}/entries/{entry}/done', [HealthController::class, 'done'])->whereNumber(['profile', 'entry'])->name('health.entries.done');
                 Route::post('health/profiles/{profile}/entries/{entry}/toggle', [HealthController::class, 'toggleActive'])->whereNumber(['profile', 'entry'])->name('health.entries.toggle');
+                Route::post('health/profiles/{profile}/documents', [HealthController::class, 'storeDocuments'])->whereNumber('profile')->middleware('throttle:api-30')->name('health.documents.store');
+                Route::put('health/profiles/{profile}/documents/{document}', [HealthController::class, 'updateDocument'])->whereNumber(['profile', 'document'])->name('health.documents.update');
+                Route::delete('health/profiles/{profile}/documents/{document}', [HealthController::class, 'destroyDocument'])->whereNumber(['profile', 'document'])->name('health.documents.destroy');
+                Route::get('health/documents/{document}', HealthDocumentController::class)->whereNumber('document')->name('health.documents.file');
                 Route::delete('health/profiles/{profile}/entries/{entry}', [HealthController::class, 'destroyEntry'])->whereNumber(['profile', 'entry'])->name('health.entries.destroy');
             });
 
@@ -1342,6 +1350,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::get('recipes', [RecipeController::class, 'index'])->name('recipes.index');
             Route::post('recipes', [RecipeController::class, 'store'])->name('recipes.store');
             Route::get('recipes/{recipe}', [RecipeController::class, 'show'])->whereNumber('recipe')->name('recipes.show');
+            Route::get('recipes/{recipe}/originals/{index}', [RecipeOriginalController::class, 'recipe'])->whereNumber(['recipe', 'index'])->name('recipes.original.api');
             Route::get('recipes/{recipe}/image', [RecipeController::class, 'image'])->whereNumber('recipe')->name('recipes.image.api');
             Route::get('recipes/{recipe}/pdf', RecipePdfController::class)->whereNumber('recipe')->middleware('throttle:api-30')->name('recipes.pdf.api');
             Route::get('recipes/{recipe}/export', RecipeExportController::class)->whereNumber('recipe')->middleware('throttle:api-30')->name('recipes.export.api');

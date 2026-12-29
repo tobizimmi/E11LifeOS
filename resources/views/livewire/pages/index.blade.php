@@ -11,6 +11,7 @@ use App\Models\PageRevision;
 use App\Models\ShoppingList;
 use App\Models\Space;
 use App\Models\Tag;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\BrainAi;
 use App\Support\ConvertsToTask;
 use App\Support\NoteMarkdown;
@@ -573,6 +574,7 @@ new #[Layout('layouts.app')] class extends Component
         $this->body = $this->knownBody = $page->body();
         $this->tagsInput = $page->tags->sortBy('name')->pluck('name')->implode(', ');
         $this->isPrivate = $page->isPrivate();
+        OverwriteGuard::openedList($this->getId(), $page, 'tags', $page->tags->pluck('name')->all());
         $this->spaceId = $page->space_id;
         $this->showForm = true;
     }

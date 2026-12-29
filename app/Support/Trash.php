@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models;
 use App\Models\Collection;
 use App\Models\Item;
+use App\Models\RecordVersion;
 use App\Models\TrashEntry;
 use App\Models\User;
 use App\Support\Security\Vault;
@@ -28,7 +29,7 @@ class Trash
     public const DAYS = 30;
 
     /** Never kept: only of use while the record exists. */
-    private const LEFT_OUT = ['collection_changes', 'shares', 'trash_entries'];
+    public const LEFT_OUT = ['collection_changes', 'record_versions', 'shares', 'trash_entries'];
 
     private const DISKS = ['secure', 'local'];
 
@@ -44,6 +45,7 @@ class Trash
         Models\Bookmark::class => ['Bookmark', '🔖', null],
         Models\Learning::class => ['Lesson learned', '🎓', null],
         Models\Recipe::class => ['Recipe', '🍳', null],
+        Models\RecipeDraft::class => ['Recipe draft', '📝', null],
         Models\RecipeNote::class => ['Recipe note', '📝', null],
         Models\Cookbook::class => ['Cookbook', '📚', null],
         Models\MealPlan::class => ['Meal', '🍽️', null],
@@ -113,6 +115,7 @@ class Trash
         Models\WatchlistItem::class => ['Watched security', '👁️', Vault::FINANCE],
         Models\HealthProfile::class => ['Health profile', '❤️', Vault::HEALTH],
         Models\HealthEntry::class => ['Health entry', '❤️', Vault::HEALTH],
+        Models\HealthDocument::class => ['Health document', '📄', Vault::HEALTH],
         Models\EmergencyEntry::class => ['Emergency folder entry', '🆘', Vault::HEALTH],
         Models\Automation::class => ['Automation', '⚙️', Vault::SMART_HOME],
         Models\SmartHomeDashboard::class => ['Dashboard', '🏡', Vault::SMART_HOME],
@@ -206,13 +209,19 @@ class Trash
         self::$going = array_fill_keys(array_map(fn (array $row): string => $row[0].':'.($row[1]['id'] ?? ''), $kept['rows']), true);
         self::$root = $id;
         $folder = (string) Str::uuid();
-        $files = self::putAside($kept['rows'], $folder);
+        self::$last = self::store($user, $record, $kept, $folder, self::putAside($kept['rows'], $folder));
+    }
+
+    /**
+     * @param  array{rows: list<array{0: string, 1: array<string, mixed>}>, references: list<array{0: string, 1: string, 2: list<mixed>, 3: mixed}>}  $kept
+     * @param  list<array{0: string, 1: string, 2: string}>  $files
+     */
+    public static function store(User $user, Model $record, array $kept, string $folder, array $files): TrashEntry
+    {
         Storage::disk('secure')->put('trash/'.$folder.'/data', serialize($kept + ['files' => $files]));
 
-        $attributes = $record->getAttributes();
-        $shared = $record instanceof Item || array_key_exists('visibility', $attributes) ? ($attributes['visibility'] ?? '') === Item::VISIBILITY_SHARED : isset($attributes['household_id']) && ! isset($attributes['user_id']);
-        self::$last = TrashEntry::create([
-            'user_id' => $user->id, 'household_id' => $attributes['household_id'] ?? null, 'shared' => $shared,
+        return TrashEntry::create([
+            'user_id' => $user->id, ...self::audience($record),
             'kind' => class_basename($record), 'area' => self::areaOf($record), 'title' => self::titleOf($record),
             'parts' => count(array_filter($kept['rows'], fn (array $row): bool => $row[0] === 'items')) - ($record instanceof Item ? 1 : 0), 'files' => count($files), 'folder' => $folder,
         ]);
@@ -228,31 +237,51 @@ class Trash
     {
         $files = [];
 
-        foreach ($rows as [$table, $row]) {
-            foreach ($row as $column => $value) {
-                if (! is_string($value) || $value === '' || $table === 'drive_files' || preg_match('/(^|_)(path|photos|images)$/', (string) $column) !== 1) {
-                    continue;
-                }
+        foreach (self::pathsIn($rows) as $path) {
+            foreach (self::DISKS as $disk) {
+                if (is_file(Storage::disk($disk)->path($path))) {
+                    $aside = 'trash/'.$folder.'/'.count($files);
 
-                $paths = str_starts_with($value, '[') ? (array) json_decode($value, true) : [$value];
-
-                foreach (array_filter($paths, fn (mixed $path): bool => is_string($path) && $path !== '' && ! str_contains($path, '..')) as $path) {
-                    foreach (self::DISKS as $disk) {
-                        if (is_file(Storage::disk($disk)->path($path))) {
-                            $aside = 'trash/'.$folder.'/'.count($files);
-
-                            if (self::copy($disk, $path, $aside)) {
-                                $files[] = [$disk, $path, $aside];
-                            }
-
-                            break;
-                        }
+                    if (self::copy($disk, $path, $aside)) {
+                        $files[] = [$disk, $path, $aside];
                     }
+
+                    break;
                 }
             }
         }
 
         return $files;
+    }
+
+    /**
+     * The files the rows name.
+     *
+     * @param  list<array{0: string, 1: array<string, mixed>}>  $rows
+     * @return list<string>
+     */
+    public static function pathsIn(array $rows): array
+    {
+        $found = [];
+
+        foreach ($rows as [$table, $row]) {
+            foreach ($row as $column => $value) {
+                if (! is_string($value) || $value === '' || ! self::namesFiles($table, (string) $column)) {
+                    continue;
+                }
+
+                $paths = str_starts_with($value, '[') ? (array) json_decode($value, true) : [$value];
+                array_push($found, ...array_values(array_filter($paths, fn (mixed $path): bool => is_string($path) && $path !== '' && ! str_contains($path, '..'))));
+            }
+        }
+
+        return $found;
+    }
+
+    /** Whether a column holds the paths of our own files. */
+    public static function namesFiles(string $table, string $column): bool
+    {
+        return $table !== 'drive_files' && preg_match('/(^|_)(path|photos|images)$/', $column) === 1;
     }
 
     private static function copy(string $disk, string $from, string $to): bool
@@ -268,10 +297,60 @@ class Trash
      */
     public static function of(User $user): Builder
     {
-        $areas = array_filter([Vault::FINANCE, Vault::HEALTH, Vault::DOCUMENTS, Vault::SMART_HOME], fn (string $area): bool => ! Vault::hidesArea($user, $area));
+        return TrashEntry::query()->visibleTo($user, $user->currentHousehold()?->id)->tap(fn (Builder $query) => self::openAreas($query, $user));
+    }
 
-        return TrashEntry::query()->visibleTo($user, $user->currentHousehold()?->id)
-            ->where(fn (Builder $query) => $query->whereNull('area')->orWhereIn('area', $areas));
+    /**
+     * Leaves out what belongs to a protected area that is closed right now.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    public static function openAreas(Builder $query, User $user): void
+    {
+        $areas = array_filter([Vault::FINANCE, Vault::HEALTH, Vault::DOCUMENTS, Vault::SMART_HOME], fn (string $area): bool => ! Vault::hidesArea($user, $area));
+        $query->where(fn (Builder $query) => $query->whereNull('area')->orWhereIn('area', $areas));
+    }
+
+    /**
+     * Whose it was: a stop belongs to those who see the trip, a tenant to those who see the house.
+     *
+     * @return array{household_id: ?int, shared: bool}
+     */
+    public static function audience(Model $record): array
+    {
+        $whole = match (true) {
+            isset($record->getAttributes()['trip_id']) && ! isset($record->getAttributes()['household_id']) => Models\Trip::find($record->getAttribute('trip_id')),
+            isset($record->getAttributes()['real_estate_id']) => Models\RealEstate::find($record->getAttribute('real_estate_id')),
+            default => null,
+        } ?? $record;
+        $attributes = $whole->getAttributes();
+
+        return [
+            'household_id' => $attributes['household_id'] ?? null,
+            'shared' => array_key_exists('visibility', $attributes) ? $attributes['visibility'] === Item::VISIBILITY_SHARED : isset($attributes['household_id']) && ! isset($attributes['user_id']),
+        ];
+    }
+
+    /**
+     * @return list<class-string<Model>>
+     */
+    public static function kinds(): array
+    {
+        return array_keys(self::KINDS);
+    }
+
+    /**
+     * @param  class-string<Model>  $class
+     */
+    public static function label(string $class): string
+    {
+        return __(self::KINDS[$class][0]);
+    }
+
+    /** "move_in_on" as somebody would say it. */
+    public static function fieldLabel(string $name): string
+    {
+        return __(ucfirst(str_replace('_', ' ', (string) preg_replace('/_(on|at|id)$/', '', $name))));
     }
 
     /**
@@ -341,21 +420,21 @@ class Trash
     /**
      * @return array{label: string, icon: string}
      */
-    public static function kind(TrashEntry $entry): array
+    public static function kind(TrashEntry|RecordVersion $entry): array
     {
         [$label, $icon] = self::KINDS['App\\Models\\'.$entry->kind] ?? ['Entry', '📄'];
 
         return ['label' => __($label), 'icon' => $icon];
     }
 
-    private static function areaOf(Model $record): ?string
+    public static function areaOf(Model $record): ?string
     {
         $collection = $record instanceof Item ? $record->collection : $record;
 
         return $collection instanceof Collection && $collection->protected ? Vault::FINANCE : self::KINDS[$record::class][2];
     }
 
-    private static function titleOf(Model $record): string
+    public static function titleOf(Model $record): string
     {
         foreach (['title', 'name', 'label', 'original_name', 'vendor', 'description', 'counterparty', 'number', 'body', 'symbol', 'provider', 'url'] as $field) {
             $value = array_key_exists($field, $record->getAttributes()) ? rescue(fn (): mixed => $record->getAttribute($field), null, false) : null;

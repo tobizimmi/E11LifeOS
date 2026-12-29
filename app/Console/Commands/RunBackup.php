@@ -157,8 +157,10 @@ class RunBackup extends Command
 
     private function removeOldBackups(string $directory, int $keep): int
     {
-        $backups = collect(File::glob($directory.DIRECTORY_SEPARATOR.'e11lifeos-*.zip'))->sort()->values();
-        $old = $backups->slice(0, max(0, $backups->count() - $keep));
+        $backups = collect(File::glob($directory.DIRECTORY_SEPARATOR.'e11lifeos-*.zip'))->sortDesc()->values();
+        // One of each day, $keep days back: the backups before updates must not push out earlier days.
+        $kept = $backups->unique(fn (string $file): string => substr(basename($file), 0, 20))->take($keep)->merge($backups->take(2));
+        $old = $backups->diff($kept);
         $old->each(fn (string $file) => File::delete($file));
 
         return $old->count();

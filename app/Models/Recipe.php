@@ -4,11 +4,13 @@ namespace App\Models;
 
 use App\Models\Concerns\HasShareTokens;
 use App\Models\Concerns\SharedWithGroups;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\IngredientAmount;
 use App\Support\IngredientLines;
 use App\Support\Links;
 use App\Support\RecipeHistory;
 use App\Support\RecipeImages;
+use App\Support\RecipeOriginals;
 use Database\Factories\RecipeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -20,9 +22,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * @property list<string>|null $original_images the photos or the PDF it was imported from (RecipeOriginals)
+ */
 #[Fillable(['public_expires_at',
     'household_id', 'created_by', 'visibility', 'public_token', 'title', 'description', 'ingredients', 'instructions',
-    'prep_time', 'cook_time', 'servings', 'difficulty', 'image_path', 'additional_images', 'source_url', 'source_type',
+    'prep_time', 'cook_time', 'servings', 'difficulty', 'image_path', 'additional_images', 'original_images', 'source_url', 'source_type',
     'nutrition', 'meal_types', 'cooked_count', 'last_cooked_at', 'archived_at', 'expires_at', 'legacy_id',
 ])]
 #[Hidden(['public_token', 'public_token_encrypted'])]
@@ -51,6 +56,7 @@ class Recipe extends Model
             'ingredients' => 'array',
             'instructions' => 'array',
             'additional_images' => 'array',
+            'original_images' => 'array',
             'nutrition' => 'array',
             'meal_types' => 'array',
             'archived_at' => 'datetime',
@@ -68,7 +74,7 @@ class Recipe extends Model
         static::deleted(function (Recipe $recipe) {
             Links::forget(Links::RECIPE, $recipe->id);
             RecipeImages::delete($recipe->image_path);
-            array_map(RecipeImages::delete(...), $recipe->additional_images ?? []);
+            array_map(RecipeImages::delete(...), [...($recipe->additional_images ?? []), ...($recipe->original_images ?? [])]);
         });
     }
 
@@ -361,7 +367,7 @@ class Recipe extends Model
         $sameHousehold = $householdId === $this->household_id;
 
         return DB::transaction(function () use ($user, $householdId, $sameHousehold) {
-            $copy = $this->replicate(['cooked_count', 'archived_at', 'legacy_id', 'public_token', 'public_token_encrypted', 'public_expires_at', 'image_path', 'additional_images']);
+            $copy = $this->replicate(['cooked_count', 'archived_at', 'legacy_id', 'public_token', 'public_token_encrypted', 'public_expires_at', 'image_path', 'additional_images', 'original_images']);
             $copy->household_id = $householdId;
             $copy->title = mb_substr(__(':title (copy)', ['title' => $this->title]), 0, 500);
             $copy->created_by = $user->id;
@@ -370,6 +376,8 @@ class Recipe extends Model
                 fn (string $path) => RecipeImages::copy($path, $householdId),
                 $this->additional_images ?? [],
             ))) ?: null;
+            // Only for the household that uploaded them.
+            $copy->original_images = $sameHousehold ? RecipeOriginals::copy($this->original_images, $householdId) : null;
             $copy->save();
 
             if ($sameHousehold) {
@@ -440,13 +448,14 @@ class Recipe extends Model
      * Replaces the recipe's tags with the given names (household tags shared with pages).
      *
      * @param  array<int, string>  $names
+     * @param  array<int, string>|null  $known  the tags shown before the change, if the caller knows them
      */
-    public function syncTagNames(array $names): void
+    public function syncTagNames(array $names, ?array $known = null): void
     {
-        $tagIds = collect($names)
-            ->map(fn (string $name) => Tag::normalizeName($name))
-            ->filter()
-            ->unique()
+        $clean = fn (array $names): array => array_values(collect($names)->map(fn (string $name) => Tag::normalizeName($name))->filter()->unique()->all());
+
+        // Tags someone else added or removed in the meantime stay as they are now.
+        $tagIds = collect(OverwriteGuard::members($this, 'tags', $clean($names), $this->tags()->pluck('name')->all(), $known === null ? null : $clean($known)))
             ->map(fn (string $name) => Tag::firstOrCreate(['household_id' => $this->household_id, 'name' => $name])->id)
             ->all();
 

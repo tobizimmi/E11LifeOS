@@ -7,6 +7,7 @@ use App\Models\SmartHomeConnection;
 use App\Models\SmartHomeDashboard;
 use App\Models\SmartHomeDashboardCard;
 use App\Models\SmartHomeEntity;
+use App\Support\Editing\OverwriteGuard;
 use App\Support\SmartHome\EnergyRecorder;
 use App\Support\SmartHome\EntityControl;
 use App\Support\SmartHome\EntityStates;
@@ -53,6 +54,7 @@ new class extends Component
         $this->wall = $wall;
         $dashboard = $this->dashboard();
         $this->editing = $editing && ! $wall && $this->mayEdit($dashboard);
+        OverwriteGuard::opened($this->getId(), $dashboard);
         $this->settings = ['name' => $dashboard->name, 'icon' => (string) $dashboard->icon, 'personal' => $dashboard->personal];
     }
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Recipe;
+use App\Models\RecipeDraft;
 use App\Support\InstagramPostReader;
 use App\Support\RecipeAi;
 use App\Support\RecipeAiException;
@@ -40,6 +41,18 @@ class RecipeImportFromSourcesTest extends TestCase
         UrlGuard::resolveUsing(null);
 
         parent::tearDown();
+    }
+
+    /**
+     * What the last import left for the form.
+     *
+     * @return array<string, mixed>
+     */
+    private function draft(): array
+    {
+        $draft = RecipeDraft::latest('id')->firstOrFail();
+
+        return $draft->data + ['imagePath' => $draft->image_path];
     }
 
     private function jpeg(): string
@@ -84,9 +97,9 @@ class RecipeImportFromSourcesTest extends TestCase
             ->set('url', 'https://rezepte.example/kaesespaetzle')
             ->call('import')
             ->assertHasNoErrors()
-            ->assertRedirect(route('recipes.create'));
+            ->assertRedirect(route('recipes.create', ['draft' => RecipeDraft::max('id')]));
 
-        $form = Volt::test('recipes.form')
+        $form = Volt::test('recipes.form', ['draftId' => RecipeDraft::max('id')])
             ->assertSet('title', 'Käsespätzle & Zwiebeln')
             ->assertSet('servings', 4)
             ->assertSet('prepTime', 20)
@@ -107,7 +120,7 @@ class RecipeImportFromSourcesTest extends TestCase
         $this->assertEquals(612, $recipe->nutrition['calories']);
 
         // The draft is used once only.
-        Volt::test('recipes.form')->assertSet('title', '');
+        Volt::test('recipes.form', ['draftId' => RecipeDraft::max('id')])->assertSet('title', '');
     }
 
     public function test_nutrition_can_be_fetched_later_from_the_original_page(): void
@@ -134,10 +147,10 @@ class RecipeImportFromSourcesTest extends TestCase
                 'steps' => ['Backen.']]));
 
         $this->actingAs($user);
-        Volt::test('recipes.import')->set('url', 'https://rezepte.example/apfelkuchen')->call('import')->assertRedirect(route('recipes.create'));
+        Volt::test('recipes.import')->set('url', 'https://rezepte.example/apfelkuchen')->call('import')->assertRedirect(route('recipes.create', ['draft' => RecipeDraft::max('id')]));
 
-        $draft = session('recipe_draft');
-        $this->assertSame(['Omas Apfelkuchen', null, 45, 'https://rezepte.example/bild.png'], [$draft['title'], $draft['servings'], $draft['cookTime'], $draft['imageUrl']]);
+        $draft = $this->draft();
+        $this->assertSame(['Omas Apfelkuchen', null, 45], [$draft['title'], $draft['servings'], $draft['cookTime']]);
         $this->assertTrue($draft['ingredients'][0]['isSection']);
         $this->assertNull($draft['imagePath']);
     }
@@ -163,24 +176,25 @@ class RecipeImportFromSourcesTest extends TestCase
         ]);
         $this->actingAs($user);
 
-        Volt::test('recipes.import')->set('url', 'https://www.instagram.com/reel/CReel99/?igsh=abc')->call('import')->assertRedirect(route('recipes.create'));
-        $draft = session('recipe_draft');
-        $this->assertSame(['Linsen-Dal', 'INSTAGRAM', 'https://scontent.cdninstagram.com/dal.jpg?x=1&oh=2'], [$draft['title'], $draft['sourceType'], $draft['imageUrl']]);
+        Volt::test('recipes.import')->set('url', 'https://www.instagram.com/reel/CReel99/?igsh=abc')->call('import')->assertRedirect(route('recipes.create', ['draft' => RecipeDraft::max('id')]));
+        $draft = $this->draft();
+        $this->assertSame(['Linsen-Dal', 'INSTAGRAM'], [$draft['title'], $draft['sourceType']]);
         $this->assertNotNull($draft['imagePath']);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'dal.jpg') && $request->header('Referer')[0] === 'https://www.instagram.com/');
         Http::assertSent(fn ($request) => str_contains($request->url(), '/reel/CReel99/') && str_contains($request->header('User-Agent')[0], 'iPhone'));
 
-        Volt::test('recipes.import')->set('url', 'https://instagram.com/p/DAbc123/')->call('import')->assertRedirect(route('recipes.create'));
-        $this->assertSame(['One-Pot-Pasta', 'https://scontent.cdninstagram.com/pasta.jpg?a=1&b=2'], [session('recipe_draft')['title'], session('recipe_draft')['imageUrl']]);
+        Volt::test('recipes.import')->set('url', 'https://instagram.com/p/DAbc123/')->call('import')->assertRedirect(route('recipes.create', ['draft' => RecipeDraft::max('id')]));
+        $this->assertSame('One-Pot-Pasta', $this->draft()['title']);
+        Http::assertSent(fn ($request) => $request->url() === 'https://scontent.cdninstagram.com/pasta.jpg?a=1&b=2');
 
         // A pasted post text wins over Instagram's shortened one.
         Volt::test('recipes.import')->set('url', 'https://www.instagram.com/reel/CReel99/')->set('caption', 'Mein kompletter Text mit 250 g Spaghetti und allen Mengen')
-            ->call('import')->assertRedirect(route('recipes.create'));
-        $this->assertSame('Eingefügt', session('recipe_draft')['title']);
+            ->call('import')->assertRedirect(route('recipes.create', ['draft' => RecipeDraft::max('id')]));
+        $this->assertSame('Eingefügt', $this->draft()['title']);
 
         // Only the photo: the form opens with it and says what is missing.
-        Volt::test('recipes.import')->set('url', 'https://www.instagram.com/p/OnlyPic1/')->call('import')->assertRedirect(route('recipes.create'));
-        Volt::test('recipes.form')->assertSet('title', 'Instagram-Rezept')->assertSee('Instagram hat nur das Foto herausgegeben');
+        Volt::test('recipes.import')->set('url', 'https://www.instagram.com/p/OnlyPic1/')->call('import')->assertRedirect(route('recipes.create', ['draft' => RecipeDraft::max('id')]));
+        Volt::test('recipes.form', ['draftId' => RecipeDraft::max('id')])->assertSet('title', 'Instagram-Rezept')->assertSee('Instagram hat nur das Foto herausgegeben');
 
         // Nothing readable at all: a clear hint.
         Volt::test('recipes.import')->set('url', 'https://www.instagram.com/p/Nothing1/')->call('import')
@@ -213,8 +227,8 @@ class RecipeImportFromSourcesTest extends TestCase
         ]);
 
         foreach (['share/EFhGdzHHab', 'share/reel/BLogin1', 'share/p/BPage1'] as $path) {
-            Volt::test('recipes.import')->set('url', 'https://www.instagram.com/'.$path)->call('import')->assertRedirect(route('recipes.create'));
-            $this->assertSame(['Dal', 'https://www.instagram.com/reel/DReel1/'], [session('recipe_draft')['title'], session('recipe_draft')['sourceUrl']]);
+            Volt::test('recipes.import')->set('url', 'https://www.instagram.com/'.$path)->call('import')->assertRedirect(route('recipes.create', ['draft' => RecipeDraft::max('id')]));
+            $this->assertSame(['Dal', 'https://www.instagram.com/reel/DReel1/'], [$this->draft()['title'], $this->draft()['sourceUrl']]);
         }
 
         foreach (['share/BNone1', 'share/BAway1'] as $path) {
@@ -287,17 +301,17 @@ class RecipeImportFromSourcesTest extends TestCase
 
         Volt::test('recipes.import')->set('source', 'photo')
             ->set('photos', [UploadedFile::fake()->image('seite1.jpg', 2000, 3000), UploadedFile::fake()->image('seite2.png')])
-            ->call('import')->assertRedirect(route('recipes.create'));
-        $this->assertSame(['Aus der KI', 'IMAGE'], [session('recipe_draft')['title'], session('recipe_draft')['sourceType']]);
+            ->call('import')->assertRedirect(route('recipes.create', ['draft' => RecipeDraft::max('id')]));
+        $this->assertSame(['Aus der KI', 'IMAGE'], [$this->draft()['title'], $this->draft()['sourceType']]);
 
         Volt::test('recipes.import')->set('source', 'pdf')
             ->set('pdf', UploadedFile::fake()->createWithContent('rezept.pdf', "%PDF-1.4\n…"))
-            ->call('import')->assertRedirect(route('recipes.create'));
+            ->call('import')->assertRedirect(route('recipes.create', ['draft' => RecipeDraft::max('id')]));
 
         Volt::test('recipes.import')->set('source', 'text')
             ->set('text', 'Nudeln kochen, Soße drüber, fertig ist das Essen.')
-            ->call('import')->assertRedirect(route('recipes.create'));
-        $this->assertSame('TEXT', session('recipe_draft')['sourceType']);
+            ->call('import')->assertRedirect(route('recipes.create', ['draft' => RecipeDraft::max('id')]));
+        $this->assertSame('TEXT', $this->draft()['sourceType']);
     }
 
     public function test_failures_are_shown_instead_of_opening_the_form(): void

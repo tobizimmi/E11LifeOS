@@ -108,8 +108,8 @@ class EntrySearch
                 fn (Contact $contact): array => $this->hit('👤 '.$contact->name, route('people.index', ['person' => $contact->id]), $this->isPrivate($contact), $contact->updated_at, implode("\n", array_filter([$contact->relation, $contact->phone, $contact->email, $contact->address, $contact->notes]))),
             ),
             'places' => $this->rows(
-                Place::query()->visibleTo($this->user, $this->householdId), ['name', 'city', 'address', 'cuisine', 'notes'], 'updated_at', $limit,
-                fn (Place $place): array => $this->hit('📍 '.$place->name.($place->city ? ' · '.$place->city : ''), route('places.index'), $this->isPrivate($place), $place->updated_at, implode("\n", array_filter([$place->cuisine, $place->address, $place->notes]))),
+                Place::query()->visibleTo($this->user, $this->householdId), ['name', 'city', 'address', 'cuisine', 'hint', 'notes'], 'updated_at', $limit,
+                fn (Place $place): array => $this->hit('📍 '.$place->name.($place->city ? ' · '.$place->city : ''), route('places.index'), $this->isPrivate($place), $place->updated_at, implode("\n", array_filter([$place->hint, $place->cuisine, $place->address, $place->notes]))),
             ),
             'learnings' => $this->learnings($limit),
             'bookmarks' => $this->rows(

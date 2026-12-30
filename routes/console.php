@@ -31,6 +31,7 @@ Schedule::command('net-worth:snapshot')->dailyAt('23:40');
 Schedule::command('odyssey:snapshot')->dailyAt('04:20')->withoutOverlapping();
 Schedule::command('reminders:send')->dailyAt('07:00');
 Schedule::command('life:reminders')->dailyAt('07:05');
+Schedule::command('pantry:crisis-reminders')->dailyAt('07:15');
 Schedule::command('impulses:remind')->dailyAt('07:25');
 Schedule::call(function (): void {
     SecurityLog::prune();

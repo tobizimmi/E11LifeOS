@@ -11,6 +11,7 @@ use App\Models\Share;
 use App\Models\ShoppingList;
 use App\Models\Trip;
 use App\Models\User;
+use App\Support\Places\PlaceCategories;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -87,7 +88,7 @@ class Sharing
             $model instanceof ExpenseGroup => ['icon' => $model->icon ?: '🧾', 'label' => __('Cost split')],
             $model instanceof Recipe => ['icon' => '🍲', 'label' => __('Recipe')],
             $model instanceof ShoppingList => ['icon' => $model->icon ?: '🛒', 'label' => __('Shopping list')],
-            $model instanceof Place => ['icon' => Place::categories()[$model->category]['icon'] ?? '📍', 'label' => __('Place')],
+            $model instanceof Place => ['icon' => PlaceCategories::find($model->category)['icon'], 'label' => __('Place')],
             $model instanceof Collection => ['icon' => $model->icon ?: '🗂️', 'label' => __('Collection')],
             $model instanceof Item => ['icon' => $model->icon ?: Item::DEFAULT_PAGE_ICON, 'label' => __('Page')],
             default => ['icon' => '•', 'label' => ''],

@@ -1384,7 +1384,7 @@ new #[Layout('layouts.app')] class extends Component
                         <ul class="mt-2 grid gap-1 sm:grid-cols-2">
                             @foreach ($places as $place)
                                 <li wire:key="trip-place-{{ $place->id }}" class="flex items-center gap-2 text-sm">
-                                    <span aria-hidden="true">{{ \App\Models\Place::categories()[$place->category]['icon'] ?? '📍' }}</span>
+                                    <span aria-hidden="true">{{ \App\Support\Places\PlaceCategories::find($place->category)['icon'] }}</span>
                                     <a href="{{ $place->mapsUrl() }}" target="_blank" rel="noopener noreferrer" @class(['min-w-0 flex-1 truncate hover:underline', 'text-gray-900 dark:text-gray-100' => ! $place->visited, 'text-gray-500 dark:text-gray-400' => $place->visited])>{{ $place->name }}</a>
                                     @if ($place->visited)
                                         <span class="text-xs text-emerald-600 dark:text-emerald-400">✓</span>

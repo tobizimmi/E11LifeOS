@@ -4,10 +4,13 @@ use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
 use App\Models\Item;
 use App\Models\Place;
+use App\Models\PlaceCategory;
 use App\Models\Trip;
+use App\Support\Places\PlaceCategories;
+use App\Support\Places\PlaceMap;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 
@@ -31,6 +34,24 @@ new #[Layout('layouts.app')] class extends Component
     #[Url(except: '')]
     public string $status = '';
 
+    /** "" list, "map" the same places on a map. */
+    #[Url(except: '')]
+    public string $view = '';
+
+    public bool $mapFailed = false;
+
+    public bool $showCategories = false;
+
+    public ?int $categoryId = null;
+
+    public string $categoryName = '';
+
+    public string $categoryIcon = '';
+
+    /** Where the browser is, only for this page view: [latitude, longitude]. */
+    #[Locked]
+    public array $here = [];
+
     public bool $showForm = false;
 
     public ?int $editingId = null;
@@ -39,9 +60,9 @@ new #[Layout('layouts.app')] class extends Component
     public ?int $suggestedId = null;
 
     /**
-     * @var array{name: string, category: string, cuisine: string, address: string, city: string, url: string, phone: string, price_level: string, recommended_by: string, notes: string, trip_id: string, visited: bool, private: bool}
+     * @var array{name: string, category: string, cuisine: string, hint: string, address: string, city: string, url: string, phone: string, price_level: string, recommended_by: string, notes: string, trip_id: string, visited: bool, private: bool}
      */
-    public array $place = ['name' => '', 'category' => 'restaurant', 'cuisine' => '', 'address' => '', 'city' => '', 'url' => '', 'phone' => '', 'price_level' => '', 'recommended_by' => '', 'notes' => '', 'trip_id' => '', 'visited' => false, 'private' => false];
+    public array $place = ['name' => '', 'category' => 'restaurant', 'cuisine' => '', 'hint' => '', 'address' => '', 'city' => '', 'url' => '', 'phone' => '', 'price_level' => '', 'recommended_by' => '', 'notes' => '', 'trip_id' => '', 'visited' => false, 'private' => false];
 
     public function mount(): void
     {
@@ -67,7 +88,7 @@ new #[Layout('layouts.app')] class extends Component
         $place = $this->findPlace($id);
         $this->editingId = $place->id;
         $this->place = [
-            'name' => $place->name, 'category' => $place->category, 'cuisine' => (string) $place->cuisine, 'address' => (string) $place->address,
+            'name' => $place->name, 'category' => $place->category, 'cuisine' => (string) $place->cuisine, 'hint' => (string) $place->hint, 'address' => (string) $place->address,
             'city' => (string) $place->city, 'url' => (string) $place->url, 'phone' => (string) $place->phone, 'price_level' => (string) $place->price_level,
             'recommended_by' => (string) $place->recommended_by, 'notes' => (string) $place->notes, 'trip_id' => (string) $place->trip_id,
             'visited' => $place->visited, 'private' => $place->isPrivate(),
@@ -79,8 +100,9 @@ new #[Layout('layouts.app')] class extends Component
     {
         $data = $this->validate([
             'place.name' => ['required', 'string', 'max:150'],
-            'place.category' => ['required', Rule::in(array_keys(Place::categories()))],
+            'place.category' => ['required', PlaceCategories::rule((int) $this->householdId, $this->editingId ? $this->findPlace($this->editingId) : null)],
             'place.cuisine' => ['nullable', 'string', 'max:60'],
+            'place.hint' => ['nullable', 'string', 'max:120'],
             'place.address' => ['nullable', 'string', 'max:255'],
             'place.city' => ['nullable', 'string', 'max:100'],
             'place.url' => ['nullable', 'url:http,https', 'max:500'],
@@ -101,7 +123,7 @@ new #[Layout('layouts.app')] class extends Component
             'price_level' => $data['price_level'] !== '' && $data['price_level'] !== null ? (int) $data['price_level'] : null,
         ];
 
-        foreach (['cuisine', 'address', 'city', 'url', 'phone', 'recommended_by', 'notes'] as $field) {
+        foreach (['cuisine', 'hint', 'address', 'city', 'url', 'phone', 'recommended_by', 'notes'] as $field) {
             $attributes[$field] = trim((string) $data[$field]) ?: null;
         }
 
@@ -166,6 +188,74 @@ new #[Layout('layouts.app')] class extends Component
         $this->suggestedId = null;
     }
 
+    public function openEntry(int $id): void
+    {
+        $this->edit($id);
+        // The form opens above the map.
+        $this->js("window.scrollTo({ top: 0, behavior: 'smooth' })");
+    }
+
+    public function setMap(bool $on): void
+    {
+        PlaceMap::switch((int) $this->householdId, $on);
+        $this->mapFailed = false;
+    }
+
+    /**
+     * Asks for the position of the next place while the map is open.
+     */
+    public function locateNext(): void
+    {
+        abort_unless(PlaceMap::isOn((int) $this->householdId), 409);
+        $this->mapFailed = ! PlaceMap::locateNext($this->filtered()->get());
+    }
+
+    /**
+     * Sorts by distance from where the browser is; nothing of it is kept.
+     */
+    public function nearby(float $latitude, float $longitude): void
+    {
+        abort_unless(abs($latitude) <= 90 && abs($longitude) <= 180, 422);
+        $this->here = [$latitude, $longitude];
+    }
+
+    public function forgetNearby(): void
+    {
+        $this->here = [];
+    }
+
+    public function editCategory(?int $id = null): void
+    {
+        $own = $id ? (PlaceCategory::where('household_id', $this->householdId)->find($id) ?? abort(404)) : null;
+        $this->categoryId = $own?->id;
+        $this->categoryName = (string) $own?->name;
+        $this->categoryIcon = (string) $own?->icon;
+        $this->resetValidation();
+        $this->showCategories = true;
+    }
+
+    public function saveCategory(): void
+    {
+        $category = PlaceCategories::save((int) $this->householdId, $this->categoryId, $this->categoryName, $this->categoryIcon);
+
+        // Made while a place is being entered: that is the one it is for.
+        if ($this->showForm && ! $this->categoryId) {
+            $this->place['category'] = $category->key();
+        }
+
+        $this->reset('categoryId', 'categoryName', 'categoryIcon');
+    }
+
+    public function deleteCategory(int $id): void
+    {
+        $key = 'c'.$id;
+        PlaceCategories::delete((int) $this->householdId, $id);
+        $this->category = $this->category === $key ? '' : $this->category;
+        $this->place['category'] = $this->place['category'] === $key ? 'other' : $this->place['category'];
+        $this->reset('categoryId', 'categoryName', 'categoryIcon');
+        $this->dispatch('toast', message: __('Category deleted. Its places are now under “Other”.'));
+    }
+
     /**
      * @return \Illuminate\Database\Eloquent\Builder<Place>
      */
@@ -180,16 +270,25 @@ new #[Layout('layouts.app')] class extends Component
             ->when($this->status === 'visited', fn ($query) => $query->where('visited', true))
             ->when($this->status === 'favourites', fn ($query) => $query->where('rating', '>=', 4))
             ->when($term !== '', fn ($query) => $query->where(fn ($query) => $query->where('name', 'like', "%{$term}%")->orWhere('cuisine', 'like', "%{$term}%")
-                ->orWhere('address', 'like', "%{$term}%")->orWhere('notes', 'like', "%{$term}%")->orWhere('recommended_by', 'like', "%{$term}%")));
+                ->orWhere('address', 'like', "%{$term}%")->orWhere('notes', 'like', "%{$term}%")->orWhere('hint', 'like', "%{$term}%")->orWhere('city', 'like', "%{$term}%")->orWhere('recommended_by', 'like', "%{$term}%")));
     }
 
     public function with(): array
     {
         $all = Place::query()->visibleTo(Auth::user(), (int) $this->householdId)->get(['id', 'category', 'city', 'visited']);
+        $places = $this->filtered()->with('trip', 'shareGroups', 'creator')->orderBy('visited')->orderByDesc('rating')->orderBy('name')->get();
+
+        if ($this->here !== []) {
+            $places = $places->sortBy(fn (Place $place): float => $place->distanceTo($this->here[0], $this->here[1]) ?? INF)->values();
+        }
 
         return [
             'editingForeign' => $this->editingId !== null && $this->findPlace($this->editingId)->household_id !== $this->householdId,
-            'places' => $this->filtered()->with('trip', 'shareGroups', 'creator')->orderBy('visited')->orderByDesc('rating')->orderBy('name')->get(),
+            'places' => $places,
+            'categories' => PlaceCategories::shown((int) $this->householdId, $all->pluck('category')),
+            'choices' => PlaceCategories::of((int) $this->householdId),
+            'mapOn' => PlaceMap::isOn((int) $this->householdId),
+            'map' => PlaceMap::state($places),
             'suggested' => $this->suggestedId ? Place::query()->visibleTo(Auth::user(), (int) $this->householdId)->find($this->suggestedId) : null,
             'cities' => $all->pluck('city')->filter()->unique()->sort()->values(),
             'categoryCounts' => $all->countBy('category'),
@@ -201,22 +300,34 @@ new #[Layout('layouts.app')] class extends Component
 
 @php
     $input = 'mt-1 block w-full rounded-md border-gray-300 text-sm shadow-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300';
-    $categories = \App\Models\Place::categories();
     $chip = fn (bool $active) => $active ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600';
 @endphp
 
-<div>
+<div x-on:page-primary.window="$wire.create()">
     <x-slot name="header">
-        <x-page-header :title="__('Places')" />
+        <x-page-header :title="__('Places')" :action="__('New place')" />
     </x-slot>
 
     <div class="py-6">
         <div class="mx-auto max-w-4xl space-y-5 px-4 sm:px-6 lg:px-8">
             <div class="space-y-3 rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
                 <div class="flex flex-wrap gap-2">
-                    <input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('Search name, cuisine, address, notes …') }}" aria-label="{{ __('Search places') }}" class="min-w-0 flex-1 rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
+                    <input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('Search name, cuisine, address, notes …') }}" aria-label="{{ __('Search places') }}" class="w-full min-w-0 sm:w-auto sm:flex-1 rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
                     <x-secondary-button type="button" wire:click="suggest" class="shrink-0">🎲 {{ __('Where to go?') }}</x-secondary-button>
-                    <x-primary-button type="button" wire:click="create" class="shrink-0">+ {{ __('New place') }}</x-primary-button>
+                    <x-secondary-button type="button" wire:click="$set('view', '{{ $view === 'map' ? '' : 'map' }}')" class="shrink-0">{{ $view === 'map' ? '☰ '.__('List') : '🗺️ '.__('Map') }}</x-secondary-button>
+                    <span class="shrink-0" x-data="{ busy: false, find() {
+                            this.busy = true;
+                            navigator.geolocation?.getCurrentPosition(
+                                (spot) => { this.busy = false; $wire.nearby(spot.coords.latitude, spot.coords.longitude); },
+                                () => { this.busy = false; $dispatch('toast', { message: @js(__('Your position is not available. Please allow it in the browser.')) }); },
+                                { timeout: 10000, maximumAge: 60000 });
+                        } }">
+                        @if ($here === [])
+                            <x-secondary-button type="button" x-on:click="find()" x-bind:disabled="busy">📍 {{ __('Near me') }}</x-secondary-button>
+                        @else
+                            <x-secondary-button type="button" wire:click="forgetNearby" aria-pressed="true">✕ {{ __('Near me') }}</x-secondary-button>
+                        @endif
+                    </span>
                 </div>
                 <div class="flex flex-wrap gap-1.5" role="group" aria-label="{{ __('Status') }}">
                     @foreach (['want' => '🔖 '.__('Want to go'), 'visited' => '✓ '.__('Been there'), 'favourites' => '⭐ '.__('Favourites')] as $key => $label)
@@ -228,6 +339,29 @@ new #[Layout('layouts.app')] class extends Component
                             <button type="button" wire:click="filterBy('category', '{{ $key }}')" aria-pressed="{{ $category === $key ? 'true' : 'false' }}" class="rounded-full px-2.5 py-0.5 text-xs {{ $chip($category === $key) }}">{{ $categoryOption['icon'] }} {{ $categoryOption['label'] }} <span class="opacity-70">{{ $categoryCounts[$key] }}</span></button>
                         @endif
                     @endforeach
+                </div>
+                <div>
+                    <button type="button" wire:click="$toggle('showCategories')" aria-expanded="{{ $showCategories ? 'true' : 'false' }}" class="text-xs text-indigo-700 underline dark:text-indigo-300">{{ __('Own categories') }}</button>
+                    @if ($showCategories)
+                        <div class="mt-2 space-y-2 rounded-xl bg-gray-50 p-3 dark:bg-gray-900/50">
+                            <div class="flex flex-wrap gap-1.5">
+                                @foreach ($choices as $key => $choice)
+                                    @if ($choice['id'])
+                                        <span wire:key="own-{{ $key }}" class="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs text-gray-800 ring-1 ring-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-700">
+                                            <button type="button" wire:click="editCategory({{ $choice['id'] }})" class="hover:underline" title="{{ __('Edit') }}">{{ $choice['icon'] }} {{ $choice['label'] }}</button>
+                                            <button type="button" wire:click="deleteCategory({{ $choice['id'] }})" wire:confirm="{{ __('Delete the category “:name”? Its places stay and move to “Other”.', ['name' => $choice['label']]) }}" class="text-gray-500 hover:text-red-600" aria-label="{{ __('Delete :name', ['name' => $choice['label']]) }}">×</button>
+                                        </span>
+                                    @endif
+                                @endforeach
+                            </div>
+                            <form wire:submit="saveCategory" class="flex flex-wrap items-center gap-2">
+                                <input type="text" wire:model="categoryIcon" maxlength="16" placeholder="🍦" aria-label="{{ __('Symbol') }}" class="w-14 rounded-lg border-gray-300 text-center text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
+                                <input type="text" wire:model="categoryName" maxlength="40" placeholder="{{ __('e.g. ice cream, playground') }}" aria-label="{{ __('Name') }}" class="min-w-0 flex-1 rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
+                                <x-secondary-button type="submit">{{ $categoryId ? __('Save') : __('Add') }}</x-secondary-button>
+                            </form>
+                            <x-input-error :messages="$errors->get('name')" />
+                        </div>
+                    @endif
                 </div>
                 @if ($cities->count() > 1)
                     <div class="flex flex-wrap gap-1.5" role="group" aria-label="{{ __('City') }}">
@@ -243,11 +377,13 @@ new #[Layout('layouts.app')] class extends Component
                     <label class="text-sm text-gray-700 sm:col-span-4 dark:text-gray-300">{{ __('Name') }}<input type="text" wire:model="place.name" class="{{ $input }}" autofocus><x-input-error :messages="$errors->get('place.name')" /></label>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Type') }}
                         <select wire:model="place.category" class="{{ $input }}">
-                            @foreach ($categories as $key => $categoryOption)
+                            @foreach (isset($choices[$place['category']]) ? $choices : $choices + array_intersect_key($categories, [$place['category'] => true]) as $key => $categoryOption)
                                 <option value="{{ $key }}">{{ $categoryOption['icon'] }} {{ $categoryOption['label'] }}</option>
                             @endforeach
                         </select>
+                        <button type="button" wire:click="editCategory" class="mt-1 text-xs text-indigo-700 underline dark:text-indigo-300">+ {{ __('Own category') }}</button>
                     </label>
+                    <label class="text-sm text-gray-700 sm:col-span-6 dark:text-gray-300">{{ __('Short hint') }}<input type="text" wire:model="place.hint" maxlength="120" class="{{ $input }}" placeholder="{{ __('e.g. great schnitzel, quiet garden – visible in the list at once') }}"><x-input-error :messages="$errors->get('place.hint')" /></label>
                     <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('Address') }}<input type="text" wire:model="place.address" class="{{ $input }}"></label>
                     <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('City') }}<input type="text" wire:model="place.city" class="{{ $input }}" list="place-cities">
                         <datalist id="place-cities">
@@ -297,6 +433,10 @@ new #[Layout('layouts.app')] class extends Component
                 @endif
             @endif
 
+            @if ($view === 'map')
+                @include('places.partials.map')
+            @endif
+
             @if ($suggested)
                 <div class="rounded-2xl bg-indigo-50 p-4 ring-1 ring-indigo-200 dark:bg-indigo-900/30 dark:ring-indigo-800" role="status">
                     <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">🎲 {{ __('How about') }}</p>
@@ -309,6 +449,10 @@ new #[Layout('layouts.app')] class extends Component
                 </div>
             @endif
 
+            @if ($here !== [] && $places->contains(fn ($spot) => $spot->latitude === null))
+                <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Places without a position are at the end. The map looks for them once an address or city is entered.') }}</p>
+            @endif
+
             <div class="grid gap-3 sm:grid-cols-2">
                 @forelse ($places as $item)
                     <article wire:key="place-{{ $item->id }}" class="flex flex-col rounded-2xl bg-white p-4 shadow-xs dark:bg-gray-800">
@@ -317,12 +461,15 @@ new #[Layout('layouts.app')] class extends Component
                                 <p class="font-semibold text-gray-900 dark:text-gray-100">{{ $categories[$item->category]['icon'] ?? '📍' }} {{ $item->name }}
                                     <x-audience-badge :model="$item" quiet />
                                 </p>
-                                <p class="text-sm text-gray-500 dark:text-gray-400">{{ collect([$item->cuisine, $item->price_level ? str_repeat('€', $item->price_level) : null, $item->city])->filter()->implode(' · ') }}</p>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">{{ collect([$item->cuisine, $item->price_level ? str_repeat('€', $item->price_level) : null, $item->city])->filter()->implode(' · ') }}@if ($here !== [] && ($distance = $item->distanceTo($here[0], $here[1])) !== null)<span class="font-medium text-indigo-700 dark:text-indigo-300"> · {{ $distance < 1 ? round($distance * 1000, -1).' m' : number_format($distance, $distance < 10 ? 1 : 0, ',', '.').' km' }}</span>@endif</p>
                             </div>
                             @unless ($item->visited)
                                 <span class="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">🔖 {{ __('Want to go') }}</span>
                             @endunless
                         </div>
+                        @if ($item->hint)
+                            <p class="mt-2 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-sm font-medium text-indigo-900 dark:bg-indigo-900/30 dark:text-indigo-100">💡 {{ $item->hint }}</p>
+                        @endif
                         @if ($item->address)
                             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ $item->address }}</p>
                         @endif

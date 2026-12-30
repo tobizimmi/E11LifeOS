@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.326.1] – 2026-12-30
+
+### Geändert
+- **Alter auf einen Blick**: Es steht in der Personenliste neben dem Namen und oben bei der Person.
+- **Geburtstage direkt eintippen**: „05011990“ oder „5.1.90“ genügt, die Punkte setzt das Feld selbst. Bei Personen geht es auch ohne Jahr. In der iPhone-App tippst du so auch alle anderen Daten in der Vergangenheit ein, den Kalender gibt es weiter daneben.
+
+### Behoben
+- **Personen: Geburtstag, Nummern, Adresse und Notizen** stehen wieder oben bei der Person. Seit dem Umbau waren sie unter den Verlauf gerutscht. Am Handy springt die Ansicht nach dem Antippen direkt zur Person.
+
 ## [1.326.0] – 2026-12-30
 
 ### Neu

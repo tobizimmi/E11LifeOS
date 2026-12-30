@@ -94,27 +94,29 @@ class PersonNotesTest extends TestCase
         ];
     }
 
-    public function test_the_call_screen_shows_name_near_birthday_and_chosen_points_only(): void
+    public function test_the_call_screen_shows_name_near_birthday_and_the_number_of_open_points(): void
     {
         $this->anna->update(['more_phones' => [['label' => 'Arbeit', 'value' => '+43 1 234567']]]);
-        $this->note(['body' => 'nach dem Umzug fragen', 'on_call' => true, 'pinned' => true]);
-        $this->note(['body' => 'nur für mich']);
-        $this->note(['body' => 'geheim', 'on_call' => true, 'confidential' => true]);
-        $this->note(['body' => 'erledigt', 'on_call' => true, 'done_at' => now()]);
+        $this->note(['body' => 'nach dem Umzug fragen', 'pinned' => true]);
+        $this->note(['body' => 'geheim', 'pinned' => true, 'confidential' => true]);
+        $this->note(['body' => 'nur im Verlauf']);
+        $this->note(['body' => 'erledigt', 'pinned' => true, 'done_at' => now()]);
         $this->person(['name' => 'Ohne Hinweis', 'phone' => '0151 1234567', 'call_hint' => false]);
         $this->person(['name' => 'Ohne Vorwahl', 'phone' => '12345']);
 
         $rows = CallerHints::for($this->user, $this->household->id);
         // Ascending as numbers: iOS refuses the whole list otherwise.
         $this->assertSame(['431234567', '491711234567'], array_column($rows, 'number'));
-        $this->assertSame('Anna Berg · Geburtstag 05.01. · nach dem Umzug fragen', $rows[0]['label']);
+        $this->assertSame('Anna Berg · 🎂 05.01. · 📌 2', $rows[0]['label']);
+        Volt::test('people.index')->assertSeeHtml('title="Nicht vergessen"');
 
         // Another member of the household knows the person, not what I noted.
         $partner = $this->addMemberTo($this->household);
-        $this->assertSame('Anna Berg · Geburtstag 05.01.', CallerHints::for($partner, $this->household->id)[0]['label']);
+        $this->assertSame('Anna Berg · 🎂 05.01.', CallerHints::for($partner, $this->household->id)[0]['label']);
 
         $this->withHeaders($this->headersFor($this->user));
-        $this->getJson('/api/v1/people/callers')->assertOk()->assertJsonPath('data.entries.1.number', '491711234567')->assertJsonPath('data.unreadable', ['Ohne Vorwahl']);
+        $this->getJson('/api/v1/people/callers')->assertOk()->assertJsonPath('data.entries.1.number', '491711234567')->assertJsonPath('data.unreadable', ['Ohne Vorwahl'])->assertDontSee('Umzug');
+        $this->getJson('/api/v1/people')->assertOk()->assertJsonPath('data.0.open_points', 2)->assertJsonPath('data.1.open_points', 0);
     }
 
     public function test_notes_are_encrypted_private_and_count_as_contact(): void
@@ -146,26 +148,23 @@ class PersonNotesTest extends TestCase
         $page->call('write', 'call')->set('note.direction', 'missed')->call('save')->assertHasNoErrors();
     }
 
-    public function test_a_done_point_shows_again_when_it_is_wanted_on_the_call_screen(): void
+    public function test_a_done_point_can_be_opened_again(): void
     {
         $this->anna->update(['birthday' => null]);
         $note = $this->note(['body' => 'Umzug', 'pinned' => true, 'done_at' => now()]);
         $hint = fn (): string => CallerHints::for($this->user, $this->household->id)[0]['hint'];
 
-        // As the app sends it, without a word about "done".
-        $this->withHeaders($this->headersFor($this->user))->putJson("/api/v1/people/notes/{$note->id}", ['body' => 'Umzug', 'pinned' => true, 'on_call' => true])->assertOk();
-        $this->assertSame('Umzug', $hint());
-        $this->putJson("/api/v1/people/notes/{$note->id}", ['done' => true])->assertOk();
+        // Correcting a typo does not open it; older apps still send "on_call", which no longer means anything.
+        $this->withHeaders($this->headersFor($this->user))->putJson("/api/v1/people/notes/{$note->id}", ['body' => 'Umzüge', 'pinned' => true, 'on_call' => true])->assertOk();
         $this->assertSame('', $hint());
-        // Correcting a typo does not open it again.
-        $this->putJson("/api/v1/people/notes/{$note->id}", ['body' => 'Umzüge', 'pinned' => true, 'on_call' => true])->assertOk();
-        $this->assertSame('', $hint());
+        $this->putJson("/api/v1/people/notes/{$note->id}", ['done' => false])->assertOk();
+        $this->assertSame('📌 1', $hint());
 
         $this->actingAs($this->user);
-        $page = Volt::test('people.notes', ['contactId' => $this->anna->id])->call('edit', $note->id)->assertSet('note.done', true)->set('note.done', false)->call('save')->assertHasNoErrors();
-        $this->assertSame('Umzüge', $hint());
-        $page->call('toggleOnCall', $note->id);
+        $page = Volt::test('people.notes', ['contactId' => $this->anna->id])->call('toggleDone', $note->id);
         $this->assertSame('', $hint());
+        $page->call('edit', $note->id)->assertSet('note.done', true)->set('note.done', false)->call('save')->assertHasNoErrors();
+        $this->assertSame('📌 1', $hint());
     }
 
     public function test_confidential_notes_need_the_protected_areas(): void
@@ -178,10 +177,9 @@ class PersonNotesTest extends TestCase
         $this->withHeaders($this->headersFor($this->user));
         $this->getJson("/api/v1/people/{$this->anna->id}/overview")->assertOk()->assertJsonPath('data.timeline.0.title', 'Vertrauliche Notiz')->assertDontSee('Diagnose');
 
-        // Confidential excludes the call screen and sharing.
-        $this->postJson("/api/v1/people/{$this->anna->id}/notes", ['kind' => 'note', 'body' => 'Kündigung', 'confidential' => true, 'on_call' => true, 'shared' => true])->assertCreated();
-        $new = ContactNote::latest('id')->first();
-        $this->assertSame([false, 'private'], [$new->on_call, $new->visibility]);
+        // Confidential excludes sharing.
+        $this->postJson("/api/v1/people/{$this->anna->id}/notes", ['kind' => 'note', 'body' => 'Kündigung', 'confidential' => true, 'shared' => true])->assertCreated();
+        $this->assertSame('private', ContactNote::latest('id')->first()->visibility);
 
         Trash::delete($this->user, $note);
         $this->assertSame(Vault::HEALTH, TrashEntry::latest('id')->first()->area);

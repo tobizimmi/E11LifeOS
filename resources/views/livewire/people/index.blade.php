@@ -7,6 +7,7 @@ use App\Models\GiftIdea;
 use App\Models\Item;
 use App\Models\ShoppingList;
 use App\Support\People\ContactImport;
+use App\Support\People\PersonNotes;
 use App\Support\ShoppingLists;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -244,6 +245,7 @@ new #[Layout('layouts.app')] class extends Component
         return [
             'people' => $people,
             'upcoming' => $upcoming,
+            'points' => PersonNotes::openPoints($this->currentUser(), (int) $this->householdId),
             'touch' => $people->filter(fn (Contact $person) => $person->created_by === Auth::id() && $person->touchDueOn()?->lte(today()))->values(),
             'selected' => $this->personId ? $this->query()->with('giftIdeas')->find($this->personId) : null,
         ];
@@ -311,6 +313,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <span class="block truncate font-medium text-gray-900 dark:text-gray-100">{{ $person->name }}</span>
                                         <span class="block text-xs text-gray-500 dark:text-gray-400">{{ collect([$person->relation, $person->birthday ? '🎂 '.$person->birthday->format($person->birth_year_known ? 'd.m.Y' : 'd.m.') : null])->filter()->implode(' · ') }}</span>
                                     </span>
+                                    @if ($count = $points[$person->id] ?? 0)<span class="ms-auto shrink-0 text-sm text-gray-600 dark:text-gray-300" title="{{ __('Do not forget') }}">📌 {{ $count }}</span>@endif
                                     @if ($person->visibility === 'private')
                                         <x-private-badge />
                                     @endif
@@ -441,7 +444,7 @@ new #[Layout('layouts.app')] class extends Component
                 <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Notes') }}<textarea wire:model="contact.notes" rows="3" class="{{ $input }}" placeholder="{{ __('Interests, sizes, children’s names …') }}"></textarea></label>
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Remind days before') }}<input type="number" min="0" max="60" wire:model="contact.remind_days" class="{{ $input }}"></label>
                 <label class="flex items-end gap-2 pb-2 text-sm text-gray-700 dark:text-gray-300"><input type="checkbox" wire:model="contact.private" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Only visible to me') }}</label>
-                <label class="flex items-start gap-2 text-sm text-gray-700 sm:col-span-2 dark:text-gray-300"><input type="checkbox" wire:model="contact.call_hint" class="mt-0.5 rounded-sm border-gray-300 text-indigo-600"> <span>📱 {{ __('Show on the iPhone when they call') }} <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('With the app on your iPhone, for numbers that are not in its contacts.') }}</span></span></label>
+                <label class="flex items-start gap-2 text-sm text-gray-700 sm:col-span-2 dark:text-gray-300"><input type="checkbox" wire:model="contact.call_hint" class="mt-0.5 rounded-sm border-gray-300 text-indigo-600"> <span>📱 {{ __('Show on the iPhone when they call') }} <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('With the app on your iPhone: the name, a birthday that is near and the number of open points, never their text.') }}</span></span></label>
             </form>
             @if ($editingId)<div class="px-5 pb-5"><livewire:documents-panel type="contact" :id="$editingId" :wire:key="'documents-contact-'.$editingId" /></div>@endif
             <x-slot name="footer">

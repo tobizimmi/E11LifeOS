@@ -3,18 +3,18 @@
 namespace App\Support\People;
 
 use App\Models\Contact;
-use App\Models\ContactNote;
 use App\Models\User;
 use Illuminate\Support\Str;
 
 /**
- * What the iPhone shows when somebody rings whose number is stored here: the name, a birthday that is
- * near, and the points the member chose for it. Others can read along on that screen, so confidential
- * notes are never part of it. Apple only asks for numbers that are not in the contacts of the phone.
+ * What the iPhone shows when somebody rings whose number is stored here: the name, a birthday that is near,
+ * and how many points under "do not forget" are open. Never a text: others can read along on that screen,
+ * and there is room for a few characters only. Apple only asks for numbers that are not in the contacts of
+ * the phone; for those the app puts the hint behind the name there.
  */
 class CallerHints
 {
-    /** Longer texts are cut off on the call screen. */
+    /** Longer names are cut off on the call screen. */
     private const LENGTH = 80;
 
     /** Days before a birthday from which on it is mentioned, as a date: the text may be a few days old. */
@@ -28,18 +28,17 @@ class CallerHints
     public static function for(User $user, int $householdId): array
     {
         $people = Contact::query()->visibleTo($user, $householdId)->where('call_hint', true)->orderBy('id')->get();
-        $points = ContactNote::query()->visibleTo($user, $householdId)->where('on_call', true)->where('confidential', false)->whereNull('done_at')
-            ->orderByDesc('pinned')->orderByDesc('happened_at')->orderByDesc('id')->get()->groupBy('contact_id');
+        $points = PersonNotes::openPoints($user, $householdId);
         $rows = [];
 
         foreach ($people as $person) {
-            $hint = self::hint($person, array_values($points->get($person->id)?->map(fn (ContactNote $note): string => (string) $note->body)->all() ?? []));
+            $hint = self::hint($person, $points[$person->id] ?? 0);
 
             foreach ($person->phones() as $phone) {
                 $number = PhoneNumber::digits($phone['value']);
 
                 if ($number !== null) {
-                    $rows[$number] ??= ['number' => $number, 'label' => Str::limit($person->name.($hint !== '' ? ' · '.$hint : ''), self::LENGTH, '…'), 'hint' => $hint, 'contact_id' => $person->id, 'name' => $person->name];
+                    $rows[$number] ??= ['number' => $number, 'label' => Str::limit($person->name, self::LENGTH, '…').($hint !== '' ? ' · '.$hint : ''), 'hint' => $hint, 'contact_id' => $person->id, 'name' => $person->name];
                 }
             }
         }
@@ -51,17 +50,12 @@ class CallerHints
     }
 
     /**
-     * @param  list<string>  $points
+     * "🎂 05.01. · 📌 2": short, and nobody who reads along learns what it is about.
      */
-    private static function hint(Contact $person, array $points): string
+    private static function hint(Contact $person, int $points): string
     {
         $birthday = $person->nextBirthday();
-        $parts = $birthday && $birthday->lte(today()->addDays(self::BIRTHDAY_DAYS)) ? [__('Birthday on :date', ['date' => $birthday->format('d.m.')])] : [];
 
-        foreach ($points as $point) {
-            $parts[] = trim((string) preg_replace('/\s+/', ' ', $point));
-        }
-
-        return Str::limit(implode(' · ', array_filter($parts)), self::LENGTH, '…');
+        return implode(' · ', array_filter([$birthday?->lte(today()->addDays(self::BIRTHDAY_DAYS)) ? '🎂 '.$birthday->format('d.m.') : null, $points > 0 ? '📌 '.$points : null]));
     }
 }

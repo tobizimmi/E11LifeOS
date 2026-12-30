@@ -34,28 +34,33 @@ class PantryController extends ApiController
      */
     public function store(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'kind' => ['required', Rule::in([Pantry::KIND_FOOD, Pantry::KIND_SUPPLIES])],
-            'quantity' => ['nullable', 'numeric', 'min:0', 'max:100000'],
-            'unit' => ['nullable', 'string', 'max:30'],
-            'minimum' => ['nullable', 'numeric', 'min:0', 'max:100000'],
-            'place' => ['nullable', 'string', 'max:20'],
-            'best_before' => ['nullable', 'date_format:Y-m-d'],
-        ]);
+        $data = $this->entry($request);
 
         $household = $this->household();
-        $item = Pantry::add($this->user(), $household->id, [
-            'name' => $data['name'],
-            'kind' => $data['kind'],
-            'quantity' => ($data['quantity'] ?? null) !== null ? (float) $data['quantity'] : null,
-            'unit' => trim((string) ($data['unit'] ?? '')),
-            'minimum' => ($data['minimum'] ?? null) !== null ? (float) $data['minimum'] : null,
-            'place' => (string) ($data['place'] ?? ''),
-            'best_before' => ($data['best_before'] ?? null) ?: null,
-        ]);
+        $item = Pantry::add($this->user(), $household->id, $data);
 
         return $this->ok(collect($this->rows($household->id))->firstWhere('id', $item->id), 201);
+    }
+
+    /**
+     * Changes an entry to what the form says.
+     */
+    public function update(Request $request, int $item): JsonResponse
+    {
+        $entry = Pantry::update($this->user(), $this->find($item), $this->entry($request));
+
+        return $this->ok(collect($this->rows($this->household()->id))->firstWhere('id', $entry->id));
+    }
+
+    /**
+     * Back to the normal stock, to use it up.
+     */
+    public function release(int $item): JsonResponse
+    {
+        $entry = $this->find($item);
+        Pantry::setCrisis($entry, false);
+
+        return $this->ok(collect($this->rows($this->household()->id))->firstWhere('id', $entry->id));
     }
 
     /**
@@ -75,19 +80,18 @@ class PantryController extends ApiController
      */
     public function toShopping(Request $request): JsonResponse
     {
-        $data = $request->validate(['item' => ['nullable', 'integer']]);
+        $data = $request->validate(['item' => ['nullable', 'integer'], 'crisis' => ['nullable', 'boolean']]);
         $household = $this->household();
         $itemId = $data['item'] ?? null;
 
         $rows = Pantry::inventory($this->user(), $household->id)
-            ->filter(fn (array $row) => $itemId === null ? $row['low'] : $row['item']->id === $itemId);
+            ->filter(fn (array $row) => $itemId === null ? $row['low'] && (! isset($data['crisis']) || $row['crisis'] === (bool) $data['crisis']) : $row['item']->id === $itemId);
         abort_if($itemId !== null && $rows->isEmpty(), 404);
 
         $list = MyLists::ownStandard($this->user(), $household->id);
 
         foreach ($rows as $row) {
-            $missing = $row['minimum'] !== null ? max(1, $row['minimum'] - ($row['quantity'] ?? 0) + 1) : null;
-            ShoppingLists::add($list, $row['name'], $missing !== null ? trim(($missing + 0).' '.$row['unit']) : null, $this->user()->id);
+            ShoppingLists::add($list, $row['name'], Pantry::missing($row), $this->user()->id);
         }
 
         return $this->ok(['added' => $rows->count()]);
@@ -96,6 +100,34 @@ class PantryController extends ApiController
     public function destroy(int $item): JsonResponse
     {
         return $this->deleted($this->find($item));
+    }
+
+    /**
+     * @return array{name: string, kind: string, quantity: ?float, unit: string, minimum: ?float, place: string, best_before: ?string, crisis: bool}
+     */
+    private function entry(Request $request): array
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'kind' => ['required', Rule::in([Pantry::KIND_FOOD, Pantry::KIND_SUPPLIES])],
+            'quantity' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'unit' => ['nullable', 'string', 'max:30'],
+            'minimum' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'place' => ['nullable', 'string', 'max:20'],
+            'crisis' => ['nullable', 'boolean'],
+            'best_before' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        return [
+            'name' => $data['name'],
+            'kind' => $data['kind'],
+            'quantity' => ($data['quantity'] ?? null) !== null ? (float) $data['quantity'] : null,
+            'unit' => trim((string) ($data['unit'] ?? '')),
+            'minimum' => ($data['minimum'] ?? null) !== null ? (float) $data['minimum'] : null,
+            'place' => (string) ($data['place'] ?? ''),
+            'best_before' => ($data['best_before'] ?? null) ?: null,
+            'crisis' => (bool) ($data['crisis'] ?? false),
+        ];
     }
 
     private function find(int $itemId): Item
@@ -124,7 +156,9 @@ class PantryController extends ApiController
             'minimum' => $row['minimum'],
             'best_before' => $row['best_before']?->toDateString(),
             'kind' => $row['kind'],
+            'crisis' => $row['crisis'],
             'place' => $row['place'],
+            'place_id' => $row['place_id'],
             'low' => $row['low'],
         ])->values()->all();
     }

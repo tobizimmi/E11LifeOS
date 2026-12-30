@@ -118,20 +118,23 @@ class OffersController extends ApiController
             'price' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'unit' => ['nullable', 'string', 'max:60'],
             'valid_to' => ['nullable', 'date_format:Y-m-d'],
+            'list_id' => ['nullable', 'integer'],
         ]);
 
-        $title = trim($data['title']);
-        $brand = trim((string) ($data['brand'] ?? ''));
-        $label = $brand !== '' && ! str_contains(mb_strtolower($title), mb_strtolower($brand)) ? $brand.' '.$title : $title;
+        $label = Offers::label($data['title'], $data['brand'] ?? null);
         $validTo = ($data['valid_to'] ?? null) ? Carbon::parse($data['valid_to'])->format('d.m.') : null;
         $note = trim(__('Offer').' '.($data['store'] ?? '').($validTo ? ' '.__('until :date', ['date' => $validTo]) : ''));
 
-        $entry = ShoppingLists::add(MyLists::standard($this->user(), $this->household()->id), $label, $data['unit'] ?? null, $this->user()->id, [
+        $list = isset($data['list_id'])
+            ? MyLists::accepted($this->user(), $this->household()->id, (int) $data['list_id']) ?? abort(404)
+            : MyLists::standard($this->user(), $this->household()->id);
+
+        $entry = ShoppingLists::add($list, $label, $data['unit'] ?? null, $this->user()->id, [
             'note' => $note,
             'price' => isset($data['price']) ? round((float) $data['price'], 2) : null,
         ]);
 
-        return $this->ok(['id' => $entry->id, 'label' => $entry->label], 201);
+        return $this->ok(['id' => $entry->id, 'label' => $entry->label, 'list' => ['id' => $list->id, 'name' => $list->name]], 201);
     }
 
     /**

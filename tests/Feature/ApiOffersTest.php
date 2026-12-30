@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\Household;
+use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
 use App\Models\ShoppingWatch;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
 use Tests\TestCase;
 
@@ -95,5 +97,24 @@ class ApiOffersTest extends TestCase
         $this->putJson('/api/v1/shopping/offers/settings', ['zip' => '10115'], $headers)->assertOk();
 
         $this->getJson('/api/v1/shopping/offers?q=Milch', $headers)->assertStatus(503)->assertJsonPath('success', false);
+    }
+
+    public function test_an_offer_goes_to_the_chosen_list_and_the_star_follows_it(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        [, $otherHousehold] = $this->memberWithHousehold();
+        $list = ShoppingList::create(['household_id' => $household->id, 'name' => 'Party', 'icon' => '🎉', 'position' => 5]);
+        $foreign = ShoppingList::defaultFor($otherHousehold->id);
+        $headers = $this->headersFor($user);
+
+        $this->postJson('/api/v1/shopping/offers/add', ['title' => 'Butter', 'list_id' => $list->id], $headers)->assertCreated()->assertJsonPath('data.list.name', 'Party');
+        $this->assertSame($list->id, ShoppingListEntry::sole()->shopping_list_id);
+        $this->postJson('/api/v1/shopping/offers/add', ['title' => 'Butter', 'list_id' => $foreign->id], $headers)->assertNotFound();
+
+        $this->actingAs($user);
+        $page = Volt::test('shopping-list.offers')->call('toggleWatch', 'Jacobs Krönung');
+        $this->assertSame('Jacobs Krönung', ShoppingWatch::sole()->term);
+        $page->call('toggleWatch', 'Jacobs Krönung');
+        $this->assertSame(0, ShoppingWatch::count());
     }
 }

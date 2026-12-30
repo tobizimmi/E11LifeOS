@@ -104,7 +104,7 @@ class EntrySearch
                 fn (Trip $trip): array => $this->hit('🧳 '.$trip->title.' · '.$trip->starts_on->format('m/Y'), route('trips.show', $trip), $this->isPrivate($trip), $trip->starts_on, $trip->destination."\n".$trip->notes),
             ),
             'people' => $this->rows(
-                Contact::query()->visibleTo($this->user, $this->householdId), ['name', 'relation', 'phone', 'email', 'address', 'notes'], 'updated_at', $limit,
+                Contact::query()->visibleTo($this->user, $this->householdId), ['name', 'relation', 'phone', 'more_phones', 'email', 'more_emails', 'address', 'notes'], 'updated_at', $limit,
                 fn (Contact $contact): array => $this->hit('👤 '.$contact->name, route('people.index', ['person' => $contact->id]), $this->isPrivate($contact), $contact->updated_at, implode("\n", array_filter([$contact->relation, $contact->phone, $contact->email, $contact->address, $contact->notes]))),
             ),
             'places' => $this->rows(

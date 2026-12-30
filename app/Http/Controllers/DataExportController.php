@@ -14,6 +14,7 @@ use App\Models\CashflowEntry;
 use App\Models\Collection;
 use App\Models\Comment;
 use App\Models\Contact;
+use App\Models\ContactNote;
 use App\Models\Customer;
 use App\Models\EmergencyEntry;
 use App\Models\ExternalLink;
@@ -223,8 +224,10 @@ class DataExportController extends Controller
                 ->map(fn (HealthProfile $profile) => $profile->only(['name', 'birth_date', 'sex', 'blood_type', 'allergies', 'conditions', 'insurance', 'emergency_contact', 'doctors']) + ['documents' => $profile->documents->map->only(['kind', 'title', 'doctor', 'document_on', 'notes', 'original_name', 'size'])->all(), 'further_documents' => $profile->documents->flatMap->files->map->only(['health_document_id', 'original_name', 'size'])->all(), 'entries' => $profile->entries->map->only(['kind', 'title', 'done_on', 'next_due_on', 'interval_months', 'time_of_day', 'times', 'dosage', 'active', 'notes'])->all()]),
             'people' => $household
                 ? Contact::where('household_id', $household->id)->where('created_by', $user->id)->with('giftIdeas')->orderBy('name')->get()
-                    ->map(fn (Contact $contact) => $contact->only(['name', 'relation', 'birthday', 'birth_year_known', 'anniversary', 'anniversary_label', 'phone', 'email', 'address', 'notes', 'visibility']) + ['gift_ideas' => $contact->giftIdeas->map->only(['title', 'url', 'price', 'status', 'occasion', 'given_on'])->all()])
+                    ->map(fn (Contact $contact) => $contact->only(['name', 'relation', 'circle', 'birthday', 'birth_year_known', 'anniversary', 'anniversary_label', 'phone', 'more_phones', 'email', 'more_emails', 'address', 'notes', 'keep_in_touch_days', 'last_contact_on', 'visibility']) + ['gift_ideas' => $contact->giftIdeas->map->only(['title', 'url', 'price', 'status', 'occasion', 'given_on'])->all()])
                 : [],
+            'people_notes' => ContactNote::where('created_by', $user->id)->with('contact')->orderBy('happened_at')->get()
+                ->map(fn (ContactNote $note) => ['person' => $note->contact->name] + $note->only(['kind', 'direction', 'body', 'happened_at', 'pinned', 'remind_on', 'done_at', 'confidential', 'visibility'])),
             'knowledge_favorites' => KnowledgeFavorite::where('user_id', $user->id)->orderBy('id')->get()->map->only(['kind', 'key', 'title', 'url', 'summary', 'source', 'category', 'published_at', 'created_at']),
             'finance_rules' => FinanceRule::where('user_id', $user->id)->orderBy('pattern')->get()->map->only(['pattern', 'category']),
             'real_estate' => $household

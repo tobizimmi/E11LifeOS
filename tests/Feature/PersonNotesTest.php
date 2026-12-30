@@ -146,6 +146,28 @@ class PersonNotesTest extends TestCase
         $page->call('write', 'call')->set('note.direction', 'missed')->call('save')->assertHasNoErrors();
     }
 
+    public function test_a_done_point_shows_again_when_it_is_wanted_on_the_call_screen(): void
+    {
+        $this->anna->update(['birthday' => null]);
+        $note = $this->note(['body' => 'Umzug', 'pinned' => true, 'done_at' => now()]);
+        $hint = fn (): string => CallerHints::for($this->user, $this->household->id)[0]['hint'];
+
+        // As the app sends it, without a word about "done".
+        $this->withHeaders($this->headersFor($this->user))->putJson("/api/v1/people/notes/{$note->id}", ['body' => 'Umzug', 'pinned' => true, 'on_call' => true])->assertOk();
+        $this->assertSame('Umzug', $hint());
+        $this->putJson("/api/v1/people/notes/{$note->id}", ['done' => true])->assertOk();
+        $this->assertSame('', $hint());
+        // Correcting a typo does not open it again.
+        $this->putJson("/api/v1/people/notes/{$note->id}", ['body' => 'Umzüge', 'pinned' => true, 'on_call' => true])->assertOk();
+        $this->assertSame('', $hint());
+
+        $this->actingAs($this->user);
+        $page = Volt::test('people.notes', ['contactId' => $this->anna->id])->call('edit', $note->id)->assertSet('note.done', true)->set('note.done', false)->call('save')->assertHasNoErrors();
+        $this->assertSame('Umzüge', $hint());
+        $page->call('toggleOnCall', $note->id);
+        $this->assertSame('', $hint());
+    }
+
     public function test_confidential_notes_need_the_protected_areas(): void
     {
         $note = $this->note(['body' => 'Diagnose', 'confidential' => true]);

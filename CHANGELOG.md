@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.325.1] – 2026-12-30
+
+### Geändert
+- **Merkpunkte beim Anruf zeigen**: Tippe neben dem Merkpunkt auf den Hörer, dann ist er beim Klingeln zu sehen.
+- **Erledigte Merkpunkte** lassen sich beim Bearbeiten wieder öffnen. Schaltest du „Beim Anruf zeigen“ ein, gilt der Punkt automatisch wieder als offen.
+
 ## [1.325.0] – 2026-12-30
 
 ### Neu

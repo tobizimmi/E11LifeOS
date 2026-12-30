@@ -62,6 +62,9 @@ class PersonNotes
 
         if (array_key_exists('done', $data)) {
             $attributes['done_at'] = $data['done'] ? ($note->done_at ?? now()) : null;
+        } elseif ($note?->done_at && ((($data['on_call'] ?? false) && ! $note->on_call) || (($data['pinned'] ?? false) && ! $note->pinned))) {
+            // Whoever wants to see it again when they call means that it is not done.
+            $attributes['done_at'] = null;
         }
 
         $note ??= new ContactNote(['household_id' => $person->household_id, 'contact_id' => $person->id, 'created_by' => $user->id, 'visibility' => Item::VISIBILITY_PRIVATE, 'happened_at' => now()]);

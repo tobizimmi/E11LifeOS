@@ -3,6 +3,17 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.327.0] – 2026-12-30
+
+### Neu
+- **Krisenvorrat**: Unter „Vorräte“ gibt es jetzt zwei Bereiche, normale Vorräte und Krisenvorrat. Der Krisenvorrat ist nach dem Monat sortiert, in dem etwas aufgebraucht sein muss. Dasselbe mit anderem Datum steht einzeln. Rezepte und Essensvorschläge rühren ihn nicht an, bis du auf „Jetzt verbrauchen“ tippst.
+- **Monatliche Erinnerung**: Ab einem halben Jahr vor dem Verbrauchsdatum meldet sich die App einmal im Monat mit allem, was bald wegmuss.
+- **Vorräte bearbeiten**: Ein Tipp auf den Namen öffnet den Eintrag. Bisher ging das nur in der Sammlung.
+- **Orte auf der Karte**, nach dem Einschalten: Jeder Ort zeigt das Symbol seiner Kategorie. „In der Nähe“ sortiert die Liste nach Entfernung.
+- **Eigene Kategorien für Orte** mit Name und Symbol. Löschst du eine, bleiben ihre Orte unter „Sonstiges“.
+- **Kurzhinweis bei Orten**, zum Beispiel „Gutes Schnitzel“: Er steht direkt in der Liste und auf der Karte, und die Suche findet ihn.
+- **Angebote beobachten**: Neben dem Einkaufswagen gibt es einen Stern. Er setzt das Produkt oder deine Suche auf die Merkliste, noch ein Tipp nimmt es wieder herunter.
+
 ## [1.326.1] – 2026-12-30
 
 ### Geändert

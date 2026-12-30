@@ -105,8 +105,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $title = mb_substr(trim((string) ($offer['title'] ?? '')), 0, 200);
         abort_if($title === '', 422);
-        $brand = trim((string) ($offer['brand'] ?? ''));
-        $label = $brand !== '' && ! str_contains(mb_strtolower($title), mb_strtolower($brand)) ? $brand.' '.$title : $title;
+        $label = Offers::label($title, isset($offer['brand']) ? mb_substr((string) $offer['brand'], 0, 100) : null);
         $validTo = ! empty($offer['valid_to']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $offer['valid_to']) ? Carbon::parse($offer['valid_to'])->format('d.m.') : null;
         $note = trim(__('Offer').' '.mb_substr((string) ($offer['store'] ?? ''), 0, 60).($validTo ? ' '.__('until :date', ['date' => $validTo]) : ''));
 
@@ -115,6 +114,22 @@ new #[Layout('layouts.app')] class extends Component
             'price' => isset($offer['price']) && is_numeric($offer['price']) ? round((float) $offer['price'], 2) : null,
         ]);
         $this->dispatch('toast', message: __(':item is on the list “:list”.', ['item' => $label, 'list' => $this->targetList()->name]));
+    }
+
+    /**
+     * The star at an offer or at the search: follow it, or stop following it.
+     */
+    public function toggleWatch(string $term): void
+    {
+        $term = trim(mb_substr($term, 0, 60));
+        abort_if(mb_strlen($term) < 2, 422);
+        $watch = ShoppingWatch::firstOrCreate(['household_id' => $this->householdId, 'term' => $term], ['created_by' => Auth::id()]);
+
+        if (! $watch->wasRecentlyCreated) {
+            $watch->delete();
+        }
+
+        $this->dispatch('toast', message: $watch->wasRecentlyCreated ? __('You now follow “:term”. New offers appear here.', ['term' => $term]) : __('You no longer follow “:term”.', ['term' => $term]));
     }
 
     public function with(): array
@@ -154,6 +169,7 @@ new #[Layout('layouts.app')] class extends Component
 
         return [
             'watches' => $watches,
+            'watched' => $watches->map(fn (ShoppingWatch $watch): string => mb_strtolower((string) $watch->getAttribute('term')))->all(),
             'sections' => $sections,
             'error' => $error,
             'zipValid' => $zipValid,
@@ -250,7 +266,11 @@ new #[Layout('layouts.app')] class extends Component
 
             @foreach ($sections as $index => $section)
                 <section wire:key="offers-section-{{ $index }}-{{ md5($section['title']) }}" class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
-                    <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ $section['title'] }} <span class="text-sm font-normal text-gray-500">· {{ count($section['offers']) }}</span></h3>
+                    <h3 class="font-semibold text-gray-900 dark:text-gray-100">{{ $section['title'] }} <span class="text-sm font-normal text-gray-500">· {{ count($section['offers']) }}</span>
+                        @if ($index === 0 && trim($search) !== '' && mb_strlen(trim($search)) >= 2 && ! in_array(mb_strtolower(trim($search)), $watched, true))
+                            <button type="button" wire:click="toggleWatch(@js(trim($search)))" class="ms-2 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-200 dark:bg-amber-900/30 dark:text-amber-200 dark:ring-amber-800">☆ {{ __('Follow :term', ['term' => trim($search)]) }}</button>
+                        @endif
+                    </h3>
                     @if ($section['offers'] === [])
                         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ __('No current offers.') }}</p>
                     @else
@@ -270,7 +290,12 @@ new #[Layout('layouts.app')] class extends Component
                                         </p>
                                         @if ($offer['unit'])<p class="text-xs text-gray-500">{{ $offer['unit'] }}</p>@endif
                                     </div>
-                                    <button type="button" wire:click="addOffer({{ \Illuminate\Support\Js::from(\Illuminate\Support\Arr::only($offer, ['title', 'brand', 'store', 'price', 'unit', 'valid_to'])) }})" class="self-start rounded-lg bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/40 dark:text-indigo-200" aria-label="{{ __('Add :item to the list', ['item' => $offer['title']]) }}">＋ 🛒</button>
+                                    @php($term = \App\Support\Shopping\Offers::watchTerm($offer['title'], $offer['brand']))
+                                    @php($isWatched = in_array(mb_strtolower($term), $watched, true))
+                                    <div class="flex shrink-0 flex-col gap-1.5">
+                                        <button type="button" wire:click="addOffer({{ \Illuminate\Support\Js::from(\Illuminate\Support\Arr::only($offer, ['title', 'brand', 'store', 'price', 'unit', 'valid_to'])) }})" class="rounded-lg bg-indigo-50 min-h-9 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/40 dark:text-indigo-200" title="{{ __('On the shopping list') }}" aria-label="{{ __('Add :item to the list', ['item' => $offer['title']]) }}">＋ 🛒</button>
+                                        <button type="button" wire:click="toggleWatch(@js($term))" aria-pressed="{{ $isWatched ? 'true' : 'false' }}" @class(['min-h-9 rounded-lg px-2 py-1 text-xs font-medium ring-1', 'bg-amber-100 text-amber-800 ring-amber-300 dark:bg-amber-900/40 dark:text-amber-200 dark:ring-amber-700' => $isWatched, 'text-gray-600 ring-gray-200 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-600 dark:hover:bg-gray-700' => ! $isWatched]) title="{{ $isWatched ? __('Stop following') : __('Follow') }}" aria-label="{{ $isWatched ? __('Stop following :term', ['term' => $term]) : __('Follow :term', ['term' => $term]) }}">{{ $isWatched ? '★' : '☆' }}</button>
+                                    </div>
                                 </li>
                             @endforeach
                         </ul>

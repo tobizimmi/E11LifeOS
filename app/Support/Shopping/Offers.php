@@ -37,6 +37,25 @@ class Offers
     }
 
     /**
+     * "Jacobs Krönung": the brand goes before the title unless it is part of it.
+     */
+    public static function label(string $title, ?string $brand): string
+    {
+        $title = trim($title);
+        $brand = trim((string) $brand);
+
+        return $brand !== '' && ! str_contains(mb_strtolower($title), mb_strtolower($brand)) ? $brand.' '.$title : $title;
+    }
+
+    /**
+     * What to follow so that this product is found again next time.
+     */
+    public static function watchTerm(string $title, ?string $brand): string
+    {
+        return trim(mb_substr(self::label($title, $brand), 0, 60));
+    }
+
+    /**
      * The chain key for a store name from the offers ("REWE Center" → rewe), or null.
      */
     public static function chainOf(string $store): ?string

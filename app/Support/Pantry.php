@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * The household's pantry (the "Pantry" collection) together with recipes and the shopping list:
  * which ingredients are in stock, what cooking a recipe uses up, what runs out or expires soon.
+ *
+ * The crisis stock is the part put aside for emergencies. Recipes and meal suggestions leave it alone, and the
+ * same thing with another use-by date is an entry of its own, so it stays visible what has to be used up when.
  */
 class Pantry
 {
@@ -30,12 +33,22 @@ class Pantry
         'best_before' => ['mindestens haltbar bis', 'mhd', 'best before', 'haltbar bis', 'mindesthaltbarkeit'],
         'kind' => ['art', 'kind', 'typ', 'type'],
         'place' => ['ort', 'place', 'lagerort'],
+        // Never guessed by name: a field of the member's own may mean something else.
+        'reserve' => [],
     ];
 
     /** Option ids of the "Kind" field. */
     public const KIND_FOOD = 'food';
 
     public const KIND_SUPPLIES = 'supplies';
+
+    /** Option ids of the "Stock type" field; an entry without a value is normal stock. */
+    public const RESERVE_NORMAL = 'normal';
+
+    public const RESERVE_CRISIS = 'crisis';
+
+    /** From this many months before its use-by date the crisis stock is brought up once a month. */
+    public const CRISIS_MONTHS = 6;
 
     /**
      * The pantry collection of the household (a collection made from the pantry template is adopted).
@@ -77,7 +90,7 @@ class Pantry
         $type = match ($key) {
             'quantity', 'minimum' => CollectionProperty::TYPE_NUMBER,
             'best_before' => CollectionProperty::TYPE_DATE,
-            'kind', 'place' => CollectionProperty::TYPE_SELECT,
+            'kind', 'place', 'reserve' => CollectionProperty::TYPE_SELECT,
             default => CollectionProperty::TYPE_TEXT,
         };
 
@@ -89,11 +102,11 @@ class Pantry
     }
 
     /**
-     * Everything in the pantry the user sees.
+     * Everything in the pantry the user sees; the crisis stock only when asked for.
      *
-     * @return SupportCollection<int, array{item: Item, name: string, key: string, quantity: ?float, unit: string, minimum: ?float, best_before: ?Carbon}>
+     * @return SupportCollection<int, array{item: Item, name: string, key: string, quantity: ?float, unit: string, minimum: ?float, best_before: ?Carbon, crisis: bool}>
      */
-    public static function stock(User $user, int $householdId): SupportCollection
+    public static function stock(User $user, int $householdId, bool $withCrisis = false): SupportCollection
     {
         $collection = self::collectionFor($householdId);
 
@@ -116,16 +129,18 @@ class Pantry
                     'unit' => IngredientUnits::normalize((string) $value('unit')),
                     'minimum' => is_numeric($value('minimum')) ? (float) $value('minimum') : null,
                     'best_before' => is_string($date) && $date !== '' ? Carbon::parse($date) : null,
+                    'crisis' => $value('reserve') === self::RESERVE_CRISIS,
                 ];
             })
+            ->filter(fn (array $entry) => $withCrisis || ! $entry['crisis'])
             ->values();
     }
 
     /**
      * The pantry entry for an ingredient ("Weizenmehl Type 405" finds "Mehl"), or null.
      *
-     * @param  SupportCollection<int, array{item: Item, name: string, key: string, quantity: ?float, unit: string, minimum: ?float, best_before: ?Carbon}>  $stock
-     * @return ?array{item: Item, name: string, key: string, quantity: ?float, unit: string, minimum: ?float, best_before: ?Carbon}
+     * @param  SupportCollection<int, array{item: Item, name: string, key: string, quantity: ?float, unit: string, minimum: ?float, best_before: ?Carbon, crisis: bool}>  $stock
+     * @return ?array{item: Item, name: string, key: string, quantity: ?float, unit: string, minimum: ?float, best_before: ?Carbon, crisis: bool}
      */
     public static function match(SupportCollection $stock, string $ingredient): ?array
     {
@@ -139,7 +154,9 @@ class Pantry
         // "Weizenmehl Type 405" → "Mehl"); names of several words have to appear as they are.
         $words = preg_split('/[\s\-\/]+/u', $key) ?: [];
 
-        return $stock->first(fn (array $entry) => $entry['key'] === $key)
+        // The same thing twice (moved over from the crisis stock): first what is left and has to go first.
+        return $stock->filter(fn (array $entry) => $entry['key'] === $key)
+            ->sortBy(fn (array $entry) => [$entry['quantity'] === 0.0 ? 1 : 0, $entry['best_before'] === null ? PHP_INT_MAX : $entry['best_before']->timestamp])->first()
             ?? $stock->filter(fn (array $entry) => mb_strlen($entry['key']) >= 3 && (str_contains($entry['key'], ' ')
                 ? str_contains($key, $entry['key'])
                 : collect($words)->contains(fn (string $word) => $word === $entry['key'] || (mb_strlen($entry['key']) >= 4 && str_ends_with($word, $entry['key'])))))
@@ -258,13 +275,13 @@ class Pantry
     }
 
     /**
-     * Pantry entries whose best-before date is within the next days (or has passed).
+     * Pantry entries whose best-before date is within the next days (or has passed), crisis stock included.
      *
-     * @return SupportCollection<int, array{item: Item, name: string, key: string, quantity: ?float, unit: string, minimum: ?float, best_before: Carbon}>
+     * @return SupportCollection<int, array{item: Item, name: string, key: string, quantity: ?float, unit: string, minimum: ?float, best_before: Carbon, crisis: bool}>
      */
     public static function expiring(User $user, int $householdId, int $days = 3): SupportCollection
     {
-        return self::stock($user, $householdId)
+        return self::stock($user, $householdId, true)
             ->filter(fn (array $entry) => $entry['best_before'] && $entry['best_before']->lte(today()->addDays($days)) && ($entry['quantity'] === null || $entry['quantity'] > 0))
             ->sortBy(fn (array $entry) => $entry['best_before']->timestamp)
             ->values();
@@ -302,7 +319,35 @@ class Pantry
             });
         }
 
+        if (! self::fieldFor($collection, 'reserve')) {
+            DB::transaction(function () use ($collection) {
+                $collection->properties()->create([
+                    'name' => __('Stock type'),
+                    'type' => CollectionProperty::TYPE_SELECT,
+                    'system_key' => 'reserve',
+                    'position' => self::nextPosition($collection->properties()),
+                    'options' => [
+                        ['id' => self::RESERVE_NORMAL, 'name' => __('Normal stock'), 'color' => 'gray'],
+                        ['id' => self::RESERVE_CRISIS, 'name' => __('Crisis stock'), 'color' => 'orange'],
+                    ],
+                ]);
+            });
+        }
+
         return $collection->load('properties');
+    }
+
+    /**
+     * Crisis stock to use up: everything whose use-by date is up to half a year after the end of this month (or
+     * has passed), so the first of the monthly reminders never comes later than half a year before.
+     *
+     * @return SupportCollection<int, array{item: Item, name: string, key: string, quantity: ?float, unit: string, minimum: ?float, best_before: Carbon, crisis: bool}>
+     */
+    public static function crisisDue(User $user, int $householdId): SupportCollection
+    {
+        $until = today()->endOfMonth()->addMonthsNoOverflow(self::CRISIS_MONTHS)->endOfMonth();
+
+        return self::expiring($user, $householdId, (int) today()->diffInDays($until))->where('crisis', true)->values();
     }
 
     /**
@@ -319,7 +364,7 @@ class Pantry
     /**
      * Everything in stock with kind and storage place, for the pantry page.
      *
-     * @return SupportCollection<int, array{item: Item, name: string, key: string, quantity: ?float, unit: string, minimum: ?float, best_before: ?Carbon, kind: string, place: string, low: bool}>
+     * @return SupportCollection<int, array{item: Item, name: string, key: string, quantity: ?float, unit: string, minimum: ?float, best_before: ?Carbon, crisis: bool, kind: string, place: string, place_id: string, low: bool, available: float}>
      */
     public static function inventory(User $user, int $householdId): SupportCollection
     {
@@ -332,10 +377,24 @@ class Pantry
         $kind = self::fieldFor($collection, 'kind');
         $place = self::fieldFor($collection, 'place');
 
-        return self::stock($user, $householdId)->map(function (array $entry) use ($kind, $place) {
+        $stock = self::stock($user, $householdId, true);
+        $counted = [];
+
+        return $stock->map(function (array $entry) use ($kind, $place, $stock, &$counted) {
             $kindOption = $kind?->option((string) $entry['item']->propertyValue($kind));
             $placeOption = $place?->option((string) $entry['item']->propertyValue($place));
             $isSupplies = $kindOption && ($kindOption['id'] === self::KIND_SUPPLIES || preg_match('/verbrauch|haushalt|supplies|drogerie/i', (string) $kindOption['name']));
+
+            $available = (float) $entry['quantity'];
+            $isLow = $entry['minimum'] !== null && $available <= $entry['minimum'];
+
+            // The crisis stock has one entry per use-by date: together they make up the minimum, asked for once.
+            if ($entry['crisis'] && $entry['minimum'] !== null) {
+                $available = (float) $stock->filter(fn (array $other) => $other['crisis'] && $other['key'] === $entry['key'] && $other['unit'] === $entry['unit'])->sum('quantity');
+                $group = $entry['key'].'|'.$entry['unit'];
+                $isLow = $available <= $entry['minimum'] && ! isset($counted[$group]);
+                $counted[$group] = true;
+            }
 
             return [
                 'item' => $entry['item'],
@@ -345,17 +404,20 @@ class Pantry
                 'unit' => $entry['unit'],
                 'minimum' => $entry['minimum'],
                 'best_before' => $entry['best_before'],
+                'crisis' => $entry['crisis'],
                 'kind' => $isSupplies ? self::KIND_SUPPLIES : self::KIND_FOOD,
                 'place' => (string) ($placeOption['name'] ?? ''),
-                'low' => $entry['minimum'] !== null && ($entry['quantity'] ?? 0) <= $entry['minimum'],
+                'place_id' => (string) ($placeOption['id'] ?? ''),
+                'low' => $isLow,
+                'available' => $available,
             ];
         })->values();
     }
 
     /**
-     * Adds an entry, or adds the quantity to an existing one with the same name.
+     * Adds an entry, or adds the quantity to an existing one with the same name (crisis stock: and the same date).
      *
-     * @param  array{name: string, kind: string, quantity: ?float, unit: string, minimum: ?float, place: string, best_before: ?string}  $data
+     * @param  array{name: string, kind: string, quantity: ?float, unit: string, minimum: ?float, place: string, best_before: ?string, crisis?: bool}  $data
      */
     public static function add(User $user, int $householdId, array $data): Item
     {
@@ -366,7 +428,9 @@ class Pantry
         // different new ingredients can still both land on the same position.
         return DB::transaction(function () use ($user, $householdId, $data, $collection) {
             $key = IngredientUnits::nameKey($data['name']);
-            $item = self::stock($user, $householdId)->first(fn (array $entry) => $entry['key'] === $key)['item'] ?? null;
+            $isCrisis = $data['crisis'] ?? false;
+            $item = self::stock($user, $householdId, true)->first(fn (array $entry) => $entry['key'] === $key && $entry['crisis'] === $isCrisis
+                && (! $isCrisis || $entry['best_before']?->toDateString() === ($data['best_before'] ?: null)))['item'] ?? null;
             $quantityField = self::fieldFor($collection, 'quantity');
 
             if ($item) {
@@ -395,6 +459,10 @@ class Pantry
                 if ($field = self::fieldFor($collection, 'kind')) {
                     $item->setPropertyValue($field, self::kindOptionId($field, $data['kind']));
                 }
+
+                if ($isCrisis && ($field = self::fieldFor($collection, 'reserve'))) {
+                    $item->setPropertyValue($field, self::RESERVE_CRISIS);
+                }
             }
 
             if (($field = self::fieldFor($collection, 'minimum')) && $data['minimum'] !== null) {
@@ -413,6 +481,61 @@ class Pantry
 
             return $item;
         });
+    }
+
+    /**
+     * Changes an entry to exactly what the form says; an empty field is cleared.
+     *
+     * @param  array{name: string, kind: string, quantity: ?float, unit: string, minimum: ?float, place: string, best_before: ?string, crisis: bool}  $data
+     */
+    public static function update(User $user, Item $item, array $data): Item
+    {
+        $collection = self::ensure($user, (int) $item->household_id);
+        abort_unless($item->collection_id === $collection->id, 404);
+        $values = ['quantity' => $data['quantity'], 'unit' => $data['unit'] !== '' ? $data['unit'] : null, 'minimum' => $data['minimum'], 'best_before' => $data['best_before'] ?: null];
+
+        foreach ($values as $key => $value) {
+            if ($field = self::fieldFor($collection, $key)) {
+                $item->setPropertyValue($field, $value);
+            }
+        }
+
+        if ($field = self::fieldFor($collection, 'kind')) {
+            $item->setPropertyValue($field, self::kindOptionId($field, $data['kind']));
+        }
+
+        if (($field = self::fieldFor($collection, 'place')) && ($data['place'] === '' || $field->option($data['place']))) {
+            $item->setPropertyValue($field, $data['place'] ?: null);
+        }
+
+        $item->title = mb_substr(trim($data['name']), 0, 255);
+        self::setCrisis($item, $data['crisis'], $collection);
+
+        return $item;
+    }
+
+    /**
+     * Puts an entry aside for emergencies, or back to the normal stock to use it up.
+     */
+    public static function setCrisis(Item $item, bool $isCrisis, ?Collection $collection = null): void
+    {
+        $collection ??= self::collectionFor((int) $item->household_id);
+
+        if ($collection && $item->collection_id === $collection->id && ($field = self::fieldFor($collection, 'reserve'))) {
+            $item->setPropertyValue($field, $isCrisis ? self::RESERVE_CRISIS : null);
+        }
+
+        $item->save();
+    }
+
+    /**
+     * How much to buy of an entry running low ("3 Rollen"), or null without a minimum.
+     *
+     * @param  array{minimum: ?float, available: float, unit: string, ...}  $row
+     */
+    public static function missing(array $row): ?string
+    {
+        return $row['minimum'] !== null ? trim((max(1, $row['minimum'] - $row['available'] + 1) + 0).' '.$row['unit']) : null;
     }
 
     /**

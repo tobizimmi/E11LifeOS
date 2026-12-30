@@ -713,6 +713,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('pantry', [PantryController::class, 'store'])->name('pantry.store');
         Route::post('pantry/shopping', [PantryController::class, 'toShopping'])->name('pantry.shopping');
         Route::post('pantry/{item}/adjust', [PantryController::class, 'adjust'])->whereNumber('item')->name('pantry.adjust');
+        Route::put('pantry/{item}', [PantryController::class, 'update'])->whereNumber('item')->name('pantry.update');
+        Route::post('pantry/{item}/release', [PantryController::class, 'release'])->whereNumber('item')->name('pantry.release');
         Route::delete('pantry/{item}', [PantryController::class, 'destroy'])->whereNumber('item')->name('pantry.destroy');
 
         Route::get('people', [ContactController::class, 'index'])->name('people.index');
@@ -736,6 +738,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('gifts/{gift}', [ContactController::class, 'destroyGift'])->whereNumber('gift')->name('people.gifts.destroy');
 
         Route::get('places', [PlaceController::class, 'index'])->name('places.index');
+        Route::get('places/map', [PlaceController::class, 'map'])->name('places.map');
+        Route::put('places/map', [PlaceController::class, 'switchMap'])->name('places.map.switch');
+        Route::post('places/categories', [PlaceController::class, 'storeCategory'])->name('places.categories.store');
+        Route::put('places/categories/{category}', [PlaceController::class, 'updateCategory'])->whereNumber('category')->name('places.categories.update');
+        Route::delete('places/categories/{category}', [PlaceController::class, 'destroyCategory'])->whereNumber('category')->name('places.categories.destroy');
         Route::post('places', [PlaceController::class, 'store'])->name('places.store');
         Route::put('places/{place}', [PlaceController::class, 'update'])->whereNumber('place')->name('places.update');
         Route::post('places/{place}/visit', [PlaceController::class, 'visit'])->whereNumber('place')->name('places.visit');

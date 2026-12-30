@@ -95,7 +95,7 @@ class ShoppingNeeds
     private static function low(User $user, int $householdId): array
     {
         return array_values(Pantry::inventory($user, $householdId)->where('low', true)->map(function (array $entry): array {
-            $missing = (float) $entry['minimum'] - (float) $entry['quantity'];
+            $missing = (float) $entry['minimum'] - $entry['available'];
 
             return [
                 'label' => $entry['name'],

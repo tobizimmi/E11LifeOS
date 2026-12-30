@@ -154,16 +154,22 @@ class MealSuggestions
             ->each(function (Collection $collection) use ($user, $soon, &$stock, &$expiring) {
                 $bestBefore = self::property($collection, 'Best before');
                 $quantity = self::property($collection, 'Quantity');
+                $reserve = $collection->systemProperty('reserve');
 
                 if (! $bestBefore && ! self::property($collection, 'Minimum stock')) {
                     return;
                 }
 
                 Item::query()->forHousehold($collection->household_id)->visibleTo($user)->where('collection_id', $collection->id)->where('done', false)->get()
-                    ->each(function (Item $entry) use ($bestBefore, $quantity, $soon, &$stock, &$expiring) {
+                    ->each(function (Item $entry) use ($bestBefore, $quantity, $reserve, $soon, &$stock, &$expiring) {
                         $amount = $quantity ? $entry->propertyValue($quantity) : null;
 
                         if (is_numeric($amount) && (float) $amount <= 0) {
+                            return;
+                        }
+
+                        // What is put aside for emergencies is not for the meal plan.
+                        if ($reserve && $entry->propertyValue($reserve) === Pantry::RESERVE_CRISIS) {
                             return;
                         }
 

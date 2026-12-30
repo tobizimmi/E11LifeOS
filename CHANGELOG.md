@@ -3,6 +3,42 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.326.0] – 2026-12-30
+
+### Neu
+- **Mit iPhone-Kontakten abgleichen** (mit der neuen iPhone-App, zu Beginn aus): Ändern sich Name, Nummern, E-Mail-Adressen, Geburtstag oder Adresse im iPhone, übernimmt E11LifeOS das bei Personen, die es hier schon gibt. Was du hier selbst geändert hast, bleibt. Bei Unterschieden auf beiden Seiten entscheidest du. Notizen und Geschenkideen bleiben unberührt.
+- **Ins iPhone-Adressbuch übernehmen**: Änderst du hier Name, Nummern, E-Mail, Geburtstag oder Adresse, fragt die App, ob das auch im iPhone gelten soll. Du siehst jede Änderung vorher und wählst aus. Ohne dein Ja schreibt sie nichts. Den Knopf dafür gibt es auch bei jeder Person.
+
+## [1.325.2] – 2026-12-30
+
+### Geändert
+- **Beim Klingeln steht nur noch die Anzahl**: Statt langer Texte zeigt das iPhone zum Beispiel „Anna Berg · 📌 2“ und bei einem nahen Geburtstag „🎂 05.01.“. Gezählt werden alle offenen Punkte unter „Nicht vergessen“, du musst nichts mehr einzeln freigeben. Den Text sieht dort niemand.
+- **Personenliste**: Neben jedem Namen steht, wie viele Merkpunkte offen sind.
+- **Erledigte Merkpunkte** lassen sich beim Bearbeiten wieder öffnen.
+
+## [1.325.0] – 2026-12-30
+
+### Neu
+- **Personen: alles auf einen Blick**: Jede Person hat jetzt „Nicht vergessen“ für Merkpunkte, „Demnächst“ mit Geburtstag, Aufgaben und Terminen und einen Verlauf mit Anrufen, Treffen, Notizen und deinen Mails.
+- **Notizen zu Personen**: Sie sind verschlüsselt und nur für dich sichtbar, außer du teilst sie mit dem Haushalt. Vertrauliche Notizen öffnen sich nur mit den geschützten Bereichen. Aus einer Notiz wird mit einem Tipp eine Aufgabe oder eine Geschenkidee, und sie kann dich an einem Tag erinnern.
+- **Melde dich mal wieder**: Stelle je Person ein, nach wie vielen Tagen du erinnert werden willst.
+- **Mehrere Nummern und E-Mail-Adressen** je Person, dazu Gruppen wie Familie, Freunde oder Arbeit.
+- **Hinweis beim Klingeln** (mit der neuen iPhone-App): Ruft eine Nummer an, die du bei einer Person gespeichert hast, zeigt das iPhone den Namen, einen nahen Geburtstag und die Anzahl offener Merkpunkte.
+
+### Behoben
+- **Gelöschte Personen**: Wurde eine Person in der App gelöscht, fehlten nach dem Zurückholen ihre Geschenkideen.
+
+## [1.324.3] – 2026-12-30
+
+### Behoben
+- **Lesezeichen: „Neuer Link“** öffnet wieder das Formular. Der Knopf oben auf der Seite hatte keine Wirkung.
+- **PDF-Gestaltung: „Speichern“ oben** speichert jetzt auch. Bisher ging es nur mit dem Knopf weiter unten.
+
+## [1.324.2] – 2026-12-30
+
+### Behoben
+- **Rezepte: „Auf welche Liste?“ ist jetzt immer zu sehen**: Bei Rezepten mit vielen Zutaten stand die Frage außerhalb des sichtbaren Bereichs, und die Zutaten landeten still auf der Standardliste. Jetzt steht sie direkt über dem Knopf, auch im Essensplan.
+
 ## [1.324.1] – 2026-12-29
 
 ### Behoben

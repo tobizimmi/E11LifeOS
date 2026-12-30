@@ -47,4 +47,28 @@ class TemplateTagsTest extends TestCase
 
         $this->assertSame([], $wrong);
     }
+
+    /**
+     * The header is drawn outside the component: wire:click does nothing there, the page has to listen.
+     */
+    public function test_buttons_in_the_header_of_a_page_reach_the_page(): void
+    {
+        $wrong = [];
+
+        foreach (File::allFiles(resource_path('views/livewire')) as $file) {
+            $source = (string) preg_replace('/\{\{--.*?--\}\}/s', '', $file->getContents());
+
+            if (! preg_match('/<x-slot(?: name="|:)header"?[^>]*>(.*?)<\/x-slot/s', $source, $header)) {
+                continue;
+            }
+
+            $sends = str_contains($header[1], 'page-primary') || (preg_match('/<x-page-header[^>]*\s:?action=/', $header[1]) === 1 && ! str_contains($header[1], 'action-href='));
+
+            if (preg_match('/wire:(?!navigate|key)|\$wire/', $header[1]) || ($sends && ! str_contains($source, 'x-on:page-primary.window='))) {
+                $wrong[] = $file->getRelativePathname();
+            }
+        }
+
+        $this->assertSame([], $wrong);
+    }
 }

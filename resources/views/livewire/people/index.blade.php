@@ -6,10 +6,13 @@ use App\Models\Contact;
 use App\Models\GiftIdea;
 use App\Models\Item;
 use App\Models\ShoppingList;
+use App\Support\People\ContactImport;
+use App\Support\People\PersonNotes;
 use App\Support\ShoppingLists;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 
@@ -26,6 +29,9 @@ new #[Layout('layouts.app')] class extends Component
 
     #[Url(as: 'q', except: '')]
     public string $search = '';
+
+    #[Url(as: 'circle', except: '')]
+    public string $circle = '';
 
     public bool $showForm = false;
 
@@ -64,7 +70,7 @@ new #[Layout('layouts.app')] class extends Component
 
     private function resetContact(): void
     {
-        $this->contact = ['name' => '', 'relation' => '', 'birthday' => '', 'birth_year_known' => true, 'anniversary' => '', 'anniversary_label' => '', 'phone' => '', 'email' => '', 'address' => '', 'notes' => '', 'remind_days' => '7', 'private' => false];
+        $this->contact = ['name' => '', 'relation' => '', 'birthday' => '', 'birth_year_known' => true, 'anniversary' => '', 'anniversary_label' => '', 'phone' => '', 'email' => '', 'address' => '', 'notes' => '', 'remind_days' => '7', 'private' => false, 'circle' => '', 'more_phones' => [], 'more_emails' => [], 'keep_in_touch_days' => '', 'call_hint' => true];
         $this->resetValidation();
     }
 
@@ -93,9 +99,29 @@ new #[Layout('layouts.app')] class extends Component
             'notes' => (string) $person->notes,
             'remind_days' => (string) $person->remind_days,
             'private' => $person->visibility === Item::VISIBILITY_PRIVATE,
+            'circle' => (string) $person->circle,
+            'more_phones' => $person->more_phones ?? [],
+            'more_emails' => $person->more_emails ?? [],
+            'keep_in_touch_days' => (string) $person->keep_in_touch_days,
+            'call_hint' => $person->call_hint,
         ];
         $this->showForm = true;
     }
+
+    /**
+     * Another line for a number or an e-mail address.
+     */
+    public function addLine(string $field): void
+    {
+        abort_unless(in_array($field, ['more_phones', 'more_emails'], true), 404);
+
+        if (count($this->contact[$field]) < 20) {
+            $this->contact[$field][] = ['label' => '', 'value' => ''];
+        }
+    }
+
+    #[On('person-changed')]
+    public function personChanged(): void {}
 
     public function save(): void
     {
@@ -111,10 +137,23 @@ new #[Layout('layouts.app')] class extends Component
             'contact.address' => ['nullable', 'string', 'max:500'],
             'contact.notes' => ['nullable', 'string', 'max:5000'],
             'contact.remind_days' => ['required', 'integer', 'between:0,60'],
+            'contact.circle' => ['nullable', Rule::in(array_keys(Contact::circles()))],
+            'contact.more_phones' => ['array', 'max:20'],
+            'contact.more_phones.*.label' => ['nullable', 'string', 'max:40'],
+            'contact.more_phones.*.value' => ['nullable', 'string', 'max:64'],
+            'contact.more_emails' => ['array', 'max:20'],
+            'contact.more_emails.*.label' => ['nullable', 'string', 'max:40'],
+            'contact.more_emails.*.value' => ['nullable', 'email', 'max:255'],
+            'contact.keep_in_touch_days' => ['nullable', 'integer', 'between:1,730'],
+            'contact.call_hint' => ['boolean'],
         ], attributes: ['contact.name' => __('Name')])['contact'];
 
         $attributes = collect($data)->map(fn ($value) => $value === '' ? null : $value)->all();
         $attributes['remind_days'] = (int) $data['remind_days'];
+
+        foreach (['more_phones', 'more_emails'] as $field) {
+            $attributes[$field] = ContactImport::values($data[$field] ?? []) ?: null;
+        }
 
         if ($this->editingId) {
             $person = $this->findContact($this->editingId);
@@ -197,6 +236,7 @@ new #[Layout('layouts.app')] class extends Component
     {
         $people = $this->query()
             ->when(trim($this->search) !== '', fn ($query) => $query->where('name', 'like', '%'.trim($this->search).'%'))
+            ->when($this->circle !== '', fn ($query) => $query->where('circle', $this->circle))
             ->orderBy('name')->get();
 
         $upcoming = $people->filter(fn (Contact $person) => $person->birthday)->map(fn (Contact $person) => ['person' => $person, 'date' => $person->nextBirthday()])
@@ -205,11 +245,14 @@ new #[Layout('layouts.app')] class extends Component
         return [
             'people' => $people,
             'upcoming' => $upcoming,
+            'points' => PersonNotes::openPoints($this->currentUser(), (int) $this->householdId),
+            'touch' => $people->filter(fn (Contact $person) => $person->created_by === Auth::id() && $person->touchDueOn()?->lte(today()))->values(),
             'selected' => $this->personId ? $this->query()->with('giftIdeas')->find($this->personId) : null,
         ];
     }
 }; ?>
 
+@use('App\Support\People\PhoneNumber')
 @php
     $input = 'mt-1 block w-full rounded-md border-gray-300 text-sm shadow-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300';
     $days = fn (\Illuminate\Support\Carbon $date) => (int) today()->diffInDays($date);
@@ -240,10 +283,27 @@ new #[Layout('layouts.app')] class extends Component
                 </section>
             @endif
 
+            @if ($touch->isNotEmpty())
+                <section class="rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
+                    <h3 class="font-semibold text-gray-900 dark:text-gray-100">👋 {{ __('Get in touch again') }}</h3>
+                    <ul class="mt-3 flex flex-wrap gap-2">
+                        @foreach ($touch as $person)
+                            <li wire:key="touch-{{ $person->id }}"><button type="button" wire:click="select({{ $person->id }})" class="min-h-10 rounded-full px-3.5 text-sm text-gray-900 ring-1 ring-gray-200 hover:bg-gray-50 dark:text-gray-100 dark:ring-gray-700 dark:hover:bg-gray-700/40">{{ $person->name }} <span class="text-xs text-gray-500 dark:text-gray-400">{{ $person->last_contact_on ? __('Last contact :date', ['date' => $person->last_contact_on->format('d.m.Y')]) : '' }}</span></button></li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+
             <div class="grid gap-5 md:grid-cols-5">
                 <section class="space-y-3 md:col-span-2">
                     <div class="flex gap-2">
                         <input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('Search people…') }}" class="w-full rounded-lg border-gray-300 text-sm shadow-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
+                        <select wire:model.live="circle" class="w-32! shrink-0 rounded-lg border-gray-300 text-sm shadow-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100" aria-label="{{ __('Circle') }}">
+                            <option value="">{{ __('All') }}</option>
+                            @foreach (Contact::circles() as $key => $label)
+                                <option value="{{ $key }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <ul class="overflow-hidden rounded-2xl bg-white shadow-xs dark:bg-gray-800">
                         @forelse ($people as $person)
@@ -253,6 +313,7 @@ new #[Layout('layouts.app')] class extends Component
                                         <span class="block truncate font-medium text-gray-900 dark:text-gray-100">{{ $person->name }}</span>
                                         <span class="block text-xs text-gray-500 dark:text-gray-400">{{ collect([$person->relation, $person->birthday ? '🎂 '.$person->birthday->format($person->birth_year_known ? 'd.m.Y' : 'd.m.') : null])->filter()->implode(' · ') }}</span>
                                     </span>
+                                    @if ($count = $points[$person->id] ?? 0)<span class="ms-auto shrink-0 text-sm text-gray-600 dark:text-gray-300" title="{{ __('Do not forget') }}">📌 {{ $count }}</span>@endif
                                     @if ($person->visibility === 'private')
                                         <x-private-badge />
                                     @endif
@@ -274,23 +335,25 @@ new #[Layout('layouts.app')] class extends Component
                             <div class="flex items-start justify-between gap-3">
                                 <div>
                                     <h3 class="text-xl font-semibold text-gray-900 dark:text-gray-100">{{ $selected->name }}</h3>
-                                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ $selected->relation }}</p>
+                                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ collect([$selected->relation, Contact::circles()[$selected->circle] ?? null, $selected->last_contact_on ? __('Last contact :date', ['date' => $selected->last_contact_on->format('d.m.Y')]) : null])->filter()->implode(' · ') }}</p>
                                 </div>
                                 <button type="button" wire:click="edit({{ $selected->id }})" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
                             </div>
-                            <dl class="grid gap-3 text-sm sm:grid-cols-2">
+                            <livewire:people.notes :contact-id="$selected->id" :wire:key="'notes-'.$selected->id" />
+
+                            <dl class="grid gap-3 border-t border-gray-100 pt-4 text-sm sm:grid-cols-2 dark:border-gray-700">
                                 @if ($selected->birthday)
                                     <div><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Birthday') }}</dt><dd class="text-gray-900 dark:text-gray-100">{{ $selected->birthday->format($selected->birth_year_known ? 'd.m.Y' : 'd.m.') }} · {{ trans_choice('in :count day|in :count days', $days($selected->nextBirthday())) }}@if ($selected->turns()) ({{ __('turns :age', ['age' => $selected->turns()]) }})@endif</dd></div>
                                 @endif
                                 @if ($selected->anniversary)
                                     <div><dt class="text-xs text-gray-500 dark:text-gray-400">{{ $selected->anniversary_label ?: __('Anniversary') }}</dt><dd class="text-gray-900 dark:text-gray-100">{{ $selected->anniversary->format('d.m.Y') }}</dd></div>
                                 @endif
-                                @if ($selected->phone)
-                                    <div><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Phone') }}</dt><dd><a href="tel:{{ preg_replace('/[^0-9+]/', '', $selected->phone) }}" class="text-indigo-600 hover:underline dark:text-indigo-400">{{ $selected->phone }}</a></dd></div>
-                                @endif
-                                @if ($selected->email)
-                                    <div><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Email') }}</dt><dd><a href="mailto:{{ $selected->email }}" class="text-indigo-600 hover:underline dark:text-indigo-400">{{ $selected->email }}</a></dd></div>
-                                @endif
+                                @foreach ($selected->phones() as $phone)
+                                    <div wire:key="phone-{{ $loop->index }}"><dt class="text-xs text-gray-500 dark:text-gray-400">{{ $phone['label'] ?: __('Phone') }}</dt><dd><a href="tel:{{ preg_replace('/[^0-9+]/', '', str_replace('(0)', '', $phone['value'])) }}" class="text-indigo-600 hover:underline dark:text-indigo-400">{{ $phone['value'] }}</a>@if (PhoneNumber::digits($phone['value']) === null)<span class="block text-xs text-amber-700 dark:text-amber-300">{{ __('Without area code this number is not recognised when they call.') }}</span>@endif</dd></div>
+                                @endforeach
+                                @foreach ($selected->emails() as $email)
+                                    <div wire:key="email-{{ $loop->index }}"><dt class="text-xs text-gray-500 dark:text-gray-400">{{ $email['label'] ?: __('Email') }}</dt><dd><a href="mailto:{{ $email['value'] }}" class="break-all text-indigo-600 hover:underline dark:text-indigo-400">{{ $email['value'] }}</a></dd></div>
+                                @endforeach
                                 @if ($selected->address)
                                     <div class="sm:col-span-2"><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Address') }}</dt><dd class="whitespace-pre-line text-gray-900 dark:text-gray-100">{{ $selected->address }}</dd></div>
                                 @endif
@@ -299,7 +362,6 @@ new #[Layout('layouts.app')] class extends Component
                                 @endif
                             </dl>
                             <div class="flex flex-wrap items-center gap-3 text-sm">
-                                <span class="text-gray-500 dark:text-gray-400">{{ $selected->last_contact_on ? __('Last contact :date', ['date' => $selected->last_contact_on->format('d.m.Y')]) : __('No contact noted yet') }}</span>
                                 <button type="button" wire:click="contacted({{ $selected->id }})" class="rounded-full px-3 py-1 text-xs ring-1 ring-gray-200 hover:bg-gray-50 dark:ring-gray-600 dark:hover:bg-gray-700">👋 {{ __('Had contact today') }}</button>
                             </div>
 
@@ -356,16 +418,33 @@ new #[Layout('layouts.app')] class extends Component
             <form wire:submit="save" id="person-form" @if (! $editingId) data-draft="person" data-draft-restored="{{ __('Draft restored') }}" @endif class="grid gap-3 p-5 sm:grid-cols-2">
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Name') }}<input type="text" wire:model="contact.name" class="{{ $input }}"><x-input-error :messages="$errors->get('contact.name')" /></label>
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Relationship') }}<input type="text" wire:model="contact.relation" class="{{ $input }}" placeholder="{{ __('e.g. Sister, friend') }}"></label>
+                <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Circle') }}
+                    <select wire:model="contact.circle" class="{{ $input }}"><option value="">–</option>@foreach (Contact::circles() as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select>
+                </label>
+                <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Get in touch every … days') }}<input type="number" min="1" max="730" wire:model="contact.keep_in_touch_days" class="{{ $input }}" placeholder="{{ __('e.g. 30') }}"><x-input-error :messages="$errors->get('contact.keep_in_touch_days')" /></label>
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Birthday') }}<input type="date" wire:model="contact.birthday" class="{{ $input }}"><x-input-error :messages="$errors->get('contact.birthday')" /></label>
                 <label class="flex items-end gap-2 pb-2 text-sm text-gray-700 dark:text-gray-300"><input type="checkbox" wire:model="contact.birth_year_known" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Year of birth is correct') }}</label>
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Anniversary') }}<input type="date" wire:model="contact.anniversary" class="{{ $input }}"></label>
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Anniversary name') }}<input type="text" wire:model="contact.anniversary_label" class="{{ $input }}" placeholder="{{ __('e.g. Wedding day') }}"></label>
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Phone') }}<input type="tel" wire:model="contact.phone" class="{{ $input }}"></label>
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Email') }}<input type="email" wire:model="contact.email" class="{{ $input }}"><x-input-error :messages="$errors->get('contact.email')" /></label>
+                @foreach (['more_phones' => ['tel', __('Further number'), __('Add a number')], 'more_emails' => ['email', __('Further e-mail address'), __('Add an e-mail address')]] as $field => [$type, $label, $add])
+                    <div class="space-y-2 sm:col-span-2" wire:key="{{ $field }}">
+                        @foreach ($contact[$field] as $index => $row)
+                            <div class="flex gap-2" wire:key="{{ $field }}-{{ $index }}">
+                                <input type="text" wire:model="contact.{{ $field }}.{{ $index }}.label" placeholder="{{ __('e.g. Work') }}" aria-label="{{ __('Label') }}" class="{{ $input }} w-1/3!">
+                                <input type="{{ $type }}" wire:model="contact.{{ $field }}.{{ $index }}.value" aria-label="{{ $label }}" class="{{ $input }}">
+                            </div>
+                            <x-input-error :messages="$errors->get('contact.'.$field.'.'.$index.'.value')" />
+                        @endforeach
+                        <button type="button" wire:click="addLine('{{ $field }}')" class="py-1 text-sm text-indigo-600 hover:underline dark:text-indigo-400">+ {{ $add }}</button>
+                    </div>
+                @endforeach
                 <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Address') }}<textarea wire:model="contact.address" rows="2" class="{{ $input }}"></textarea></label>
                 <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Notes') }}<textarea wire:model="contact.notes" rows="3" class="{{ $input }}" placeholder="{{ __('Interests, sizes, children’s names …') }}"></textarea></label>
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Remind days before') }}<input type="number" min="0" max="60" wire:model="contact.remind_days" class="{{ $input }}"></label>
                 <label class="flex items-end gap-2 pb-2 text-sm text-gray-700 dark:text-gray-300"><input type="checkbox" wire:model="contact.private" class="rounded-sm border-gray-300 text-indigo-600"> {{ __('Only visible to me') }}</label>
+                <label class="flex items-start gap-2 text-sm text-gray-700 sm:col-span-2 dark:text-gray-300"><input type="checkbox" wire:model="contact.call_hint" class="mt-0.5 rounded-sm border-gray-300 text-indigo-600"> <span>📱 {{ __('Show on the iPhone when they call') }} <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('With the app on your iPhone: the name, a birthday that is near and the number of open points, never their text.') }}</span></span></label>
             </form>
             @if ($editingId)<div class="px-5 pb-5"><livewire:documents-panel type="contact" :id="$editingId" :wire:key="'documents-contact-'.$editingId" /></div>@endif
             <x-slot name="footer">

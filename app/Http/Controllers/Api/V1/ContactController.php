@@ -6,6 +6,8 @@ use App\Models\Contact;
 use App\Models\GiftIdea;
 use App\Models\Household;
 use App\Models\Item;
+use App\Support\People\ContactImport;
+use App\Support\People\PersonNotes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -15,6 +17,9 @@ use Illuminate\Validation\Rule;
  */
 class ContactController extends ApiController
 {
+    /** @var ?array<int, int> open points by person, read once for a whole list */
+    private ?array $points = null;
+
     public function index(): JsonResponse
     {
         return $this->ok(
@@ -60,7 +65,7 @@ class ContactController extends ApiController
     public function destroy(int $person): JsonResponse
     {
         $model = $this->find($person);
-        $model->giftIdeas()->delete();
+        // Gift ideas and notes go with the person, into the trash as well.
         $model->delete();
 
         return $this->ok();
@@ -130,6 +135,15 @@ class ContactController extends ApiController
             'address' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'remind_days' => ['sometimes', 'integer', 'between:0,60'],
+            'circle' => ['sometimes', 'nullable', Rule::in(array_keys(Contact::circles()))],
+            'keep_in_touch_days' => ['sometimes', 'nullable', 'integer', 'between:1,730'],
+            'call_hint' => ['sometimes', 'boolean'],
+            'more_phones' => ['sometimes', 'nullable', 'array', 'max:20'],
+            'more_phones.*.label' => ['nullable', 'string', 'max:40'],
+            'more_phones.*.value' => ['nullable', 'string', 'max:64'],
+            'more_emails' => ['sometimes', 'nullable', 'array', 'max:20'],
+            'more_emails.*.label' => ['nullable', 'string', 'max:40'],
+            'more_emails.*.value' => ['nullable', 'email', 'max:255'],
             'private' => ['sometimes', 'boolean'],
         ]);
     }
@@ -152,6 +166,18 @@ class ContactController extends ApiController
 
         if (array_key_exists('remind_days', $data)) {
             $attributes['remind_days'] = (int) $data['remind_days'];
+        }
+
+        foreach (['circle', 'keep_in_touch_days', 'call_hint'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $attributes[$field] = $data[$field];
+            }
+        }
+
+        foreach (['more_phones', 'more_emails'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $attributes[$field] = ContactImport::values($data[$field] ?? []) ?: null;
+            }
         }
 
         return $attributes;
@@ -198,6 +224,13 @@ class ContactController extends ApiController
             'address' => $person->address,
             'notes' => $person->notes,
             'remind_days' => (int) $person->remind_days,
+            'circle' => $person->circle,
+            'more_phones' => $person->more_phones ?? [],
+            'more_emails' => $person->more_emails ?? [],
+            'keep_in_touch_days' => $person->keep_in_touch_days,
+            'touch_due_on' => $person->touchDueOn()?->toDateString(),
+            'call_hint' => (bool) $person->call_hint,
+            'open_points' => ($this->points ??= PersonNotes::openPoints($this->user(), $this->household()->id))[$person->id] ?? 0,
             'last_contact_on' => $person->last_contact_on?->toDateString(),
             'private' => $person->visibility === Item::VISIBILITY_PRIVATE,
             'mine' => $person->created_by === $this->user()->id,

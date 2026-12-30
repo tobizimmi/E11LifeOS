@@ -179,6 +179,8 @@ class MyShoppingListsTest extends TestCase
         $recipe = Recipe::factory()->create(['household_id' => $this->other->id, 'created_by' => $this->friend->id, 'title' => 'Fondue', 'servings' => 2, 'ingredients' => [['amount' => '400', 'unit' => 'g', 'name' => 'Gruyère', 'isSection' => false]]]);
         $this->share();
         $page = fn () => Volt::actingAs($this->friend)->test('recipes.show', ['recipe' => $recipe->id])->call('chooseIngredients');
+        // The question stands below the ingredients, next to the button, where it is seen on a phone.
+        $this->assertMatchesRegularExpression('/selectedIngredients" value=.*Auf welche Liste\?.*type="submit"/s', $page()->html());
         $page()->assertSee('Auf welche Liste?')->assertDontSee('Grillfest')->assertSee('1 geteilte Liste wartet auf deine Antwort')
             // Not accepted: nothing goes there.
             ->set('shoppingListId', $this->party->id)->call('addToShoppingList');

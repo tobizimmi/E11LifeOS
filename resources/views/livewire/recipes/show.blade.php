@@ -648,7 +648,6 @@ new #[Layout('layouts.app')] class extends Component
                                 $shoppingLists = \App\Support\Shopping\MyLists::shown(auth()->user(), (int) $this->householdId);
                                 $alreadyOnList = \App\Support\Shopping\MyLists::entries(auth()->user(), (int) $this->householdId)->where('shopping_list_id', $shoppingListId)->where('checked', false)->pluck('label')->map(fn ($label) => \App\Support\IngredientUnits::nameKey($label))->all();
                             @endphp
-                            <x-shopping-target :lists="$shoppingLists" :chosen="$shoppingListId" :household-id="(int) $this->householdId" />
                             @foreach ($ingredients as $index => $ingredient)
                                 @if ($ingredient['isSection'])
                                     <p class="pt-2 text-xs font-semibold uppercase text-gray-500">{{ $ingredient['name'] }}</p>
@@ -665,9 +664,13 @@ new #[Layout('layouts.app')] class extends Component
                                     </label>
                                 @endif
                             @endforeach
-                            <div class="flex items-center gap-3 pt-2">
-                                <x-primary-button>{{ __('Put on “:list”', ['list' => ($target = $shoppingLists->firstWhere('id', $shoppingListId) ?? $shoppingLists->first()) ? \App\Support\Shopping\MyLists::label($target, (int) $this->householdId) : __('Shopping list')]) }}</x-primary-button>
-                                <button type="button" wire:click="$set('choosingIngredients', false)" class="text-sm text-gray-500 underline">{{ __('Cancel') }}</button>
+                            {{-- Right above the button: with many ingredients the question was out of sight at the top. --}}
+                            <div class="scroll-mb-32 scroll-mt-24 pt-2" x-data x-init="$nextTick(() => $el.scrollIntoView({ block: 'nearest' }))">
+                                <x-shopping-target :lists="$shoppingLists" :chosen="$shoppingListId" :household-id="(int) $this->householdId" />
+                                <div class="flex items-center gap-3 pt-2">
+                                    <x-primary-button>{{ __('Put on “:list”', ['list' => ($target = $shoppingLists->firstWhere('id', $shoppingListId) ?? $shoppingLists->first()) ? \App\Support\Shopping\MyLists::label($target, (int) $this->householdId) : __('Shopping list')]) }}</x-primary-button>
+                                    <button type="button" wire:click="$set('choosingIngredients', false)" class="text-sm text-gray-500 underline">{{ __('Cancel') }}</button>
+                                </div>
                             </div>
                         </form>
                     @else

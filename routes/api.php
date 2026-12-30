@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\CollectionController;
 use App\Http\Controllers\Api\V1\CollectionSetupController;
 use App\Http\Controllers\Api\V1\CollectionViewsController;
 use App\Http\Controllers\Api\V1\ContactController;
+use App\Http\Controllers\Api\V1\ContactNoteController;
 use App\Http\Controllers\Api\V1\ContractController;
 use App\Http\Controllers\Api\V1\CookbookController;
 use App\Http\Controllers\Api\V1\DashboardController;
@@ -720,6 +721,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('people/{person}', [ContactController::class, 'destroy'])->whereNumber('person')->name('people.destroy');
         Route::post('people/{person}/contacted', [ContactController::class, 'contacted'])->whereNumber('person')->name('people.contacted');
         Route::post('people/{person}/gifts', [ContactController::class, 'storeGift'])->whereNumber('person')->name('people.gifts.store');
+        Route::get('people/callers', [ContactNoteController::class, 'callers'])->name('people.callers');
+        Route::post('people/import', [ContactNoteController::class, 'import'])->middleware('throttle:api-20')->name('people.import');
+        Route::post('people/phone-sync', [ContactNoteController::class, 'phoneSync'])->middleware('throttle:api-60')->name('people.phone-sync');
+        Route::post('people/{person}/phone-compare', [ContactNoteController::class, 'phoneCompare'])->whereNumber('person')->name('people.phone-compare');
+        Route::get('people/{person}/overview', [ContactNoteController::class, 'overview'])->whereNumber('person')->name('people.overview');
+        Route::post('people/{person}/notes', [ContactNoteController::class, 'store'])->whereNumber('person')->name('people.notes.store');
+        Route::get('people/notes/{note}', [ContactNoteController::class, 'show'])->whereNumber('note')->name('people.notes.show');
+        Route::put('people/notes/{note}', [ContactNoteController::class, 'update'])->whereNumber('note')->name('people.notes.update');
+        Route::delete('people/notes/{note}', [ContactNoteController::class, 'destroy'])->whereNumber('note')->name('people.notes.destroy');
+        Route::post('people/notes/{note}/task', [ContactNoteController::class, 'toTask'])->whereNumber('note')->name('people.notes.task');
+        Route::post('people/notes/{note}/gift', [ContactNoteController::class, 'toGift'])->whereNumber('note')->name('people.notes.gift');
         Route::put('gifts/{gift}', [ContactController::class, 'updateGift'])->whereNumber('gift')->name('people.gifts.update');
         Route::delete('gifts/{gift}', [ContactController::class, 'destroyGift'])->whereNumber('gift')->name('people.gifts.destroy');
 

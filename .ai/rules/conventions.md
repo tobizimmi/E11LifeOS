@@ -96,6 +96,8 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
   Mehrere Nebenseiten: `<x-header-more :links>` (Handy: ein Knopf). Ansichten umschalten: `<x-view-switch>`; Unterbereiche: `<x-section-nav>`. Linien-Icons (`<x-icon>`) statt Emojis in Knöpfen.
 - Klassen, die auch statisch gesetzt sind, in Alpine nur mit Objekt-Syntax umschalten (`{ 'max-lg:hidden': ! open }`) –
   String-Syntax entfernt statische Klassen nicht.
+- Kopfzeile (`<x-slot name="header">`) liegt **außerhalb** der Livewire-Komponente: dort kein `wire:click`/`$wire`, sondern `$dispatch('page-primary')`,
+  und das Wurzel-`<div>` hört mit `x-on:page-primary.window="$wire.…"` zu (`TemplateTagsTest` prüft das).
 - Navigation: `App\Support\Navigation` (Gruppen, Favoriten, ausgeblendet, `tabs()` = 2 freie Plätze der Handy-Leiste). Leiste,
   Kopfzeile und Seitenleiste in `livewire/layout/navigation`, „Alle Bereiche" + Anpassen in `livewire/navigation/settings`;
   Änderungen melden mit `navigation-changed`. Am Handy ist die Seitenleiste ein Einschub hinter ☰

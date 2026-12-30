@@ -377,11 +377,12 @@ new #[Layout('layouts.app')] class extends Component
     }
 }; ?>
 
-<div>
+<div x-on:page-primary.window="$wire.startAdding()">
     <x-slot name="header">
+        {{-- The header lives outside the component: the button sends page-primary, the page listens. --}}
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">🔖 {{ __('Bookmarks & read later') }}</h2>
-            <x-primary-button type="button" wire:click="startAdding">+ {{ __('New link') }}</x-primary-button>
+            <x-primary-button type="button" x-data x-on:click="$dispatch('page-primary')">+ {{ __('New link') }}</x-primary-button>
         </div>
     </x-slot>
 

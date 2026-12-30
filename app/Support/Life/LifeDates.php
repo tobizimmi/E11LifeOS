@@ -3,6 +3,7 @@
 namespace App\Support\Life;
 
 use App\Models\Contact;
+use App\Models\ContactNote;
 use App\Models\EmergencyEntry;
 use App\Models\Financing;
 use App\Models\HealthEntry;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Support\Security\Vault;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * Dates of the life areas (expiring documents and later vehicles, maintenance, health, people, trips)
@@ -49,6 +51,7 @@ class LifeDates
         array_push($events, ...self::vehicleEvents($user, $from, $until));
         array_push($events, ...self::homeEvents($user, $from, $until));
         array_push($events, ...self::peopleEvents($user, $from, $until));
+        array_push($events, ...self::contactEvents($user, $from, $until));
         array_push($events, ...self::tripEvents($user, $from, $until));
         array_push($events, ...self::financingEvents($user, $from, $until));
 
@@ -76,6 +79,11 @@ class LifeDates
 
         return array_values(array_filter(self::between($user, $today, $today->copy()->addDays($maxLead)), function (array $event) use ($today) {
             $daysLeft = (int) $today->diffInDays(Carbon::parse($event['date']), false);
+
+            // "Ask Jonas about the move" is for that day, not for the week before.
+            if ($event['kind'] === 'contact') {
+                return $daysLeft === 0;
+            }
 
             return $event['remind'] && in_array($daysLeft, [...self::REMIND_BEFORE, $event['remind_days']], true);
         }));
@@ -255,6 +263,34 @@ class LifeDates
                     $events[] = ['date' => $date->toDateString(), 'title' => $title, 'url' => route('people.index', ['person' => $contact->id]), 'kind' => 'people', 'remind_days' => $contact->remind_days, 'remind' => $contact->created_by === $user->id];
                 }
             }
+        }
+
+        return $events;
+    }
+
+    /**
+     * When to get in touch again, and points about a person the member wants to be reminded of.
+     *
+     * @return list<array{date: string, title: string, url: string, kind: string, remind_days: int, remind: bool}>
+     */
+    private static function contactEvents(User $user, Carbon $from, Carbon $until): array
+    {
+        $household = $user->currentHousehold();
+
+        if (! $household) {
+            return [];
+        }
+
+        $events = [];
+
+        foreach (Contact::query()->visibleTo($user, $household->id)->where('created_by', $user->id)->whereNotNull('keep_in_touch_days')->get() as $contact) {
+            if ($contact->touchDueOn()?->betweenIncluded($from, $until)) {
+                $events[] = ['date' => $contact->touchDueOn()->toDateString(), 'title' => '👋 '.__('Get in touch with :name again', ['name' => $contact->name]), 'url' => route('people.index', ['person' => $contact->id]), 'kind' => 'contact', 'remind_days' => 0, 'remind' => true];
+            }
+        }
+
+        foreach (ContactNote::query()->visibleTo($user, $household->id)->where('created_by', $user->id)->whereNull('done_at')->whereBetween('remind_on', [$from->toDateString(), $until->toDateString().' 23:59:59'])->with('contact')->get() as $note) {
+            $events[] = ['date' => $note->remind_on->toDateString(), 'title' => '💬 '.$note->contact->name.': '.($note->confidential ? __('Confidential note') : Str::limit(trim((string) preg_replace('/\s+/', ' ', (string) $note->body)), 80)), 'url' => route('people.index', ['person' => $note->contact_id]), 'kind' => 'contact', 'remind_days' => 0, 'remind' => true];
         }
 
         return $events;

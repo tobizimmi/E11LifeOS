@@ -81,7 +81,8 @@ class HealthDocumentsTest extends TestCase
         $this->assertSame([$user->id, $appointment->id, 'imaging'], [$document->user_id, $document->health_entry_id, $document->kind]);
         $this->assertStringNotContainsString('Meniskusriss', $this->raw($document->path));
         $row = json_encode(DB::table('health_documents')->first());
-        foreach (['MRT', 'Braun', 'Kontrolle', 'Befund Knie'] as $secret) {
+        // Whole texts: three letters alone turn up in encrypted text by chance now and then.
+        foreach (['MRT Knie', 'Dr. Braun', 'Kontrolle', 'Befund Knie'] as $secret) {
             $this->assertStringNotContainsString($secret, $row);
         }
 

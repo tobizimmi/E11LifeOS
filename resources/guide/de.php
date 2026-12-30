@@ -489,7 +489,7 @@ return [
         'why' => 'Familie, Freunde und Kollegen mit allem, was du beim nächsten Gespräch wissen willst.',
         'example' => 'Jonas ruft an, und auf dem iPhone steht „Jonas · 📌 2“. Du öffnest die App und siehst sofort, was du ihn fragen wolltest.',
         'steps' => [
-            ['Lege Personen mit Telefonnummer und Geburtstag an, in der iPhone-App auch aus deinen Kontakten.'],
+            ['Lege Personen mit Telefonnummer und Geburtstag an, in der iPhone-App auch aus deinen Kontakten, auf Wunsch mit laufendem Abgleich.'],
             ['Halte unter „Nicht vergessen“ fest, was du ansprechen willst.'],
             ['Notiere Anrufe und Treffen. Mails und Termine stehen von selbst im Verlauf.'],
         ],

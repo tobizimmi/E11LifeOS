@@ -230,6 +230,79 @@ class PersonNotesTest extends TestCase
         $this->assertSame(2, Contact::count());
     }
 
+    public function test_people_follow_the_phone_but_own_changes_stay(): void
+    {
+        $this->withHeaders($this->headersFor($this->user));
+        $card = ['name' => 'Ben Huber', 'phones' => [['label' => 'Mobil', 'value' => '0151 7654321'], ['label' => 'Privat', 'value' => '030 1111111']], 'emails' => [['label' => '', 'value' => 'ben@alt.test']], 'birthday' => '1980-02-03', 'address' => "Weg 1\nBerlin"];
+        $this->postJson('/api/v1/people/import', ['people' => [$card]])->assertOk();
+        $ben = Contact::where('name', 'Ben Huber')->sole();
+        $sync = fn (array $changes = [], array $answers = []) => $this->postJson('/api/v1/people/phone-sync', ['people' => [['id' => $ben->id, ...$card, ...$changes]], 'answers' => $answers])->assertOk()->json('data');
+
+        $this->assertSame(['updated' => [], 'different' => [], 'ahead' => []], $sync());
+
+        // Changed on the phone only: a new number, one gone, moved, married.
+        $new = ['name' => 'Ben Maier', 'phones' => [['label' => 'Mobil', 'value' => '+49 151 7654321'], ['label' => 'Arbeit', 'value' => '030 2222222']], 'address' => 'Allee 2'];
+        $this->assertSame(['Ben Maier'], $sync($new)['updated']);
+        $ben->refresh();
+        $this->assertSame(['Ben Maier', '0151 7654321', [['label' => 'Arbeit', 'value' => '030 2222222']], 'Allee 2'], [$ben->name, $ben->phone, $ben->more_phones, $ben->address]);
+
+        // Changed here only: stays, however often it is compared. What was taken out here does not come back.
+        $ben->update(['name' => 'Benni', 'more_phones' => [['label' => 'Hütte', 'value' => '030 3333333']], 'notes' => 'mag Tee']);
+        $ahead = [['field' => 'name', 'here' => 'Benni', 'phone' => 'Ben Maier', 'label' => '', 'sure' => true], ['field' => 'phones', 'here' => '030 3333333', 'phone' => null, 'label' => 'Hütte', 'sure' => true], ['field' => 'remove_phones', 'here' => '', 'phone' => '030 2222222', 'label' => 'Arbeit', 'sure' => true]];
+        foreach ([1, 2] as $time) {
+            $result = $sync($new);
+            $this->assertSame([[], []], [$result['updated'], $result['different']]);
+            $this->assertSame($ahead, $result['ahead'][0]['changes']);
+        }
+
+        // Once the phone has it too there is nothing left to offer.
+        $this->assertSame(['updated' => [], 'different' => [], 'ahead' => []], $sync([...$new, 'name' => 'Benni', 'phones' => [['label' => 'Mobil', 'value' => '0151 7654321'], ['label' => 'Hütte', 'value' => '030 3333333']]]));
+        $this->assertSame(['Benni', 'Hütte', 'mag Tee'], [$ben->refresh()->name, $ben->more_phones[0]['label'], $ben->notes]);
+
+        // Empty on the phone empties nothing.
+        $this->assertSame([], $sync([...$new, 'name' => 'Benni', 'phones' => [], 'emails' => [], 'birthday' => null, 'address' => null])['updated']);
+        $this->assertSame(['0151 7654321', 'ben@alt.test', '1980-02-03', 'Allee 2'], [$ben->refresh()->phone, $ben->email, $ben->birthday->toDateString(), $ben->address]);
+    }
+
+    public function test_what_changed_on_both_sides_is_asked_once(): void
+    {
+        $this->withHeaders($this->headersFor($this->user));
+        $card = ['id' => $this->anna->id, 'name' => 'Anna', 'phones' => [['value' => '0171 1234567']], 'birthday' => '1991-01-05', 'address' => 'Weg 1'];
+        $sync = fn (array $changes = [], array $answers = []) => $this->postJson('/api/v1/people/phone-sync', ['people' => [[...$card, ...$changes]], 'answers' => $answers])->assertOk()->json('data');
+
+        // The first time: the empty address is filled, the name here stays, the other birthday is a question.
+        $question = [['id' => $this->anna->id, 'name' => 'Anna Berg', 'field' => 'birthday', 'here' => '1990-01-05', 'phone' => '1991-01-05']];
+        $this->assertSame($question, $sync()['different']);
+        $this->assertSame($question, $sync()['different']);
+        $this->assertSame(['Anna Berg', '1990-01-05', 'Weg 1'], [$this->anna->refresh()->name, $this->anna->birthday->toDateString(), $this->anna->address]);
+
+        $this->assertSame([], $sync([], [$this->anna->id => ['birthday' => 'here']])['different']);
+        // The other name is no question and nothing to carry over; the birthday kept here may go to the phone.
+        $this->assertSame(['birthday'], array_column($sync()['ahead'][0]['changes'], 'field'));
+        $this->assertSame([], $sync()['different']);
+        $compare = $this->postJson("/api/v1/people/{$this->anna->id}/phone-compare", ['people' => [$card]])->assertOk()->json('data.changes');
+        $this->assertSame([['name', false], ['birthday', true], ['emails', false]], array_map(fn (array $change): array => [$change['field'], $change['sure']], $compare));
+        $this->assertSame('1990-01-05', $this->anna->refresh()->birthday->toDateString());
+
+        $this->anna->update(['address' => 'Hier 5']);
+        $this->assertSame('address', $sync(['address' => 'Dort 7'])['different'][0]['field']);
+        $this->assertSame([], $sync(['address' => 'Dort 7'], [$this->anna->id => ['address' => 'phone']])['different']);
+        $this->assertSame('Dort 7', $this->anna->refresh()->address);
+
+        // Only written differently, as after the way to the phone and back.
+        $this->anna->update(['address' => 'Allee 2, 10115 Berlin']);
+        $written = $sync(['address' => "Allee 2\n10115 Berlin", 'birthday' => '2000-01-05', 'birth_year_known' => false]);
+        $this->assertSame([[], [], []], [$written['updated'], $written['different'], $written['ahead']]);
+        $this->assertSame(['Allee 2, 10115 Berlin', '1990-01-05'], [$this->anna->refresh()->address, $this->anna->birthday->toDateString()]);
+        $this->anna->update(['address' => 'Dort 7']);
+
+        // Somebody else's person is not touched, also not in the own household.
+        $partner = $this->addMemberTo($this->household);
+        $this->withHeaders($this->headersFor($partner));
+        $this->assertSame(['updated' => [], 'different' => [], 'ahead' => []], $sync(['address' => 'Fremd 1']));
+        $this->assertSame('Dort 7', $this->anna->refresh()->address);
+    }
+
     public function test_a_deleted_person_comes_back_with_notes_and_gift_ideas(): void
     {
         $this->withHeaders($this->headersFor($this->user));

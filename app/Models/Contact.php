@@ -37,10 +37,11 @@ use Illuminate\Support\Carbon;
  * @property ?int $keep_in_touch_days
  * @property bool $call_hint
  * @property ?Carbon $last_contact_on
+ * @property ?array<string, mixed> $phone_copy what last came from the contacts of the iPhone (ContactSync)
  */
 #[Fillable([
     'household_id', 'created_by', 'visibility', 'name', 'relation', 'birthday', 'birth_year_known', 'anniversary', 'anniversary_label',
-    'phone', 'more_phones', 'email', 'more_emails', 'circle', 'address', 'notes', 'remind_days', 'keep_in_touch_days', 'call_hint', 'last_contact_on',
+    'phone', 'more_phones', 'email', 'more_emails', 'circle', 'address', 'notes', 'remind_days', 'keep_in_touch_days', 'call_hint', 'last_contact_on', 'phone_copy',
 ])]
 class Contact extends Model
 {
@@ -56,6 +57,7 @@ class Contact extends Model
             'remind_days' => 'integer',
             'last_contact_on' => 'date',
             'more_phones' => 'array',
+            'phone_copy' => 'array',
             'more_emails' => 'array',
             'keep_in_touch_days' => 'integer',
             'call_hint' => 'boolean',

@@ -7,6 +7,7 @@ use App\Models\GiftIdea;
 use App\Models\Household;
 use App\Models\Item;
 use App\Support\People\ContactImport;
+use App\Support\People\PersonNotes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -16,6 +17,9 @@ use Illuminate\Validation\Rule;
  */
 class ContactController extends ApiController
 {
+    /** @var ?array<int, int> open points by person, read once for a whole list */
+    private ?array $points = null;
+
     public function index(): JsonResponse
     {
         return $this->ok(
@@ -226,6 +230,7 @@ class ContactController extends ApiController
             'keep_in_touch_days' => $person->keep_in_touch_days,
             'touch_due_on' => $person->touchDueOn()?->toDateString(),
             'call_hint' => (bool) $person->call_hint,
+            'open_points' => ($this->points ??= PersonNotes::openPoints($this->user(), $this->household()->id))[$person->id] ?? 0,
             'last_contact_on' => $person->last_contact_on?->toDateString(),
             'private' => $person->visibility === Item::VISIBILITY_PRIVATE,
             'mine' => $person->created_by === $this->user()->id,

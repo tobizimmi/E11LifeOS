@@ -11830,7 +11830,6 @@
     "Missed": "Verpasst",
     "Do not forget": "Nicht vergessen",
     "Add a point": "Merkpunkt hinzufügen",
-    "Shown when they call": "Beim Anruf zu sehen",
     "Confidential": "Vertraulich",
     "Shared with the household": "Mit dem Haushalt geteilt",
     "For example “ask about the move” or “does not eat meat”.": "Zum Beispiel „nach dem Umzug fragen“ oder „isst kein Fleisch“.",
@@ -11841,7 +11840,6 @@
     "Keep under “Do not forget” until it is done": "Unter „Nicht vergessen“ behalten, bis es erledigt ist",
     "Confidential: only opens with the protected areas": "Vertraulich: öffnet sich nur mit den geschützten Bereichen",
     "Show on the iPhone when they call": "Auf dem iPhone zeigen, wenn die Person anruft",
-    "Others can read along on that screen.": "Auf diesem Bildschirm können andere mitlesen.",
     "Becomes": "Wird zu",
     "Trades & services": "Handwerker & Dienste",
     "Get in touch with :name again": "Melde dich mal wieder bei :name",
@@ -11854,7 +11852,7 @@
     "Further e-mail address": "Weitere E-Mail-Adresse",
     "Add an e-mail address": "E-Mail-Adresse hinzufügen",
     "e.g. Work": "z. B. Arbeit",
-    "With the app on your iPhone, for numbers that are not in its contacts.": "Mit der App auf deinem iPhone, für Nummern, die dort nicht in den Kontakten stehen.",
     "Note about a person": "Notiz zu einer Person",
-    "What is done is no longer shown when they call.": "Erledigtes ist beim Anruf nicht mehr zu sehen."
+    "What is done no longer counts when they call.": "Erledigtes zählt beim Anruf nicht mehr mit.",
+    "With the app on your iPhone: the name, a birthday that is near and the number of open points, never their text.": "Mit der App auf deinem iPhone: Name, naher Geburtstag und die Anzahl offener Merkpunkte, nie ihr Text."
 }

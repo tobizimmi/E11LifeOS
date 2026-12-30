@@ -32,9 +32,9 @@ new class extends Component
     public ?int $noteId = null;
 
     /**
-     * @var array{kind: string, direction: string, body: string, happened_at: string, pinned: bool, on_call: bool, confidential: bool, shared: bool, remind_on: string, done: bool}
+     * @var array{kind: string, direction: string, body: string, happened_at: string, pinned: bool, confidential: bool, shared: bool, remind_on: string, done: bool}
      */
-    public array $note = ['kind' => 'note', 'direction' => '', 'body' => '', 'happened_at' => '', 'pinned' => false, 'on_call' => false, 'confidential' => false, 'shared' => false, 'remind_on' => '', 'done' => false];
+    public array $note = ['kind' => 'note', 'direction' => '', 'body' => '', 'happened_at' => '', 'pinned' => false, 'confidential' => false, 'shared' => false, 'remind_on' => '', 'done' => false];
 
     /** The note that becomes a task or a gift idea. */
     #[Locked]
@@ -80,7 +80,7 @@ new class extends Component
         $this->noteId = $note->id;
         $this->note = [
             'kind' => $note->kind, 'direction' => (string) $note->direction, 'body' => (string) $note->body, 'happened_at' => $note->happened_at->format('Y-m-d\TH:i'), 'pinned' => $note->pinned,
-            'on_call' => $note->on_call, 'confidential' => $note->confidential, 'shared' => $note->visibility === Item::VISIBILITY_SHARED, 'remind_on' => (string) $note->remind_on?->toDateString(), 'done' => $note->done_at !== null,
+            'confidential' => $note->confidential, 'shared' => $note->visibility === Item::VISIBILITY_SHARED, 'remind_on' => (string) $note->remind_on?->toDateString(), 'done' => $note->done_at !== null,
         ];
         $this->writing = true;
     }
@@ -108,20 +108,10 @@ new class extends Component
         $note->update(['done_at' => $note->done_at ? null : now()]);
     }
 
-    /** Shows a point when the person calls, or no longer. */
-    public function toggleOnCall(int $id): void
-    {
-        $note = PersonNotes::own(Auth::user(), (int) $this->householdId, $id);
-
-        if (! $note->confidential) {
-            $note->update(['on_call' => ! $note->on_call]);
-        }
-    }
-
-    /** Whoever wants to see it again means that it is not done. */
+    /** Whoever puts it under "do not forget" again means that it is not done. */
     public function updatedNote(mixed $value, string $key): void
     {
-        if ($value && in_array($key, ['on_call', 'pinned'], true)) {
+        if ($value && $key === 'pinned') {
             $this->note['done'] = false;
         }
     }
@@ -202,11 +192,8 @@ new class extends Component
                         <input type="checkbox" wire:click="toggleDone({{ $entry['note_id'] }})" class="mt-0.5 rounded-sm border-gray-400 text-indigo-600 dark:border-gray-500 dark:bg-gray-900" aria-label="{{ __('Done') }}: {{ $entry['title'] }}">
                         <button type="button" wire:click="edit({{ $entry['note_id'] }})" class="min-w-0 flex-1 text-left">
                             <span class="block whitespace-pre-line text-gray-900 dark:text-gray-100">{{ $entry['title'] }}</span>
-                            <span class="block text-xs text-gray-600 dark:text-gray-400">{{ collect([$entry['on_call'] ? '📱 '.__('Shown when they call') : null, $entry['remind_on'] ? '🔔 '.\Illuminate\Support\Carbon::parse($entry['remind_on'])->format('d.m.Y') : null, $entry['confidential'] ? '🔒 '.__('Confidential') : null, $entry['shared'] ? __('Shared with the household') : null])->filter()->implode(' · ') }}</span>
+                            <span class="block text-xs text-gray-600 dark:text-gray-400">{{ collect([$entry['remind_on'] ? '🔔 '.\Illuminate\Support\Carbon::parse($entry['remind_on'])->format('d.m.Y') : null, $entry['confidential'] ? '🔒 '.__('Confidential') : null, $entry['shared'] ? __('Shared with the household') : null])->filter()->implode(' · ') }}</span>
                         </button>
-                        @unless ($entry['confidential'])
-                            <button type="button" wire:click="toggleOnCall({{ $entry['note_id'] }})" aria-pressed="{{ $entry['on_call'] ? 'true' : 'false' }}" title="{{ __('Show on the iPhone when they call') }}" aria-label="{{ __('Show on the iPhone when they call') }}: {{ $entry['title'] }}" @class(['-my-1.5 inline-flex size-10 shrink-0 items-center justify-center rounded-full', 'bg-indigo-600 text-white' => $entry['on_call'], 'text-gray-500 hover:bg-amber-100 dark:text-gray-400 dark:hover:bg-amber-900/40' => ! $entry['on_call']])><span aria-hidden="true">📞</span></button>
-                        @endunless
                     @else
                         <span class="min-w-0 flex-1 whitespace-pre-line text-gray-900 dark:text-gray-100">{{ $entry['title'] }} <span class="text-xs text-gray-600 dark:text-gray-400">{{ $entry['by'] }}</span></span>
                     @endif
@@ -293,12 +280,11 @@ new class extends Component
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Remind me on') }}<input type="date" wire:model="note.remind_on" class="{{ $input }}"></label>
                 <div class="space-y-2.5 text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">
                     @if ($noteId)
-                        <label class="flex items-start gap-2"><input type="checkbox" wire:model="note.done" class="mt-0.5 rounded-sm border-gray-300 text-indigo-600"> <span>✅ {{ __('Done') }} <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('What is done is no longer shown when they call.') }}</span></span></label>
+                        <label class="flex items-start gap-2"><input type="checkbox" wire:model="note.done" class="mt-0.5 rounded-sm border-gray-300 text-indigo-600"> <span>✅ {{ __('Done') }} <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('What is done no longer counts when they call.') }}</span></span></label>
                     @endif
                     <label class="flex items-start gap-2"><input type="checkbox" wire:model.live="note.pinned" class="mt-0.5 rounded-sm border-gray-300 text-indigo-600"> 📌 {{ __('Keep under “Do not forget” until it is done') }}</label>
                     <label class="flex items-start gap-2"><input type="checkbox" wire:model.live="note.confidential" class="mt-0.5 rounded-sm border-gray-300 text-indigo-600"> 🔒 {{ __('Confidential: only opens with the protected areas') }}</label>
                     @unless ($note['confidential'])
-                        <label class="flex items-start gap-2"><input type="checkbox" wire:model.live="note.on_call" class="mt-0.5 rounded-sm border-gray-300 text-indigo-600"> <span>📱 {{ __('Show on the iPhone when they call') }} <span class="block text-xs text-gray-500 dark:text-gray-400">{{ __('Others can read along on that screen.') }}</span></span></label>
                         <label class="flex items-start gap-2"><input type="checkbox" wire:model="note.shared" class="mt-0.5 rounded-sm border-gray-300 text-indigo-600"> {{ __('Share with the household') }}</label>
                     @endunless
                 </div>

@@ -58,7 +58,7 @@ class PersonOverview
             'key' => 'note-'.$note->id, 'kind' => $note->kind, 'icon' => $kind['icon'], 'label' => $kind['label'], 'title' => $closed ? __('Confidential note') : (string) $note->body, 'text' => null,
             'at' => $note->happened_at->toIso8601String(), 'note_id' => $note->id, 'mail_id' => null, 'url' => null, 'direction' => $note->direction,
             'mine' => $note->created_by === $this->user->id, 'shared' => $note->visibility === Item::VISIBILITY_SHARED, 'confidential' => $note->confidential,
-            'pinned' => $note->pinned, 'on_call' => $note->on_call, 'done' => $note->done_at !== null, 'remind_on' => $note->remind_on?->toDateString(),
+            'pinned' => $note->pinned, 'on_call' => false, 'done' => $note->done_at !== null, 'remind_on' => $note->remind_on?->toDateString(),
             'by' => $note->created_by === $this->user->id ? null : $note->creator?->name,
         ];
     }

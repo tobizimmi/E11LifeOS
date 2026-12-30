@@ -3,11 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
-## [1.325.1] – 2026-12-30
+## [1.325.2] – 2026-12-30
 
 ### Geändert
-- **Merkpunkte beim Anruf zeigen**: Tippe neben dem Merkpunkt auf den Hörer, dann ist er beim Klingeln zu sehen.
-- **Erledigte Merkpunkte** lassen sich beim Bearbeiten wieder öffnen. Schaltest du „Beim Anruf zeigen“ ein, gilt der Punkt automatisch wieder als offen.
+- **Beim Klingeln steht nur noch die Anzahl**: Statt langer Texte zeigt das iPhone zum Beispiel „Anna Berg · 📌 2“ und bei einem nahen Geburtstag „🎂 05.01.“. Gezählt werden alle offenen Punkte unter „Nicht vergessen“, du musst nichts mehr einzeln freigeben. Den Text sieht dort niemand.
+- **Personenliste**: Neben jedem Namen steht, wie viele Merkpunkte offen sind.
+- **Erledigte Merkpunkte** lassen sich beim Bearbeiten wieder öffnen.
 
 ## [1.325.0] – 2026-12-30
 
@@ -16,7 +17,7 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 - **Notizen zu Personen**: Sie sind verschlüsselt und nur für dich sichtbar, außer du teilst sie mit dem Haushalt. Vertrauliche Notizen öffnen sich nur mit den geschützten Bereichen. Aus einer Notiz wird mit einem Tipp eine Aufgabe oder eine Geschenkidee, und sie kann dich an einem Tag erinnern.
 - **Melde dich mal wieder**: Stelle je Person ein, nach wie vielen Tagen du erinnert werden willst.
 - **Mehrere Nummern und E-Mail-Adressen** je Person, dazu Gruppen wie Familie, Freunde oder Arbeit.
-- **Hinweis beim Klingeln** (mit der neuen iPhone-App): Ruft eine Nummer an, die du bei einer Person gespeichert hast, zeigt das iPhone den Namen, einen nahen Geburtstag und die Merkpunkte, die du dafür freigibst.
+- **Hinweis beim Klingeln** (mit der neuen iPhone-App): Ruft eine Nummer an, die du bei einer Person gespeichert hast, zeigt das iPhone den Namen, einen nahen Geburtstag und die Anzahl offener Merkpunkte.
 
 ### Behoben
 - **Gelöschte Personen**: Wurde eine Person in der App gelöscht, fehlten nach dem Zurückholen ihre Geschenkideen.

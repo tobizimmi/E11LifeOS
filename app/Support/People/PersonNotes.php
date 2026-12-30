@@ -29,7 +29,6 @@ class PersonNotes
             'body' => ['sometimes', 'nullable', 'string', 'max:10000'],
             'happened_at' => ['sometimes', 'nullable', 'date', 'before_or_equal:'.now()->addDay()->toDateTimeString()],
             'pinned' => ['sometimes', 'boolean'],
-            'on_call' => ['sometimes', 'boolean'],
             'confidential' => ['sometimes', 'boolean'],
             'shared' => ['sometimes', 'boolean'],
             'remind_on' => ['sometimes', 'nullable', 'date'],
@@ -46,7 +45,7 @@ class PersonNotes
             Vault::demand($user);
         }
 
-        $attributes = array_intersect_key($data, array_flip(['kind', 'direction', 'pinned', 'on_call', 'confidential', 'remind_on']));
+        $attributes = array_intersect_key($data, array_flip(['kind', 'direction', 'pinned', 'confidential', 'remind_on']));
 
         if (array_key_exists('body', $data)) {
             $attributes['body'] = trim((string) $data['body']) ?: null;
@@ -62,17 +61,16 @@ class PersonNotes
 
         if (array_key_exists('done', $data)) {
             $attributes['done_at'] = $data['done'] ? ($note->done_at ?? now()) : null;
-        } elseif ($note?->done_at && ((($data['on_call'] ?? false) && ! $note->on_call) || (($data['pinned'] ?? false) && ! $note->pinned))) {
-            // Whoever wants to see it again when they call means that it is not done.
+        } elseif ($note?->done_at && ($data['pinned'] ?? false) && ! $note->pinned) {
+            // Whoever puts it under "do not forget" again means that it is not done.
             $attributes['done_at'] = null;
         }
 
         $note ??= new ContactNote(['household_id' => $person->household_id, 'contact_id' => $person->id, 'created_by' => $user->id, 'visibility' => Item::VISIBILITY_PRIVATE, 'happened_at' => now()]);
         $note->fill($attributes);
 
-        // The call screen can be read by others, and so can what is shared.
         if ($note->confidential) {
-            $note->fill(['on_call' => false, 'visibility' => Item::VISIBILITY_PRIVATE]);
+            $note->visibility = Item::VISIBILITY_PRIVATE;
         }
 
         abort_if($note->body === null && $note->kind === ContactNote::NOTE, 422, __('Please write something.'));
@@ -83,6 +81,17 @@ class PersonNotes
         }
 
         return $note;
+    }
+
+    /**
+     * How many points under "do not forget" the member still has open, by person.
+     *
+     * @return array<int, int>
+     */
+    public static function openPoints(User $user, int $householdId): array
+    {
+        return ContactNote::query()->visibleTo($user, $householdId)->where('pinned', true)->whereNull('done_at')->toBase()
+            ->selectRaw('contact_id, count(*) as points')->groupBy('contact_id')->pluck('points', 'contact_id')->map(fn (mixed $points): int => (int) $points)->all();
     }
 
     /**

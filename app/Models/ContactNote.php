@@ -26,12 +26,11 @@ use Illuminate\Support\Carbon;
  * @property ?string $body
  * @property Carbon $happened_at
  * @property bool $pinned
- * @property bool $on_call
  * @property bool $confidential
  * @property ?Carbon $remind_on
  * @property ?Carbon $done_at
  */
-#[Fillable(['household_id', 'contact_id', 'created_by', 'visibility', 'kind', 'direction', 'body', 'happened_at', 'pinned', 'on_call', 'confidential', 'remind_on', 'done_at'])]
+#[Fillable(['household_id', 'contact_id', 'created_by', 'visibility', 'kind', 'direction', 'body', 'happened_at', 'pinned', 'confidential', 'remind_on', 'done_at'])]
 class ContactNote extends Model
 {
     /** @use HasFactory<ContactNoteFactory> */
@@ -55,7 +54,6 @@ class ContactNote extends Model
             'body' => 'encrypted',
             'happened_at' => 'datetime',
             'pinned' => 'boolean',
-            'on_call' => 'boolean',
             'confidential' => 'boolean',
             'remind_on' => 'date',
             'done_at' => 'datetime',

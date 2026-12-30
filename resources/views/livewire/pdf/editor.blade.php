@@ -77,11 +77,12 @@ new #[Layout('layouts.app')] class extends Component
     $segment = fn (bool $active) => $active ? 'bg-white text-gray-900 shadow-xs dark:bg-gray-600 dark:text-white' : 'text-gray-600 hover:text-gray-900 dark:text-gray-300';
 @endphp
 
-<div>
+<div x-on:page-primary.window="$wire.save()">
     <x-slot name="header">
+        {{-- The header lives outside the component: the button sends page-primary, the page listens. --}}
         <div class="flex items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">{{ __('PDF design') }}</h2>
-            <x-primary-button type="button" wire:click="save" class="shrink-0">{{ __('Save') }}</x-primary-button>
+            <x-primary-button type="button" x-data x-on:click="$dispatch('page-primary')" class="shrink-0">{{ __('Save') }}</x-primary-button>
         </div>
     </x-slot>
 

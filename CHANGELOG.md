@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.324.3] – 2026-12-30
+
+### Behoben
+- **Lesezeichen: „Neuer Link“** öffnet wieder das Formular. Der Knopf oben auf der Seite hatte keine Wirkung.
+- **PDF-Gestaltung: „Speichern“ oben** speichert jetzt auch. Bisher ging es nur mit dem Knopf weiter unten.
+
 ## [1.324.2] – 2026-12-30
 
 ### Behoben

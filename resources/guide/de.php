@@ -120,7 +120,7 @@ return [
             ['Setze für Wichtiges einen Mindestbestand.'],
             ['Schau oben, was Aufmerksamkeit braucht.'],
         ],
-        'tips' => ['Beim Kochen werden die Zutaten vom Vorrat abgezogen.', '„Passende Rezepte finden“ zeigt, was du mit dem Vorhandenen kochen kannst.', 'Unter „Krisenvorrat“ steht, was du für Notfälle beiseitelegst, sortiert nach dem Monat, in dem es aufgebraucht sein muss. Ab einem halben Jahr vorher erinnert dich die App einmal im Monat.', '„Jetzt verbrauchen“ holt etwas aus dem Krisenvorrat zu den normalen Vorräten. Erst dann rechnen Rezepte damit.', 'Fang klein an: Zehn Dinge reichen, der ganze Keller muss nicht rein.'],
+        'tips' => ['Beim Kochen werden die Zutaten vom Vorrat abgezogen.', '„Passende Rezepte finden“ zeigt, was du mit dem Vorhandenen kochen kannst.', 'Unter „Krisenvorrat“ steht, was du für Notfälle beiseitelegst, sortiert nach dem Monat, in dem es aufgebraucht sein muss. Ab einem halben Jahr vorher erinnert dich die App einmal im Monat.', 'Das Verbrauchsdatum tippst du einfach ein: „15062028“, oder nur Monat und Jahr wie auf der Dose, „062028“.', '„Jetzt verbrauchen“ holt etwas aus dem Krisenvorrat zu den normalen Vorräten. Erst dann rechnen Rezepte damit.', 'Fang klein an: Zehn Dinge reichen, der ganze Keller muss nicht rein.'],
         'with' => ['shopping', 'recipes'],
         'faq' => [],
         'words' => 'vorrat krisenvorrat notvorrat notfall verbrauchsdatum haltbarkeit mindestbestand lebensmittel keller',

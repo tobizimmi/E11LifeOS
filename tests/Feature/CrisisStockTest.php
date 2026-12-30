@@ -127,6 +127,7 @@ class CrisisStockTest extends TestCase
     {
         [$user] = $this->memberWithHousehold();
         $headers = $this->headersFor($user);
+        $this->getJson('/api/v1/pantry', $headers)->assertOk()->assertJsonPath('data.items', [])->assertJsonPath('data.has_crisis_stock', true);
         $body = ['name' => 'Kerzen', 'kind' => 'supplies', 'quantity' => 10, 'best_before' => '2030-01-01', 'crisis' => true];
         $id = $this->postJson('/api/v1/pantry', $body, $headers)->assertCreated()->assertJsonPath('data.crisis', true)->json('data.id');
         $this->putJson("/api/v1/pantry/{$id}", ['quantity' => 8] + $body, $headers)->assertOk()->assertJsonPath('data.quantity', 8)->assertJsonPath('data.kind', 'supplies');

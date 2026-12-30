@@ -98,7 +98,7 @@ new #[Layout('layouts.app')] class extends Component
             'entry.place' => ['nullable', 'string', 'max:20'],
             'entry.best_before' => ['nullable', 'date'],
             'entry.crisis' => ['boolean'],
-        ])['entry'];
+        ], attributes: ['entry.name' => __('Name'), 'entry.best_before' => $this->entry['crisis'] ? __('Use up by') : __('Best before')])['entry'];
 
         $values = [
             'name' => $data['name'],
@@ -268,7 +268,7 @@ new #[Layout('layouts.app')] class extends Component
                         </select>
                     </label>
                     @if ($entry['kind'] === Pantry::KIND_FOOD || $entry['crisis'] || $entry['best_before'] !== '')
-                        <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ $entry['crisis'] ? __('Use up by') : __('Best before') }}<input type="date" wire:model="entry.best_before" class="{{ $input }}"></label>
+                        <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ $entry['crisis'] ? __('Use up by') : __('Best before') }}<x-typed-date model="entry.best_before" future :class="$input" wire:key="use-by-{{ $editingId ?? 'new' }}" /><x-input-error :messages="$errors->get('entry.best_before')" /></label>
                     @endif
                     <label class="flex items-start gap-2 text-sm text-gray-700 sm:col-span-6 dark:text-gray-300">
                         <input type="checkbox" wire:model.live="entry.crisis" class="mt-0.5 rounded-sm border-gray-300 text-indigo-600">

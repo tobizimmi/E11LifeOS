@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.327.1] – 2026-12-30
+
+### Geändert
+- **Verbrauchsdatum eintippen**: „15062028“ genügt, die Punkte setzt das Feld selbst. Steht auf der Packung nur Monat und Jahr, reicht „062028“, dann gilt der letzte Tag des Monats. In der iPhone-App geht das auch bei anderen Daten weit in der Zukunft, etwa bei Ausweisen, TÜV und Versicherungen, und jeder Kalender kann jahresweise springen.
+
+### Behoben
+- **Krisenvorrat in der iPhone-App**: Die Auswahl zwischen normalen Vorräten und Krisenvorrat bleibt nach dem Hinzufügen stehen.
+
 ## [1.327.0] – 2026-12-30
 
 ### Neu

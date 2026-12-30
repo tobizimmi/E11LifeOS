@@ -35,7 +35,7 @@ class RecordHistory
     ];
 
     /** Not what somebody wrote: counters, order, marks, files (they are gone) and what a job looks up. */
-    private const TECHNICAL = '/^(id|position|household_id|user_id|created_by|household_|legacy_id|status_|public_.*|.*_token|.*_path|photos|additional_images|original_images|thumb.*|created_at|updated_at|.*_checked_at|.*_count|tracked_.*|lowest_price|last_.*|next_date|archived_at|read_at|is_read|visited|trigger_state|active|starred|is_cover|map_area|visited_places|places_loaded_at|packed|packed_count|done|done_at|starts_scaled|folder_options)$/';
+    private const TECHNICAL = '/^(id|position|household_id|user_id|created_by|household_|legacy_id|status_|public_.*|.*_token|.*_path|photos|additional_images|original_images|thumb.*|created_at|updated_at|.*_checked_at|.*_count|tracked_.*|lowest_price|last_.*|next_date|archived_at|read_at|is_read|visited|trigger_state|active|starred|is_cover|map_area|visited_places|places_loaded_at|packed|packed_count|done|done_at|starts_scaled|folder_options|phone_copy)$/';
 
     /** While values are brought back: what stands there now is always noted. */
     private static bool $restoring = false;

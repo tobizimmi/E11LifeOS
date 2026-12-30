@@ -23,6 +23,7 @@ class ContactImport
         $known = Contact::query()->visibleTo($user, $householdId)->get();
 
         foreach ($people as $row) {
+            $card = ContactSync::card($row);
             $row = ['name' => trim($row['name']), 'phones' => self::values($row['phones'] ?? []), 'emails' => self::values($row['emails'] ?? []), 'birthday' => $row['birthday'] ?? null, 'birth_year_known' => $row['birth_year_known'] ?? true, 'address' => trim((string) ($row['address'] ?? '')) ?: null];
             $person = self::match($known, $row);
 
@@ -31,7 +32,7 @@ class ContactImport
                     'household_id' => $householdId, 'created_by' => $user->id, 'visibility' => Item::VISIBILITY_PRIVATE, 'name' => $row['name'],
                     'phone' => $row['phones'][0]['value'] ?? null, 'more_phones' => array_slice($row['phones'], 1) ?: null,
                     'email' => $row['emails'][0]['value'] ?? null, 'more_emails' => array_slice($row['emails'], 1) ?: null,
-                    'birthday' => $row['birthday'], 'birth_year_known' => $row['birth_year_known'], 'address' => $row['address'],
+                    'birthday' => $row['birthday'], 'birth_year_known' => $row['birth_year_known'], 'address' => $row['address'], 'phone_copy' => $card,
                 ])->refresh());
                 $result['created'][] = $row['name'];
 

@@ -723,6 +723,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('people/{person}/gifts', [ContactController::class, 'storeGift'])->whereNumber('person')->name('people.gifts.store');
         Route::get('people/callers', [ContactNoteController::class, 'callers'])->name('people.callers');
         Route::post('people/import', [ContactNoteController::class, 'import'])->middleware('throttle:api-20')->name('people.import');
+        Route::post('people/phone-sync', [ContactNoteController::class, 'phoneSync'])->middleware('throttle:api-60')->name('people.phone-sync');
+        Route::post('people/{person}/phone-compare', [ContactNoteController::class, 'phoneCompare'])->whereNumber('person')->name('people.phone-compare');
         Route::get('people/{person}/overview', [ContactNoteController::class, 'overview'])->whereNumber('person')->name('people.overview');
         Route::post('people/{person}/notes', [ContactNoteController::class, 'store'])->whereNumber('person')->name('people.notes.store');
         Route::get('people/notes/{note}', [ContactNoteController::class, 'show'])->whereNumber('note')->name('people.notes.show');

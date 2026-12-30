@@ -6,6 +6,7 @@ use App\Models\Contact;
 use App\Models\ContactNote;
 use App\Support\People\CallerHints;
 use App\Support\People\ContactImport;
+use App\Support\People\ContactSync;
 use App\Support\People\PersonNotes;
 use App\Support\People\PersonOverview;
 use App\Support\Security\Vault;
@@ -18,6 +19,21 @@ use Illuminate\Http\Request;
  */
 class ContactNoteController extends ApiController
 {
+    /** What the app sends about people from the contacts of the phone. */
+    private const CARDS = [
+        'people' => ['required', 'array', 'min:1', 'max:500'],
+        'people.*.name' => ['required', 'string', 'max:120'],
+        'people.*.phones' => ['sometimes', 'array', 'max:20'],
+        'people.*.phones.*.label' => ['nullable', 'string', 'max:120'],
+        'people.*.phones.*.value' => ['required', 'string', 'max:64'],
+        'people.*.emails' => ['sometimes', 'array', 'max:20'],
+        'people.*.emails.*.label' => ['nullable', 'string', 'max:120'],
+        'people.*.emails.*.value' => ['required', 'string', 'max:255'],
+        'people.*.birthday' => ['nullable', 'date_format:Y-m-d'],
+        'people.*.birth_year_known' => ['sometimes', 'boolean'],
+        'people.*.address' => ['nullable', 'string', 'max:500'],
+    ];
+
     public function overview(int $person): JsonResponse
     {
         return $this->ok($this->page($this->person($person)));
@@ -90,21 +106,35 @@ class ContactNoteController extends ApiController
 
     public function import(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'people' => ['required', 'array', 'min:1', 'max:500'],
-            'people.*.name' => ['required', 'string', 'max:120'],
-            'people.*.phones' => ['sometimes', 'array', 'max:20'],
-            'people.*.phones.*.label' => ['nullable', 'string', 'max:120'],
-            'people.*.phones.*.value' => ['required', 'string', 'max:64'],
-            'people.*.emails' => ['sometimes', 'array', 'max:20'],
-            'people.*.emails.*.label' => ['nullable', 'string', 'max:120'],
-            'people.*.emails.*.value' => ['required', 'string', 'max:255'],
-            'people.*.birthday' => ['nullable', 'date_format:Y-m-d'],
-            'people.*.birth_year_known' => ['sometimes', 'boolean'],
-            'people.*.address' => ['nullable', 'string', 'max:500'],
-        ]);
+        $data = $request->validate(self::CARDS);
 
         return $this->ok(ContactImport::take($this->user(), $this->householdId(), array_values($data['people'])));
+    }
+
+    /**
+     * People who are here already, as they stand in the contacts of the phone now; `answers` decides what
+     * was changed on both sides.
+     */
+    public function phoneSync(Request $request): JsonResponse
+    {
+        $data = $request->validate(self::CARDS + [
+            'people.*.id' => ['required', 'integer'],
+            'answers' => ['sometimes', 'array', 'max:500'],
+            'answers.*' => ['array:'.implode(',', ContactSync::FIELDS)],
+            'answers.*.*' => ['in:here,phone'],
+        ]);
+
+        return $this->ok(ContactSync::take($this->user(), $this->householdId(), array_values($data['people']), $data['answers'] ?? []));
+    }
+
+    /**
+     * What would change in the contact of the phone if it followed this person. Changes nothing.
+     */
+    public function phoneCompare(Request $request, int $person): JsonResponse
+    {
+        $data = $request->validate(self::CARDS);
+
+        return $this->ok(['changes' => ContactSync::ahead($this->person($person), ContactSync::card($data['people'][0]))]);
     }
 
     /**

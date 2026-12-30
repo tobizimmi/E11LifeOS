@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.326.0] – 2026-12-30
+
+### Neu
+- **Mit iPhone-Kontakten abgleichen** (mit der neuen iPhone-App, zu Beginn aus): Ändern sich Name, Nummern, E-Mail-Adressen, Geburtstag oder Adresse im iPhone, übernimmt E11LifeOS das bei Personen, die es hier schon gibt. Was du hier selbst geändert hast, bleibt. Bei Unterschieden auf beiden Seiten entscheidest du. Notizen und Geschenkideen bleiben unberührt.
+- **Ins iPhone-Adressbuch übernehmen**: Änderst du hier Name, Nummern, E-Mail, Geburtstag oder Adresse, fragt die App, ob das auch im iPhone gelten soll. Du siehst jede Änderung vorher und wählst aus. Ohne dein Ja schreibt sie nichts. Den Knopf dafür gibt es auch bei jeder Person.
+
 ## [1.325.2] – 2026-12-30
 
 ### Geändert

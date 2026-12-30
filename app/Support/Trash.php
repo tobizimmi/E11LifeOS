@@ -60,6 +60,7 @@ class Trash
         Models\Place::class => ['Place', '📍', null],
         Models\Contact::class => ['Person', '👤', null],
         Models\GiftIdea::class => ['Gift idea', '🎁', null],
+        Models\ContactNote::class => ['Note about a person', '👤', null],
         Models\WishlistItem::class => ['Wish', '🌟', null],
         Models\Kid::class => ['Child', '🧒', null],
         Models\KidChore::class => ['Chore for a child', '🧹', null],
@@ -430,6 +431,10 @@ class Trash
 
     public static function areaOf(Model $record): ?string
     {
+        if ($record instanceof Models\ContactNote && $record->confidential) {
+            return Models\ContactNote::AREA;
+        }
+
         $collection = $record instanceof Item ? $record->collection : $record;
 
         return $collection instanceof Collection && $collection->protected ? Vault::FINANCE : self::KINDS[$record::class][2];

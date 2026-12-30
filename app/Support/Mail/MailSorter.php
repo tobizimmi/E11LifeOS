@@ -200,8 +200,10 @@ class MailSorter
             $this->contacts[$account->id] = [];
 
             if ($account->user instanceof User) {
-                foreach (Contact::query()->visibleTo($account->user, $account->household_id)->whereNotNull('email')->pluck('email') as $email) {
-                    $this->contacts[$account->id][mb_strtolower(trim((string) $email))] = true;
+                foreach (Contact::query()->visibleTo($account->user, $account->household_id)->get(['id', 'email', 'more_emails']) as $contact) {
+                    foreach ($contact->emails() as $email) {
+                        $this->contacts[$account->id][mb_strtolower(trim($email['value']))] = true;
+                    }
                 }
             }
         }

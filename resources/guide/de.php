@@ -495,7 +495,7 @@ return [
         ],
         'tips' => ['Mit „Melden alle … Tage“ erinnert dich die App, wenn ihr länger nichts voneinander gehört habt.', 'Notizen siehst nur du, außer du teilst sie. Vertrauliche öffnen sich nur mit den geschützten Bereichen.', 'Aus einer Notiz wird mit dem Pfeil eine Aufgabe oder eine Geschenkidee.', 'Eine Geschenkidee kommt mit einem Tipp auf die Einkaufsliste.'],
         'with' => ['calendar', 'shopping', 'mail'],
-        'faq' => ['Wie kommt der Hinweis auf den Anrufbildschirm?' => 'Schalte in der iPhone-App unter „Menschen“ die Anruferkennung ein und wähle bei einer Notiz „Auf dem iPhone zeigen, wenn die Person anruft“. Das iPhone zeigt ihn bei Nummern, die nicht in seinen Kontakten stehen.', 'Werden Anrufe mitgeschrieben?' => 'Nein, Apple gibt keiner App die Anrufliste. Rufst du aus der App an, fragt sie danach, ob du etwas notieren willst.'],
+        'faq' => ['Wie kommt der Hinweis auf den Anrufbildschirm?' => 'Schalte in der iPhone-App unter „Menschen“ die Anruferkennung ein und tippe bei einem Merkpunkt auf den Hörer. Steht die Nummer auch in deinen iPhone-Kontakten, schalte bei der Person zusätzlich „Hinweis im iPhone-Kontakt“ ein. Erledigte Merkpunkte erscheinen nicht mehr.', 'Werden Anrufe mitgeschrieben?' => 'Nein, Apple gibt keiner App die Anrufliste. Rufst du aus der App an, fragt sie danach, ob du etwas notieren willst.'],
         'words' => 'geburtstag geschenk kontakt freunde familie anruf telefon nummer notiz verlauf crm',
     ],
     'health' => [

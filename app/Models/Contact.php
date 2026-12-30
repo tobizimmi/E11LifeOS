@@ -151,4 +151,12 @@ class Contact extends Model
     {
         return $this->birthday && $this->birth_year_known ? $this->nextBirthday()->year - $this->birthday->year : null;
     }
+
+    /**
+     * How old the person is today (null without a known year).
+     */
+    public function age(): ?int
+    {
+        return $this->birthday && $this->birth_year_known ? $this->birthday->age : null;
+    }
 }

@@ -41,6 +41,7 @@ class PeopleTest extends TestCase
             ->assertHasNoErrors()
             ->assertSee('Nächste Geburtstage')
             ->assertSee('wird 80')
+            ->assertSee('79 Jahre')
             ->assertSee('in 7 Tagen');
 
         $this->artisan('life:reminders')->assertSuccessful();

@@ -428,7 +428,7 @@ new #[Layout('layouts.app')] class extends Component
                 <form wire:submit="saveProfile" class="grid gap-3 rounded-2xl bg-white p-5 shadow-xs sm:grid-cols-6 dark:bg-gray-800">
                     <h3 class="font-semibold text-gray-900 sm:col-span-6 dark:text-gray-100">{{ $isCreating || ! $profile ? __('New person') : __('Edit emergency card') }}</h3>
                     <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Name') }}<input type="text" wire:model="person.name" class="{{ $input }}"><x-input-error :messages="$errors->get('person.name')" /></label>
-                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Date of birth') }}<input type="date" wire:model="person.birth_date" class="{{ $input }}"><x-input-error :messages="$errors->get('person.birth_date')" /></label>
+                    <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Date of birth') }}<x-typed-date model="person.birth_date" :class="$input" /><x-input-error :messages="$errors->get('person.birth_date')" /></label>
                     <label class="text-sm text-gray-700 sm:col-span-1 dark:text-gray-300">{{ __('Sex') }}
                         <select wire:model="person.sex" class="{{ $input }}"><option value="">–</option>@foreach ($sexes as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select>
                     </label>

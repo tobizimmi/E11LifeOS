@@ -11854,5 +11854,8 @@
     "e.g. Work": "z. B. Arbeit",
     "Note about a person": "Notiz zu einer Person",
     "What is done no longer counts when they call.": "Erledigtes zählt beim Anruf nicht mehr mit.",
-    "With the app on your iPhone: the name, a birthday that is near and the number of open points, never their text.": "Mit der App auf deinem iPhone: Name, naher Geburtstag und die Anzahl offener Merkpunkte, nie ihr Text."
+    "With the app on your iPhone: the name, a birthday that is near and the number of open points, never their text.": "Mit der App auf deinem iPhone: Name, naher Geburtstag und die Anzahl offener Merkpunkte, nie ihr Text.",
+    "DD.MM.YYYY": "TT.MM.JJJJ",
+    "also without a year": "auch ohne Jahr",
+    ":count year old|:count years old": ":count Jahr|:count Jahre"
 }

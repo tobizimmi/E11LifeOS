@@ -373,7 +373,7 @@ new #[Layout('layouts.app')] class extends Component
             <form wire:submit="saveKid" id="kid-form" class="grid gap-3 p-5 sm:grid-cols-4">
                 <label class="text-sm text-gray-700 sm:col-span-3 dark:text-gray-300">{{ __('Name') }}<input type="text" wire:model="kid.name" class="{{ $input }}"><x-input-error :messages="$errors->get('kid.name')" /></label>
                 <label class="text-sm text-gray-700 dark:text-gray-300">{{ __('Emoji') }}<input type="text" wire:model="kid.emoji" class="{{ $input }} text-center"></label>
-                <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Birthday') }}<input type="date" wire:model="kid.birth_date" class="{{ $input }}"><x-input-error :messages="$errors->get('kid.birth_date')" /></label>
+                <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Birthday') }}<x-typed-date model="kid.birth_date" :class="$input" /><x-input-error :messages="$errors->get('kid.birth_date')" /></label>
                 <label class="text-sm text-gray-700 sm:col-span-2 dark:text-gray-300">{{ __('Pocket money per week') }}<input type="text" inputmode="decimal" wire:model="kid.weekly_allowance" class="{{ $input }}" placeholder="{{ __('none') }}"><x-input-error :messages="$errors->get('kid.weekly_allowance')" /></label>
                 <label class="text-sm text-gray-700 sm:col-span-4 dark:text-gray-300">{{ __('Paid out on') }}
                     <select wire:model="kid.allowance_day" class="{{ $input }}">

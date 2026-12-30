@@ -331,7 +331,8 @@ new #[Layout('layouts.app')] class extends Component
 
                 <section @class(['md:col-span-3', 'max-md:hidden' => ! $selected])>
                     @if ($selected)
-                        <div class="space-y-4 rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
+                        {{-- On phones the list stands above: a tap on a person leads down to them. --}}
+                        <div wire:key="selected-{{ $selected->id }}" x-data x-init="if (window.innerWidth < 768) $nextTick(() => $el.scrollIntoView({ block: 'start', behavior: 'smooth' }))" class="scroll-mt-20 space-y-4 rounded-2xl bg-white p-5 shadow-xs dark:bg-gray-800">
                             <div class="flex items-start justify-between gap-3">
                                 <div>
                                     <h3 class="text-xl font-semibold text-gray-900 dark:text-gray-100">{{ $selected->name }}</h3>
@@ -339,12 +340,13 @@ new #[Layout('layouts.app')] class extends Component
                                 </div>
                                 <button type="button" wire:click="edit({{ $selected->id }})" class="text-gray-500 dark:text-gray-400 hover:text-indigo-600" aria-label="{{ __('Edit') }}"><x-icon name="pencil" class="h-5 w-5" /></button>
                             </div>
-                            <livewire:people.notes :contact-id="$selected->id" :wire:key="'notes-'.$selected->id" />
-
-                            <dl class="grid gap-3 border-t border-gray-100 pt-4 text-sm sm:grid-cols-2 dark:border-gray-700">
+                            <dl class="grid grid-cols-2 gap-3 text-sm">
                                 @if ($selected->birthday)
                                     <div><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Birthday') }}</dt><dd class="text-gray-900 dark:text-gray-100">{{ $selected->birthday->format($selected->birth_year_known ? 'd.m.Y' : 'd.m.') }} · {{ trans_choice('in :count day|in :count days', $days($selected->nextBirthday())) }}@if ($selected->turns()) ({{ __('turns :age', ['age' => $selected->turns()]) }})@endif</dd></div>
                                 @endif
+                                @unless ($selected->birthday)
+                                    <div><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Birthday') }}</dt><dd><button type="button" wire:click="edit({{ $selected->id }})" class="text-indigo-600 hover:underline dark:text-indigo-400">+ {{ __('Enter') }}</button></dd></div>
+                                @endunless
                                 @if ($selected->anniversary)
                                     <div><dt class="text-xs text-gray-500 dark:text-gray-400">{{ $selected->anniversary_label ?: __('Anniversary') }}</dt><dd class="text-gray-900 dark:text-gray-100">{{ $selected->anniversary->format('d.m.Y') }}</dd></div>
                                 @endif
@@ -355,12 +357,14 @@ new #[Layout('layouts.app')] class extends Component
                                     <div wire:key="email-{{ $loop->index }}"><dt class="text-xs text-gray-500 dark:text-gray-400">{{ $email['label'] ?: __('Email') }}</dt><dd><a href="mailto:{{ $email['value'] }}" class="break-all text-indigo-600 hover:underline dark:text-indigo-400">{{ $email['value'] }}</a></dd></div>
                                 @endforeach
                                 @if ($selected->address)
-                                    <div class="sm:col-span-2"><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Address') }}</dt><dd class="whitespace-pre-line text-gray-900 dark:text-gray-100">{{ $selected->address }}</dd></div>
+                                    <div class="col-span-2"><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Address') }}</dt><dd class="whitespace-pre-line text-gray-900 dark:text-gray-100">{{ $selected->address }}</dd></div>
                                 @endif
                                 @if ($selected->notes)
-                                    <div class="sm:col-span-2"><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Notes') }}</dt><dd class="whitespace-pre-line text-gray-900 dark:text-gray-100">{{ $selected->notes }}</dd></div>
+                                    <div class="col-span-2"><dt class="text-xs text-gray-500 dark:text-gray-400">{{ __('Notes') }}</dt><dd class="whitespace-pre-line text-gray-900 dark:text-gray-100">{{ $selected->notes }}</dd></div>
                                 @endif
                             </dl>
+
+                            <livewire:people.notes :contact-id="$selected->id" :wire:key="'notes-'.$selected->id" />
                             <div class="flex flex-wrap items-center gap-3 text-sm">
                                 <button type="button" wire:click="contacted({{ $selected->id }})" class="rounded-full px-3 py-1 text-xs ring-1 ring-gray-200 hover:bg-gray-50 dark:ring-gray-600 dark:hover:bg-gray-700">👋 {{ __('Had contact today') }}</button>
                             </div>

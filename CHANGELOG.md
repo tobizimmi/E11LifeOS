@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.326.1] – 2026-12-30
+
+### Behoben
+- **Personen: Geburtstag, Nummern, Adresse und Notizen** stehen wieder oben bei der Person. Seit dem Umbau waren sie unter den Verlauf gerutscht. Am Handy springt die Ansicht nach dem Antippen direkt zur Person.
+
 ## [1.326.0] – 2026-12-30
 
 ### Neu

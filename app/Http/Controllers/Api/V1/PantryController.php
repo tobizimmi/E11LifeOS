@@ -23,6 +23,8 @@ class PantryController extends ApiController
         $collection = Pantry::ensure($this->user(), $household->id);
 
         return $this->ok([
+            // Tells the app that the crisis stock is known here, also while the pantry is empty.
+            'has_crisis_stock' => true,
             'kinds' => collect(Pantry::kindOptions())->map(fn (array $kind) => ['key' => $kind['id'], 'label' => $kind['name']])->all(),
             'places' => collect(Pantry::places($collection))->map(fn (string $name, string $id) => ['key' => $id, 'label' => $name])->values()->all(),
             'items' => $this->rows($household->id),

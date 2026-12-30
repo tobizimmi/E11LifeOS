@@ -11897,5 +11897,6 @@
     "There are already :count categories.": "Es gibt schon :count Kategorien.",
     "Please enter a name.": "Bitte gib einen Namen ein.",
     "Delete :name": "„:name“ löschen",
-    "Places without a position are at the end. The map looks for them once an address or city is entered.": "Orte ohne Position stehen unten. Auf der Karte werden sie gesucht, wenn Adresse oder Stadt eingetragen ist."
+    "Places without a position are at the end. The map looks for them once an address or city is entered.": "Orte ohne Position stehen unten. Auf der Karte werden sie gesucht, wenn Adresse oder Stadt eingetragen ist.",
+    "DD.MM.YYYY or MM.YYYY": "TT.MM.JJJJ oder MM.JJJJ"
 }

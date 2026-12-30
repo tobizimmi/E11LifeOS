@@ -1615,7 +1615,7 @@ document.addEventListener('alpine:init', () => {
      * screens, closes at once on tap (the server follows), and can be dragged down by its
      * grabber or header; a flick is projected to decide between closing and snapping back.
      */
-    window.Alpine.data('e11TypedDate', (model, yearModel) => ({
+    window.Alpine.data('e11TypedDate', (model, yearModel, future = false) => ({
         text: '',
         wrong: false,
         init() {
@@ -1628,7 +1628,7 @@ document.addEventListener('alpine:init', () => {
             this.text = dateText(this.text);
         },
         commit() {
-            const found = typedDate(this.text, Boolean(yearModel));
+            const found = typedDate(this.text, Boolean(yearModel), future);
             this.wrong = this.text.trim() !== '' && !found;
             if (found) this.text = dateText(found.iso.split('-').reverse().join('')).slice(0, found.year ? 10 : 6);
             // Something unreadable must not be saved as if the field were empty.
@@ -2958,14 +2958,23 @@ function dateText(text) {
     return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('.');
 }
 
-/** The date in a typed text: { iso, year: whether it is known }, null when there is none. */
-function typedDate(text, yearless = false) {
+/**
+ * The date in a typed text: { iso, year: whether it is known }, null when there is none. With `future` (use-by
+ * dates) "28" is always 2028, and month and year are enough as on a can: "062028" is its last day.
+ */
+function typedDate(text, yearless = false, future = false) {
     const parts = text.includes('.') ? text.split('.').filter(Boolean) : [text.slice(0, 2), text.slice(2, 4), text.slice(4)].filter(Boolean);
+    const only = future ? /^(\d{1,2})\.?(?:20)?\.?(\d\d)$/.exec(text) : null;
+    // No month is above 12, so "06.28" and "06.20.28" can only mean June 2028.
+    if (only && (parts.length === 3 ? parts[1] === '20' : parts[1]?.length === 4 || Number(parts[1]) > 12)) {
+        const last = new Date(2000 + Number(only[2]), Number(only[1]), 0);
+        return Number(only[1]) >= 1 && Number(only[1]) <= 12 ? { iso: `${last.getFullYear()}-${only[1].padStart(2, '0')}-${last.getDate()}`, year: true } : null;
+    }
     const [day, month, typed] = parts.map(Number);
     if (parts.length < 2 || parts.length > 3 || (!yearless && parts.length === 2) || (parts[2] && ![2, 4].includes(parts[2].length))) return null;
     // Without a year in a leap year, so that 29 February stays one. "90" is 1990, "05" is 2005.
     const now = new Date().getFullYear() % 100;
-    const year = parts.length === 2 ? 2000 : parts[2].length === 4 ? typed : typed > now ? 1900 + typed : 2000 + typed;
+    const year = parts.length === 2 ? 2000 : parts[2].length === 4 ? typed : typed > now && !future ? 1900 + typed : 2000 + typed;
     const date = new Date(year, month - 1, day);
     if (year < 1000 || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
     return { iso: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`, year: parts.length === 3 };

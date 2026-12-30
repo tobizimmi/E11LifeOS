@@ -2,6 +2,7 @@
 
 use App\Livewire\Concerns\DeletesWithUndo;
 use App\Livewire\Concerns\InteractsWithHousehold;
+use App\Livewire\Concerns\KeepsFormsComplete;
 use App\Models\Item;
 use App\Models\Place;
 use App\Models\PlaceCategory;
@@ -19,7 +20,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] class extends Component
 {
-    use DeletesWithUndo, InteractsWithHousehold;
+    use DeletesWithUndo, InteractsWithHousehold, KeepsFormsComplete;
 
     #[Url(as: 'q', except: '')]
     public string $search = '';

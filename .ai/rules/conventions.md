@@ -45,6 +45,7 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
 - Graue Schrift: `text-gray-500 dark:text-gray-400` (nie `text-gray-400` im Hellen, Kontrast zu schwach).
 
 ## Volt / Livewire
+- Bekommt ein Formular-Array (`public array $entry = ['name' => '', …]`) ein **neues Feld**, muss die Komponente `Concerns\KeepsFormsComplete` nutzen: Seiten, die beim Deploy offen waren, schicken es noch ohne das Feld (sonst „Undefined array key“).
 - Komponenten sind Single-File: `new #[Layout('layouts.app')] class extends Component { … }` + Blade darunter.
 - Daten an die View per `with()` **oder** `#[Computed]` – pro Komponente konsistent bleiben (bestehende prüfen).
 - Household-Scope: Concern `InteractsWithHousehold` → `currentUser()`, `householdId`, `currentHousehold()`,

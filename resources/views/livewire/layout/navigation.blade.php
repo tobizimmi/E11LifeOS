@@ -126,7 +126,7 @@ new class extends Component
     }
 }; ?>
 
-<div x-data="{ sidebarOpen: false }" x-on:keydown.escape.window="sidebarOpen = false">
+<div x-data="{ sidebarOpen: false }" x-on:keydown.escape.window="sidebarOpen = false" data-fireworks-year="{{ __('Happy New Year :year!', ['year' => ':year']) }}" data-fireworks-eve="{{ __('Have a good start into the new year!') }}">
     {{-- Phone top bar: menu, where am I, notifications, search (spacer keeps the content clear of it) --}}
     <div class="h-14 lg:hidden" aria-hidden="true"></div>
     <div class="e11-material fixed inset-x-0 top-0 z-30 flex h-14 items-center justify-between gap-2 border-b bg-white/80 px-3 backdrop-blur-sm transition-colors duration-200 lg:hidden dark:bg-gray-900/80" :class="$store.chrome.compact ? 'border-gray-200/70 dark:border-gray-800' : 'border-transparent'">
@@ -134,7 +134,7 @@ new class extends Component
             <x-icon name="bars-3" class="h-6 w-6" />
         </button>
         <div class="relative flex min-w-0 flex-1 items-center">
-            <a href="{{ route('dashboard') }}" wire:navigate class="flex items-center gap-2 px-1 font-semibold text-gray-800 transition duration-200 dark:text-gray-200" :class="$store.chrome.compact && $store.chrome.title ? 'opacity-0 -translate-y-1 pointer-events-none' : ''">
+            <a href="{{ route('dashboard') }}" wire:navigate data-fireworks class="flex items-center gap-2 px-1 font-semibold text-gray-800 transition duration-200 dark:text-gray-200" :class="$store.chrome.compact && $store.chrome.title ? 'opacity-0 -translate-y-1 pointer-events-none' : ''">
                 <x-application-logo class="h-7 w-auto fill-current" />
                 {{ config('app.name') }}
             </a>
@@ -183,7 +183,7 @@ new class extends Component
         :class="{ 'max-lg:-translate-x-full': ! sidebarOpen, 'max-lg:invisible': ! sidebarOpen }"
         class="e11-material fixed inset-y-0 start-0 z-50 flex w-72 touch-pan-y flex-col border-e border-gray-200/70 bg-white/95 backdrop-blur-sm max-lg:invisible max-lg:-translate-x-full max-lg:pb-[env(safe-area-inset-bottom)] max-lg:shadow-xl max-lg:transition-[translate,visibility] max-lg:duration-300 max-lg:ease-[cubic-bezier(0.32,0.72,0,1)] lg:z-40 lg:w-64 lg:bg-white/90 dark:border-gray-800 dark:bg-gray-900" aria-label="{{ __('Main navigation') }}">
         <div class="flex h-14 items-center justify-between gap-2 px-4">
-            <a href="{{ route('dashboard') }}" wire:navigate class="flex items-center gap-2 font-semibold text-gray-800 dark:text-gray-200">
+            <a href="{{ route('dashboard') }}" wire:navigate data-fireworks class="flex items-center gap-2 font-semibold text-gray-800 dark:text-gray-200">
                 <x-application-logo class="h-7 w-auto fill-current" />
                 {{ config('app.name') }}
             </a>

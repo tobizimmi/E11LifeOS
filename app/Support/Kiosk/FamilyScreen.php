@@ -24,8 +24,10 @@ use App\Support\ShoppingAisles;
 use App\Support\ShoppingLists;
 use App\Support\TaskInput;
 use App\Support\Weather;
+use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 
 /**
  * The family screen on the wall, for the web and the app: today's agenda and the shopping list, what the
@@ -33,7 +35,7 @@ use Illuminate\Support\Collection;
  *
  * Birthdays, meals and trips come only from what is shared: guests stand in front of the screen, too.
  *
- * @phpstan-type Settings array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, rotate: int, rotation: list<string>}
+ * @phpstan-type Settings array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, rotate: int, rotation: list<string>, stays: array<string, int>, effect: string, pause: int, from: ?int, until: ?int, sky: bool, night: string, nights: array<int, array{from: string, until: string}>}
  * @phpstan-type Heard array{title: string, date: ?string, time: ?string, label: string}
  */
 class FamilyScreen
@@ -48,13 +50,22 @@ class FamilyScreen
 
     public const MAX_IMAGES = 60;
 
-    /** Seconds until the next view comes by itself; 0: it stays. */
-    public const ROTATES = [0, 15, 30, 60, 120, 300];
+    /** Seconds until the next view comes by itself (each view may have its own, see "stays"); 0: it stays. */
+    public const ROTATES = [0, 15, 30, 60, 120, 300, 600];
 
-    /** "home", "week", "shopping" or a smart home dashboard, "board-12". */
-    public const VIEW = '/^(home|week|shopping|board-\d{1,10})$/';
+    /** How one view goes over into the next. */
+    public const EFFECTS = ['fade', 'slide', 'none'];
 
-    private const DEFAULTS = ['panels' => ['weather', 'upcoming'], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'rotate' => 60, 'rotation' => ['home', 'week', 'shopping']];
+    /** When the screen goes dark: never, the same every day, weekdays and weekend apart, or each day on its own. */
+    public const NIGHTS = ['off', 'same', 'weekend', 'daily'];
+
+    /** Seconds without a touch before the change goes on. */
+    public const PAUSES = [30, 60, 120, 300];
+
+    /** "home", "week", "shopping", "calm" (only clock, photo and weather) or a smart home dashboard, "board-12". */
+    public const VIEW = '/^(home|week|shopping|calm|board-\d{1,10})$/';
+
+    private const DEFAULTS = ['panels' => ['weather', 'upcoming'], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'rotate' => 60, 'rotation' => ['home', 'week', 'shopping', 'calm'], 'stays' => [], 'effect' => 'fade', 'pause' => 60, 'from' => null, 'until' => null, 'sky' => true, 'night' => 'off', 'nights' => []];
 
     /**
      * @return array<string, array{label: string, icon: string}>
@@ -81,8 +92,115 @@ class FamilyScreen
         $settings['note'] = (string) $settings['note'];
         $settings['panels'] = array_values(array_intersect(self::PANELS, (array) $settings['panels']));
 
+        $settings['rotation'] = array_values(array_unique(array_filter((array) $settings['rotation'], is_string(...))));
+        $settings['nights'] = self::nights((array) $settings['nights']);
+        $settings['stays'] = array_map(intval(...), (array) $settings['stays']);
+
         /** @var Settings $settings */
         return $settings;
+    }
+
+    /**
+     * The rules for what may be stored, for the page and the app.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public static function rules(string $prefix = ''): array
+    {
+        $rules = [
+            'panels' => ['array'],
+            'panels.*' => [Rule::in(self::PANELS)],
+            'note' => ['nullable', 'string', 'max:300'],
+            'photos' => ['boolean'],
+            'seconds' => [Rule::in(self::SECONDS)],
+            'dim' => [Rule::in(self::DIMS)],
+            'nav' => ['boolean'],
+            'party' => ['boolean'],
+            'sky' => ['boolean'],
+            'night' => [Rule::in(self::NIGHTS)],
+            'nights' => ['array', 'max:7', function (string $attribute, mixed $value, Closure $fail): void {
+                foreach ((array) $value as $day => $times) {
+                    if (! in_array((int) $day, range(1, 7), true) || ! is_array($times) || ! self::isTime($times['from'] ?? null) || ! self::isTime($times['until'] ?? null)) {
+                        $fail(__('Please enter both times.'));
+                    }
+                }
+            }],
+            'rotate' => [Rule::in(self::ROTATES)],
+            'rotation' => ['array', 'max:30'],
+            'rotation.*' => ['string', 'regex:'.self::VIEW],
+            'stays' => ['array', 'max:30', function (string $attribute, mixed $value, Closure $fail): void {
+                foreach ((array) $value as $view => $seconds) {
+                    if (! preg_match(self::VIEW, (string) $view) || ! in_array((int) $seconds, array_slice(self::ROTATES, 1), true)) {
+                        $fail(__('validation.in', ['attribute' => $attribute]));
+                    }
+                }
+            }],
+            'effect' => [Rule::in(self::EFFECTS)],
+            'pause' => [Rule::in(self::PAUSES)],
+            'from' => ['nullable', 'integer', 'between:0,23'],
+            'until' => ['nullable', 'integer', 'between:0,23'],
+        ];
+
+        return array_combine(array_map(fn (string $key): string => $prefix.$key, array_keys($rules)), $rules);
+    }
+
+    private static function isTime(mixed $time): bool
+    {
+        return is_string($time) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time) === 1;
+    }
+
+    /**
+     * The dark hours of all seven days (1 is Monday), each beginning in the evening of its day.
+     *
+     * @param  array<mixed>  $stored
+     * @return array<int, array{from: string, until: string}>
+     */
+    private static function nights(array $stored): array
+    {
+        $nights = [];
+
+        foreach (range(1, 7) as $day) {
+            $times = $stored[$day] ?? null;
+            $isWeekend = $day === 5 || $day === 6;
+            $nights[$day] = is_array($times) && self::isTime($times['from'] ?? null) && self::isTime($times['until'] ?? null)
+                ? ['from' => $times['from'], 'until' => $times['until']]
+                : ['from' => $isWeekend ? '23:00' : '22:00', 'until' => $isWeekend ? '08:00' : '06:00'];
+        }
+
+        return $nights;
+    }
+
+    /**
+     * Every view there is, for the bar and the settings.
+     *
+     * @param  Collection<int, SmartHomeDashboard>  $boards
+     * @return array<string, string>
+     */
+    public static function views(Collection $boards): array
+    {
+        $views = ['home' => '👪 '.__('Family'), 'week' => '🗓️ '.__('Week'), 'shopping' => '🛒 '.__('Shopping run'), 'calm' => '🌤️ '.__('Clock and weather')];
+
+        foreach ($boards as $board) {
+            $views['board-'.$board->id] = ($board->icon ?: '💡').' '.$board->name;
+        }
+
+        return $views;
+    }
+
+    /**
+     * The views that take turns, in their order and each with its seconds; a dashboard that is not there now is left out.
+     *
+     * @param  Settings  $settings
+     * @param  array<string, string>  $views
+     * @return list<array{key: string, seconds: int}>
+     */
+    public static function turns(array $settings, array $views): array
+    {
+        if ($settings['rotate'] === 0) {
+            return [];
+        }
+
+        return array_values(array_map(fn (string $key): array => ['key' => $key, 'seconds' => $settings['stays'][$key] ?? $settings['rotate']], array_filter($settings['rotation'], fn (string $key): bool => isset($views[$key]))));
     }
 
     /**
@@ -156,6 +274,16 @@ class FamilyScreen
         }
 
         return array_filter($extras, fn (array|string|null $content): bool => $content !== null && $content !== '' && $content !== []);
+    }
+
+    /**
+     * The weather outside at the member's place, as long as somebody wants to see it move.
+     *
+     * @return array{kind: string, level: float, temperature: int, icon: string, label: string}|null
+     */
+    public static function sky(User $user): ?array
+    {
+        return $user->weather_latitude !== null && $user->weather_longitude !== null ? Weather::storedNow($user->weather_latitude, $user->weather_longitude) : null;
     }
 
     /**

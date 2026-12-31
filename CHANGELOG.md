@@ -3,13 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
-## [1.330.1] – 2026-12-31
+## [1.331.0] – 2026-12-31
 
 ### Neu
-- **Familienbildschirm wechselt die Ansichten von selbst**: Familie, Woche, Einkauf und auf Wunsch die Smart-Home-Dashboards. Wie oft und welche, stellst du über das Zahnrad ein. Eine lange Liste läuft erst ganz durch, nach einer Berührung wartet der Wechsel eine Minute.
+- **Familienbildschirm wechselt die Ansichten von selbst**: Hinter dem Zahnrad wählst du die Ansichten, auch Smart-Home-Dashboards, ihre Reihenfolge und wie lange jede bleibt, dazu den Übergang und zu welchen Uhrzeiten gewechselt wird. Eine lange Liste läuft erst ganz durch.
+- **Das Wetter von draußen bewegt sich mit**: Regnet es gerade, regnet es auch auf dem Familienbildschirm, dazu Schnee, Nebel, Wolken, Gewitter, Sonne und Sterne. Als Bildschirmschoner gibt es die Ansicht „Uhr und Wetter“. Feuerwerk und Geburtstagsballons kommen an ihren Tagen zusätzlich.
+- **Nachts dunkel**: Nach Zeitplan wird der Familienbildschirm schwarz, als wäre das Tablet aus. Jeden Tag gleich, Montag bis Freitag und Wochenende getrennt oder jeder Tag für sich. Ein Tipp holt alles für eine Minute zurück, ohne Code. In der Silvesternacht bleibt er bis 1 Uhr an.
 
 ### Behoben
-- **Einsprechen auf dem iPad**, wenn die Seite als App auf dem Startbildschirm liegt: iPadOS hört dort nicht zuverlässig direkt zu. Jetzt öffnet sich gleich die Tastatur, und du sprichst über deren Mikrofon. Das Fenster lässt sich immer schließen.
+- **Einsprechen auf dem iPad**, wenn die Seite als App auf dem Startbildschirm liegt: iPadOS hört dort nicht zuverlässig direkt zu. Jetzt öffnet sich gleich die Tastatur, und du sprichst über deren Mikrofon. Das Fenster lässt sich immer schließen. In Safari auf dem iPhone klappt das Einsprechen auch beim zweiten Mal.
 - **Kleine Tablets im Hochformat** bekommen jetzt auch die Ansicht auf einen Blick. Uhr und Datum bleiben stehen, lange Listen laufen von selbst.
 - **Auf dem Handy** bleiben Uhr und Datum ebenfalls oben, die Karten verschwinden unscharf dahinter.
 

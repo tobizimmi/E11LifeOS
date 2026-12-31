@@ -43,6 +43,7 @@ class KioskController extends ApiController
             ])->all(),
             'extras' => (object) FamilyScreen::extras($user, $household),
             'celebration' => FamilyScreen::celebration($user, $household),
+            'sky' => FamilyScreen::sky($user),
             'settings' => $settings,
             'images' => FamilyScreen::images($household->id)->map(fn (KioskImage $image): int => $image->id)->all(),
             'boards' => FamilyScreen::boards($user, $household->id)->map(fn (SmartHomeDashboard $board): array => ['id' => $board->id, 'name' => $board->name, 'icon' => $board->icon])->all(),
@@ -51,25 +52,18 @@ class KioskController extends ApiController
                 'seconds' => FamilyScreen::SECONDS,
                 'dims' => FamilyScreen::DIMS,
                 'rotates' => FamilyScreen::ROTATES,
+                'effects' => FamilyScreen::EFFECTS,
+                'pauses' => FamilyScreen::PAUSES,
             ],
         ]);
     }
 
     public function saveSettings(Request $request): JsonResponse
     {
-        FamilyScreen::save($this->household(), $request->validate([
-            'panels' => ['sometimes', 'array'],
-            'panels.*' => [Rule::in(FamilyScreen::PANELS)],
-            'note' => ['sometimes', 'nullable', 'string', 'max:300'],
-            'photos' => ['sometimes', 'boolean'],
-            'seconds' => ['sometimes', Rule::in(FamilyScreen::SECONDS)],
-            'dim' => ['sometimes', Rule::in(FamilyScreen::DIMS)],
-            'nav' => ['sometimes', 'boolean'],
-            'party' => ['sometimes', 'boolean'],
-            'rotate' => ['sometimes', Rule::in(FamilyScreen::ROTATES)],
-            'rotation' => ['sometimes', 'array', 'max:30'],
-            'rotation.*' => ['string', 'regex:'.FamilyScreen::VIEW],
-        ]));
+        // Only what was sent is changed.
+        $rules = array_map(fn (array $rule): array => ['sometimes', ...$rule], FamilyScreen::rules());
+        unset($rules['panels.*'], $rules['rotation.*']);
+        FamilyScreen::save($this->household(), $request->validate($rules + ['panels.*' => FamilyScreen::rules()['panels.*'], 'rotation.*' => FamilyScreen::rules()['rotation.*']]));
 
         return $this->ok(FamilyScreen::settings($this->household()));
     }

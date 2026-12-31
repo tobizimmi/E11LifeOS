@@ -7,9 +7,13 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * A child of the household with pocket money, chores and a savings goal (no own login needed).
+ *
+ * @property ?Carbon $birth_date
+ * @property string $name
  */
 #[Fillable(['household_id', 'name', 'emoji', 'birth_date', 'weekly_allowance', 'allowance_day', 'last_allowance_on', 'auto_approve', 'goal_title', 'goal_amount'])]
 class Kid extends Model

@@ -649,12 +649,6 @@ parameters:
 			path: app/Models/Item.php
 
 		-
-			message: '#^Cannot access property \$age on string\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: app/Models/Kid.php
-
-		-
 			message: '#^Cannot call method lt\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 1

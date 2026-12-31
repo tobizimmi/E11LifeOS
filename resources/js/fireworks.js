@@ -1,6 +1,7 @@
 /**
  * Fireworks over the whole page: once at the start of a year, otherwise a small secret (see app.js).
- * A canvas that removes itself; a tap or Escape ends it early.
+ * A canvas that removes itself; a tap or Escape ends it early. `ambient` is the short one for the family screen: only
+ * the light, without a word or a dark sheet, and everything below stays usable.
  */
 const COLOURS = ['#ff5d73', '#ffd166', '#4ade80', '#60a5fa', '#c084fc', '#fb923c', '#f472b6', '#fef3c7'];
 const GRAVITY = 0.045;
@@ -8,14 +9,17 @@ const DURATION = 7500;
 
 let running = false;
 
-export default function fireworks({ text = '' } = {}) {
-    if (running) return;
+export default function fireworks({ text = '', ambient = false } = {}) {
+    const lasting = ambient ? 6500 : DURATION;
+    if (running || (ambient && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     running = true;
 
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const overlay = document.createElement('div');
-    overlay.setAttribute('role', 'status');
+    if (ambient) overlay.setAttribute('aria-hidden', 'true');
+    else overlay.setAttribute('role', 'status');
     Object.assign(overlay.style, { position: 'fixed', inset: '0', zIndex: '2000', background: 'rgba(5, 8, 25, 0.86)', opacity: '0', transition: 'opacity 500ms ease', cursor: 'pointer', touchAction: 'none' });
+    if (ambient) Object.assign(overlay.style, { background: 'none', pointerEvents: 'none', zIndex: '60' });
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-hidden', 'true');
     Object.assign(canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' });
@@ -80,7 +84,7 @@ export default function fireworks({ text = '' } = {}) {
             const speed = power * (i % 3 === 0 ? 0.5 : 0.85 + Math.random() * 0.25);
             sparks.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1, fade: 0.009 + Math.random() * 0.009, size: 1.4 + Math.random() * 1.4, colour: i % 3 === 0 ? second : colour });
         }
-        window.E11Haptic?.(8);
+        if (!ambient) window.E11Haptic?.(8);
     };
 
     const draw = (now) => {
@@ -95,7 +99,7 @@ export default function fireworks({ text = '' } = {}) {
         context.fillRect(0, 0, width, height);
         context.globalCompositeOperation = 'lighter';
 
-        if (elapsed > next && elapsed < DURATION - 1800) {
+        if (elapsed > next && elapsed < lasting - 2200) {
             launch();
             if (Math.random() < 0.35) launch();
             next = elapsed + 260 + Math.random() * 420;
@@ -128,14 +132,14 @@ export default function fireworks({ text = '' } = {}) {
             return true;
         });
 
-        if (elapsed > DURATION) end();
+        if (elapsed > lasting) end();
         frame = requestAnimationFrame(draw);
     };
 
     window.addEventListener('resize', measure);
-    document.addEventListener('keydown', key, true);
+    if (!ambient) document.addEventListener('keydown', key, true);
     // The finger that called it up must not end it at once.
-    window.setTimeout(() => overlay.addEventListener('pointerdown', (event) => { event.preventDefault(); end(); }), 600);
+    if (!ambient) window.setTimeout(() => overlay.addEventListener('pointerdown', (event) => { event.preventDefault(); end(); }), 600);
 
     if (still) window.setTimeout(end, 4000);
     else frame = requestAnimationFrame(draw);

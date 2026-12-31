@@ -1222,6 +1222,72 @@ document.addEventListener('alpine:init', () => {
     });
 
     /**
+     * x-roll: a list that is longer than its place moves through it like closing credits: it waits at the top,
+     * glides to the end, waits and begins again. A finger takes over at once, and it goes on by itself later.
+     */
+    window.Alpine.directive('roll', (element, _, { cleanup }) => {
+        const SPEED = 16;
+        const WAIT = 6000;
+        const TOUCHED = 25000;
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let position = 0;
+        let until = performance.now() + WAIT;
+        let last = 0;
+        let isEnding = false;
+        let frame = null;
+
+        const step = (now) => {
+            frame = requestAnimationFrame(step);
+            const passed = Math.min(now - last, 100);
+            last = now;
+            const room = element.scrollHeight - element.clientHeight;
+            element.toggleAttribute('data-rolls', room > 4);
+            element.toggleAttribute('data-moved', element.scrollTop > 4);
+            if (room <= 4 || now < until || document.visibilityState !== 'visible') return;
+
+            if (isEnding) {
+                isEnding = false;
+                element.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }).onfinish = (event) => {
+                    position = 0;
+                    element.scrollTop = 0;
+                    element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
+                    event.target.cancel();
+                };
+                until = now + WAIT + 400;
+
+                return;
+            }
+
+            if (still.matches) {
+                // Page by page instead of gliding.
+                position = Math.min(room, position + element.clientHeight * 0.85);
+                until = now + WAIT * 1.5;
+            } else {
+                position = Math.min(room, position + SPEED * passed / 1000);
+            }
+
+            element.scrollTop = position;
+
+            if (position >= room - 0.5) {
+                isEnding = true;
+                until = now + WAIT;
+            }
+        };
+
+        const touched = () => {
+            until = performance.now() + TOUCHED;
+            isEnding = false;
+            window.setTimeout(() => { position = element.scrollTop; }, TOUCHED - 100);
+        };
+        ['pointerdown', 'wheel', 'touchmove'].forEach((name) => element.addEventListener(name, touched, { passive: true }));
+        frame = requestAnimationFrame(step);
+        cleanup(() => {
+            cancelAnimationFrame(frame);
+            ['pointerdown', 'wheel', 'touchmove'].forEach((name) => element.removeEventListener(name, touched));
+        });
+    });
+
+    /**
      * The family screen on the wall: clock, photos taking turns behind it, a bar that comes with a tap, and
      * adding appointments and shopping by voice (or typed, where the browser cannot listen).
      */
@@ -1252,7 +1318,7 @@ document.addEventListener('alpine:init', () => {
             init() {
                 this.nav = this.isPinned();
                 this.tick();
-                timers.push(window.setInterval(() => this.tick(), 5000));
+                timers.push(window.setInterval(() => this.tick(), 1000));
                 this.keepAwake();
                 this.visible = () => document.visibilityState === 'visible' && this.keepAwake();
                 document.addEventListener('visibilitychange', this.visible);
@@ -1276,8 +1342,16 @@ document.addEventListener('alpine:init', () => {
             },
 
             tick() {
+                const before = this.now;
                 this.now = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
                 this.turnPhoto();
+                // Every minute for a moment, but not while somebody is speaking or setting up.
+                if (before !== this.now && this.mode === '' && !this.$wire.showSettings && document.visibilityState === 'visible') this.party(this.$root.dataset.party);
+            },
+
+            party(kind) {
+                if (kind === 'fireworks') void import('./fireworks').then((module) => module.default({ ambient: true })).catch(() => {});
+                if (kind === 'birthday') void import('./birthday').then((module) => module.default()).catch(() => {});
             },
 
             turnPhoto() {

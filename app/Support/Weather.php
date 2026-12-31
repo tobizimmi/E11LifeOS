@@ -174,6 +174,83 @@ class Weather
     }
 
     /**
+     * The weather outside right now, for the moving background of the family screen: fetched in the background
+     * every quarter of an hour, and forgotten when it is too old to be true.
+     *
+     * @return array{kind: string, level: float, temperature: int, icon: string, label: string}|null
+     */
+    public static function storedNow(float $latitude, float $longitude): ?array
+    {
+        $key = 'weather:now:'.round($latitude, 2).':'.round($longitude, 2);
+        $stored = Cache::get($key);
+
+        if ((! is_array($stored) || $stored['at'] < now()->subMinutes(15)->timestamp) && Cache::add($key.':asked', true, now()->addMinutes(4))) {
+            dispatch(function () use ($key, $latitude, $longitude): void {
+                try {
+                    $current = Http::connectTimeout(4)->timeout(8)->get('https://api.open-meteo.com/v1/forecast', [
+                        'latitude' => $latitude, 'longitude' => $longitude, 'current' => 'weather_code,temperature_2m,is_day', 'timezone' => config('app.timezone'),
+                    ])->json('current');
+                } catch (Throwable) {
+                    // The last one stays for a while; the next try comes in a few minutes.
+                    return;
+                }
+
+                if (is_array($current) && isset($current['weather_code'], $current['temperature_2m'])) {
+                    Cache::put($key, ['at' => now()->timestamp, 'now' => self::scene((int) $current['weather_code'], (bool) ($current['is_day'] ?? true)) + ['temperature' => (int) round((float) $current['temperature_2m'])]], now()->addHours(2));
+                }
+            });
+        }
+
+        return is_array($stored) ? $stored['now'] : null;
+    }
+
+    /**
+     * What the family screen lets happen for a WMO weather code, and how strongly.
+     *
+     * @return array{kind: string, level: float, icon: string, label: string}
+     */
+    public static function scene(int $code, bool $isDay): array
+    {
+        [$icon, $label] = self::describe($code);
+        [$kind, $level] = match (true) {
+            $code <= 1 => [$isDay ? 'sun' : 'stars', 1.0],
+            $code <= 3 => ['clouds', $code === 3 ? 1.3 : 0.9],
+            $code <= 48 => ['fog', 1.0],
+            $code <= 57 => ['rain', 0.35],
+            in_array($code, [61, 66, 80], true) => ['rain', 0.7],
+            in_array($code, [63, 81], true) => ['rain', 1.0],
+            $code <= 67, $code === 82 => ['rain', 1.6],
+            in_array($code, [71, 77, 85], true) => ['snow', 0.7],
+            $code <= 77, $code === 86 => ['snow', $code === 73 ? 1.0 : 1.5],
+            default => ['storm', 1.2],
+        };
+
+        return ['kind' => $kind, 'level' => $level, 'icon' => $code <= 1 && ! $isDay ? '🌙' : $icon, 'label' => $label];
+    }
+
+    /**
+     * The next days for a page that must not wait for the weather service: fetched in the background, and the
+     * last forecast stays while the service is away.
+     *
+     * @return array<string, array{icon: string, label: string, min: int, max: int, rain: int}> keyed by Y-m-d
+     */
+    public static function storedDays(float $latitude, float $longitude): array
+    {
+        $key = 'weather:ahead:'.round($latitude, 2).':'.round($longitude, 2);
+        $stored = Cache::get($key);
+
+        if ((! is_array($stored) || $stored['at'] < now()->subHours(2)->timestamp) && Cache::add($key.':asked', true, now()->addMinutes(10))) {
+            dispatch(function () use ($key, $latitude, $longitude): void {
+                if (($days = Weather::days($latitude, $longitude, today(), today()->addDays(4))) !== []) {
+                    Cache::put($key, ['at' => now()->timestamp, 'days' => $days], now()->addDays(2));
+                }
+            });
+        }
+
+        return is_array($stored) ? $stored['days'] : [];
+    }
+
+    /**
      * "☀️ Sunny, 12–21 °C, rain 10 %".
      *
      * @param  array{icon: string, label: string, min: int, max: int, rain: int}  $weather

@@ -28,6 +28,7 @@ use App\Http\Controllers\InstagramPushController;
 use App\Http\Controllers\InvoicePdfController;
 use App\Http\Controllers\ItemLinkController;
 use App\Http\Controllers\JournalPhotoController;
+use App\Http\Controllers\KioskImageController;
 use App\Http\Controllers\MealPlanPdfController;
 use App\Http\Controllers\NetworkDriveController;
 use App\Http\Controllers\OdysseyPlanPdfController;
@@ -129,6 +130,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('support/files/{message}/{index}', SupportFileController::class)->whereNumber(['message', 'index'])->name('support.file')->middleware('throttle:120,1');
     Volt::route('calendar', 'calendar.index')->name('calendar.index');
     Volt::route('kiosk', 'kiosk.index')->name('kiosk.index');
+    Route::get('kiosk/images/{image}', KioskImageController::class)->whereNumber('image')->name('kiosk.image');
     Volt::route('finances', 'finance-overview.index')->name('finance-overview.index');
     Volt::route('finances/reports', 'finance-reports.index')->name('finance-reports.index');
     Route::get('finances/reports/runs/{run}', FinancialReportDownloadController::class)->whereNumber('run')->name('finance-reports.download');

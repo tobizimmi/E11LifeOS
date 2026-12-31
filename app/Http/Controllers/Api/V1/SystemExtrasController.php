@@ -4,63 +4,17 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\RecipePdfController;
 use App\Models\Recipe;
-use App\Models\ShoppingList;
-use App\Models\ShoppingListEntry;
-use App\Support\CalendarEvents;
 use App\Support\Navigation;
 use App\Support\PdfTheme;
-use App\Support\Security\ApiTaskLens;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * Small system screens of the app: the family screen (kiosk), the member's menu and the PDF design.
+ * Small system screens of the app: the member's menu and the PDF design.
  */
 class SystemExtrasController extends ApiController
 {
-    /**
-     * The day's agenda and the open shopping list for the wall display.
-     */
-    public function kiosk(): JsonResponse
-    {
-        $user = $this->user();
-        $household = $user->currentHousehold();
-        $today = today();
-
-        if (! $household) {
-            return $this->ok(['date' => $today->toDateString(), 'agenda' => [], 'shopping' => []]);
-        }
-
-        $agenda = CalendarEvents::between(
-            $user,
-            $household->id,
-            $today->copy()->startOfDay(),
-            $today->copy()->endOfDay(),
-            [CalendarEvents::TASKS, CalendarEvents::DATES, CalendarEvents::MEALS, CalendarEvents::LIFE, CalendarEvents::EXTERNAL],
-        );
-
-        $shopping = ShoppingListEntry::where('household_id', $household->id)
-            ->where('checked', false)
-            ->whereIn('shopping_list_id', ShoppingList::where('household_id', $household->id)->select('id'))
-            ->orderBy('aisle')->orderBy('position')->orderBy('id')
-            ->limit(60)->get();
-
-        return $this->ok([
-            'date' => $today->toDateString(),
-            'agenda' => collect(ApiTaskLens::withoutWorkEvents($agenda, $household->id))->map(fn (array $event): array => [
-                'time' => $event['time'] ?? null,
-                'title' => (string) $event['title'],
-                'overdue' => $event['overdue'],
-            ])->values()->all(),
-            'shopping' => $shopping->map(fn (ShoppingListEntry $entry): array => [
-                'id' => $entry->id,
-                'label' => $entry->label,
-                'quantity' => $entry->quantity,
-            ])->all(),
-        ]);
-    }
-
     public function menu(): JsonResponse
     {
         return $this->ok($this->menuData());

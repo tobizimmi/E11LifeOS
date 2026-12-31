@@ -9,6 +9,7 @@
         <title>{{ $title ?? config('app.name') }}</title>
         <link rel="manifest" href="{{ asset('manifest.json') }}">
         <link rel="icon" href="{{ asset('icons/icon.svg') }}" type="image/svg+xml">
+        @include('layouts.asset-rescue')
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="h-full bg-gray-100 font-sans text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-100">

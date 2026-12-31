@@ -3,6 +3,38 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.331.0] – 2026-12-31
+
+### Neu
+- **Familienbildschirm wechselt die Ansichten von selbst**: Hinter dem Zahnrad wählst du die Ansichten, auch Smart-Home-Dashboards, ihre Reihenfolge und wie lange jede bleibt, dazu den Übergang und zu welchen Uhrzeiten gewechselt wird. Eine lange Liste läuft erst ganz durch.
+- **Das Wetter von draußen bewegt sich mit**: Regnet es gerade, regnet es auch auf dem Familienbildschirm, dazu Schnee, Nebel, Wolken, Gewitter, Sonne und Sterne. Als Bildschirmschoner gibt es die Ansicht „Uhr und Wetter“. Feuerwerk und Geburtstagsballons kommen an ihren Tagen zusätzlich.
+- **Nachts dunkel**: Nach Zeitplan wird der Familienbildschirm schwarz, als wäre das Tablet aus. Jeden Tag gleich, Montag bis Freitag und Wochenende getrennt oder jeder Tag für sich. Ein Tipp holt alles für eine Minute zurück, ohne Code. In der Silvesternacht bleibt er bis 1 Uhr an.
+
+### Behoben
+- **Einsprechen auf dem iPad**, wenn die Seite als App auf dem Startbildschirm liegt: iPadOS hört dort nicht zuverlässig direkt zu. Jetzt öffnet sich gleich die Tastatur, und du sprichst über deren Mikrofon. Das Fenster lässt sich immer schließen. In Safari auf dem iPhone klappt das Einsprechen auch beim zweiten Mal.
+- **Kleine Tablets im Hochformat** bekommen jetzt auch die Ansicht auf einen Blick. Uhr und Datum bleiben stehen, lange Listen laufen von selbst.
+- **Auf dem Handy** bleiben Uhr und Datum ebenfalls oben, die Karten verschwinden unscharf dahinter.
+
+## [1.330.0] – 2026-12-31
+
+### Neu
+- **Familienbildschirm feiert mit**: An Silvester und Neujahr gibt es jede Minute ein kurzes Feuerwerk, an Geburtstagen Ballons und Konfetti mit Glückwunsch. Alles bleibt dabei bedienbar. Die Geburtstage kommen aus „Personen“ und von den Kindern. Abschalten und ausprobieren geht über das Zahnrad.
+- **Lange Listen laufen von selbst durch**, ruhig wie ein Abspann. Mit dem Finger übernimmst du jederzeit.
+
+### Geändert
+- **Familienbildschirm neu gestaltet**: Alles passt auf einen Blick, mit großer Uhr, Wetter daneben, dem nächsten Termin hervorgehoben und der Einkaufsliste nach Abteilungen. Vergangenes tritt zurück.
+
+## [1.329.0] – 2026-12-31
+
+### Neu
+- **Familienbildschirm: Termine und Einkauf einsprechen**. „Zahnarzt am Donnerstag um halb elf“ zeigt erst, was verstanden wurde, und kommt dann in den Kalender. „Zwei Liter Milch, Brot und Eier“ steht sofort einzeln auf der Einkaufsliste und lässt sich zurücknehmen. Eintippen geht auch.
+- **Ansichten wechseln**: Ein Tipp auf den Bildschirm blendet eine Leiste ein, mit Familie, Woche, Einkauf zum Abhaken und euren Smart-Home-Dashboards zum Schalten. Nach drei Minuten ohne Berührung kommt der Tag zurück. Die Leiste kann auch immer stehen bleiben.
+- **Mehr Informationen**: Wetter, die nächsten Tage, Essen der Woche, Geburtstage, Countdown bis zur nächsten Reise und ein Zettel für alle. Ihr wählt, was ihr sehen wollt.
+- **Eigene Fotos im Hintergrund**, die sich abwechseln. Wie lange jedes bleibt und wie dunkel sie sind, stellt ihr ein. Der Bildschirm bleibt an, wo das Gerät es erlaubt.
+
+### Behoben
+- **Seite ohne Gestaltung**: Kommen Stile und Skripte einmal nicht an, wie auf einem iPad gesehen, lädt sich die Seite selbst neu, statt unbrauchbar stehen zu bleiben.
+
 ## [1.328.0] – 2026-12-31
 
 ### Neu

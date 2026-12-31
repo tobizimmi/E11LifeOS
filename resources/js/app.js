@@ -1222,6 +1222,439 @@ document.addEventListener('alpine:init', () => {
     });
 
     /**
+     * x-roll: a list that is longer than its place moves through it like closing credits: it waits at the top,
+     * glides to the end, waits and begins again. A finger takes over at once, and it goes on by itself later.
+     */
+    window.Alpine.directive('roll', (element, _, { cleanup }) => {
+        // A whole page of cards (phone) may pass quicker than a list in its card.
+        const SPEED = element.classList.contains('e11-page') ? 26 : 16;
+        const WAIT = 6000;
+        const TOUCHED = 25000;
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let position = 0;
+        let until = performance.now() + WAIT;
+        let last = 0;
+        let isEnding = false;
+        let frame = null;
+
+        const step = (now) => {
+            frame = requestAnimationFrame(step);
+            const passed = Math.min(now - last, 100);
+            last = now;
+            const room = element.scrollHeight - element.clientHeight;
+            element.toggleAttribute('data-rolls', room > 4);
+            element.toggleAttribute('data-moved', element.scrollTop > 4);
+            if (room <= 4 || now < until || document.visibilityState !== 'visible') return;
+
+            if (isEnding) {
+                isEnding = false;
+                element.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }).onfinish = (event) => {
+                    position = 0;
+                    element.scrollTop = 0;
+                    element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
+                    event.target.cancel();
+                };
+                until = now + WAIT + 400;
+
+                return;
+            }
+
+            if (still.matches) {
+                // Page by page instead of gliding.
+                position = Math.min(room, position + element.clientHeight * 0.85);
+                until = now + WAIT * 1.5;
+            } else {
+                position = Math.min(room, position + SPEED * passed / 1000);
+            }
+
+            element.scrollTop = position;
+
+            if (position >= room - 0.5) {
+                isEnding = true;
+                until = now + WAIT;
+                // The family screen changes to the next view only after everything was seen once.
+                element.setAttribute('data-seen', '');
+            }
+        };
+
+        const touched = () => {
+            until = performance.now() + TOUCHED;
+            isEnding = false;
+            window.setTimeout(() => { position = element.scrollTop; }, TOUCHED - 100);
+        };
+        ['pointerdown', 'wheel', 'touchmove'].forEach((name) => element.addEventListener(name, touched, { passive: true }));
+        frame = requestAnimationFrame(step);
+        cleanup(() => {
+            cancelAnimationFrame(frame);
+            ['pointerdown', 'wheel', 'touchmove'].forEach((name) => element.removeEventListener(name, touched));
+        });
+    });
+
+    /**
+     * The family screen on the wall: clock, photos taking turns behind it, a bar that comes with a tap, and
+     * adding appointments and shopping by voice (or typed, where the browser cannot listen).
+     */
+    window.Alpine.data('familyScreen', ({ texts }) => {
+        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        // An app on the home screen of an iPad or iPhone has the recognition, asks for the microphone and then often
+        // never answers. There the microphone of the keyboard does it.
+        const isAppleApp = navigator.standalone === true;
+        // In Safari itself it listens once and stays deaf until the page is loaded anew.
+        const isAppleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        let wasHeard = false;
+        const SILENT = 7000;
+        const quietly = (work) => {
+            try {
+                work();
+            } catch {
+                // Safari throws when it is stopped before it has begun.
+            }
+        };
+        const BAR = 8000;
+        const HOME = 3 * 60 * 1000;
+        const LONGEST = 4 * 60 * 1000;
+        const timers = [];
+        let recognition = null;
+        let hide = null;
+        let home = null;
+        let shown = { url: '', layer: null, at: 0 };
+        let lock = null;
+        let used = 0;
+        let since = Date.now();
+        let isTurning = false;
+        let measure = null;
+        let sky = null;
+        let skyUntil = 0;
+        const AWAKE = 60 * 1000;
+
+        return {
+            now: '',
+            nav: false,
+            canListen: !!Recognition,
+            byKeyboard: isAppleApp || !Recognition,
+            mode: '',
+            text: '',
+            date: '',
+            heard: null,
+            done: null,
+            error: '',
+            listening: false,
+            busy: false,
+            peeking: false,
+            dark: false,
+
+            init() {
+                this.nav = this.isPinned();
+                this.tick();
+                timers.push(window.setInterval(() => this.tick(), 1000));
+                // On a phone the cards pass behind the clock: they have to know how much room it takes.
+                measure = new ResizeObserver(() => this.$root.style.setProperty('--kiosk-head', `${this.$refs.head.offsetTop + this.$refs.head.offsetHeight}px`));
+                measure.observe(this.$refs.head);
+                this.$watch('$wire.view', () => this.arrive());
+                this.keepAwake();
+                this.visible = () => document.visibilityState === 'visible' && this.keepAwake();
+                document.addEventListener('visibilitychange', this.visible);
+            },
+
+            destroy() {
+                timers.forEach(window.clearInterval);
+                window.clearTimeout(hide);
+                window.clearTimeout(home);
+                document.removeEventListener('visibilitychange', this.visible);
+                measure?.disconnect();
+                sky?.then((scene) => scene.stop());
+                quietly(() => recognition?.abort());
+                lock?.release?.().catch(() => {});
+            },
+
+            async keepAwake() {
+                try {
+                    lock = await navigator.wakeLock?.request('screen');
+                } catch {
+                    // The device decides on its own then.
+                }
+            },
+
+            tick() {
+                const before = this.now;
+                this.now = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+                this.turnPhoto();
+                this.dark = this.isNight() && Date.now() - used > AWAKE && this.mode === '' && !this.$wire.showSettings;
+                if (this.dark) return this.showSky('', 1);
+                // Every minute for a moment, but not while somebody is speaking or setting up.
+                if (before !== this.now && this.mode === '' && !this.$wire.showSettings && document.visibilityState === 'visible') this.party(this.$root.dataset.party);
+                this.turnView();
+                if (Date.now() > skyUntil) this.showSky(...(this.$root.dataset.sky ? JSON.parse(this.$root.dataset.sky) : ['', 1]));
+            },
+
+            showSky(kind, level) {
+                if (Motion.reduced() || (!sky && !kind)) return;
+                sky ??= import('./weather').then((module) => module.default(this.$refs.sky));
+                sky.then((scene) => scene.set(kind, level)).catch(() => {});
+            },
+
+            /** Whether the plan says dark now: from the evening of today, or still from yesterday's. */
+            isNight() {
+                if (!this.$root.dataset.night) return false;
+                const nights = JSON.parse(this.$root.dataset.night);
+                const now = new Date();
+                const [month, date, hour] = [now.getMonth(), now.getDate(), now.getHours()];
+                // Nobody sleeps through the fireworks at the turn of the year.
+                if (this.$root.dataset.party === 'fireworks' && ((month === 11 && date === 31 && hour >= 12) || (month === 0 && date === 1 && hour < 1))) return false;
+                const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+                const at = hour * 60 + now.getMinutes();
+                const day = now.getDay() || 7;
+                const [today, yesterday] = [nights[day], nights[day === 1 ? 7 : day - 1]];
+                const [from, until] = [minutes(today.from), minutes(today.until)];
+                if (from < until ? at >= from && at < until : from > until && at >= from) return true;
+
+                return minutes(yesterday.from) > minutes(yesterday.until) && at < minutes(yesterday.until);
+            },
+
+            /** A preview: the settings step aside for a moment. */
+            peek(show) {
+                this.peeking = true;
+                skyUntil = Date.now() + 9000;
+                show();
+                window.setTimeout(() => { this.peeking = false; }, 8000);
+            },
+
+            /** The next view by itself, once this one had its time and long lists were seen to the end. */
+            turnView() {
+                const data = this.$root.dataset;
+                const turns = JSON.parse(data.turns || '[]');
+                const [from, until] = JSON.parse(data.hours || '[null,null]');
+                const hour = new Date().getHours();
+                // "22 to 6" goes over midnight.
+                const start = from ?? 0;
+                const end = until ?? 24;
+                const isTime = start === end || (start < end ? hour >= start && hour < end : hour >= start || hour < end);
+                const at = turns.findIndex((turn) => turn.key === this.$wire.view);
+                const stayed = Date.now() - since;
+                if (turns.length === 0 || isTurning || this.mode !== '' || this.$wire.showSettings || document.visibilityState !== 'visible' || Date.now() - used < Number(data.pause) * 1000) return;
+
+                const next = isTime ? turns[(at + 1) % turns.length].key : 'home';
+                if (next === this.$wire.view || stayed < (turns[at]?.seconds ?? 30) * 1000) return;
+                // The day has the shopping list only in passing, so it keeps to its time; a view of its own is shown to the end.
+                if (this.$wire.view !== 'home' && stayed < LONGEST && this.$root.querySelector('[data-rolls]:not([data-seen])')) return;
+
+                isTurning = true;
+                const go = () => this.$wire.set('view', next).catch(() => {}).finally(() => { this.arrive(); isTurning = false; });
+                if (data.effect === 'none') return go();
+                const away = data.effect === 'slide' && !Motion.reduced() ? { opacity: 0, transform: 'translateX(-4%)' } : { opacity: 0 };
+                // Without a connection the view stays, and it comes back into sight.
+                this.$refs.page.animate([{ opacity: 1, transform: 'none' }, away], { duration: 320, easing: 'ease-in', fill: 'forwards' }).onfinish = go;
+            },
+
+            arrive() {
+                since = Date.now();
+                const page = this.$refs.page;
+                page.scrollTop = 0;
+                page.removeAttribute('data-seen');
+                page.getAnimations().forEach((animation) => animation.cancel());
+                if (this.$root.dataset.effect === 'none') return;
+                const slides = this.$root.dataset.effect === 'slide' && !Motion.reduced();
+                page.animate([{ opacity: 0, transform: slides ? 'translateX(5%)' : 'none' }, { opacity: 1, transform: 'none' }], { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+            },
+
+            party(kind) {
+                if (kind === 'fireworks') void import('./fireworks').then((module) => module.default({ ambient: true })).catch(() => {});
+                if (kind === 'birthday') void import('./birthday').then((module) => module.default()).catch(() => {});
+            },
+
+            turnPhoto() {
+                const photos = JSON.parse(this.$root.dataset.photos || '[]');
+                const isGone = shown.url !== '' && !photos.includes(shown.url);
+
+                if (photos.length === 0) {
+                    shown.layer && (shown.layer.style.opacity = '0');
+                    shown = { url: '', layer: shown.layer, at: 0 };
+
+                    return;
+                }
+
+                if (shown.url !== '' && !isGone && (photos.length === 1 || Date.now() - shown.at < Number(this.$root.dataset.seconds) * 1000)) return;
+
+                const url = photos[(photos.indexOf(shown.url) + 1) % photos.length];
+                const before = shown.layer;
+                const layer = before === this.$refs.photoA ? this.$refs.photoB : this.$refs.photoA;
+                shown = { url, layer, at: Date.now() };
+                // Shown once it is loaded, so the wall never goes black in between.
+                const picture = new Image();
+                picture.onload = () => {
+                    layer.style.backgroundImage = `url("${url}")`;
+                    layer.style.opacity = '1';
+                    if (before) before.style.opacity = '0';
+                };
+                picture.onerror = () => { shown = { url, layer: before, at: Date.now() }; };
+                picture.src = url;
+            },
+
+            /** A tap brings the bar; it goes again, and other views return to the day after a while. */
+            touched() {
+                used = Date.now();
+                this.dark = false;
+                window.clearTimeout(hide);
+                window.clearTimeout(home);
+                // After the tap itself, so the bar never appears right under the finger.
+                window.setTimeout(() => { this.nav = this.mode === '' ? true : this.nav; }, 50);
+                hide = window.setTimeout(() => this.hideBar(), BAR);
+                home = window.setTimeout(() => this.$wire.view !== 'home' && !this.$wire.showSettings && JSON.parse(this.$root.dataset.turns || '[]').length === 0 && this.$wire.set('view', 'home'), HOME);
+            },
+
+            isPinned() {
+                return this.$root.dataset.pinned === '1';
+            },
+
+            hideBar() {
+                this.nav = this.isPinned();
+            },
+
+            dayFromNow(days) {
+                const date = new Date();
+                date.setDate(date.getDate() + days);
+
+                return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+            },
+
+            speak(mode) {
+                Object.assign(this, { mode, text: '', date: '', heard: null, done: null, error: '', busy: false });
+                if (!this.byKeyboard) return this.listen();
+                // Within the tap itself, or iOS does not bring the keyboard.
+                this.$refs.dialog.style.display = '';
+                this.$refs.asking.style.display = '';
+                this.$refs.spoken.focus();
+            },
+
+            listen() {
+                const before = recognition;
+                const own = new Recognition();
+                recognition = own;
+                quietly(() => before?.abort());
+                let hasBegun = false;
+                own.onstart = own.onaudiostart = own.onspeechstart = () => { hasBegun = true; };
+                own.lang = 'de-DE';
+                own.interimResults = true;
+                own.continuous = false;
+                this.error = '';
+                this.heard = null;
+                let isRefused = false;
+
+                own.onresult = (event) => {
+                    hasBegun = true;
+                    this.text = Array.from(event.results).map((result) => result[0].transcript).join('').trim();
+                };
+                own.onerror = (event) => {
+                    isRefused = true;
+                    if (event.error === 'aborted') return;
+                    this.error = ['not-allowed', 'service-not-allowed'].includes(event.error) ? texts.blocked : texts.unheard;
+                };
+                own.onend = () => {
+                    if (recognition !== own) return;
+                    recognition = null;
+                    this.listening = false;
+                    if (this.mode === '' || isRefused) return;
+                    if (this.text === '') this.error = texts.unheard;
+                    // Shopping goes on the list at once and can be undone; an appointment is shown first.
+                    else this.mode === 'shopping' ? this.confirm() : this.understand();
+                };
+
+                wasHeard = true;
+                try {
+                    own.start();
+                    this.listening = true;
+                    // Some browsers go on listening to a silent kitchen for ever.
+                    window.setTimeout(() => recognition === own && quietly(() => own.stop()), 20000);
+                    // Neither a sound nor an error: it will not come any more.
+                    window.setTimeout(() => {
+                        if (recognition !== own || (hasBegun && this.text !== '')) return;
+                        if (hasBegun && !isAppleApp) return;
+                        this.giveUp(texts.keyboard);
+                    }, SILENT);
+                } catch {
+                    this.error = texts.blocked;
+                }
+            },
+
+            stop() {
+                const own = recognition;
+                quietly(() => own?.stop());
+                // Some never say that they have stopped.
+                window.setTimeout(() => recognition === own && own && this.giveUp(this.text === '' ? texts.keyboard : ''), 1500);
+            },
+
+            /** From here on by keyboard; what was understood so far stays. */
+            giveUp(message) {
+                const own = recognition;
+                recognition = null;
+                this.listening = false;
+                this.byKeyboard = true;
+                this.error = message;
+                quietly(() => own?.abort());
+                if (this.text !== '') this.understand();
+                this.$refs.spoken?.focus();
+            },
+
+            async understand() {
+                const text = this.text.trim();
+                if (this.mode !== 'event' || this.listening || text === '') return;
+                try {
+                    const heard = await this.$wire.hear(text);
+                    if (this.text.trim() === text) this.heard = heard;
+                } catch {
+                    this.error = texts.failed;
+                }
+            },
+
+            async confirm() {
+                const text = this.text.trim();
+                if (this.busy || text === '') return;
+                if (this.mode === 'event' && !this.heard) await this.understand();
+                if (this.mode === 'event' && !(this.heard?.title && (this.heard.date || this.date))) return;
+                const own = recognition;
+                recognition = null;
+                this.listening = false;
+                quietly(() => own?.abort());
+                this.busy = true;
+                this.error = '';
+                try {
+                    this.done = this.mode === 'event' ? await this.$wire.addEvent(text, this.date || null) : await this.$wire.addShopping(text);
+                    if (!this.done) this.error = texts.unheard;
+                    else {
+                        window.E11Haptic?.(12);
+                        const shownResult = this.done;
+                        window.setTimeout(() => this.done === shownResult && this.close(), 8000);
+                    }
+                } catch {
+                    this.error = texts.failed;
+                } finally {
+                    this.busy = false;
+                }
+            },
+
+            async takeBack() {
+                try {
+                    await this.$wire.takeBack(this.done.undo);
+                    this.close();
+                } catch {
+                    this.done = null;
+                    this.error = texts.failed;
+                }
+            },
+
+            close() {
+                // First the window, then the microphone: whatever that does, the screen is free again.
+                const own = recognition;
+                recognition = null;
+                Object.assign(this, { mode: '', listening: false, done: null });
+                this.$refs.spoken?.blur();
+                quietly(() => own?.abort());
+                if (wasHeard && isAppleTouch) window.setTimeout(() => window.location.reload(), 250);
+            },
+        };
+    });
+
+    /**
      * Turns push notifications on/off for this browser (profile page). The subscription
      * is registered with the app, which then wakes the device for reminders.
      */

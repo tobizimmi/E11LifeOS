@@ -142,12 +142,13 @@ return [
         'example' => 'Alle sehen im Vorbeigehen, was heute ansteht und was auf der Einkaufsliste steht.',
         'steps' => [
             ['Öffne den Familien-Bildschirm auf dem Tablet.'],
-            ['Lass die Seite offen. Sie aktualisiert sich von selbst.'],
+            ['Tippe auf den Bildschirm: In der Leiste wechselst du die Ansicht, das Zahnrad bestimmt Inhalte und Fotos.'],
+            ['Tippe auf „Termin“ oder „Einkauf“ und sprich.'],
         ],
-        'tips' => ['Melde am Tablet am besten ein eigenes Mitglied an, damit dort nur Gemeinsames erscheint.'],
+        'tips' => ['Beim Einkauf genügt „zwei Liter Milch, Brot und Eier“, bei Terminen „Zahnarzt am Donnerstag um halb elf“.', 'Smart-Home-Dashboards legst du unter „Smart Home“ an. Hier erscheinen sie, solange der geschützte Bereich am Gerät offen ist.', 'Zum Erkennen schickt der Browser die Sprache an seinen Hersteller, etwa Google oder Apple. Die App selbst speichert nur den Text.', 'Melde am Tablet am besten ein eigenes Mitglied an, damit dort nur Gemeinsames erscheint.'],
         'with' => ['calendar', 'shopping', 'smart_home'],
         'faq' => [],
-        'words' => 'tablet wand küche familie bildschirm',
+        'words' => 'tablet wand küche familie bildschirm sprache einsprechen mikrofon fotos bilderrahmen dashboard',
     ],
     'notes' => [
         'why' => 'Schnell etwas aufschreiben, ohne vorher über Ordner nachzudenken.',

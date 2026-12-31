@@ -1222,6 +1222,218 @@ document.addEventListener('alpine:init', () => {
     });
 
     /**
+     * The family screen on the wall: clock, photos taking turns behind it, a bar that comes with a tap, and
+     * adding appointments and shopping by voice (or typed, where the browser cannot listen).
+     */
+    window.Alpine.data('familyScreen', ({ texts }) => {
+        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const BAR = 8000;
+        const HOME = 3 * 60 * 1000;
+        const timers = [];
+        let recognition = null;
+        let hide = null;
+        let home = null;
+        let shown = { url: '', layer: null, at: 0 };
+        let lock = null;
+
+        return {
+            now: '',
+            nav: false,
+            canListen: !!Recognition,
+            mode: '',
+            text: '',
+            date: '',
+            heard: null,
+            done: null,
+            error: '',
+            listening: false,
+            busy: false,
+
+            init() {
+                this.nav = this.isPinned();
+                this.tick();
+                timers.push(window.setInterval(() => this.tick(), 5000));
+                this.keepAwake();
+                this.visible = () => document.visibilityState === 'visible' && this.keepAwake();
+                document.addEventListener('visibilitychange', this.visible);
+            },
+
+            destroy() {
+                timers.forEach(window.clearInterval);
+                window.clearTimeout(hide);
+                window.clearTimeout(home);
+                document.removeEventListener('visibilitychange', this.visible);
+                recognition?.abort();
+                lock?.release?.().catch(() => {});
+            },
+
+            async keepAwake() {
+                try {
+                    lock = await navigator.wakeLock?.request('screen');
+                } catch {
+                    // The device decides on its own then.
+                }
+            },
+
+            tick() {
+                this.now = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+                this.turnPhoto();
+            },
+
+            turnPhoto() {
+                const photos = JSON.parse(this.$root.dataset.photos || '[]');
+                const isGone = shown.url !== '' && !photos.includes(shown.url);
+
+                if (photos.length === 0) {
+                    shown.layer && (shown.layer.style.opacity = '0');
+                    shown = { url: '', layer: shown.layer, at: 0 };
+
+                    return;
+                }
+
+                if (shown.url !== '' && !isGone && (photos.length === 1 || Date.now() - shown.at < Number(this.$root.dataset.seconds) * 1000)) return;
+
+                const url = photos[(photos.indexOf(shown.url) + 1) % photos.length];
+                const before = shown.layer;
+                const layer = before === this.$refs.photoA ? this.$refs.photoB : this.$refs.photoA;
+                shown = { url, layer, at: Date.now() };
+                // Shown once it is loaded, so the wall never goes black in between.
+                const picture = new Image();
+                picture.onload = () => {
+                    layer.style.backgroundImage = `url("${url}")`;
+                    layer.style.opacity = '1';
+                    if (before) before.style.opacity = '0';
+                };
+                picture.onerror = () => { shown = { url, layer: before, at: Date.now() }; };
+                picture.src = url;
+            },
+
+            /** A tap brings the bar; it goes again, and other views return to the day after a while. */
+            touched() {
+                window.clearTimeout(hide);
+                window.clearTimeout(home);
+                // After the tap itself, so the bar never appears right under the finger.
+                window.setTimeout(() => { this.nav = this.mode === '' ? true : this.nav; }, 50);
+                hide = window.setTimeout(() => this.hideBar(), BAR);
+                home = window.setTimeout(() => this.$wire.view !== 'home' && !this.$wire.showSettings && this.$wire.set('view', 'home'), HOME);
+            },
+
+            isPinned() {
+                return this.$root.dataset.pinned === '1';
+            },
+
+            hideBar() {
+                this.nav = this.isPinned();
+            },
+
+            dayFromNow(days) {
+                const date = new Date();
+                date.setDate(date.getDate() + days);
+
+                return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+            },
+
+            speak(mode) {
+                Object.assign(this, { mode, text: '', date: '', heard: null, done: null, error: '', busy: false });
+                this.canListen ? this.listen() : this.$nextTick(() => this.$refs.spoken?.focus());
+            },
+
+            listen() {
+                recognition?.abort();
+                const own = new Recognition();
+                recognition = own;
+                own.lang = 'de-DE';
+                own.interimResults = true;
+                own.continuous = false;
+                this.error = '';
+                this.heard = null;
+                let isRefused = false;
+
+                own.onresult = (event) => {
+                    this.text = Array.from(event.results).map((result) => result[0].transcript).join('').trim();
+                };
+                own.onerror = (event) => {
+                    isRefused = true;
+                    if (event.error === 'aborted') return;
+                    this.error = ['not-allowed', 'service-not-allowed'].includes(event.error) ? texts.blocked : texts.unheard;
+                };
+                own.onend = () => {
+                    if (recognition !== own) return;
+                    recognition = null;
+                    this.listening = false;
+                    if (this.mode === '' || isRefused) return;
+                    if (this.text === '') this.error = texts.unheard;
+                    // Shopping goes on the list at once and can be undone; an appointment is shown first.
+                    else this.mode === 'shopping' ? this.confirm() : this.understand();
+                };
+
+                try {
+                    own.start();
+                    this.listening = true;
+                    // Some browsers go on listening to a silent kitchen for ever.
+                    window.setTimeout(() => recognition === own && own.stop(), 20000);
+                } catch {
+                    this.error = texts.blocked;
+                }
+            },
+
+            stop() {
+                recognition?.stop();
+            },
+
+            async understand() {
+                const text = this.text.trim();
+                if (this.mode !== 'event' || this.listening || text === '') return;
+                try {
+                    const heard = await this.$wire.hear(text);
+                    if (this.text.trim() === text) this.heard = heard;
+                } catch {
+                    this.error = texts.failed;
+                }
+            },
+
+            async confirm() {
+                const text = this.text.trim();
+                if (this.busy || text === '') return;
+                if (this.mode === 'event' && !this.heard) await this.understand();
+                if (this.mode === 'event' && !(this.heard?.title && (this.heard.date || this.date))) return;
+                recognition?.abort();
+                this.busy = true;
+                this.error = '';
+                try {
+                    this.done = this.mode === 'event' ? await this.$wire.addEvent(text, this.date || null) : await this.$wire.addShopping(text);
+                    if (!this.done) this.error = texts.unheard;
+                    else {
+                        window.E11Haptic?.(12);
+                        const shownResult = this.done;
+                        window.setTimeout(() => this.done === shownResult && this.close(), 8000);
+                    }
+                } catch {
+                    this.error = texts.failed;
+                } finally {
+                    this.busy = false;
+                }
+            },
+
+            async takeBack() {
+                try {
+                    await this.$wire.takeBack(this.done.undo);
+                    this.close();
+                } catch {
+                    this.done = null;
+                    this.error = texts.failed;
+                }
+            },
+
+            close() {
+                recognition?.abort();
+                recognition = null;
+                Object.assign(this, { mode: '', listening: false, done: null });
+            },
+        };
+    });
+
+    /**
      * Turns push notifications on/off for this browser (profile page). The subscription
      * is registered with the app, which then wakes the device for reminders.
      */

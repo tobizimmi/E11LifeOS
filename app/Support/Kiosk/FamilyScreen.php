@@ -1,0 +1,295 @@
+<?php
+
+namespace App\Support\Kiosk;
+
+use App\Models\Contact;
+use App\Models\Household;
+use App\Models\Item;
+use App\Models\KioskImage;
+use App\Models\MealPlan;
+use App\Models\ShoppingList;
+use App\Models\ShoppingListEntry;
+use App\Models\SmartHomeDashboard;
+use App\Models\Trip;
+use App\Models\User;
+use App\Support\Addons;
+use App\Support\CalendarEvents;
+use App\Support\IngredientUnits;
+use App\Support\Modules\ModuleAccess;
+use App\Support\QuickCapture;
+use App\Support\Security\Vault;
+use App\Support\Shopping\MyLists;
+use App\Support\ShoppingAisles;
+use App\Support\ShoppingLists;
+use App\Support\TaskInput;
+use App\Support\Weather;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+
+/**
+ * The family screen on the wall, for the web and the app: today's agenda and the shopping list, what the
+ * household wants to see beside them, and what is said to it.
+ *
+ * Birthdays, meals and trips come only from what is shared: guests stand in front of the screen, too.
+ *
+ * @phpstan-type Settings array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool}
+ * @phpstan-type Heard array{title: string, date: ?string, time: ?string, label: string}
+ */
+class FamilyScreen
+{
+    public const PANELS = ['weather', 'upcoming', 'meals', 'birthdays', 'trip', 'note'];
+
+    /** Seconds each photo stays. */
+    public const SECONDS = [15, 30, 60, 300, 900];
+
+    /** How dark the photos are behind the text, in percent. */
+    public const DIMS = [30, 50, 70];
+
+    public const MAX_IMAGES = 60;
+
+    private const DEFAULTS = ['panels' => ['weather', 'upcoming'], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false];
+
+    /**
+     * @return array<string, array{label: string, icon: string}>
+     */
+    public static function panels(): array
+    {
+        return [
+            'weather' => ['label' => __('Weather'), 'icon' => '🌤️'],
+            'upcoming' => ['label' => __('Next days'), 'icon' => '🗓️'],
+            'meals' => ['label' => __('Meals this week'), 'icon' => '🍽️'],
+            'birthdays' => ['label' => __('Birthdays'), 'icon' => '🎂'],
+            'trip' => ['label' => __('Countdown to the next trip'), 'icon' => '✈️'],
+            'note' => ['label' => __('Note for everybody'), 'icon' => '📌'],
+        ];
+    }
+
+    /**
+     * @return Settings
+     */
+    public static function settings(Household $household): array
+    {
+        $stored = is_array($household->kiosk) ? $household->kiosk : [];
+        $settings = array_intersect_key($stored, self::DEFAULTS) + self::DEFAULTS;
+        $settings['note'] = (string) $settings['note'];
+        $settings['panels'] = array_values(array_intersect(self::PANELS, (array) $settings['panels']));
+
+        /** @var Settings $settings */
+        return $settings;
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes  validated; what is missing stays
+     */
+    public static function save(Household $household, array $changes): void
+    {
+        $household->update(['kiosk' => array_intersect_key($changes, self::DEFAULTS) + self::settings($household->refresh())]);
+    }
+
+    /**
+     * @return Collection<int, KioskImage>
+     */
+    public static function images(int $householdId): Collection
+    {
+        return KioskImage::where('household_id', $householdId)->orderBy('id')->get()->toBase();
+    }
+
+    /**
+     * Smart home dashboards to change to; none while that area is closed or not booked.
+     *
+     * @return Collection<int, SmartHomeDashboard>
+     */
+    public static function boards(User $user, int $householdId): Collection
+    {
+        if (! $user->canUseAddon(Addons::SMART_HOME) || ! ModuleAccess::allowsUrl($user, route('smart-home.index')) || Vault::hidesArea($user, Vault::SMART_HOME)) {
+            return collect();
+        }
+
+        return SmartHomeDashboard::query()->visibleTo($user, $householdId)->orderBy('position')->orderBy('id')->get(['id', 'name', 'icon', 'personal'])->toBase();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public static function agenda(User $user, int $householdId, Carbon $from, Carbon $until): array
+    {
+        return CalendarEvents::between($user, $householdId, $from->copy()->startOfDay(), $until->copy()->endOfDay(),
+            [CalendarEvents::TASKS, CalendarEvents::DATES, CalendarEvents::MEALS, CalendarEvents::LIFE, CalendarEvents::EXTERNAL]);
+    }
+
+    /**
+     * @return Collection<int, ShoppingListEntry>
+     */
+    public static function shopping(int $householdId): Collection
+    {
+        return ShoppingListEntry::where('household_id', $householdId)->where('checked', false)
+            ->whereIn('shopping_list_id', ShoppingList::where('household_id', $householdId)->select('id'))
+            ->orderBy('aisle')->orderBy('position')->orderBy('id')->limit(60)->get()->toBase();
+    }
+
+    /**
+     * The additional information the household chose; a panel without anything to say is left out.
+     *
+     * @return array{weather?: list<array{day: string, icon: string, label: string, min: int, max: int, rain: int}>, upcoming?: list<array{day: string, time: ?string, title: string}>, meals?: list<array{day: string, title: string}>, birthdays?: list<array{day: string, name: string, turns: ?int, days: int}>, trip?: array{title: string, days: int}, note?: string}
+     */
+    public static function extras(User $user, Household $household): array
+    {
+        $settings = self::settings($household);
+        $extras = [];
+
+        foreach ($settings['panels'] as $panel) {
+            $extras[$panel] = match ($panel) {
+                'weather' => self::weather($user),
+                'upcoming' => self::upcoming($user, $household->id),
+                'meals' => self::meals($user, $household->id),
+                'birthdays' => self::birthdays($user, $household->id),
+                'trip' => self::trip($user, $household->id),
+                default => trim($settings['note']),
+            };
+        }
+
+        return array_filter($extras, fn (array|string|null $content): bool => $content !== null && $content !== '' && $content !== []);
+    }
+
+    /**
+     * "Today", "Tomorrow", "Friday", "12. Mar".
+     */
+    public static function day(Carbon $date): string
+    {
+        $days = (int) today()->diffInDays($date->copy()->startOfDay());
+
+        return match (true) {
+            $days === 0 => __('Today'),
+            $days === 1 => __('Tomorrow'),
+            $days < 7 => $date->translatedFormat('l'),
+            default => $date->translatedFormat('j. M'),
+        };
+    }
+
+    /**
+     * What was understood of a spoken appointment, before anything is saved.
+     *
+     * @return Heard
+     */
+    public static function hear(User $user, int $householdId, string $text): array
+    {
+        $parsed = TaskInput::parse(mb_substr(SpokenText::appointment($text), 0, 500), QuickCapture::members($householdId), $user->id);
+        $label = $parsed['due'] !== null ? Carbon::parse($parsed['due'])->translatedFormat('l, j. F') : __('Which day?');
+
+        return ['title' => $parsed['title'], 'date' => $parsed['due'], 'time' => $parsed['time'], 'label' => $label.($parsed['time'] !== null ? ' · '.__(':time o’clock', ['time' => $parsed['time']]) : '')];
+    }
+
+    /**
+     * Puts an appointment into the calendar (a task with date and time); null without a title or a day.
+     *
+     * @return ?array{message: string, undo: array{kind: string, ids: list<int>}}
+     */
+    public static function addEvent(User $user, int $householdId, string $text, ?string $date = null): ?array
+    {
+        $heard = self::hear($user, $householdId, $text);
+
+        if ($heard['title'] === '' || ($heard['date'] ?? $date) === null) {
+            return null;
+        }
+
+        $task = QuickCapture::task($user, $householdId, SpokenText::appointment($text), $date);
+
+        return $task ? ['message' => __('“:title” is in the calendar.', ['title' => $task->title]), 'undo' => ['kind' => 'item', 'ids' => [$task->id]]] : null;
+    }
+
+    /**
+     * Puts everything that was said on the own shopping list, never on one of another household.
+     *
+     * @return ?array{message: string, undo: array{kind: string, ids: list<int>}}
+     */
+    public static function addShopping(User $user, int $householdId, string $text): ?array
+    {
+        $bought = array_flip(array_map(fn (string $label): string => IngredientUnits::nameKey($label), ShoppingLists::suggestions($householdId)));
+        $items = SpokenText::items(mb_substr($text, 0, 500), fn (string $word): bool => isset($bought[IngredientUnits::nameKey($word)]) || ShoppingAisles::guess($word) !== ShoppingAisles::OTHER);
+
+        if ($items === []) {
+            return null;
+        }
+
+        $list = MyLists::ownStandard($user, $householdId);
+        $ids = [];
+
+        foreach ($items as $item) {
+            $entry = ShoppingLists::add($list, $item['label'], $item['quantity'], $user->id);
+
+            // What was on the list before stays there on "Undo".
+            if ($entry->wasRecentlyCreated) {
+                $ids[] = $entry->id;
+            }
+        }
+
+        $names = implode(', ', array_map(fn (array $item): string => trim($item['quantity'].' '.$item['label']), $items));
+
+        return ['message' => __(':item is on the list “:list”.', ['item' => $names, 'list' => $list->name]), 'undo' => ['kind' => 'shopping', 'ids' => $ids]];
+    }
+
+    /**
+     * @return list<array{day: string, icon: string, label: string, min: int, max: int, rain: int}>
+     */
+    private static function weather(User $user): array
+    {
+        if ($user->weather_latitude === null || $user->weather_longitude === null) {
+            return [];
+        }
+
+        $rows = [];
+
+        foreach (Weather::storedDays($user->weather_latitude, $user->weather_longitude) as $date => $weather) {
+            if ($date >= today()->toDateString() && count($rows) < 4) {
+                $rows[] = ['day' => self::day(Carbon::parse($date))] + $weather;
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return list<array{day: string, time: ?string, title: string}>
+     */
+    private static function upcoming(User $user, int $householdId): array
+    {
+        return array_map(
+            fn (array $event): array => ['day' => self::day(Carbon::parse($event['date'])), 'time' => $event['time'], 'title' => (string) $event['title']],
+            array_slice(array_filter(self::agenda($user, $householdId, today()->addDay(), today()->addDays(7)), fn (array $event): bool => $event['source'] !== CalendarEvents::MEALS), 0, 8),
+        );
+    }
+
+    /**
+     * @return list<array{day: string, title: string}>
+     */
+    private static function meals(User $user, int $householdId): array
+    {
+        if (! $user->canUseAddon(Addons::RECIPES)) {
+            return [];
+        }
+
+        return array_values(MealPlan::query()->visibleTo($user, $householdId)->where('visibility', Item::VISIBILITY_SHARED)
+            ->whereDate('date', '>=', today()->toDateString())->whereDate('date', '<', today()->addDays(7)->toDateString())->orderBy('date')->orderBy('id')->limit(10)->get()
+            ->map(fn (MealPlan $meal): array => ['day' => self::day($meal->date), 'title' => $meal->title])->all());
+    }
+
+    /**
+     * @return list<array{day: string, name: string, turns: ?int, days: int}>
+     */
+    private static function birthdays(User $user, int $householdId): array
+    {
+        return array_values(Contact::query()->visibleTo($user, $householdId)->where('visibility', Item::VISIBILITY_SHARED)->whereNotNull('birthday')->get()
+            ->map(fn (Contact $contact): array => ['day' => self::day($contact->nextBirthday()), 'name' => $contact->name, 'turns' => $contact->turns(), 'days' => (int) today()->diffInDays($contact->nextBirthday())])
+            ->filter(fn (array $row): bool => $row['days'] <= 45)->sortBy('days')->take(5)->all());
+    }
+
+    /**
+     * @return ?array{title: string, days: int}
+     */
+    private static function trip(User $user, int $householdId): ?array
+    {
+        $trip = Trip::query()->visibleTo($user, $householdId)->where('visibility', Item::VISIBILITY_SHARED)->whereDate('ends_on', '>=', today()->toDateString())->orderBy('starts_on')->first();
+
+        return $trip ? ['title' => $trip->title, 'days' => max(0, (int) today()->diffInDays($trip->starts_on, false))] : null;
+    }
+}

@@ -87,6 +87,7 @@ unter mehreren Karten zusätzlich `e11-actions-bar`; in Fenstern der `footer` vo
 - Aufgaben verschieben immer über `App\Support\Today\Replan::move()` (zählt Verschiebungen, liefert Undo-Daten); Undo im Toast
   über das Browser-Event `task-move-undo`. Das Blatt „Neu einplanen“ (`tasks/replan`) liegt im Layout: `$dispatch('open-replan', {task?})`.
 - Kleine Erfolge feiern: `$this->dispatch('celebrate')` → `app.js` (`window.Livewire.on('celebrate')`) löst `window.E11Celebrate()` aus (Konfetti + `E11Haptic`), respektiert `prefers-reduced-motion`. Nur für echte Mini-Erfolge (Aufgabe erledigt, erfasst), nicht inflationär.
+- Feuerwerk (`resources/js/fireworks.js`, nachgeladen): zum Jahresbeginn einmal je Browser, von Hand mit Alt+Umschalt+F oder langem Druck auf das Logo (`data-fireworks` in der Navigation).
 - Globale Erfassung: Events `open-create` / `open-search` öffnen die `search-palette` (⌘K/Strg+K; Handy: untere Leiste „+"; Desktop: „+" oben in der Seitenleiste).
 
 ## Bedienung & Seitenaufbau (einheitlich halten)

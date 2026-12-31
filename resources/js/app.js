@@ -2934,6 +2934,86 @@ window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && (check(), settleSoon()));
 })();
 
+/*
+ * Fireworks: by themselves once per browser in the first two weeks of a year (at midnight too, when the page is
+ * open), otherwise a small secret: Alt + Shift + F, or a long press on the logo. Only where the member is signed in.
+ */
+(() => {
+    const SEEN = 'e11-new-year';
+    const nav = () => document.querySelector('[data-fireworks-year]');
+    const launch = async (text = '') => (await import('./fireworks')).default({ text });
+    const seen = () => {
+        try {
+            return window.localStorage.getItem(SEEN);
+        } catch {
+            return null;
+        }
+    };
+
+    const greeting = (now = new Date()) => {
+        if (now.getMonth() === 0 && now.getDate() <= 14) return nav()?.dataset.fireworksYear.replace(':year', now.getFullYear()) ?? '';
+        return now.getMonth() === 11 && now.getDate() === 31 ? (nav()?.dataset.fireworksEve ?? '') : '';
+    };
+
+    const newYear = () => {
+        const now = new Date();
+        const year = String(now.getFullYear());
+        const isBusy = document.activeElement?.matches?.('input, textarea, select, [contenteditable=true]');
+        if (now.getMonth() !== 0 || now.getDate() > 14 || document.visibilityState !== 'visible' || isBusy || !nav() || seen() === year) return;
+        try {
+            window.localStorage.setItem(SEEN, year);
+        } catch {
+            // Without storage it would come on every page.
+            return;
+        }
+        void launch(greeting(now)).catch(() => {});
+    };
+
+    // Not over a page that is still building up.
+    const soon = () => window.setTimeout(newYear, 900);
+    document.addEventListener('livewire:navigated', soon);
+    document.addEventListener('visibilitychange', soon);
+    soon();
+
+    const today = new Date();
+    if (today.getMonth() === 11 && today.getDate() === 31) {
+        window.setTimeout(newYear, new Date(today.getFullYear() + 1, 0, 1) - today + 300);
+    }
+
+    document.addEventListener('keydown', (event) => {
+        if (event.code !== 'KeyF' || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || !nav()) return;
+        event.preventDefault();
+        void launch(greeting()).catch(() => {});
+    });
+
+    let timer = null;
+    let from = null;
+    let isHeld = false;
+    const release = () => {
+        window.clearTimeout(timer);
+        timer = null;
+    };
+    document.addEventListener('pointerdown', (event) => {
+        release();
+        isHeld = false;
+        if (event.button !== 0 || !event.target.closest?.('[data-fireworks]')) return;
+        from = [event.clientX, event.clientY];
+        timer = window.setTimeout(() => {
+            isHeld = true;
+            window.E11Haptic?.(20);
+            void launch(greeting()).catch(() => {});
+        }, 900);
+    });
+    document.addEventListener('pointermove', (event) => timer && Math.hypot(event.clientX - from[0], event.clientY - from[1]) > 10 && release());
+    ['pointerup', 'pointercancel'].forEach((name) => document.addEventListener(name, release));
+    // After a long press the logo is no link (wire:navigate follows on mouseup), and iOS shows no preview of it.
+    ['mouseup', 'click', 'contextmenu'].forEach((name) => document.addEventListener(name, (event) => {
+        if (!event.target.closest?.('[data-fireworks]') || (name === 'contextmenu' ? !timer && !isHeld : !isHeld)) return;
+        event.preventDefault();
+        event.stopPropagation();
+    }, true));
+})();
+
 // Ctrl/⌘ + Enter in a text field sends its form (like in mail apps).
 document.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || !event.target.matches?.('textarea, input')) {

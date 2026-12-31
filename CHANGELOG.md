@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.328.0] – 2026-12-31
+
+### Neu
+- **Feuerwerk zum neuen Jahr**: Beim ersten Öffnen im neuen Jahr gibt es ein Feuerwerk, oder genau um Mitternacht, wenn die Seite gerade offen ist. Ein Tipp beendet es. Und wer das Logo etwas länger festhält, erlebt vielleicht auch unterm Jahr etwas.
+
 ## [1.327.2] – 2026-12-30
 
 ### Behoben

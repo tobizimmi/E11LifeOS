@@ -3,6 +3,17 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.329.0] – 2026-12-31
+
+### Neu
+- **Familienbildschirm: Termine und Einkauf einsprechen**. „Zahnarzt am Donnerstag um halb elf“ zeigt erst, was verstanden wurde, und kommt dann in den Kalender. „Zwei Liter Milch, Brot und Eier“ steht sofort einzeln auf der Einkaufsliste und lässt sich zurücknehmen. Eintippen geht auch.
+- **Ansichten wechseln**: Ein Tipp auf den Bildschirm blendet eine Leiste ein, mit Familie, Woche, Einkauf zum Abhaken und euren Smart-Home-Dashboards zum Schalten. Nach drei Minuten ohne Berührung kommt der Tag zurück. Die Leiste kann auch immer stehen bleiben.
+- **Mehr Informationen**: Wetter, die nächsten Tage, Essen der Woche, Geburtstage, Countdown bis zur nächsten Reise und ein Zettel für alle. Ihr wählt, was ihr sehen wollt.
+- **Eigene Fotos im Hintergrund**, die sich abwechseln. Wie lange jedes bleibt und wie dunkel sie sind, stellt ihr ein. Der Bildschirm bleibt an, wo das Gerät es erlaubt.
+
+### Behoben
+- **Seite ohne Gestaltung**: Kommen Stile und Skripte einmal nicht an, wie auf einem iPad gesehen, lädt sich die Seite selbst neu, statt unbrauchbar stehen zu bleiben.
+
 ## [1.328.0] – 2026-12-31
 
 ### Neu

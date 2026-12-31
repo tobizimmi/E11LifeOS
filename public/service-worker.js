@@ -19,6 +19,35 @@ self.addEventListener('activate', (event) => {
     );
 });
 
+/**
+ * A page without its styles and scripts is useless, so nothing about the cache may stand in the way: Safari
+ * sometimes cannot open it, or gives back an answer that was never this file (a sign-in page of the network).
+ */
+async function asset(event) {
+    const isFile = (response) => response.ok && !response.redirected && !(response.headers.get('Content-Type') || '').startsWith('text/html');
+    let cache = null;
+
+    try {
+        cache = await caches.open(ASSET_CACHE);
+        const cached = await cache.match(event.request);
+
+        if (cached && isFile(cached)) {
+            return cached;
+        }
+    } catch (error) {
+        cache = null;
+    }
+
+    const response = await fetch(event.request).catch(() => fetch(event.request.url, { cache: 'reload', credentials: 'same-origin' }));
+
+    if (cache && isFile(response)) {
+        const copy = response.clone();
+        event.waitUntil(cache.put(event.request, copy).catch(() => {}));
+    }
+
+    return response;
+}
+
 self.addEventListener('fetch', (event) => {
     const request = event.request;
     const scope = self.registration.scope;
@@ -30,23 +59,7 @@ self.addEventListener('fetch', (event) => {
     const path = request.url.slice(scope.length).split(/[?#]/)[0];
 
     if (path.startsWith('build/')) {
-        event.respondWith(
-            caches.open(ASSET_CACHE).then(async (cache) => {
-                const cached = await cache.match(request);
-
-                if (cached) {
-                    return cached;
-                }
-
-                const response = await fetch(request);
-
-                if (response.ok) {
-                    cache.put(request, response.clone());
-                }
-
-                return response;
-            }),
-        );
+        event.respondWith(asset(event));
 
         return;
     }

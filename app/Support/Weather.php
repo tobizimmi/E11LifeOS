@@ -174,6 +174,28 @@ class Weather
     }
 
     /**
+     * The next days for a page that must not wait for the weather service: fetched in the background, and the
+     * last forecast stays while the service is away.
+     *
+     * @return array<string, array{icon: string, label: string, min: int, max: int, rain: int}> keyed by Y-m-d
+     */
+    public static function storedDays(float $latitude, float $longitude): array
+    {
+        $key = 'weather:ahead:'.round($latitude, 2).':'.round($longitude, 2);
+        $stored = Cache::get($key);
+
+        if ((! is_array($stored) || $stored['at'] < now()->subHours(2)->timestamp) && Cache::add($key.':asked', true, now()->addMinutes(10))) {
+            dispatch(function () use ($key, $latitude, $longitude): void {
+                if (($days = Weather::days($latitude, $longitude, today(), today()->addDays(4))) !== []) {
+                    Cache::put($key, ['at' => now()->timestamp, 'days' => $days], now()->addDays(2));
+                }
+            });
+        }
+
+        return is_array($stored) ? $stored['days'] : [];
+    }
+
+    /**
      * "☀️ Sunny, 12–21 °C, rain 10 %".
      *
      * @param  array{icon: string, label: string, min: int, max: int, rain: int}  $weather

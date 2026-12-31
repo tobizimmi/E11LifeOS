@@ -8,6 +8,9 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 ### Behoben
 - **Vorräte und Orte**: Eine Seite, die während einer Aktualisierung offen war, meldete beim nächsten Tipp einen Fehler. Jetzt geht sie einfach weiter.
 
+### Geändert
+- **Fehlerliste**: Ist ein Mailserver kurz nicht erreichbar, kommt dafür keine Meldung mehr. Erst wenn es eine halbe Stunde anhält, steht es in der Liste. Am Mailkonto selbst siehst du den Grund weiterhin sofort.
+
 ## [1.327.1] – 2026-12-30
 
 ### Geändert

@@ -398,7 +398,7 @@ class Mailbox
         $stream = @stream_socket_client($address, $errorCode, $errorMessage, self::TIMEOUT, STREAM_CLIENT_CONNECT, $context);
 
         if ($stream === false) {
-            throw new RuntimeException('Mailbox not reachable: '.($errorMessage ?: 'connection failed'));
+            throw new MailboxUnreachable($host, $errorMessage ?: 'connection failed');
         }
 
         stream_set_timeout($stream, self::TIMEOUT);

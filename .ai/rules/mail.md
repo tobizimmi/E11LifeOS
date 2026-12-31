@@ -6,6 +6,7 @@ UI: `resources/views/livewire/mail/index.blade.php`. Logik: `app/Support/Mail/*`
 ## Sync & Senden
 - `MailSync` zieht neue Mails per IMAP in `mail_messages` (Ordner, uid, is_read …). `MailSender` verschickt per SMTP
   (CC/BCC, Anhänge, Signatur, Entwürfe). HTML-Ansicht wird sanitisiert.
+- Keine Verbindung zum Mailserver = `MailboxUnreachable` (mit Host); `ErrorReporter` meldet sie erst nach 30 Minuten am Stück, dann höchstens stündlich.
 - **OOM-Schutz** bei großen Anhängen: `app/Support/Mail/MimeMessage.php` – `ensureMemoryHeadroom()` (hebt
   `memory_limit` via `@ini_set` auf ≥512M), `MAX_PART_BYTES = 30 MiB`, überspringt zu große Parts.
 - **Viele Mails auf einmal immer mit `withoutBody()` laden** (Mailtexte sind groß und verschlüsselt; geplante Befehle haben auf dem Server nur 128 MB).

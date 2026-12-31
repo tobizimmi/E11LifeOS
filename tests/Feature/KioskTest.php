@@ -116,6 +116,11 @@ class KioskTest extends TestCase
             ->call('openSettings')->assertSet('settings.panels', ['weather', 'upcoming'])
             ->set('settings.panels', ['birthdays', 'trip', 'note'])->set('settings.note', 'Müll raus!')->set('settings.seconds', '30')->call('saveSettings')->assertHasNoErrors()
             ->assertSet('showSettings', false)->assertSee('Oma')->assertSee('wird 77')->assertSee('Noch 10 Tage bis Rom')->assertSee('Müll raus!')->assertDontSee('Geheim')
+            ->assertSeeHtml('data-rotate="60"')
+            ->set('settings.rotate', '15')->set('settings.rotation', ['home', 'shopping', 'board-999'])->call('saveSettings')->assertHasNoErrors()
+            // A dashboard that is not there does not take a turn.
+            ->assertSeeHtml('data-rotation="[&quot;home&quot;,&quot;shopping&quot;]"')->assertSeeHtml('data-rotate="15"')
+            ->set('settings.rotation', ['../admin'])->call('saveSettings')->assertHasErrors('settings.rotation.0')->set('settings.rotation', ['home'])
             ->set('settings.seconds', 7)->call('saveSettings')->assertHasErrors('settings.seconds');
 
         $this->assertSame(30, FamilyScreen::settings(Household::find($household->id))['seconds']);

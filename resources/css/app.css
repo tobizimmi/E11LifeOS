@@ -1329,8 +1329,22 @@ body.sorting .e11-tree:empty { display: block; min-height: 1.5rem; border: 1px d
 .e11-frame .note-content > :first-child { margin-top: 0; }
 .e11-frame .page-live, .e11-frame .page-embed { margin-block: 0; border-radius: 0; box-shadow: none; --tw-ring-shadow: 0 0 #0000; }
 
+/*
+ * The family screen on a tablet, also a small one held upright (iPad mini: 744 px): everything at a glance, lists
+ * roll in their cards. On a phone the cards pass behind the clock, which stays where it is.
+ */
+@custom-variant wall (@media (min-width: 700px) and (min-height: 560px));
+
 /* Lists of the family screen: no bar, and a soft edge while there is more than fits (x-roll in app.js). */
 .e11-roll { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
 .e11-roll::-webkit-scrollbar { display: none; }
 .e11-roll[data-rolls] { mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent 100%); }
 .e11-roll[data-rolls][data-moved] { mask-image: linear-gradient(to bottom, transparent 0, #000 1.25rem, #000 calc(100% - 2.5rem), transparent 100%); }
+
+@media not ((min-width: 700px) and (min-height: 560px)) {
+    .e11-page { display: block; position: absolute; inset: 0; padding: calc(var(--kiosk-head, 12rem) + 0.75rem) calc(env(safe-area-inset-right, 0px) + 1rem) calc(env(safe-area-inset-bottom, 0px) + 7rem) calc(env(safe-area-inset-left, 0px) + 1rem); }
+    .e11-page.e11-roll[data-rolls], .e11-page.e11-roll[data-rolls][data-moved] { mask-image: none; }
+    .e11-page .e11-roll { overflow: visible; mask-image: none !important; }
+    .e11-head { flex-wrap: nowrap !important; padding-bottom: 0.75rem !important; position: relative; z-index: 10; pointer-events: none; }
+    .e11-head::before { content: ''; position: absolute; inset: -2rem -2rem -1.5rem; z-index: -1; backdrop-filter: blur(22px) brightness(0.75); mask-image: linear-gradient(to bottom, #000 calc(100% - 2.75rem), transparent); }
+}

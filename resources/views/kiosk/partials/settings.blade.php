@@ -18,6 +18,21 @@
             <x-input-error :messages="$errors->get('settings.note')" />
         </label>
 
+        <fieldset class="space-y-3">
+            <legend class="mb-2 text-lg font-medium text-gray-100">🔄 {{ __('Change the views by itself') }}</legend>
+            <select wire:model="settings.rotate" aria-label="{{ __('Change the views by itself') }}" class="w-full rounded-xl border-gray-600 bg-gray-800 text-white">
+                @foreach (\App\Support\Kiosk\FamilyScreen::ROTATES as $seconds)
+                    <option value="{{ $seconds }}">{{ $seconds === 0 ? __('Never') : ($seconds < 60 ? trans_choice('every :count second|every :count seconds', $seconds) : trans_choice('every minute|every :count minutes', intdiv($seconds, 60))) }}</option>
+                @endforeach
+            </select>
+            <div class="grid gap-2 sm:grid-cols-2">
+                @foreach ($views as $key => $label)
+                    <label wire:key="rotation-{{ $key }}" class="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-white/5 px-4 text-gray-100"><input type="checkbox" wire:model="settings.rotation" value="{{ $key }}" class="h-5 w-5 rounded-sm border-gray-500 bg-gray-800 text-indigo-600"> {{ $label }}</label>
+                @endforeach
+            </div>
+            <p class="text-sm text-gray-400">{{ __('A long list runs through first, then the next view comes. After a touch it waits a minute.') }}</p>
+        </fieldset>
+
         <label class="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-white/5 px-4 text-gray-100"><input type="checkbox" wire:model="settings.nav" class="h-5 w-5 rounded-sm border-gray-500 bg-gray-800 text-indigo-600"> {{ __('Always show the bar with the views') }}</label>
 
         <fieldset class="space-y-2">

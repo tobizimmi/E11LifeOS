@@ -31,9 +31,9 @@ new #[Layout('layouts.wall')] class extends Component
     public bool $showSettings = false;
 
     /**
-     * @var array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool}
+     * @var array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, rotate: int, rotation: list<string>}
      */
-    public array $settings = ['panels' => [], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true];
+    public array $settings = ['panels' => [], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'rotate' => 60, 'rotation' => ['home', 'week', 'shopping']];
 
     /** @var array<int, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile> */
     public array $photos = [];
@@ -54,6 +54,7 @@ new #[Layout('layouts.wall')] class extends Component
     {
         $this->settings['seconds'] = (int) $this->settings['seconds'];
         $this->settings['dim'] = (int) $this->settings['dim'];
+        $this->settings['rotate'] = (int) $this->settings['rotate'];
 
         FamilyScreen::save($this->household(), $this->validate([
             'settings.panels' => ['array'],
@@ -64,6 +65,9 @@ new #[Layout('layouts.wall')] class extends Component
             'settings.dim' => [Rule::in(FamilyScreen::DIMS)],
             'settings.nav' => ['boolean'],
             'settings.party' => ['boolean'],
+            'settings.rotate' => [Rule::in(FamilyScreen::ROTATES)],
+            'settings.rotation' => ['array', 'max:30'],
+            'settings.rotation.*' => ['string', 'regex:'.FamilyScreen::VIEW],
         ], attributes: ['settings.note' => __('Note for everybody')])['settings']);
         $this->showSettings = false;
     }
@@ -181,10 +185,10 @@ new #[Layout('layouts.wall')] class extends Component
     $byAisle = $shopping->groupBy(fn ($entry) => isset($aisles[$entry->aisle]) ? $entry->aisle : 'other')->sortBy(fn ($entries, $aisle) => array_search($aisle, array_keys($aisles), true));
 @endphp
 
-<div wire:poll.visible.60s class="relative isolate flex min-h-screen flex-col bg-[#0a0c14] text-white md:h-dvh md:min-h-0 md:overflow-hidden"
+<div wire:poll.visible.60s class="relative isolate flex h-dvh flex-col overflow-hidden bg-[#0a0c14] text-white"
      style="padding: calc(env(safe-area-inset-top, 0px) + 1.25rem) calc(env(safe-area-inset-right, 0px) + 1.5rem) calc(env(safe-area-inset-bottom, 0px) + 6.25rem) calc(env(safe-area-inset-left, 0px) + 1.5rem)"
-     x-data="familyScreen({ texts: @js(['unheard' => __('Nothing was understood. Please try again or type it.'), 'blocked' => __('The microphone is not allowed here. You can type it, or use the microphone of the keyboard.'), 'failed' => __('Not saved. Please check the connection and try again.')]) })"
-     data-photos="{{ $photoUrls->toJson() }}" data-seconds="{{ $screen['seconds'] }}" data-pinned="{{ $screen['nav'] ? 1 : 0 }}" data-party="{{ $party['kind'] ?? '' }}"
+     x-data="familyScreen({ texts: @js(['unheard' => __('Nothing was understood. Please try again or type it.'), 'blocked' => __('The microphone is not allowed here. You can type it, or use the microphone of the keyboard.'), 'failed' => __('Not saved. Please check the connection and try again.'), 'keyboard' => __('Direct listening does not work on this device. Tap the microphone on the keyboard and speak.')]) })"
+     data-photos="{{ $photoUrls->toJson() }}" data-seconds="{{ $screen['seconds'] }}" data-pinned="{{ $screen['nav'] ? 1 : 0 }}" data-party="{{ $party['kind'] ?? '' }}" data-rotate="{{ $screen['rotate'] }}" data-rotation="{{ json_encode($views->keys()->intersect($screen['rotation'])->values()) }}"
      x-on:pointerdown="touched()">
 
     {{-- Photos behind everything, one fading into the next (resources/js/app.js, familyScreen); without photos a quiet evening sky --}}
@@ -197,16 +201,16 @@ new #[Layout('layouts.wall')] class extends Component
         <div class="fixed inset-0 -z-10" style="background: linear-gradient(to bottom, rgba(0,0,0,.45), transparent 35%, transparent 65%, rgba(0,0,0,.5)), rgba(0,0,0,{{ $screen['dim'] / 100 }})" aria-hidden="true"></div>
     @endif
 
-    <header class="flex shrink-0 flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-5">
+    <header x-ref="head" class="e11-head flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-5 wall:gap-x-8">
         <div class="min-w-0">
             <p class="font-semibold leading-none tracking-tight" style="font-size: clamp(1.9rem, 4.2vw, 3.25rem)">{{ $today->translatedFormat('l') }}</p>
-            <p class="mt-1.5 text-lg text-white/70 sm:text-xl">{{ $today->translatedFormat('j. F Y') }}</p>
+            <p class="mt-1.5 whitespace-nowrap text-base text-white/70 sm:text-xl">{{ $today->translatedFormat('j. F Y') }}</p>
         </div>
         <div class="ms-auto flex items-end gap-6 lg:gap-10">
             @if (! empty($extras['weather']))
-                <div class="flex items-end gap-5" role="group" aria-label="{{ __('Weather') }}">
+                <div class="hidden items-end gap-5 wall:flex" role="group" aria-label="{{ __('Weather') }}">
                     @foreach ($extras['weather'] as $row)
-                        <div wire:key="weather-{{ $loop->index }}" @class(['text-center', 'max-md:hidden' => $loop->index === 1, 'max-lg:hidden' => $loop->index > 1])>
+                        <div wire:key="weather-{{ $loop->index }}" @class(['text-center', 'max-lg:hidden' => $loop->index > 1])>
                             <p class="text-sm text-white/65">{{ $row['day'] }}</p>
                             <p class="my-1 text-3xl leading-none" title="{{ $row['label'] }}">{{ $row['icon'] }}</p>
                             <p class="text-base font-semibold tabular-nums">{{ $row['max'] }}° <span class="font-normal text-white/60">{{ $row['min'] }}°</span></p>
@@ -217,27 +221,18 @@ new #[Layout('layouts.wall')] class extends Component
             <p class="font-light tabular-nums" style="font-size: clamp(3.5rem, 9.5vw, 7.25rem); line-height: 0.82; letter-spacing: -0.045em" x-text="now">–</p>
         </div>
         @if ($party || ! empty($extras['trip']) || ! empty($extras['note']))
-            <div class="flex w-full flex-wrap gap-2.5">
-                @if ($party)
-                    <p wire:key="party" class="rounded-full bg-gradient-to-r from-amber-300 to-rose-300 px-5 py-2 text-lg font-semibold text-gray-950">{{ $party['kind'] === 'birthday' ? '🎂' : '🎆' }} {{ $party['text'] }}</p>
-                @endif
-                @if (! empty($extras['note']))
-                    <p wire:key="note" class="min-w-0 rounded-3xl border border-amber-200/30 bg-amber-200/15 px-5 py-2 text-lg text-amber-50 backdrop-blur-xl">📌 <span class="whitespace-pre-line">{{ $extras['note'] }}</span></p>
-                @endif
-                @if (! empty($extras['trip']))
-                    <p wire:key="trip" class="rounded-full border border-white/10 bg-white/10 px-5 py-2 text-lg backdrop-blur-xl">✈️ {{ $extras['trip']['days'] === 0 ? __(':trip has begun', ['trip' => $extras['trip']['title']]) : trans_choice(':count day until :trip|:count days until :trip', $extras['trip']['days'], ['trip' => $extras['trip']['title']]) }}</p>
-                @endif
-            </div>
+            @include('kiosk.partials.notices', ['place' => 'head', 'class' => 'hidden w-full flex-wrap gap-2.5 wall:flex'])
         @endif
     </header>
 
+    <main x-ref="page" x-roll class="e11-page e11-roll flex min-h-0 flex-1 flex-col">
     @if ($board)
         {{-- The cards bring their own light and dark colours, so they stand on a surface of the same. --}}
         <section wire:key="view-{{ $view }}" class="min-h-0 flex-1 overflow-y-auto rounded-[1.75rem] bg-gray-100/95 p-4 text-gray-900 sm:p-6 dark:bg-gray-950/80 dark:text-gray-100">
             <livewire:smart-home.dashboard :dashboard-id="$board->id" :wall="true" wire:key="kiosk-board-{{ $board->id }}" />
         </section>
     @elseif ($view === 'week')
-        <div wire:key="view-week" class="grid min-h-0 flex-1 gap-4 md:auto-rows-fr md:grid-cols-2 lg:grid-cols-4">
+        <div wire:key="view-week" class="grid min-h-0 flex-1 gap-4 wall:auto-rows-fr wall:max-lg:grid-cols-2 lg:grid-cols-4">
             @for ($offset = 0; $offset < 7; $offset++)
                 @php($day = $today->copy()->addDays($offset))
                 <section wire:key="day-{{ $day->toDateString() }}" @class(['flex min-h-0 flex-col p-5', $card, 'lg:row-span-2 ring-1 ring-indigo-300/40' => $offset === 0])>
@@ -275,7 +270,10 @@ new #[Layout('layouts.wall')] class extends Component
             </div>
         </section>
     @else
-        <div wire:key="view-home" @class(['grid min-h-0 flex-1 gap-4 lg:gap-5 md:grid-cols-2', 'md:max-lg:grid-rows-[1.2fr_1fr] lg:grid-cols-[1.15fr_1fr_0.9fr]' => $middle !== [], 'lg:grid-cols-[1.3fr_1fr]' => $middle === []])>
+        @if ($party || ! empty($extras['trip']) || ! empty($extras['note']) || ! empty($extras['weather']))
+            @include('kiosk.partials.notices', ['place' => 'page', 'class' => 'mb-4 flex flex-wrap gap-2.5 wall:hidden'])
+        @endif
+        <div wire:key="view-home" @class(['grid min-h-0 flex-1 gap-4 lg:gap-5 wall:max-lg:grid-cols-2', 'wall:max-lg:grid-rows-[1.2fr_1fr] lg:grid-cols-[1.15fr_1fr_0.9fr]' => $middle !== [], 'lg:grid-cols-[1.3fr_1fr]' => $middle === []])>
             <section class="flex min-h-0 flex-col p-5 sm:p-6 {{ $card }}">
                 <h2 class="shrink-0 pb-3 text-2xl font-semibold tracking-tight">{{ __('Today') }}</h2>
                 <div class="e11-roll min-h-0 flex-1" x-roll>
@@ -292,10 +290,10 @@ new #[Layout('layouts.wall')] class extends Component
             </section>
 
             @if ($middle !== [])
-                <div class="flex min-h-0 flex-col gap-4 md:max-lg:order-last md:max-lg:col-span-2 md:max-lg:flex-row lg:gap-5">
+                <div class="flex min-h-0 flex-col gap-4 wall:max-lg:order-last wall:max-lg:col-span-2 wall:max-lg:flex-row lg:gap-5">
                     @foreach ($middle as $panel)
                         {{-- The first one takes the room, the others only what they need. --}}
-                        <section wire:key="extra-{{ $panel }}" @class(['flex min-h-0 min-w-0 flex-col p-5 sm:p-6 md:max-lg:flex-1', $card, 'lg:flex-1' => $loop->first, 'lg:max-h-[42%] lg:shrink-0' => ! $loop->first])>
+                        <section wire:key="extra-{{ $panel }}" @class(['flex min-h-0 min-w-0 flex-col p-5 sm:p-6 wall:max-lg:flex-1', $card, 'lg:flex-1' => $loop->first, 'lg:max-h-[42%] lg:shrink-0' => ! $loop->first])>
                             <h2 class="shrink-0 pb-2 text-xl font-semibold tracking-tight">{{ $panels[$panel]['label'] }}</h2>
                             <div class="e11-roll min-h-0 flex-1" x-roll>
                                 @foreach (collect($extras[$panel])->groupBy('day') as $day => $rows)
@@ -327,6 +325,8 @@ new #[Layout('layouts.wall')] class extends Component
         </div>
     @endif
 
+    </main>
+
     {{-- Bottom: speak, and the bar that comes with a tap --}}
     <div class="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 *:pointer-events-auto" style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1.1rem)">
         <nav x-show="nav" x-cloak x-transition:enter="transition duration-300 ease-out" x-transition:enter-start="translate-y-4 opacity-0" x-transition:leave="transition duration-200" x-transition:leave-end="translate-y-4 opacity-0" class="mx-auto mb-3 flex w-max max-w-full gap-1 overflow-x-auto rounded-[1.4rem] border border-white/15 bg-gray-900/85 p-1.5 shadow-2xl backdrop-blur-2xl" aria-label="{{ __('Views') }}">
@@ -345,13 +345,12 @@ new #[Layout('layouts.wall')] class extends Component
 
     {{-- Listening and what was understood; nothing in here comes from the server's rendering --}}
     <div wire:ignore>
-        <div x-show="mode !== ''" x-cloak x-transition.opacity class="fixed inset-0 z-30 flex items-center justify-center bg-black/75 p-4" x-on:click.self="close()" x-on:keydown.escape.window="close()">
+        <div x-ref="dialog" x-show="mode !== ''" x-cloak class="fixed inset-0 z-30 flex justify-center overflow-y-auto bg-black/75 p-4" x-bind:class="byKeyboard ? 'items-start pt-[8vh]' : 'items-center'" x-on:click.self="close()" x-on:keydown.escape.window="close()">
             <div role="dialog" aria-modal="true" x-bind:aria-label="mode === 'event' ? @js(__('Appointment')) : @js(__('Shopping run'))" class="w-full max-w-xl rounded-3xl bg-gray-900 p-6 text-center shadow-2xl ring-1 ring-white/10">
-                <template x-if="! done">
-                    <div class="space-y-5">
-                        <button type="button" x-on:click="listening ? stop() : listen()" x-show="canListen" class="mx-auto flex h-24 w-24 items-center justify-center rounded-full text-white transition" x-bind:class="listening ? 'animate-pulse bg-red-600' : 'bg-indigo-600'" x-bind:aria-label="listening ? @js(__('Stop')) : @js(__('Speak'))"><x-icon name="microphone" class="h-12 w-12" /></button>
-                        <p class="text-lg text-gray-300" x-text="listening ? @js(__('I am listening …')) : (mode === 'event' ? @js(__('e.g. “Dentist on Thursday at 10:30”')) : @js(__('e.g. “2 litres of milk, bread and eggs”')))"></p>
-                        <input type="text" x-ref="spoken" x-model="text" x-on:input.debounce.500ms="understand()" x-on:keydown.enter.prevent="confirm()" autocomplete="off" aria-label="{{ __('What was said') }}" class="w-full rounded-2xl border-gray-600 bg-gray-800 px-4 py-3 text-center text-xl text-white">
+                    <div x-ref="asking" x-show="! done" class="space-y-5">
+                        <button type="button" x-on:click="listening ? stop() : listen()" x-show="canListen && ! byKeyboard" class="mx-auto flex h-24 w-24 items-center justify-center rounded-full text-white transition" x-bind:class="listening ? 'animate-pulse bg-red-600' : 'bg-indigo-600'" x-bind:aria-label="listening ? @js(__('Stop')) : @js(__('Speak'))"><x-icon name="microphone" class="h-12 w-12" /></button>
+                        <p class="text-lg text-gray-300" x-text="listening ? @js(__('I am listening …')) : byKeyboard && text === '' ? @js(__('Tap the microphone on the keyboard and speak.')) : (mode === 'event' ? @js(__('e.g. “Dentist on Thursday at 10:30”')) : @js(__('e.g. “2 litres of milk, bread and eggs”')))"></p>
+                        <input type="text" x-ref="spoken" x-model="text" x-on:input.debounce.500ms="understand()" x-on:keydown.enter.prevent="confirm()" autocomplete="off" enterkeyhint="done" aria-label="{{ __('What was said') }}" x-bind:placeholder="mode === 'event' ? @js(__('e.g. “Dentist on Thursday at 10:30”')) : @js(__('e.g. “2 litres of milk, bread and eggs”'))" class="w-full rounded-2xl border-gray-600 bg-gray-800 px-4 py-3 text-center text-xl text-white">
                         <template x-if="mode === 'event' && heard && heard.title">
                             <div class="rounded-2xl bg-white/10 p-4">
                                 <p class="text-xl font-semibold text-white" x-text="heard.title"></p>
@@ -370,7 +369,6 @@ new #[Layout('layouts.wall')] class extends Component
                             <button type="button" x-on:click="confirm()" x-bind:disabled="busy || text.trim() === '' || (mode === 'event' && ! (heard && heard.title && (heard.date || date)))" class="{{ $button }} flex-1 bg-indigo-600 text-white disabled:opacity-40" x-text="mode === 'event' ? @js(__('Add to calendar')) : @js(__('On the list'))"></button>
                         </div>
                     </div>
-                </template>
                 <template x-if="done">
                     <div class="space-y-5" role="status">
                         <p class="text-5xl" aria-hidden="true">✅</p>

@@ -10,6 +10,7 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
 ### Geändert
 - **Fehlerliste**: Ist ein Mailserver kurz nicht erreichbar, kommt dafür keine Meldung mehr. Erst wenn es eine halbe Stunde anhält, steht es in der Liste. Am Mailkonto selbst siehst du den Grund weiterhin sofort.
+- Sicherheitsupdate für ein Hilfspaket (`ws` 8.23.4).
 
 ## [1.327.1] – 2026-12-30
 

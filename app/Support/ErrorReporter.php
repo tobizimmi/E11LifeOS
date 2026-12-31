@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Support\Mail\MailboxUnreachable;
 use App\Support\Operations\AdminAlert;
 use App\Support\Paperless\PaperlessException;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -37,6 +38,10 @@ class ErrorReporter
             // page and preview would report it again.
             if ($exception instanceof PaperlessException && $exception->getPrevious() instanceof ConnectionException
                 && ! Cache::add('errors:paperless-unreachable', true, now()->addHour())) {
+                return;
+            }
+
+            if ($exception instanceof MailboxUnreachable && ! self::lasts($exception)) {
                 return;
             }
 
@@ -85,6 +90,19 @@ class ErrorReporter
         }
 
         return $counts;
+    }
+
+    /**
+     * Whether a mail server has been out of reach for half an hour. Every failed try extends the outage; after
+     * a quarter of an hour without one it is over (mails are fetched every two minutes).
+     */
+    private static function lasts(MailboxUnreachable $exception): bool
+    {
+        $key = 'errors:mailbox-unreachable:'.md5($exception->host);
+        $since = (int) Cache::get($key, now()->timestamp);
+        Cache::put($key, $since, now()->addMinutes(15));
+
+        return now()->timestamp - $since >= 30 * 60 && Cache::add($key.':reported', true, now()->addHour());
     }
 
     private static function isExpected(Throwable $exception): bool

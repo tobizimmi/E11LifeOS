@@ -86,6 +86,19 @@ class CrisisStockTest extends TestCase
         Volt::test('pantry.index')->call('edit', $id)->assertNotFound();
     }
 
+    public function test_a_page_that_was_open_during_the_update_goes_on(): void
+    {
+        [$user] = $this->memberWithHousehold();
+        $this->actingAs($user);
+
+        foreach (['pantry.index' => ['entry', 'crisis', false], 'places.index' => ['place', 'hint', '']] as $page => [$form, $field, $default]) {
+            $component = Volt::test($page)->call('create')->instance();
+            $component->{$form} = array_diff_key(['name' => 'Reis'] + $component->{$form}, [$field => true]);
+            $component->hydrateKeepsFormsComplete();
+            $this->assertSame([$default, 'Reis'], [$component->{$form}[$field], $component->{$form}['name']]);
+        }
+    }
+
     public function test_half_a_year_before_the_date_a_reminder_comes_once_a_month(): void
     {
         Notification::fake();

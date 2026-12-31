@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.327.2] – 2026-12-30
+
+### Behoben
+- **Vorräte und Orte**: Eine Seite, die während einer Aktualisierung offen war, meldete beim nächsten Tipp einen Fehler. Jetzt geht sie einfach weiter.
+
+### Geändert
+- **Fehlerliste**: Ist ein Mailserver kurz nicht erreichbar, kommt dafür keine Meldung mehr. Erst wenn es eine halbe Stunde anhält, steht es in der Liste. Am Mailkonto selbst siehst du den Grund weiterhin sofort.
+- Sicherheitsupdate für ein Hilfspaket (`ws` 8.23.4).
+
 ## [1.327.1] – 2026-12-30
 
 ### Geändert

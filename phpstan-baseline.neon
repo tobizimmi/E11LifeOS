@@ -409,6 +409,12 @@ parameters:
 			path: app/Livewire/Concerns/InteractsWithPortfolio.php
 
 		-
+			message: '#^Trait App\\Livewire\\Concerns\\KeepsFormsComplete is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: app/Livewire/Concerns/KeepsFormsComplete.php
+
+		-
 			message: '#^Trait App\\Livewire\\Concerns\\ProvidesLinkTargets is used zero times and is not analysed\.$#'
 			identifier: trait.unused
 			count: 1

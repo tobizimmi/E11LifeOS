@@ -1299,6 +1299,9 @@ document.addEventListener('alpine:init', () => {
         // An app on the home screen of an iPad or iPhone has the recognition, asks for the microphone and then often
         // never answers. There the microphone of the keyboard does it.
         const isAppleApp = navigator.standalone === true;
+        // In Safari itself it listens once and stays deaf until the page is loaded anew.
+        const isAppleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        let wasHeard = false;
         const SILENT = 7000;
         const quietly = (work) => {
             try {
@@ -1309,7 +1312,6 @@ document.addEventListener('alpine:init', () => {
         };
         const BAR = 8000;
         const HOME = 3 * 60 * 1000;
-        const IDLE = 60 * 1000;
         const LONGEST = 4 * 60 * 1000;
         const timers = [];
         let recognition = null;
@@ -1321,6 +1323,9 @@ document.addEventListener('alpine:init', () => {
         let since = Date.now();
         let isTurning = false;
         let measure = null;
+        let sky = null;
+        let skyUntil = 0;
+        const AWAKE = 60 * 1000;
 
         return {
             now: '',
@@ -1335,6 +1340,8 @@ document.addEventListener('alpine:init', () => {
             error: '',
             listening: false,
             busy: false,
+            peeking: false,
+            dark: false,
 
             init() {
                 this.nav = this.isPinned();
@@ -1355,6 +1362,7 @@ document.addEventListener('alpine:init', () => {
                 window.clearTimeout(home);
                 document.removeEventListener('visibilitychange', this.visible);
                 measure?.disconnect();
+                sky?.then((scene) => scene.stop());
                 quietly(() => recognition?.abort());
                 lock?.release?.().catch(() => {});
             },
@@ -1371,26 +1379,71 @@ document.addEventListener('alpine:init', () => {
                 const before = this.now;
                 this.now = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
                 this.turnPhoto();
+                this.dark = this.isNight() && Date.now() - used > AWAKE && this.mode === '' && !this.$wire.showSettings;
+                if (this.dark) return this.showSky('', 1);
                 // Every minute for a moment, but not while somebody is speaking or setting up.
                 if (before !== this.now && this.mode === '' && !this.$wire.showSettings && document.visibilityState === 'visible') this.party(this.$root.dataset.party);
                 this.turnView();
+                if (Date.now() > skyUntil) this.showSky(...(this.$root.dataset.sky ? JSON.parse(this.$root.dataset.sky) : ['', 1]));
+            },
+
+            showSky(kind, level) {
+                if (Motion.reduced() || (!sky && !kind)) return;
+                sky ??= import('./weather').then((module) => module.default(this.$refs.sky));
+                sky.then((scene) => scene.set(kind, level)).catch(() => {});
+            },
+
+            /** Whether the plan says dark now: from the evening of today, or still from yesterday's. */
+            isNight() {
+                if (!this.$root.dataset.night) return false;
+                const nights = JSON.parse(this.$root.dataset.night);
+                const now = new Date();
+                const [month, date, hour] = [now.getMonth(), now.getDate(), now.getHours()];
+                // Nobody sleeps through the fireworks at the turn of the year.
+                if (this.$root.dataset.party === 'fireworks' && ((month === 11 && date === 31 && hour >= 12) || (month === 0 && date === 1 && hour < 1))) return false;
+                const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+                const at = hour * 60 + now.getMinutes();
+                const day = now.getDay() || 7;
+                const [today, yesterday] = [nights[day], nights[day === 1 ? 7 : day - 1]];
+                const [from, until] = [minutes(today.from), minutes(today.until)];
+                if (from < until ? at >= from && at < until : from > until && at >= from) return true;
+
+                return minutes(yesterday.from) > minutes(yesterday.until) && at < minutes(yesterday.until);
+            },
+
+            /** A preview: the settings step aside for a moment. */
+            peek(show) {
+                this.peeking = true;
+                skyUntil = Date.now() + 9000;
+                show();
+                window.setTimeout(() => { this.peeking = false; }, 8000);
             },
 
             /** The next view by itself, once this one had its time and long lists were seen to the end. */
             turnView() {
-                const seconds = Number(this.$root.dataset.rotate);
-                const views = JSON.parse(this.$root.dataset.rotation || '[]');
+                const data = this.$root.dataset;
+                const turns = JSON.parse(data.turns || '[]');
+                const [from, until] = JSON.parse(data.hours || '[null,null]');
+                const hour = new Date().getHours();
+                // "22 to 6" goes over midnight.
+                const start = from ?? 0;
+                const end = until ?? 24;
+                const isTime = start === end || (start < end ? hour >= start && hour < end : hour >= start || hour < end);
+                const at = turns.findIndex((turn) => turn.key === this.$wire.view);
                 const stayed = Date.now() - since;
-                if (!seconds || views.length === 0 || isTurning || this.mode !== '' || this.$wire.showSettings || document.visibilityState !== 'visible' || Date.now() - used < IDLE || stayed < seconds * 1000) return;
-                if (views.length === 1 && views[0] === this.$wire.view) return;
-                if (stayed < LONGEST && this.$root.querySelector('[data-rolls]:not([data-seen])')) return;
+                if (turns.length === 0 || isTurning || this.mode !== '' || this.$wire.showSettings || document.visibilityState !== 'visible' || Date.now() - used < Number(data.pause) * 1000) return;
+
+                const next = isTime ? turns[(at + 1) % turns.length].key : 'home';
+                if (next === this.$wire.view || stayed < (turns[at]?.seconds ?? 30) * 1000) return;
+                // The day has the shopping list only in passing, so it keeps to its time; a view of its own is shown to the end.
+                if (this.$wire.view !== 'home' && stayed < LONGEST && this.$root.querySelector('[data-rolls]:not([data-seen])')) return;
 
                 isTurning = true;
-                const next = views[(views.indexOf(this.$wire.view) + 1) % views.length];
-                this.$refs.page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' }).onfinish = () => {
-                    // Without a connection the view stays, and it comes back into sight.
-                    this.$wire.set('view', next).catch(() => {}).finally(() => { this.arrive(); isTurning = false; });
-                };
+                const go = () => this.$wire.set('view', next).catch(() => {}).finally(() => { this.arrive(); isTurning = false; });
+                if (data.effect === 'none') return go();
+                const away = data.effect === 'slide' && !Motion.reduced() ? { opacity: 0, transform: 'translateX(-4%)' } : { opacity: 0 };
+                // Without a connection the view stays, and it comes back into sight.
+                this.$refs.page.animate([{ opacity: 1, transform: 'none' }, away], { duration: 320, easing: 'ease-in', fill: 'forwards' }).onfinish = go;
             },
 
             arrive() {
@@ -1399,7 +1452,9 @@ document.addEventListener('alpine:init', () => {
                 page.scrollTop = 0;
                 page.removeAttribute('data-seen');
                 page.getAnimations().forEach((animation) => animation.cancel());
-                page.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' });
+                if (this.$root.dataset.effect === 'none') return;
+                const slides = this.$root.dataset.effect === 'slide' && !Motion.reduced();
+                page.animate([{ opacity: 0, transform: slides ? 'translateX(5%)' : 'none' }, { opacity: 1, transform: 'none' }], { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
             },
 
             party(kind) {
@@ -1438,12 +1493,13 @@ document.addEventListener('alpine:init', () => {
             /** A tap brings the bar; it goes again, and other views return to the day after a while. */
             touched() {
                 used = Date.now();
+                this.dark = false;
                 window.clearTimeout(hide);
                 window.clearTimeout(home);
                 // After the tap itself, so the bar never appears right under the finger.
                 window.setTimeout(() => { this.nav = this.mode === '' ? true : this.nav; }, 50);
                 hide = window.setTimeout(() => this.hideBar(), BAR);
-                home = window.setTimeout(() => this.$wire.view !== 'home' && !this.$wire.showSettings && !Number(this.$root.dataset.rotate) && this.$wire.set('view', 'home'), HOME);
+                home = window.setTimeout(() => this.$wire.view !== 'home' && !this.$wire.showSettings && JSON.parse(this.$root.dataset.turns || '[]').length === 0 && this.$wire.set('view', 'home'), HOME);
             },
 
             isPinned() {
@@ -1503,6 +1559,7 @@ document.addEventListener('alpine:init', () => {
                     else this.mode === 'shopping' ? this.confirm() : this.understand();
                 };
 
+                wasHeard = true;
                 try {
                     own.start();
                     this.listening = true;
@@ -1592,6 +1649,7 @@ document.addEventListener('alpine:init', () => {
                 Object.assign(this, { mode: '', listening: false, done: null });
                 this.$refs.spoken?.blur();
                 quietly(() => own?.abort());
+                if (wasHeard && isAppleTouch) window.setTimeout(() => window.location.reload(), 250);
             },
         };
     });

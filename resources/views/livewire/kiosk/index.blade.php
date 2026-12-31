@@ -1,19 +1,16 @@
 <?php
 
-use App\Livewire\Concerns\KeepsFormsComplete;
 use App\Models\Household;
-use App\Models\KioskImage;
 use App\Models\ShoppingListEntry;
 use App\Support\Kiosk\FamilyScreen;
 use App\Support\SmartCapture;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
-use Livewire\WithFileUploads;
 
 /**
  * Family / kiosk dashboard: a large, glanceable full-screen view for a wall tablet in the kitchen –
@@ -22,73 +19,21 @@ use Livewire\WithFileUploads;
  */
 new #[Layout('layouts.wall')] class extends Component
 {
-    use KeepsFormsComplete, WithFileUploads;
-
     /** "home", "week", "shopping" or "board-{id}". */
     #[Url(except: 'home')]
     public string $view = 'home';
 
     public bool $showSettings = false;
 
-    /**
-     * @var array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, rotate: int, rotation: list<string>}
-     */
-    public array $settings = ['panels' => [], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'rotate' => 60, 'rotation' => ['home', 'week', 'shopping']];
-
-    /** @var array<int, \Livewire\Features\SupportFileUploads\TemporaryUploadedFile> */
-    public array $photos = [];
-
     private function household(): Household
     {
         return Auth::user()->currentHousehold() ?? abort(404);
     }
 
-    public function openSettings(): void
+    #[On('kiosk-set-up')]
+    public function closeSettings(): void
     {
-        $this->settings = FamilyScreen::settings($this->household());
-        $this->resetValidation();
-        $this->showSettings = true;
-    }
-
-    public function saveSettings(): void
-    {
-        $this->settings['seconds'] = (int) $this->settings['seconds'];
-        $this->settings['dim'] = (int) $this->settings['dim'];
-        $this->settings['rotate'] = (int) $this->settings['rotate'];
-
-        FamilyScreen::save($this->household(), $this->validate([
-            'settings.panels' => ['array'],
-            'settings.panels.*' => [Rule::in(FamilyScreen::PANELS)],
-            'settings.note' => ['nullable', 'string', 'max:300'],
-            'settings.photos' => ['boolean'],
-            'settings.seconds' => [Rule::in(FamilyScreen::SECONDS)],
-            'settings.dim' => [Rule::in(FamilyScreen::DIMS)],
-            'settings.nav' => ['boolean'],
-            'settings.party' => ['boolean'],
-            'settings.rotate' => [Rule::in(FamilyScreen::ROTATES)],
-            'settings.rotation' => ['array', 'max:30'],
-            'settings.rotation.*' => ['string', 'regex:'.FamilyScreen::VIEW],
-        ], attributes: ['settings.note' => __('Note for everybody')])['settings']);
         $this->showSettings = false;
-    }
-
-    /**
-     * Photos are kept as soon as they are chosen.
-     */
-    public function updatedPhotos(): void
-    {
-        $this->validate(['photos' => ['array', 'max:30'], 'photos.*' => ['image', 'max:15360']], attributes: ['photos.*' => __('Photo')]);
-
-        foreach ($this->photos as $photo) {
-            KioskImage::store($photo, $this->household()->id, (int) Auth::id());
-        }
-
-        $this->reset('photos');
-    }
-
-    public function deletePhoto(int $id): void
-    {
-        (KioskImage::where('household_id', $this->household()->id)->find($id) ?? abort(404))->delete();
     }
 
     /**
@@ -143,14 +88,16 @@ new #[Layout('layouts.wall')] class extends Component
         $today = today();
 
         if (! $household) {
-            return ['agenda' => [], 'week' => [], 'shopping' => collect(), 'today' => $today, 'extras' => [], 'boards' => collect(), 'board' => null, 'images' => collect(), 'screen' => $this->settings, 'panels' => [], 'party' => null];
+            abort(404);
         }
 
         $boards = FamilyScreen::boards($user, $household->id);
+        $views = FamilyScreen::views($boards);
+        $screen = FamilyScreen::settings($household);
         $board = str_starts_with($this->view, 'board-') ? $boards->firstWhere('id', (int) substr($this->view, 6)) : null;
 
         // A dashboard that is gone or locked in the meantime: back to the day.
-        if (! $board && ! in_array($this->view, ['home', 'week', 'shopping'], true)) {
+        if (! $board && ! in_array($this->view, ['home', 'week', 'shopping', 'calm'], true)) {
             $this->view = 'home';
         }
 
@@ -160,10 +107,12 @@ new #[Layout('layouts.wall')] class extends Component
             'week' => $this->view === 'week' ? collect(FamilyScreen::agenda($user, $household->id, $today, $today->copy()->addDays(6)))->groupBy('date')->all() : [],
             'shopping' => in_array($this->view, ['home', 'shopping'], true) ? FamilyScreen::shopping($household->id) : collect(),
             'extras' => $this->view === 'home' ? FamilyScreen::extras($user, $household) : [],
-            'boards' => $boards,
+            'views' => $views,
+            'turns' => FamilyScreen::turns($screen, $views),
             'board' => $board,
             'images' => FamilyScreen::images($household->id),
-            'screen' => FamilyScreen::settings($household),
+            'screen' => $screen,
+            'sky' => FamilyScreen::sky($user),
             'panels' => FamilyScreen::panels(),
             'party' => FamilyScreen::celebration($user, $household),
         ];
@@ -173,9 +122,9 @@ new #[Layout('layouts.wall')] class extends Component
 @php
     $photoUrls = $screen['photos'] ? $images->map(fn ($image) => route('kiosk.image', $image->id))->values() : collect();
     // One surface for everything: glass that lets the photo through, with a fine edge of light.
-    $card = 'rounded-[1.75rem] border border-white/10 backdrop-blur-xl '.($photoUrls->isNotEmpty() ? 'bg-black/35' : 'bg-white/[0.055]');
-    $views = collect(['home' => '👪 '.__('Family'), 'week' => '🗓️ '.__('Week'), 'shopping' => '🛒 '.__('Shopping run')])
-        ->union($boards->mapWithKeys(fn ($item) => ['board-'.$item->id => ($item->icon ?: '💡').' '.$item->name]));
+    // While the weather moves behind it the glass is clear: blurring it anew thirty times a second would wear a tablet out.
+    $moves = $screen['sky'] && $sky;
+    $card = 'rounded-[1.75rem] border border-white/10 '.($moves ? 'bg-[#10131f]/60' : 'backdrop-blur-xl '.($photoUrls->isNotEmpty() ? 'bg-black/35' : 'bg-white/[0.055]'));
     $button = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 text-base font-medium sm:text-lg';
     $dock = 'border border-white/15 bg-white/10 shadow-lg backdrop-blur-xl transition active:scale-[0.97]';
     $clock = now()->format('H:i');
@@ -188,8 +137,8 @@ new #[Layout('layouts.wall')] class extends Component
 <div wire:poll.visible.60s class="relative isolate flex h-dvh flex-col overflow-hidden bg-[#0a0c14] text-white"
      style="padding: calc(env(safe-area-inset-top, 0px) + 1.25rem) calc(env(safe-area-inset-right, 0px) + 1.5rem) calc(env(safe-area-inset-bottom, 0px) + 6.25rem) calc(env(safe-area-inset-left, 0px) + 1.5rem)"
      x-data="familyScreen({ texts: @js(['unheard' => __('Nothing was understood. Please try again or type it.'), 'blocked' => __('The microphone is not allowed here. You can type it, or use the microphone of the keyboard.'), 'failed' => __('Not saved. Please check the connection and try again.'), 'keyboard' => __('Direct listening does not work on this device. Tap the microphone on the keyboard and speak.')]) })"
-     data-photos="{{ $photoUrls->toJson() }}" data-seconds="{{ $screen['seconds'] }}" data-pinned="{{ $screen['nav'] ? 1 : 0 }}" data-party="{{ $party['kind'] ?? '' }}" data-rotate="{{ $screen['rotate'] }}" data-rotation="{{ json_encode($views->keys()->intersect($screen['rotation'])->values()) }}"
-     x-on:pointerdown="touched()">
+     data-photos="{{ $photoUrls->toJson() }}" data-seconds="{{ $screen['seconds'] }}" data-pinned="{{ $screen['nav'] ? 1 : 0 }}" data-party="{{ $party['kind'] ?? '' }}" data-sky="{{ $moves ? json_encode([$sky['kind'], $sky['level']]) : '' }}" data-night="{{ $screen['night'] === 'off' ? '' : json_encode($screen['nights']) }}" data-turns="{{ json_encode($turns) }}" data-effect="{{ $screen['effect'] }}" data-pause="{{ $screen['pause'] }}" data-hours="{{ json_encode([$screen['from'], $screen['until']]) }}"
+     x-on:pointerdown="touched()" x-on:kiosk-party="peek(() => party($event.detail))" x-on:kiosk-sky="peek(() => showSky($event.detail, 1.1))">
 
     {{-- Photos behind everything, one fading into the next (resources/js/app.js, familyScreen); without photos a quiet evening sky --}}
     <div wire:ignore class="fixed inset-0 -z-20 overflow-hidden" style="background: radial-gradient(90% 80% at 8% 0%, #2b3566 0%, transparent 60%), radial-gradient(80% 90% at 100% 100%, #43264f 0%, transparent 55%), #0a0c14" aria-hidden="true">
@@ -201,7 +150,10 @@ new #[Layout('layouts.wall')] class extends Component
         <div class="fixed inset-0 -z-10" style="background: linear-gradient(to bottom, rgba(0,0,0,.45), transparent 35%, transparent 65%, rgba(0,0,0,.5)), rgba(0,0,0,{{ $screen['dim'] / 100 }})" aria-hidden="true"></div>
     @endif
 
-    <header x-ref="head" class="e11-head flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-5 wall:gap-x-8">
+    {{-- The weather outside (resources/js/weather.js), above the photo and below the cards --}}
+    <canvas wire:ignore x-ref="sky" class="pointer-events-none fixed inset-0 -z-10 h-full w-full opacity-0 transition-opacity duration-1000" aria-hidden="true"></canvas>
+
+    <header x-ref="head" @class(['e11-head flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-3 pb-5 wall:gap-x-8', 'hidden!' => $view === 'calm'])>
         <div class="min-w-0">
             <p class="font-semibold leading-none tracking-tight" style="font-size: clamp(1.9rem, 4.2vw, 3.25rem)">{{ $today->translatedFormat('l') }}</p>
             <p class="mt-1.5 whitespace-nowrap text-base text-white/70 sm:text-xl">{{ $today->translatedFormat('j. F Y') }}</p>
@@ -230,6 +182,18 @@ new #[Layout('layouts.wall')] class extends Component
         {{-- The cards bring their own light and dark colours, so they stand on a surface of the same. --}}
         <section wire:key="view-{{ $view }}" class="min-h-0 flex-1 overflow-y-auto rounded-[1.75rem] bg-gray-100/95 p-4 text-gray-900 sm:p-6 dark:bg-gray-950/80 dark:text-gray-100">
             <livewire:smart-home.dashboard :dashboard-id="$board->id" :wall="true" wire:key="kiosk-board-{{ $board->id }}" />
+        </section>
+    @elseif ($view === 'calm')
+        {{-- Rest for the eyes: the photo, the weather and the time --}}
+        <section wire:key="view-calm" class="flex min-h-full flex-1 flex-col items-center justify-center text-center" style="text-shadow: 0 2px 30px rgba(0,0,0,.45)">
+            <p class="font-extralight tabular-nums" style="font-size: clamp(6rem, 25vw, 20rem); line-height: 0.95; letter-spacing: -0.05em" x-text="now">–</p>
+            <p class="mt-2 font-medium tracking-tight" style="font-size: clamp(1.4rem, 3.6vw, 2.75rem)">{{ $today->translatedFormat('l, j. F') }}</p>
+            @if ($sky)
+                <p class="mt-3 text-white/85" style="font-size: clamp(1.15rem, 2.6vw, 2rem)">{{ $sky['icon'] }} {{ $sky['temperature'] }}° · {{ $sky['label'] }}</p>
+            @endif
+            @if ($party)
+                <p class="mt-6 rounded-full bg-gradient-to-r from-amber-300 to-rose-300 px-7 py-3 text-2xl font-semibold text-gray-950" style="text-shadow: none">{{ $party['text'] }}</p>
+            @endif
         </section>
     @elseif ($view === 'week')
         <div wire:key="view-week" class="grid min-h-0 flex-1 gap-4 wall:auto-rows-fr wall:max-lg:grid-cols-2 lg:grid-cols-4">
@@ -333,7 +297,7 @@ new #[Layout('layouts.wall')] class extends Component
             @foreach ($views as $key => $label)
                 <button type="button" wire:key="go-{{ $key }}" wire:click="$set('view', '{{ $key }}')" aria-current="{{ $view === $key ? 'page' : 'false' }}" @class(['min-h-12 shrink-0 whitespace-nowrap rounded-2xl px-4.5 text-base font-medium transition active:scale-[0.97]', 'bg-white text-gray-950' => $view === $key, 'text-white/85 hover:bg-white/10' => $view !== $key])>{{ $label }}</button>
             @endforeach
-            <button type="button" wire:click="openSettings" class="flex min-h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white/85 hover:bg-white/10" aria-label="{{ __('Set up the family screen') }}"><x-icon name="cog-6-tooth" class="h-6 w-6" /></button>
+            <button type="button" wire:click="$set('showSettings', true)" class="flex min-h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white/85 hover:bg-white/10" aria-label="{{ __('Set up the family screen') }}"><x-icon name="cog-6-tooth" class="h-6 w-6" /></button>
             <a href="{{ route('dashboard') }}" class="flex min-h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white/85 hover:bg-white/10" aria-label="{{ __('Exit') }}"><x-icon name="x-mark" class="h-6 w-6" /></a>
         </nav>
         <div class="mx-auto flex w-max max-w-full items-center justify-center gap-3">
@@ -342,6 +306,9 @@ new #[Layout('layouts.wall')] class extends Component
             <button type="button" x-on:pointerdown.stop x-on:click="nav ? hideBar() : touched()" class="{{ $dock }} flex h-14 w-14 shrink-0 items-center justify-center rounded-full" x-bind:aria-expanded="nav" aria-label="{{ __('Views') }}"><x-icon name="squares-2x2" class="h-6 w-6" /></button>
         </div>
     </div>
+
+    {{-- Dark at night, as if the tablet were off: it stays awake, and a tap brings everything back without a code --}}
+    <button type="button" wire:ignore x-show="dark" x-cloak x-on:pointerdown.stop.prevent="touched()" x-on:click.stop.prevent x-transition:enter="transition-opacity duration-[2500ms]" x-transition:enter-start="opacity-0" x-transition:leave="transition-opacity duration-300" x-transition:leave-end="opacity-0" class="fixed inset-0 z-[70] h-full w-full cursor-none bg-black" aria-label="{{ __('Wake the screen') }}"></button>
 
     {{-- Listening and what was understood; nothing in here comes from the server's rendering --}}
     <div wire:ignore>
@@ -385,6 +352,14 @@ new #[Layout('layouts.wall')] class extends Component
     </div>
 
     @if ($showSettings)
-        @include('kiosk.partials.settings')
+        <div class="fixed inset-0 z-40 overflow-y-auto bg-black/75 p-4 transition-opacity duration-300" x-bind:class="peeking && 'pointer-events-none opacity-0'" wire:key="kiosk-settings" x-on:keydown.escape.window="$wire.set('showSettings', false)">
+            <div role="dialog" aria-modal="true" aria-label="{{ __('Set up the family screen') }}" class="mx-auto my-4 max-w-2xl rounded-3xl bg-white p-5 text-gray-900 shadow-2xl sm:p-7 dark:bg-gray-900 dark:text-gray-100">
+                <div class="mb-5 flex items-center justify-between gap-3">
+                    <h2 class="text-2xl font-semibold tracking-tight">{{ __('Set up the family screen') }}</h2>
+                    <button type="button" wire:click="$set('showSettings', false)" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800" aria-label="{{ __('Close') }}"><x-icon name="x-mark" class="h-5 w-5" /></button>
+                </div>
+                <livewire:kiosk.setup wire:key="kiosk-setup" />
+            </div>
+        </div>
     @endif
 </div>

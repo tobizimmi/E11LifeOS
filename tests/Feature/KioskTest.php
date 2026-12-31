@@ -14,9 +14,11 @@ use App\Models\SmartHomeDashboard;
 use App\Models\Trip;
 use App\Models\User;
 use App\Support\Kiosk\FamilyScreen;
+use App\Support\Weather;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
@@ -112,16 +114,22 @@ class KioskTest extends TestCase
         Contact::factory()->create(['household_id' => $household->id, 'created_by' => $user->id, 'name' => 'Geheim', 'birthday' => '1980-01-21', 'visibility' => Item::VISIBILITY_PRIVATE]);
         Trip::factory()->create(['household_id' => $household->id, 'title' => 'Rom', 'starts_on' => '2027-01-14', 'ends_on' => '2027-01-20', 'visibility' => Item::VISIBILITY_SHARED]);
 
-        Volt::test('kiosk.index')->assertDontSee('Oma')
-            ->call('openSettings')->assertSet('settings.panels', ['weather', 'upcoming'])
-            ->set('settings.panels', ['birthdays', 'trip', 'note'])->set('settings.note', 'Müll raus!')->set('settings.seconds', '30')->call('saveSettings')->assertHasNoErrors()
-            ->assertSet('showSettings', false)->assertSee('Oma')->assertSee('wird 77')->assertSee('Noch 10 Tage bis Rom')->assertSee('Müll raus!')->assertDontSee('Geheim')
-            ->assertSeeHtml('data-rotate="60"')
-            ->set('settings.rotate', '15')->set('settings.rotation', ['home', 'shopping', 'board-999'])->call('saveSettings')->assertHasNoErrors()
-            // A dashboard that is not there does not take a turn.
-            ->assertSeeHtml('data-rotation="[&quot;home&quot;,&quot;shopping&quot;]"')->assertSeeHtml('data-rotate="15"')
-            ->set('settings.rotation', ['../admin'])->call('saveSettings')->assertHasErrors('settings.rotation.0')->set('settings.rotation', ['home'])
-            ->set('settings.seconds', 7)->call('saveSettings')->assertHasErrors('settings.seconds');
+        Volt::test('kiosk.index')->assertDontSee('Oma');
+        Volt::test('kiosk.setup')->assertSet('settings.panels', ['weather', 'upcoming'])->assertSet('order', ['home', 'week', 'shopping', 'calm'])
+            ->set('settings.panels', ['birthdays', 'trip', 'note'])->set('settings.note', 'Müll raus!')->set('settings.seconds', '30')
+            ->call('move', 'shopping', -1)->assertSet('order', ['home', 'shopping', 'week', 'calm'])->set('chosen', ['home', 'shopping'])->set('stays.shopping', '120')
+            ->set('settings.effect', 'slide')->set('settings.from', '7')->set('settings.until', '')->call('save')->assertHasNoErrors()->assertDispatched('kiosk-set-up')
+            ->set('settings.effect', 'explode')->call('save')->assertHasErrors('settings.effect')->set('settings.effect', 'fade')
+            ->set('stays.shopping', 7)->call('save')->assertHasErrors('settings.stays');
+
+        Volt::test('kiosk.index')->assertSee('Oma')->assertSee('wird 77')->assertSee('Noch 10 Tage bis Rom')->assertSee('Müll raus!')->assertDontSee('Geheim')
+            ->assertSeeHtml('data-turns="'.e('[{"key":"home","seconds":60},{"key":"shopping","seconds":120}]').'"')->assertSeeHtml('data-effect="slide"')->assertSeeHtml('data-hours="[7,null]"');
+
+        // A dashboard that is not there does not take a turn; switched off, nothing does.
+        FamilyScreen::save($household, ['rotation' => ['board-999', 'week']]);
+        $this->assertSame([['key' => 'week', 'seconds' => 60]], FamilyScreen::turns(FamilyScreen::settings($household->refresh()), FamilyScreen::views(collect())));
+        Volt::test('kiosk.setup')->set('turns', false)->call('save')->assertHasNoErrors();
+        $this->assertSame([], FamilyScreen::turns(FamilyScreen::settings($household->refresh()), FamilyScreen::views(collect())));
 
         $this->assertSame(30, FamilyScreen::settings(Household::find($household->id))['seconds']);
     }
@@ -197,6 +205,66 @@ class KioskTest extends TestCase
         $this->getJson('/api/v1/kiosk', $headers)->assertJsonPath('data.week', []);
         $this->postJson('/api/v1/kiosk/shopping', ['text' => 'Milch und Brot'], $headers)->assertCreated();
         $this->putJson('/api/v1/kiosk/settings', ['note' => 'Hallo', 'panels' => ['note']], $headers)->assertOk()->assertJsonPath('data.note', 'Hallo')->assertJsonPath('data.photos', true);
+        $this->putJson('/api/v1/kiosk/settings', ['stays' => ['home' => 15], 'rotation' => ['week', 'home']], $headers)->assertOk()->assertJsonPath('data.stays.home', 15)->assertJsonPath('data.note', 'Hallo');
+        $this->putJson('/api/v1/kiosk/settings', ['stays' => ['admin' => 15]], $headers)->assertStatus(422);
         $this->putJson('/api/v1/kiosk/settings', ['panels' => ['passwords']], $headers)->assertStatus(422);
+    }
+
+    public function test_the_weather_outside_moves_the_screen_and_an_old_one_is_forgotten(): void
+    {
+        $this->travelTo(Carbon::parse('2027-01-04 12:00'));
+        Http::fake(['api.open-meteo.com/*' => Http::sequence()
+            ->push(['current' => ['weather_code' => 63, 'temperature_2m' => 4.4, 'is_day' => 1]])->push(['current' => ['weather_code' => 0, 'temperature_2m' => -3, 'is_day' => 0]])->whenEmpty(Http::response('', 503))]);
+        [$user, $household] = $this->memberWithHousehold();
+        $this->assertNull(FamilyScreen::sky($user));
+        Http::assertNothingSent();
+
+        $user->forceFill(['weather_latitude' => 48.1, 'weather_longitude' => 11.5])->save();
+        FamilyScreen::save($household, ['panels' => []]);
+        FamilyScreen::sky($user);
+        $sky = FamilyScreen::sky($user);
+        $this->assertSame(['rain', 4], [$sky['kind'], $sky['temperature']]);
+        Http::assertSentCount(1);
+
+        $this->actingAs($user);
+        Volt::test('kiosk.index')->assertSeeHtml('data-sky="'.e('["rain",1]').'"')->set('view', 'calm')->assertSee('4°');
+        FamilyScreen::save($household, ['sky' => false]);
+        Volt::test('kiosk.index')->assertSeeHtml('data-sky=""');
+
+        $this->travel(20)->minutes();
+        FamilyScreen::sky($user);
+        $this->assertSame('stars', FamilyScreen::sky($user)['kind']);
+        // The service is away: after two hours nobody knows any more what it is like outside.
+        $this->travel(3)->hours();
+        $this->assertNull(FamilyScreen::sky($user));
+    }
+
+    public function test_the_dark_hours_are_planned_by_day_or_for_several_at_once(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        Volt::test('kiosk.index')->assertSeeHtml('data-night=""');
+
+        Volt::test('kiosk.setup')->set('settings.night', 'weekend')->assertSee('Montag bis Freitag')
+            ->set('nights.1', ['from' => '21:30', 'until' => '06:15'])->set('nights.6', ['from' => '23:45', 'until' => '09:00'])->call('save')->assertHasNoErrors();
+        $nights = FamilyScreen::settings($household->refresh())['nights'];
+        $this->assertSame(['21:30', '21:30', '23:45', '09:00'], [$nights[1]['from'], $nights[5]['from'], $nights[7]['from'], $nights[7]['until']]);
+        Volt::test('kiosk.index')->assertSeeHtml('data-night="'.e(json_encode($nights)).'"');
+
+        Volt::test('kiosk.setup')->set('settings.night', 'daily')->assertSee('Mittwoch')->set('nights.3.from', '20:00')->call('save')->assertHasNoErrors();
+        $this->assertSame(['21:30', '20:00'], [FamilyScreen::settings($household->refresh())['nights'][2]['from'], FamilyScreen::settings($household)['nights'][3]['from']]);
+        Volt::test('kiosk.setup')->set('nights.3.from', '')->call('save')->assertHasErrors('settings.nights');
+    }
+
+    public function test_every_weather_code_has_its_scene(): void
+    {
+        $kinds = fn (array $codes): array => array_values(array_unique(array_map(fn (int $code): string => Weather::scene($code, true)['kind'], $codes)));
+
+        $this->assertSame(['sun'], $kinds([0, 1]));
+        $this->assertSame(['clouds'], $kinds([2, 3]));
+        $this->assertSame(['fog'], $kinds([45, 48]));
+        $this->assertSame(['rain'], $kinds([51, 57, 61, 65, 67, 80, 82]));
+        $this->assertSame(['snow'], $kinds([71, 73, 75, 77, 85, 86]));
+        $this->assertSame(['storm'], $kinds([95, 96, 99]));
     }
 }

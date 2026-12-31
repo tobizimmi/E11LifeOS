@@ -2935,18 +2935,20 @@ window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
 })();
 
 /*
- * Fireworks: by themselves once per browser in the first two weeks of a year (at midnight too, when the page is
- * open), otherwise a small secret: Alt + Shift + F, or a long press on the logo. Only where the member is signed in.
+ * Fireworks: by themselves all day on 1 January when the page is opened (at midnight too, when it is open), or once
+ * in the two weeks after for those who missed it; otherwise a small secret: Alt + Shift + F, or a long press on the logo. Only where the member is signed in.
  */
 (() => {
+    /** When it was last shown (milliseconds). */
     const SEEN = 'e11-new-year';
+    const PAUSE = 5 * 60 * 1000;
     const nav = () => document.querySelector('[data-fireworks-year]');
     const launch = async (text = '') => (await import('./fireworks')).default({ text });
     const seen = () => {
         try {
-            return window.localStorage.getItem(SEEN);
+            return Number(window.localStorage.getItem(SEEN)) || 0;
         } catch {
-            return null;
+            return 0;
         }
     };
 
@@ -2955,13 +2957,16 @@ window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
         return now.getMonth() === 11 && now.getDate() === 31 ? (nav()?.dataset.fireworksEve ?? '') : '';
     };
 
-    const newYear = () => {
+    // On 1 January every time the page is opened or come back to (a short look elsewhere does not count), after
+    // that once for those who were not there on the day.
+    const newYear = (isOpened) => {
         const now = new Date();
-        const year = String(now.getFullYear());
+        const last = seen();
+        const isDue = isOpened && now.getDate() === 1 ? now - last > PAUSE : last < new Date(now.getFullYear(), 0, 1).getTime();
         const isBusy = document.activeElement?.matches?.('input, textarea, select, [contenteditable=true]');
-        if (now.getMonth() !== 0 || now.getDate() > 14 || document.visibilityState !== 'visible' || isBusy || !nav() || seen() === year) return;
+        if (now.getMonth() !== 0 || now.getDate() > 14 || !isDue || document.visibilityState !== 'visible' || isBusy || !nav()) return;
         try {
-            window.localStorage.setItem(SEEN, year);
+            window.localStorage.setItem(SEEN, String(now.getTime()));
         } catch {
             // Without storage it would come on every page.
             return;
@@ -2970,14 +2975,14 @@ window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
     };
 
     // Not over a page that is still building up.
-    const soon = () => window.setTimeout(newYear, 900);
-    document.addEventListener('livewire:navigated', soon);
-    document.addEventListener('visibilitychange', soon);
-    soon();
+    const soon = (isOpened) => window.setTimeout(() => newYear(isOpened), 900);
+    document.addEventListener('livewire:navigated', () => soon(false));
+    document.addEventListener('visibilitychange', () => soon(true));
+    soon(true);
 
     const today = new Date();
     if (today.getMonth() === 11 && today.getDate() === 31) {
-        window.setTimeout(newYear, new Date(today.getFullYear() + 1, 0, 1) - today + 300);
+        window.setTimeout(() => newYear(true), new Date(today.getFullYear() + 1, 0, 1) - today + 300);
     }
 
     document.addEventListener('keydown', (event) => {

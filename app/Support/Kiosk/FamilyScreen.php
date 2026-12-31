@@ -5,6 +5,7 @@ namespace App\Support\Kiosk;
 use App\Models\Contact;
 use App\Models\Household;
 use App\Models\Item;
+use App\Models\Kid;
 use App\Models\KioskImage;
 use App\Models\MealPlan;
 use App\Models\ShoppingList;
@@ -32,7 +33,7 @@ use Illuminate\Support\Collection;
  *
  * Birthdays, meals and trips come only from what is shared: guests stand in front of the screen, too.
  *
- * @phpstan-type Settings array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool}
+ * @phpstan-type Settings array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool}
  * @phpstan-type Heard array{title: string, date: ?string, time: ?string, label: string}
  */
 class FamilyScreen
@@ -47,7 +48,7 @@ class FamilyScreen
 
     public const MAX_IMAGES = 60;
 
-    private const DEFAULTS = ['panels' => ['weather', 'upcoming'], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false];
+    private const DEFAULTS = ['panels' => ['weather', 'upcoming'], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true];
 
     /**
      * @return array<string, array{label: string, icon: string}>
@@ -149,6 +150,33 @@ class FamilyScreen
         }
 
         return array_filter($extras, fn (array|string|null $content): bool => $content !== null && $content !== '' && $content !== []);
+    }
+
+    /**
+     * What is celebrated today: fireworks at the turn of the year, balloons on the birthday of a person or a
+     * child of the household. The screen shows it for a few seconds every minute.
+     *
+     * @return ?array{kind: 'fireworks'|'birthday', text: string}
+     */
+    public static function celebration(User $user, Household $household): ?array
+    {
+        if (! self::settings($household)['party']) {
+            return null;
+        }
+
+        $day = today()->format('m-d');
+
+        if ($day === '12-31' || $day === '01-01') {
+            return ['kind' => 'fireworks', 'text' => $day === '12-31' ? __('Have a good start into the new year!') : __('Happy New Year :year!', ['year' => today()->year])];
+        }
+
+        $isToday = fn (?Carbon $birthday): bool => $birthday !== null && Contact::nextOccurrence($birthday)->isToday();
+        $names = Contact::query()->visibleTo($user, $household->id)->where('visibility', Item::VISIBILITY_SHARED)->whereNotNull('birthday')->orderBy('name')->get()
+            ->filter(fn (Contact $contact): bool => $isToday($contact->birthday))->map(fn (Contact $contact): string => $contact->name)
+            ->concat(Kid::where('household_id', $household->id)->whereNotNull('birth_date')->get()->filter(fn (Kid $kid): bool => $isToday($kid->birth_date))->map(fn (Kid $kid): string => $kid->name))
+            ->unique(fn (string $name): string => mb_strtolower(explode(' ', $name)[0]))->values();
+
+        return $names->isEmpty() ? null : ['kind' => 'birthday', 'text' => __('Happy birthday, :name!', ['name' => $names->join(', ', ' '.__('and').' ')])];
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Models\Collection;
 use App\Models\Contact;
 use App\Models\Household;
 use App\Models\Item;
+use App\Models\Kid;
 use App\Models\KioskImage;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
@@ -118,6 +119,26 @@ class KioskTest extends TestCase
             ->set('settings.seconds', 7)->call('saveSettings')->assertHasErrors('settings.seconds');
 
         $this->assertSame(30, FamilyScreen::settings(Household::find($household->id))['seconds']);
+    }
+
+    public function test_the_turn_of_the_year_and_birthdays_are_celebrated(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        Contact::factory()->create(['household_id' => $household->id, 'created_by' => $user->id, 'name' => 'Anna Berg', 'birthday' => '1990-01-05', 'visibility' => Item::VISIBILITY_SHARED]);
+        Contact::factory()->create(['household_id' => $household->id, 'created_by' => $user->id, 'name' => 'Geheim', 'birthday' => '1990-01-06', 'visibility' => Item::VISIBILITY_PRIVATE]);
+        Kid::create(['household_id' => $household->id, 'name' => 'Mia', 'birth_date' => '2020-01-05']);
+
+        foreach (['2026-12-31' => 'fireworks', '2027-01-01' => 'fireworks', '2027-01-02' => '', '2027-01-05' => 'birthday', '2027-01-06' => ''] as $day => $kind) {
+            $this->travelTo(Carbon::parse($day.' 12:00'));
+            Volt::test('kiosk.index')->assertSeeHtml('data-party="'.$kind.'"');
+            $this->assertSame($kind, FamilyScreen::celebration($user, $household)['kind'] ?? '');
+        }
+
+        $this->travelTo(Carbon::parse('2027-01-05 12:00'));
+        Volt::test('kiosk.index')->assertSee('Alles Gute zum Geburtstag, Anna Berg und Mia!');
+        FamilyScreen::save($household, ['party' => false]);
+        $this->assertNull(FamilyScreen::celebration($user, $household));
     }
 
     public function test_smart_home_dashboards_are_views_of_their_own_household(): void

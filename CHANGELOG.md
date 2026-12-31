@@ -3,6 +3,15 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.330.0] – 2026-12-31
+
+### Neu
+- **Familienbildschirm feiert mit**: An Silvester und Neujahr gibt es jede Minute ein kurzes Feuerwerk, an Geburtstagen Ballons und Konfetti mit Glückwunsch. Alles bleibt dabei bedienbar. Die Geburtstage kommen aus „Personen“ und von den Kindern. Abschalten und ausprobieren geht über das Zahnrad.
+- **Lange Listen laufen von selbst durch**, ruhig wie ein Abspann. Mit dem Finger übernimmst du jederzeit.
+
+### Geändert
+- **Familienbildschirm neu gestaltet**: Alles passt auf einen Blick, mit großer Uhr, Wetter daneben, dem nächsten Termin hervorgehoben und der Einkaufsliste nach Abteilungen. Vergangenes tritt zurück.
+
 ## [1.329.0] – 2026-12-31
 
 ### Neu

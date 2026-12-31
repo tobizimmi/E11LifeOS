@@ -42,6 +42,7 @@ class KioskController extends ApiController
                 'quantity' => $entry->quantity,
             ])->all(),
             'extras' => (object) FamilyScreen::extras($user, $household),
+            'celebration' => FamilyScreen::celebration($user, $household),
             'settings' => $settings,
             'images' => FamilyScreen::images($household->id)->map(fn (KioskImage $image): int => $image->id)->all(),
             'boards' => FamilyScreen::boards($user, $household->id)->map(fn (SmartHomeDashboard $board): array => ['id' => $board->id, 'name' => $board->name, 'icon' => $board->icon])->all(),
@@ -63,6 +64,7 @@ class KioskController extends ApiController
             'seconds' => ['sometimes', Rule::in(FamilyScreen::SECONDS)],
             'dim' => ['sometimes', Rule::in(FamilyScreen::DIMS)],
             'nav' => ['sometimes', 'boolean'],
+            'party' => ['sometimes', 'boolean'],
         ]));
 
         return $this->ok(FamilyScreen::settings($this->household()));

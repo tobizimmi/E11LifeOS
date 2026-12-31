@@ -1328,3 +1328,9 @@ body.sorting .e11-tree:empty { display: block; min-height: 1.5rem; border: 1px d
 .e11-frame .max-h-\[70vh\] { max-height: none; }
 .e11-frame .note-content > :first-child { margin-top: 0; }
 .e11-frame .page-live, .e11-frame .page-embed { margin-block: 0; border-radius: 0; box-shadow: none; --tw-ring-shadow: 0 0 #0000; }
+
+/* Lists of the family screen: no bar, and a soft edge while there is more than fits (x-roll in app.js). */
+.e11-roll { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.e11-roll::-webkit-scrollbar { display: none; }
+.e11-roll[data-rolls] { mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent 100%); }
+.e11-roll[data-rolls][data-moved] { mask-image: linear-gradient(to bottom, transparent 0, #000 1.25rem, #000 calc(100% - 2.5rem), transparent 100%); }

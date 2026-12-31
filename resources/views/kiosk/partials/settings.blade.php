@@ -20,6 +20,15 @@
 
         <label class="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-white/5 px-4 text-gray-100"><input type="checkbox" wire:model="settings.nav" class="h-5 w-5 rounded-sm border-gray-500 bg-gray-800 text-indigo-600"> {{ __('Always show the bar with the views') }}</label>
 
+        <fieldset class="space-y-2">
+            <label class="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-white/5 px-4 py-2 text-gray-100"><input type="checkbox" wire:model="settings.party" class="h-5 w-5 shrink-0 rounded-sm border-gray-500 bg-gray-800 text-indigo-600"> 🎆 {{ __('Celebrate every minute for a moment at the turn of the year and on birthdays') }}</label>
+            <p class="text-sm text-gray-400">{{ __('Birthdays come from “People” (shared with the household) and from the children. Everything stays usable meanwhile.') }}</p>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" x-on:click="party('fireworks')" class="min-h-11 rounded-xl bg-white/10 px-4 text-gray-100">{{ __('Preview: fireworks') }}</button>
+                <button type="button" x-on:click="party('birthday')" class="min-h-11 rounded-xl bg-white/10 px-4 text-gray-100">{{ __('Preview: birthday') }}</button>
+            </div>
+        </fieldset>
+
         <fieldset class="space-y-3">
             <legend class="mb-2 text-lg font-medium text-gray-100">🖼️ {{ __('Photos in the background') }}</legend>
             <label class="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-white/5 px-4 text-gray-100"><input type="checkbox" wire:model="settings.photos" class="h-5 w-5 rounded-sm border-gray-500 bg-gray-800 text-indigo-600"> {{ __('Show photos') }}</label>

@@ -1226,7 +1226,8 @@ document.addEventListener('alpine:init', () => {
      * glides to the end, waits and begins again. A finger takes over at once, and it goes on by itself later.
      */
     window.Alpine.directive('roll', (element, _, { cleanup }) => {
-        const SPEED = 16;
+        // A whole page of cards (phone) may pass quicker than a list in its card.
+        const SPEED = element.classList.contains('e11-page') ? 26 : 16;
         const WAIT = 6000;
         const TOUCHED = 25000;
         const still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -1271,6 +1272,8 @@ document.addEventListener('alpine:init', () => {
             if (position >= room - 0.5) {
                 isEnding = true;
                 until = now + WAIT;
+                // The family screen changes to the next view only after everything was seen once.
+                element.setAttribute('data-seen', '');
             }
         };
 
@@ -1293,19 +1296,37 @@ document.addEventListener('alpine:init', () => {
      */
     window.Alpine.data('familyScreen', ({ texts }) => {
         const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        // An app on the home screen of an iPad or iPhone has the recognition, asks for the microphone and then often
+        // never answers. There the microphone of the keyboard does it.
+        const isAppleApp = navigator.standalone === true;
+        const SILENT = 7000;
+        const quietly = (work) => {
+            try {
+                work();
+            } catch {
+                // Safari throws when it is stopped before it has begun.
+            }
+        };
         const BAR = 8000;
         const HOME = 3 * 60 * 1000;
+        const IDLE = 60 * 1000;
+        const LONGEST = 4 * 60 * 1000;
         const timers = [];
         let recognition = null;
         let hide = null;
         let home = null;
         let shown = { url: '', layer: null, at: 0 };
         let lock = null;
+        let used = 0;
+        let since = Date.now();
+        let isTurning = false;
+        let measure = null;
 
         return {
             now: '',
             nav: false,
             canListen: !!Recognition,
+            byKeyboard: isAppleApp || !Recognition,
             mode: '',
             text: '',
             date: '',
@@ -1319,6 +1340,10 @@ document.addEventListener('alpine:init', () => {
                 this.nav = this.isPinned();
                 this.tick();
                 timers.push(window.setInterval(() => this.tick(), 1000));
+                // On a phone the cards pass behind the clock: they have to know how much room it takes.
+                measure = new ResizeObserver(() => this.$root.style.setProperty('--kiosk-head', `${this.$refs.head.offsetTop + this.$refs.head.offsetHeight}px`));
+                measure.observe(this.$refs.head);
+                this.$watch('$wire.view', () => this.arrive());
                 this.keepAwake();
                 this.visible = () => document.visibilityState === 'visible' && this.keepAwake();
                 document.addEventListener('visibilitychange', this.visible);
@@ -1329,7 +1354,8 @@ document.addEventListener('alpine:init', () => {
                 window.clearTimeout(hide);
                 window.clearTimeout(home);
                 document.removeEventListener('visibilitychange', this.visible);
-                recognition?.abort();
+                measure?.disconnect();
+                quietly(() => recognition?.abort());
                 lock?.release?.().catch(() => {});
             },
 
@@ -1347,6 +1373,33 @@ document.addEventListener('alpine:init', () => {
                 this.turnPhoto();
                 // Every minute for a moment, but not while somebody is speaking or setting up.
                 if (before !== this.now && this.mode === '' && !this.$wire.showSettings && document.visibilityState === 'visible') this.party(this.$root.dataset.party);
+                this.turnView();
+            },
+
+            /** The next view by itself, once this one had its time and long lists were seen to the end. */
+            turnView() {
+                const seconds = Number(this.$root.dataset.rotate);
+                const views = JSON.parse(this.$root.dataset.rotation || '[]');
+                const stayed = Date.now() - since;
+                if (!seconds || views.length === 0 || isTurning || this.mode !== '' || this.$wire.showSettings || document.visibilityState !== 'visible' || Date.now() - used < IDLE || stayed < seconds * 1000) return;
+                if (views.length === 1 && views[0] === this.$wire.view) return;
+                if (stayed < LONGEST && this.$root.querySelector('[data-rolls]:not([data-seen])')) return;
+
+                isTurning = true;
+                const next = views[(views.indexOf(this.$wire.view) + 1) % views.length];
+                this.$refs.page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' }).onfinish = () => {
+                    // Without a connection the view stays, and it comes back into sight.
+                    this.$wire.set('view', next).catch(() => {}).finally(() => { this.arrive(); isTurning = false; });
+                };
+            },
+
+            arrive() {
+                since = Date.now();
+                const page = this.$refs.page;
+                page.scrollTop = 0;
+                page.removeAttribute('data-seen');
+                page.getAnimations().forEach((animation) => animation.cancel());
+                page.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' });
             },
 
             party(kind) {
@@ -1384,12 +1437,13 @@ document.addEventListener('alpine:init', () => {
 
             /** A tap brings the bar; it goes again, and other views return to the day after a while. */
             touched() {
+                used = Date.now();
                 window.clearTimeout(hide);
                 window.clearTimeout(home);
                 // After the tap itself, so the bar never appears right under the finger.
                 window.setTimeout(() => { this.nav = this.mode === '' ? true : this.nav; }, 50);
                 hide = window.setTimeout(() => this.hideBar(), BAR);
-                home = window.setTimeout(() => this.$wire.view !== 'home' && !this.$wire.showSettings && this.$wire.set('view', 'home'), HOME);
+                home = window.setTimeout(() => this.$wire.view !== 'home' && !this.$wire.showSettings && !Number(this.$root.dataset.rotate) && this.$wire.set('view', 'home'), HOME);
             },
 
             isPinned() {
@@ -1409,13 +1463,20 @@ document.addEventListener('alpine:init', () => {
 
             speak(mode) {
                 Object.assign(this, { mode, text: '', date: '', heard: null, done: null, error: '', busy: false });
-                this.canListen ? this.listen() : this.$nextTick(() => this.$refs.spoken?.focus());
+                if (!this.byKeyboard) return this.listen();
+                // Within the tap itself, or iOS does not bring the keyboard.
+                this.$refs.dialog.style.display = '';
+                this.$refs.asking.style.display = '';
+                this.$refs.spoken.focus();
             },
 
             listen() {
-                recognition?.abort();
+                const before = recognition;
                 const own = new Recognition();
                 recognition = own;
+                quietly(() => before?.abort());
+                let hasBegun = false;
+                own.onstart = own.onaudiostart = own.onspeechstart = () => { hasBegun = true; };
                 own.lang = 'de-DE';
                 own.interimResults = true;
                 own.continuous = false;
@@ -1424,6 +1485,7 @@ document.addEventListener('alpine:init', () => {
                 let isRefused = false;
 
                 own.onresult = (event) => {
+                    hasBegun = true;
                     this.text = Array.from(event.results).map((result) => result[0].transcript).join('').trim();
                 };
                 own.onerror = (event) => {
@@ -1445,14 +1507,35 @@ document.addEventListener('alpine:init', () => {
                     own.start();
                     this.listening = true;
                     // Some browsers go on listening to a silent kitchen for ever.
-                    window.setTimeout(() => recognition === own && own.stop(), 20000);
+                    window.setTimeout(() => recognition === own && quietly(() => own.stop()), 20000);
+                    // Neither a sound nor an error: it will not come any more.
+                    window.setTimeout(() => {
+                        if (recognition !== own || (hasBegun && this.text !== '')) return;
+                        if (hasBegun && !isAppleApp) return;
+                        this.giveUp(texts.keyboard);
+                    }, SILENT);
                 } catch {
                     this.error = texts.blocked;
                 }
             },
 
             stop() {
-                recognition?.stop();
+                const own = recognition;
+                quietly(() => own?.stop());
+                // Some never say that they have stopped.
+                window.setTimeout(() => recognition === own && own && this.giveUp(this.text === '' ? texts.keyboard : ''), 1500);
+            },
+
+            /** From here on by keyboard; what was understood so far stays. */
+            giveUp(message) {
+                const own = recognition;
+                recognition = null;
+                this.listening = false;
+                this.byKeyboard = true;
+                this.error = message;
+                quietly(() => own?.abort());
+                if (this.text !== '') this.understand();
+                this.$refs.spoken?.focus();
             },
 
             async understand() {
@@ -1471,7 +1554,10 @@ document.addEventListener('alpine:init', () => {
                 if (this.busy || text === '') return;
                 if (this.mode === 'event' && !this.heard) await this.understand();
                 if (this.mode === 'event' && !(this.heard?.title && (this.heard.date || this.date))) return;
-                recognition?.abort();
+                const own = recognition;
+                recognition = null;
+                this.listening = false;
+                quietly(() => own?.abort());
                 this.busy = true;
                 this.error = '';
                 try {
@@ -1500,9 +1586,12 @@ document.addEventListener('alpine:init', () => {
             },
 
             close() {
-                recognition?.abort();
+                // First the window, then the microphone: whatever that does, the screen is free again.
+                const own = recognition;
                 recognition = null;
                 Object.assign(this, { mode: '', listening: false, done: null });
+                this.$refs.spoken?.blur();
+                quietly(() => own?.abort());
             },
         };
     });

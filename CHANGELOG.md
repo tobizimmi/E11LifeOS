@@ -3,6 +3,16 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.330.1] – 2026-12-31
+
+### Neu
+- **Familienbildschirm wechselt die Ansichten von selbst**: Familie, Woche, Einkauf und auf Wunsch die Smart-Home-Dashboards. Wie oft und welche, stellst du über das Zahnrad ein. Eine lange Liste läuft erst ganz durch, nach einer Berührung wartet der Wechsel eine Minute.
+
+### Behoben
+- **Einsprechen auf dem iPad**, wenn die Seite als App auf dem Startbildschirm liegt: iPadOS hört dort nicht zuverlässig direkt zu. Jetzt öffnet sich gleich die Tastatur, und du sprichst über deren Mikrofon. Das Fenster lässt sich immer schließen.
+- **Kleine Tablets im Hochformat** bekommen jetzt auch die Ansicht auf einen Blick. Uhr und Datum bleiben stehen, lange Listen laufen von selbst.
+- **Auf dem Handy** bleiben Uhr und Datum ebenfalls oben, die Karten verschwinden unscharf dahinter.
+
 ## [1.330.0] – 2026-12-31
 
 ### Neu

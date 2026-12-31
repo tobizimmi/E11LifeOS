@@ -33,7 +33,7 @@ use Illuminate\Support\Collection;
  *
  * Birthdays, meals and trips come only from what is shared: guests stand in front of the screen, too.
  *
- * @phpstan-type Settings array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool}
+ * @phpstan-type Settings array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, rotate: int, rotation: list<string>}
  * @phpstan-type Heard array{title: string, date: ?string, time: ?string, label: string}
  */
 class FamilyScreen
@@ -48,7 +48,13 @@ class FamilyScreen
 
     public const MAX_IMAGES = 60;
 
-    private const DEFAULTS = ['panels' => ['weather', 'upcoming'], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true];
+    /** Seconds until the next view comes by itself; 0: it stays. */
+    public const ROTATES = [0, 15, 30, 60, 120, 300];
+
+    /** "home", "week", "shopping" or a smart home dashboard, "board-12". */
+    public const VIEW = '/^(home|week|shopping|board-\d{1,10})$/';
+
+    private const DEFAULTS = ['panels' => ['weather', 'upcoming'], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'rotate' => 60, 'rotation' => ['home', 'week', 'shopping']];
 
     /**
      * @return array<string, array{label: string, icon: string}>

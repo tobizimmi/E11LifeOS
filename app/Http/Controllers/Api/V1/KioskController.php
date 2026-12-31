@@ -50,6 +50,7 @@ class KioskController extends ApiController
                 'panels' => collect(FamilyScreen::panels())->map(fn (array $panel, string $key): array => ['key' => $key] + $panel)->values()->all(),
                 'seconds' => FamilyScreen::SECONDS,
                 'dims' => FamilyScreen::DIMS,
+                'rotates' => FamilyScreen::ROTATES,
             ],
         ]);
     }
@@ -65,6 +66,9 @@ class KioskController extends ApiController
             'dim' => ['sometimes', Rule::in(FamilyScreen::DIMS)],
             'nav' => ['sometimes', 'boolean'],
             'party' => ['sometimes', 'boolean'],
+            'rotate' => ['sometimes', Rule::in(FamilyScreen::ROTATES)],
+            'rotation' => ['sometimes', 'array', 'max:30'],
+            'rotation.*' => ['string', 'regex:'.FamilyScreen::VIEW],
         ]));
 
         return $this->ok(FamilyScreen::settings($this->household()));

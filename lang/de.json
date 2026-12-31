@@ -11949,5 +11949,11 @@
     "Preview: fireworks": "Vorschau: Feuerwerk",
     "Preview: birthday": "Vorschau: Geburtstag",
     "Nothing on the list": "Nichts auf der Liste",
-    "A free day": "Ein freier Tag"
+    "A free day": "Ein freier Tag",
+    "Change the views by itself": "Ansichten automatisch wechseln",
+    "every :count second|every :count seconds": "jede Sekunde|alle :count Sekunden",
+    "every minute|every :count minutes": "jede Minute|alle :count Minuten",
+    "A long list runs through first, then the next view comes. After a touch it waits a minute.": "Eine lange Liste läuft erst einmal ganz durch, dann kommt die nächste Ansicht. Nach einer Berührung wartet der Wechsel eine Minute.",
+    "Direct listening does not work on this device. Tap the microphone on the keyboard and speak.": "Direktes Zuhören klappt auf diesem Gerät nicht. Tippe auf der Tastatur auf das Mikrofon und sprich.",
+    "Tap the microphone on the keyboard and speak.": "Tippe auf der Tastatur auf das Mikrofon und sprich."
 }

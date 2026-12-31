@@ -6,7 +6,7 @@ jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 ## [1.328.0] – 2026-12-31
 
 ### Neu
-- **Feuerwerk zum neuen Jahr**: Beim ersten Öffnen im neuen Jahr gibt es ein Feuerwerk, oder genau um Mitternacht, wenn die Seite gerade offen ist. Ein Tipp beendet es. Und wer das Logo etwas länger festhält, erlebt vielleicht auch unterm Jahr etwas.
+- **Feuerwerk zum neuen Jahr**: Am 1. Januar gibt es den ganzen Tag beim Öffnen ein Feuerwerk, und genau um Mitternacht, wenn die Seite gerade offen ist. Wer an dem Tag nicht da war, sieht es in den zwei Wochen danach einmal. Ein Tipp beendet es. Und wer das Logo etwas länger festhält, erlebt vielleicht auch unterm Jahr etwas.
 
 ## [1.327.2] – 2026-12-30
 

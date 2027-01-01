@@ -383,4 +383,31 @@ class KioskTest extends TestCase
         $this->travel(40)->minutes();
         $this->assertTrue($there());
     }
+
+    public function test_the_app_asks_who_is_there_and_opens_its_lock(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $connection = SmartHomeConnection::create(['household_id' => $household->id, 'type' => 'homeassistant', 'name' => 'Zuhause', 'url' => 'http://ha.test', 'token' => 'x', 'last_contact_at' => now()]);
+        $door = SmartHomeEntity::create(['household_id' => $household->id, 'smart_home_connection_id' => $connection->id, 'entity_id' => 'lock.haustuer', 'name' => 'Haustür', 'state' => 'locked', 'state_changed_at' => now()->subHour()]);
+        $headers = $this->headersFor($user);
+
+        $this->getJson('/api/v1/kiosk', $headers)->assertOk()->assertJsonPath('data.presence', ['steered' => false, 'there' => true])->assertJsonPath('data.has_code', false)->assertJsonPath('data.choices.devices.0.devices.0.id', $door->id);
+        $this->putJson('/api/v1/kiosk/settings', ['wake_groups' => [[['id' => $door->id, 'on' => true]]]], $headers)->assertOk();
+        $this->getJson('/api/v1/kiosk/presence', $headers)->assertOk()->assertJsonPath('data', ['steered' => true, 'there' => false]);
+        $door->update(['state' => 'unlocked']);
+        $this->getJson('/api/v1/kiosk/presence', $headers)->assertJsonPath('data.there', true);
+
+        $this->putJson('/api/v1/kiosk/code', ['code' => '12'], $headers)->assertStatus(422);
+        $this->putJson('/api/v1/kiosk/code', ['code' => '2468'], $headers)->assertOk();
+        $this->assertStringNotContainsString('2468', $this->getJson('/api/v1/kiosk', $headers)->assertJsonPath('data.has_code', true)->getContent());
+        $this->postJson('/api/v1/kiosk/unlock', ['code' => '1111'], $headers)->assertStatus(422);
+        $this->postJson('/api/v1/kiosk/unlock', [], $headers)->assertStatus(422);
+        $this->postJson('/api/v1/kiosk/unlock', ['code' => '2468'], $headers)->assertOk();
+        $this->postJson('/api/v1/kiosk/unlock', ['password' => 'password'], $headers)->assertOk();
+        foreach (range(1, 5) as $ignored) {
+            $this->postJson('/api/v1/kiosk/unlock', ['code' => '1111'], $headers)->assertStatus(422);
+        }
+        $this->postJson('/api/v1/kiosk/unlock', ['code' => '2468'], $headers)->assertStatus(429);
+        $this->putJson('/api/v1/kiosk/code', ['code' => null], $headers)->assertOk()->assertJsonPath('data.has_code', false);
+    }
 }

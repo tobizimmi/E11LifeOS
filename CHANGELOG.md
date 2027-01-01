@@ -3,6 +3,12 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.331.1] – 2027-01-01
+
+### Behoben
+- **Einsprechen auf dem iPad**: Der Familienbildschirm hört wieder direkt zu, auch als App auf dem Startbildschirm. Nur wenn das iPad dabei stumm bleibt, hilft die Tastatur aus. Das merkt er sich für das Gerät, und „Direkt zuhören versuchen“ probiert es erneut.
+- **Akku, Uhrzeit und WLAN des Tablets verschwinden**: Ein Tipp auf den Familienbildschirm schaltet ins Vollbild. Nach der Tastatur oder einem Wisch nach unten holt es der nächste Tipp zurück.
+
 ## [1.331.0] – 2026-12-31
 
 ### Neu

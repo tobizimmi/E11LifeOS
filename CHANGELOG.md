@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.333.0] – 2027-01-01
+
+### Neu
+- **Familienbildschirm nur an, wenn jemand da ist**: Wähle hinter dem Zahnrad Geräte aus deinem Smart Home, zum Beispiel Bewegungsmelder, Geräuschsensor oder Türschloss. Ist niemand da, wird der Bildschirm dunkel, und bei Bewegung oder unverschlossener Haustür geht er wieder an. Kommt vom Smart Home keine Antwort, bleibt er an.
+
 ## [1.332.0] – 2027-01-01
 
 ### Neu

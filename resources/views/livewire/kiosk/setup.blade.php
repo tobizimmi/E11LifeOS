@@ -5,6 +5,7 @@ use App\Models\Household;
 use App\Models\KioskImage;
 use App\Support\Kiosk\FamilyScreen;
 use App\Support\Kiosk\KioskLock;
+use App\Support\Kiosk\Presence;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
@@ -18,9 +19,9 @@ new class extends Component
     use KeepsFormsComplete, WithFileUploads;
 
     /**
-     * @var array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, pause: int, effect: string, from: int|string|null, until: int|string|null, sky: bool, night: string, guard: bool, relock: int|string}
+     * @var array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, pause: int, effect: string, from: int|string|null, until: int|string|null, sky: bool, night: string, guard: bool, relock: int|string, wake: list<int|string>, hold: int|string, wake_at_night: bool, awake: int|string}
      */
-    public array $settings = ['panels' => [], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'pause' => 60, 'effect' => 'fade', 'from' => null, 'until' => null, 'sky' => true, 'night' => 'off', 'guard' => true, 'relock' => 300];
+    public array $settings = ['panels' => [], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'pause' => 60, 'effect' => 'fade', 'from' => null, 'until' => null, 'sky' => true, 'night' => 'off', 'guard' => true, 'relock' => 300, 'wake' => [], 'hold' => 5, 'wake_at_night' => false, 'awake' => 20];
 
     /** A new code for the lock; what is set is never shown. */
     public string $code = '';
@@ -110,7 +111,7 @@ new class extends Component
     {
         $this->validate(['code' => ['nullable', 'regex:'.KioskLock::CODE]], ['code.regex' => __('The code needs four to eight digits.')]);
         $hour = fn (mixed $value): ?int => $value === null || $value === '' ? null : (int) $value;
-        $this->settings = ['seconds' => (int) $this->settings['seconds'], 'dim' => (int) $this->settings['dim'], 'pause' => (int) $this->settings['pause'], 'relock' => (int) $this->settings['relock'], 'from' => $hour($this->settings['from']), 'until' => $hour($this->settings['until'])] + $this->settings;
+        $this->settings = ['seconds' => (int) $this->settings['seconds'], 'dim' => (int) $this->settings['dim'], 'pause' => (int) $this->settings['pause'], 'relock' => (int) $this->settings['relock'], 'hold' => (int) $this->settings['hold'], 'awake' => (int) $this->settings['awake'], 'wake' => array_values(array_map(intval(...), $this->settings['wake'])), 'from' => $hour($this->settings['from']), 'until' => $hour($this->settings['until'])] + $this->settings;
         foreach ($this->nightRows() as $first => $row) {
             foreach ($row['days'] as $day) {
                 $this->nights[$day] = ['from' => (string) ($this->nights[$first]['from'] ?? ''), 'until' => (string) ($this->nights[$first]['until'] ?? '')];
@@ -162,6 +163,7 @@ new class extends Component
             'views' => $views,
             'rows' => array_values(array_filter($this->order, fn (string $key): bool => isset($views[$key]))),
             'hasCode' => KioskLock::hasCode($this->household()),
+            'sensors' => Presence::sensors(Auth::user(), $this->household()->id),
             'nightRows' => $this->nightRows(),
             'images' => FamilyScreen::images($this->household()->id),
             'panels' => FamilyScreen::panels(),
@@ -283,8 +285,42 @@ new class extends Component
                     </li>
                 @endforeach
             </ul>
-            <p class="{{ $hint }}">{{ __('Each time begins on the evening of its day and may go on into the next morning. A tap brings the screen back for a minute, without a code. Set the auto-lock of the tablet to “Never”, so that it does not lock by itself.') }}</p>
+            <p class="{{ $hint }}">{{ __('Each time begins on the evening of its day and may go on into the next morning. A tap brings the screen back, without a code. Set the auto-lock of the tablet to “Never”, so that it does not lock by itself.') }}</p>
         @endif
+    </section>
+
+    <section class="space-y-3">
+        <h3 class="text-lg font-semibold">{{ __('Only on when somebody is there') }}</h3>
+        <p class="{{ $hint }}">{{ __('Choose what shows that somebody is there, for example a motion sensor or the unlocked front door. One of them is enough. Otherwise the screen goes dark, and a tap wakes it. Without a choice it stays on.') }}</p>
+        @if ($sensors->isEmpty())
+            <p class="rounded-xl bg-gray-100 px-4 py-3 text-sm dark:bg-gray-800">{{ __('No suitable devices yet. Add a motion sensor, door lock or person under “Smart Home”; the area also has to be open on this device.') }}</p>
+        @else
+            <ul class="max-h-80 divide-y divide-gray-200 overflow-y-auto rounded-2xl bg-gray-100 dark:divide-gray-700 dark:bg-gray-800">
+                @foreach ($sensors as $sensor)
+                    <li wire:key="sensor-{{ $sensor->id }}"><label class="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2"><input type="checkbox" wire:model="settings.wake" value="{{ $sensor->id }}" class="{{ $check }}"> <span class="min-w-0 flex-1 truncate">{{ $sensor->name }}</span> <span class="text-sm text-gray-600 dark:text-gray-400">{{ $sensor->displayState() }}</span></label></li>
+                @endforeach
+            </ul>
+            <label class="block">{{ __('Stay on afterwards') }}
+                <select wire:model="settings.hold" class="mt-1 {{ $select }}">
+                    @foreach (Presence::HOLDS as $minutes)
+                        <option value="{{ $minutes }}">{{ $time($minutes * 60) }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label class="{{ $row }}"><input type="checkbox" wire:model="settings.wake_at_night" class="{{ $check }}"> {{ __('Also come on during the dark hours of the night') }}</label>
+        @endif
+    </section>
+
+    <section class="space-y-3">
+        <h3 class="text-lg font-semibold">{{ __('Waking the dark screen') }}</h3>
+        <label class="block">{{ __('After a tap it stays on for') }}
+            <select wire:model="settings.awake" class="mt-1 {{ $select }}">
+                @foreach (FamilyScreen::AWAKES as $minutes)
+                    <option value="{{ $minutes }}">{{ $time($minutes * 60) }}</option>
+                @endforeach
+            </select>
+        </label>
+        <p class="{{ $hint }}">{{ __('This counts from the last touch. As long as somebody is there it stays on anyway.') }}</p>
     </section>
 
     <section class="space-y-3">

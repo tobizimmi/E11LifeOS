@@ -10,7 +10,9 @@ use App\Models\Kid;
 use App\Models\KioskImage;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListEntry;
+use App\Models\SmartHomeConnection;
 use App\Models\SmartHomeDashboard;
+use App\Models\SmartHomeEntity;
 use App\Models\Trip;
 use App\Models\User;
 use App\Support\Kiosk\FamilyScreen;
@@ -314,5 +316,43 @@ class KioskTest extends TestCase
         // The lock of one member does not hold another who signs in here.
         [$other] = $this->memberWithHousehold();
         $this->actingAs($other)->get(route('dashboard'))->assertOk();
+    }
+
+    public function test_the_smart_home_tells_whether_somebody_is_there(): void
+    {
+        $this->travelTo(Carbon::parse('2027-01-04 12:00'));
+        [$user, $household] = $this->memberWithHousehold();
+        [, $foreign] = $this->memberWithHousehold();
+        $this->actingAs($user);
+        $connect = fn ($home) => SmartHomeConnection::create(['household_id' => $home->id, 'type' => 'homeassistant', 'name' => 'Zuhause', 'url' => 'http://ha.test', 'token' => 'x', 'last_contact_at' => now()]);
+        $connection = $connect($household);
+        $make = fn (SmartHomeConnection $at, string $id, string $state, ?string $class = null) => SmartHomeEntity::create(['household_id' => $at->household_id, 'smart_home_connection_id' => $at->id, 'entity_id' => $id, 'name' => $id, 'state' => $state, 'ha_attributes' => ['device_class' => $class], 'state_changed_at' => now()->subHour()]);
+        $motion = $make($connection, 'binary_sensor.flur', 'off', 'motion');
+        $door = $make($connection, 'lock.haustuer', 'locked');
+        $make($connection, 'light.kueche', 'on');
+        $stranger = $make($connect($foreign), 'lock.fremd', 'unlocked');
+        $there = fn (): bool => $this->getJson(route('kiosk.presence'))->assertOk()->json('there');
+
+        $this->assertTrue($there());
+        Volt::test('kiosk.setup')->assertSee('lock.haustuer')->assertDontSee('light.kueche')->assertDontSee('lock.fremd')
+            ->set('settings.wake', [(string) $motion->id, (string) $door->id, (string) $stranger->id])->set('settings.hold', '5')->set('settings.awake', '7')->call('save')->assertHasErrors('settings.awake')->set('settings.awake', '20')->call('save')->assertHasNoErrors();
+        // The unlocked door of another household says nothing.
+        $this->assertFalse($there());
+
+        $door->update(['state' => 'unlocked']);
+        $this->assertTrue($there());
+        $door->update(['state' => 'locked', 'state_changed_at' => now()]);
+        $this->assertTrue($there());
+        $this->travel(6)->minutes();
+        $this->assertFalse($there());
+
+        // Nothing known: better on than dark for ever.
+        $motion->update(['state' => 'unavailable']);
+        $door->update(['state' => 'unavailable']);
+        $this->assertTrue($there());
+        $motion->update(['state' => 'off']);
+        $this->assertFalse($there());
+        $this->travel(40)->minutes();
+        $this->assertTrue($there());
     }
 }

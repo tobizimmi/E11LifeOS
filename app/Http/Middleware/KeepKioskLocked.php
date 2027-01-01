@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
 class KeepKioskLocked
 {
     /** The screen with its photos, unlocking, and the key a smart home dashboard asks for by itself. */
-    private const OPEN = ['kiosk.index', 'kiosk.image', 'kiosk.lock', 'kiosk.unlock', 'vault.options', 'vault.state', 'vault.challenge', 'vault.prove'];
+    private const OPEN = ['kiosk.index', 'kiosk.image', 'kiosk.presence', 'kiosk.lock', 'kiosk.unlock', 'vault.options', 'vault.state', 'vault.challenge', 'vault.prove'];
 
     public function handle(Request $request, Closure $next): Response
     {

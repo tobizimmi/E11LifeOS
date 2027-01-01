@@ -11983,7 +11983,6 @@
     "Each day on its own": "Jeder Tag für sich",
     ":day, dark from": ":day, dunkel ab",
     ":day, dark until": ":day, dunkel bis",
-    "Each time begins on the evening of its day and may go on into the next morning. A tap brings the screen back for a minute, without a code. Set the auto-lock of the tablet to “Never”, so that it does not lock by itself.": "Die Zeit beginnt am Abend des Tages und darf bis in den nächsten Morgen gehen. Ein Tipp holt den Bildschirm für eine Minute zurück, ohne Code. Stelle die automatische Sperre des Tablets auf „Nie“, damit es sich nicht selbst sperrt.",
     "Try listening directly": "Direkt zuhören versuchen",
     "The family screen is locked.": "Der Familienbildschirm ist gesperrt.",
     "The code is not right.": "Der Code stimmt nicht.",
@@ -12003,5 +12002,14 @@
     "Leave the family screen": "Familienbildschirm beenden",
     "Face ID or passkey": "Face ID oder Passkey",
     "Delete the last digit": "Letzte Ziffer löschen",
-    "Use the password": "Passwort verwenden"
+    "Use the password": "Passwort verwenden",
+    "Only on when somebody is there": "Nur an, wenn jemand da ist",
+    "Choose what shows that somebody is there, for example a motion sensor or the unlocked front door. One of them is enough. Otherwise the screen goes dark, and a tap wakes it. Without a choice it stays on.": "Wähle, woran man merkt, dass jemand da ist, zum Beispiel ein Bewegungsmelder oder die unverschlossene Haustür. Eines davon genügt. Sonst wird der Bildschirm dunkel, ein Tipp weckt ihn. Ohne Auswahl bleibt er an.",
+    "No suitable devices yet. Add a motion sensor, door lock or person under “Smart Home”; the area also has to be open on this device.": "Noch keine passenden Geräte. Füge unter „Smart Home“ einen Bewegungsmelder, ein Türschloss oder eine Person hinzu. Der Bereich muss auf diesem Gerät außerdem freigegeben sein.",
+    "Stay on afterwards": "Danach noch an bleiben",
+    "Also come on during the dark hours of the night": "Auch in den dunklen Nachtstunden angehen",
+    "Each time begins on the evening of its day and may go on into the next morning. A tap brings the screen back, without a code. Set the auto-lock of the tablet to “Never”, so that it does not lock by itself.": "Die Zeit beginnt am Abend des Tages und darf bis in den nächsten Morgen gehen. Ein Tipp holt den Bildschirm zurück, ohne Code. Stelle die automatische Sperre des Tablets auf „Nie“, damit es sich nicht selbst sperrt.",
+    "Waking the dark screen": "Dunklen Bildschirm wecken",
+    "After a tap it stays on for": "Nach einem Tipp bleibt er an für",
+    "This counts from the last touch. As long as somebody is there it stays on anyway.": "Das zählt ab der letzten Berührung. Solange jemand da ist, bleibt er sowieso an."
 }

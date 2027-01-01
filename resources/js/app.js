@@ -1294,7 +1294,7 @@ document.addEventListener('alpine:init', () => {
      * The family screen on the wall: clock, photos taking turns behind it, a bar that comes with a tap, and
      * adding appointments and shopping by voice (or typed, where the browser cannot listen).
      */
-    window.Alpine.data('familyScreen', ({ texts }) => {
+    window.Alpine.data('familyScreen', ({ texts, urls }) => {
         const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         // An app on the home screen of an iPad or iPhone has the recognition, but on some versions it never answers.
         // That is tried once and remembered for this version of the browser; then the microphone of the keyboard does it.
@@ -1330,6 +1330,8 @@ document.addEventListener('alpine:init', () => {
         let sky = null;
         let skyUntil = 0;
         const AWAKE = 60 * 1000;
+        const RELOCK = 'e11-kiosk-relock';
+        let hinted = null;
 
         return {
             now: '',
@@ -1346,8 +1348,18 @@ document.addEventListener('alpine:init', () => {
             busy: false,
             peeking: false,
             dark: false,
+            locked: false,
+            hinting: false,
+            asking: '',
+            pin: '',
+            typing: false,
+            checking: false,
+            lockError: '',
+            canPasskey: browserSupportsWebAuthn(),
 
             init() {
+                this.locked = this.$root.dataset.locked === '1';
+                window.E11KioskLocked = this.locked;
                 this.nav = this.isPinned();
                 this.tick();
                 timers.push(window.setInterval(() => this.tick(), 1000));
@@ -1366,6 +1378,7 @@ document.addEventListener('alpine:init', () => {
                 window.clearTimeout(home);
                 document.removeEventListener('visibilitychange', this.visible);
                 measure?.disconnect();
+                window.E11KioskLocked = false;
                 sky?.then((scene) => scene.stop());
                 quietly(() => recognition?.abort());
                 lock?.release?.().catch(() => {});
@@ -1383,7 +1396,8 @@ document.addEventListener('alpine:init', () => {
                 const before = this.now;
                 this.now = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
                 this.turnPhoto();
-                this.dark = this.isNight() && Date.now() - used > AWAKE && this.mode === '' && !this.$wire.showSettings;
+                this.relock();
+                this.dark = this.isNight() && Date.now() - used > AWAKE && this.asking === '' && this.mode === '' && !this.$wire.showSettings;
                 if (this.dark) return this.showSky('', 1);
                 // Every minute for a moment, but not while somebody is speaking or setting up.
                 if (before !== this.now && this.mode === '' && !this.$wire.showSettings && document.visibilityState === 'visible') this.party(this.$root.dataset.party);
@@ -1413,6 +1427,92 @@ document.addEventListener('alpine:init', () => {
                 if (from < until ? at >= from && at < until : from > until && at >= from) return true;
 
                 return minutes(yesterday.from) > minutes(yesterday.until) && at < minutes(yesterday.until);
+            },
+
+            async post(url, body = {}) {
+                const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '' }, body: JSON.stringify(body) });
+                // Signed in anew in the meantime: the page needs its new token, the lock stays.
+                if (response.status === 419) window.location.reload();
+                if (!response.ok) throw Object.assign(new Error(), { shown: (await response.json().catch(() => ({}))).message });
+            },
+
+            async lockNow() {
+                try {
+                    await this.post(urls.lock);
+                    window.E11KioskLocked = this.locked = true;
+                    this.nav = false;
+                    if (this.mode !== '') this.close();
+                    this.$wire.$refresh();
+                } catch {
+                    this.lockError = texts.lock;
+                }
+            },
+
+            /** Somebody unlocked it and went away: it locks again by itself. */
+            relock() {
+                const seconds = Number(this.$root.dataset.relock);
+                if (this.locked || seconds === 0 || Date.now() - used < seconds * 1000 || this.mode !== '' || this.$wire.showSettings || this.asking !== '') return;
+                if (window.sessionStorage.getItem(RELOCK) !== '1') return;
+                used = Date.now();
+                this.lockNow();
+            },
+
+            hint() {
+                this.touched();
+                this.hinting = true;
+                window.clearTimeout(hinted);
+                hinted = window.setTimeout(() => { this.hinting = false; }, 5000);
+            },
+
+            ask(what) {
+                Object.assign(this, { asking: what, pin: '', lockError: '', typing: !this.$root.querySelector('[data-pad]') });
+            },
+
+            cancelAsking() {
+                if (!this.checking) Object.assign(this, { asking: '', pin: '', lockError: '' });
+            },
+
+            /** Leaving and the settings: with the code, when the household wants that. */
+            guarded(what) {
+                this.$root.dataset.guard === '1' ? this.ask(what) : this.go(what);
+            },
+
+            go(what) {
+                if (what === 'exit') {
+                    window.sessionStorage.removeItem(RELOCK);
+                    window.location.assign(urls.exit);
+                }
+                if (what === 'settings') this.$wire.set('showSettings', true);
+            },
+
+            async byPasskey() {
+                await this.open(async () => {
+                    const answer = await fetch(urls.options, { headers: { Accept: 'application/json' } });
+                    if (!answer.ok) throw new Error();
+
+                    return { credential: JSON.stringify(await startAuthentication({ optionsJSON: await answer.json() })) };
+                });
+            },
+
+            async open(proof) {
+                if (this.checking) return;
+                this.checking = true;
+                this.lockError = '';
+                try {
+                    await this.post(urls.unlock, typeof proof === 'function' ? await proof() : proof);
+                    const what = this.asking;
+                    if (this.locked) window.sessionStorage.setItem(RELOCK, '1');
+                    window.E11KioskLocked = this.locked = false;
+                    Object.assign(this, { asking: '', pin: '', hinting: false });
+                    this.touched();
+                    await this.$wire.$refresh();
+                    this.go(what);
+                } catch (error) {
+                    this.pin = '';
+                    this.lockError = error?.shown ?? (['NotAllowedError', 'AbortError'].includes(error?.name) ? texts.cancelled : texts.lock);
+                } finally {
+                    this.checking = false;
+                }
             },
 
             /**
@@ -1508,8 +1608,10 @@ document.addEventListener('alpine:init', () => {
 
             /** A tap brings the bar; it goes again, and other views return to the day after a while. */
             touched() {
-                used = Date.now();
+                // Guests who tap a locked screen wake it at night, but they do not stop the change of views.
+                if (!this.locked || this.dark) used = Date.now();
                 this.dark = false;
+                if (this.locked) return;
                 window.clearTimeout(hide);
                 window.clearTimeout(home);
                 // After the tap itself, so the bar never appears right under the finger.
@@ -1865,6 +1967,13 @@ document.addEventListener('livewire:init', () => {
  */
 function handleClosedVault(payload, sent) {
     if (payload?.status !== 423 || typeof payload.preventDefault !== 'function') {
+        return;
+    }
+
+    // The family screen is locked for guests: that has its own way to open.
+    if (window.E11KioskLocked) {
+        payload.preventDefault();
+
         return;
     }
 

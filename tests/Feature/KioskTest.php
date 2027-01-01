@@ -14,11 +14,13 @@ use App\Models\SmartHomeDashboard;
 use App\Models\Trip;
 use App\Models\User;
 use App\Support\Kiosk\FamilyScreen;
+use App\Support\Kiosk\KioskLock;
 use App\Support\Weather;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Volt\Volt;
 use Tests\Concerns\CreatesHouseholdMembers;
@@ -266,5 +268,51 @@ class KioskTest extends TestCase
         $this->assertSame(['rain'], $kinds([51, 57, 61, 65, 67, 80, 82]));
         $this->assertSame(['snow'], $kinds([71, 73, 75, 77, 85, 86]));
         $this->assertSame(['storm'], $kinds([95, 96, 99]));
+    }
+
+    public function test_a_locked_screen_shows_everything_and_lets_nobody_out_without_the_code(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        ShoppingListEntry::create(['household_id' => $household->id, 'label' => 'Milch', 'checked' => false]);
+        $this->actingAs($user);
+        Volt::test('kiosk.setup')->set('code', '12')->call('save')->assertHasErrors('code')->set('code', '2468')->call('save')->assertHasNoErrors();
+        // Other settings keep the code, and it is never given out.
+        FamilyScreen::save($household, ['note' => 'Hallo']);
+        $this->assertTrue(KioskLock::takesCode($household->refresh(), '2468'));
+        $this->assertArrayNotHasKey('code', FamilyScreen::settings($household));
+
+        $this->get(route('kiosk.index'))->assertOk()->assertSee('data-locked="0"', false);
+        $this->postJson(route('kiosk.lock'))->assertOk()->assertCookie(KioskLock::cookieName(), (string) $user->id);
+        $this->withCredentials()->withCookie(KioskLock::cookieName(), (string) $user->id);
+
+        $page = $this->get(route('kiosk.index'))->assertOk()->assertSee('data-locked="1"', false)->assertSee('Milch')->getContent();
+        foreach (['dashboard', 'profile', 'notes.index'] as $name) {
+            if (Route::has($name)) {
+                $this->get(route($name))->assertRedirect(route('kiosk.index'));
+            }
+        }
+        $this->post(route('vault.lock'))->assertStatus(423);
+        $this->assertAuthenticated();
+
+        preg_match('/wire:snapshot="([^"]+)"[^>]*wire:poll/', $page, $found) || preg_match('/wire:snapshot="([^"]+)"/', $page, $found);
+        $send = fn (array $updates, array $calls) => $this->withHeaders(['X-Livewire' => '1'])->postJson(app('livewire')->getUpdateUri(), ['components' => [['snapshot' => html_entity_decode($found[1], ENT_QUOTES), 'updates' => $updates, 'calls' => $calls]]]);
+        $send(['view' => 'week'], [])->assertOk();
+        $send(['showSettings' => true], [])->assertStatus(423);
+        $send([], [['method' => 'addShopping', 'params' => ['Bier'], 'path' => '']])->assertStatus(423);
+        $this->assertSame(1, ShoppingListEntry::count());
+
+        $this->postJson(route('kiosk.unlock'), [])->assertStatus(422);
+        foreach (range(1, 5) as $attempt) {
+            $this->postJson(route('kiosk.unlock'), ['code' => '0000'])->assertStatus(422);
+        }
+        // Children tried too often; the password is counted apart.
+        $this->postJson(route('kiosk.unlock'), ['code' => '2468'])->assertStatus(429);
+        $this->postJson(route('kiosk.unlock'), ['password' => 'password'])->assertOk()->assertCookieExpired(KioskLock::cookieName());
+        $this->travel(6)->minutes();
+        $this->postJson(route('kiosk.unlock'), ['code' => '2468'])->assertOk();
+
+        // The lock of one member does not hold another who signs in here.
+        [$other] = $this->memberWithHousehold();
+        $this->actingAs($other)->get(route('dashboard'))->assertOk();
     }
 }

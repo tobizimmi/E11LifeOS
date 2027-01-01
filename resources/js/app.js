@@ -1296,9 +1296,13 @@ document.addEventListener('alpine:init', () => {
      */
     window.Alpine.data('familyScreen', ({ texts }) => {
         const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        // An app on the home screen of an iPad or iPhone has the recognition, asks for the microphone and then often
-        // never answers. There the microphone of the keyboard does it.
+        // An app on the home screen of an iPad or iPhone has the recognition, but on some versions it never answers.
+        // That is tried once and remembered for this version of the browser; then the microphone of the keyboard does it.
         const isAppleApp = navigator.standalone === true;
+        const EARS = 'e11-kiosk-deaf';
+        const remembered = () => { try { return window.localStorage.getItem(EARS) === navigator.userAgent; } catch { return false; } };
+        const remember = (isDeaf) => { try { isDeaf ? window.localStorage.setItem(EARS, navigator.userAgent) : window.localStorage.removeItem(EARS); } catch { /* private window */ } };
+        let misses = 0;
         // In Safari itself it listens once and stays deaf until the page is loaded anew.
         const isAppleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         let wasHeard = false;
@@ -1331,7 +1335,7 @@ document.addEventListener('alpine:init', () => {
             now: '',
             nav: false,
             canListen: !!Recognition,
-            byKeyboard: isAppleApp || !Recognition,
+            byKeyboard: !Recognition || (isAppleApp && remembered()),
             mode: '',
             text: '',
             date: '',
@@ -1409,6 +1413,18 @@ document.addEventListener('alpine:init', () => {
                 if (from < until ? at >= from && at < until : from > until && at >= from) return true;
 
                 return minutes(yesterday.from) > minutes(yesterday.until) && at < minutes(yesterday.until);
+            },
+
+            /**
+             * Full screen hides the clock and the battery of the tablet. It needs a tap, and iPadOS ends it for the
+             * keyboard and for a swipe down; the next tap brings it back.
+             */
+            fill(event) {
+                const root = document.documentElement;
+                if (!window.matchMedia('(pointer: coarse)').matches || document.fullscreenElement || document.webkitFullscreenElement) return;
+                // The microphone needs the tap for itself, and whoever types or chooses photos is left alone.
+                if (this.mode !== '' || this.$wire.showSettings || event.target.closest('a, input, select, textarea, label, [data-speaks]')) return;
+                quietly(() => (root.requestFullscreen ?? root.webkitRequestFullscreen)?.call(root, { navigationUI: 'hide' })?.catch?.(() => {}));
             },
 
             /** A preview: the settings step aside for a moment. */
@@ -1531,8 +1547,11 @@ document.addEventListener('alpine:init', () => {
                 const own = new Recognition();
                 recognition = own;
                 quietly(() => before?.abort());
+                this.byKeyboard = false;
                 let hasBegun = false;
-                own.onstart = own.onaudiostart = own.onspeechstart = () => { hasBegun = true; };
+                let hearsSound = false;
+                own.onstart = () => { hasBegun = true; };
+                own.onaudiostart = own.onspeechstart = () => { hasBegun = hearsSound = true; };
                 own.lang = 'de-DE';
                 own.interimResults = true;
                 own.continuous = false;
@@ -1542,11 +1561,17 @@ document.addEventListener('alpine:init', () => {
 
                 own.onresult = (event) => {
                     hasBegun = true;
+                    misses = 0;
+                    remember(false);
                     this.text = Array.from(event.results).map((result) => result[0].transcript).join('').trim();
                 };
                 own.onerror = (event) => {
                     isRefused = true;
-                    if (event.error === 'aborted') return;
+                    if (event.error === 'aborted' || recognition !== own) return;
+                    if (isAppleApp && event.error !== 'no-speech') {
+                        remember(true);
+                        return this.giveUp(texts.keyboard);
+                    }
                     this.error = ['not-allowed', 'service-not-allowed'].includes(event.error) ? texts.blocked : texts.unheard;
                 };
                 own.onend = () => {
@@ -1569,6 +1594,8 @@ document.addEventListener('alpine:init', () => {
                     window.setTimeout(() => {
                         if (recognition !== own || (hasBegun && this.text !== '')) return;
                         if (hasBegun && !isAppleApp) return;
+                        misses += 1;
+                        if (isAppleApp && (!hearsSound || misses > 1)) remember(true);
                         this.giveUp(texts.keyboard);
                     }, SILENT);
                 } catch {

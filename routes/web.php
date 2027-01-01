@@ -55,6 +55,7 @@ use App\Http\Controllers\RecipePdfController;
 use App\Http\Controllers\RentalDocumentController;
 use App\Http\Controllers\SearchSourceController;
 use App\Http\Controllers\SmartHomeCameraController;
+use App\Http\Controllers\SpeechController;
 use App\Http\Controllers\SupportFileController;
 use App\Http\Controllers\TaxReturnPdfController;
 use App\Http\Controllers\TripCoverController;
@@ -129,6 +130,7 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('support/{ticket}', 'support.show')->whereNumber('ticket')->name('support.show');
     Route::get('support/files/{message}/{index}', SupportFileController::class)->whereNumber(['message', 'index'])->name('support.file')->middleware('throttle:120,1');
     Volt::route('calendar', 'calendar.index')->name('calendar.index');
+    Route::post('speech', SpeechController::class)->name('speech.transcribe')->middleware('throttle:30,1,speech');
     Volt::route('kiosk', 'kiosk.index')->name('kiosk.index');
     Route::get('kiosk/images/{image}', KioskImageController::class)->whereNumber('image')->name('kiosk.image');
     Volt::route('finances', 'finance-overview.index')->name('finance-overview.index');

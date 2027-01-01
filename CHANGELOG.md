@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.332.0] – 2027-01-01
+
+### Neu
+- **Einsprechen auf iPad und iPhone über den eigenen Whisper-Server**: Safari hört dort oft nicht zu. Ist unter Admin › Servereinstellungen › „Spracherkennung (Whisper)“ eine Adresse eingetragen, nimmt die App selbst auf, hört nach einer Sprechpause von allein auf und lässt den eigenen Server mitschreiben. Das gilt für den Familienbildschirm und alle Mikrofon-Knöpfe, auch als App auf dem Startbildschirm. Aufnahmen werden in der App nicht gespeichert. Ohne Adresse bleibt alles wie bisher.
+
 ## [1.331.0] – 2026-12-31
 
 ### Neu

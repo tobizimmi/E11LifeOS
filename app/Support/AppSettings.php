@@ -26,6 +26,10 @@ class AppSettings
         'bedrock_secret_key' => ['group' => 'ai', 'config' => ['services.anthropic.bedrock.secret_key'], 'secret' => true, 'type' => 'text'],
         'ai_disabled_features' => ['group' => 'ai', 'config' => ['services.anthropic.disabled_features'], 'secret' => false, 'type' => 'features'],
 
+        'speech_url' => ['group' => 'speech', 'config' => ['services.speech.url'], 'secret' => false, 'type' => 'text'],
+        'speech_model' => ['group' => 'speech', 'config' => ['services.speech.model'], 'secret' => false, 'type' => 'text'],
+        'speech_key' => ['group' => 'speech', 'config' => ['services.speech.key'], 'secret' => true, 'type' => 'text'],
+
         'mail_host' => ['group' => 'mail', 'config' => ['mail.mailers.smtp.host'], 'secret' => false, 'type' => 'text'],
         'mail_port' => ['group' => 'mail', 'config' => ['mail.mailers.smtp.port'], 'secret' => false, 'type' => 'number'],
         'mail_scheme' => ['group' => 'mail', 'config' => ['mail.mailers.smtp.scheme'], 'secret' => false, 'type' => 'select'],

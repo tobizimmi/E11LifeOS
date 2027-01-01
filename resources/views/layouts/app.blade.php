@@ -9,6 +9,9 @@
 
         <!-- PWA (app.url()/asset() so this also works when deployed under a URL path, e.g. /E11LifeOS) -->
         <meta name="app-base-url" content="{{ url('/') }}">
+        @if (\App\Support\SpeechToText::isReady())
+            <meta name="e11-speech" content="{{ route('speech.transcribe') }}">
+        @endif
         <meta name="e11-authenticated" content="1">
         <meta name="e11-version" content="{{ \App\Support\AppVersion::label() }}">
         <meta name="e11-offline-sent" content="{{ __(':count entries captured offline were sent') }}">

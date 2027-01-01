@@ -36,6 +36,13 @@ return [
         'disabled_features' => env('AI_DISABLED_FEATURES', ''),
     ],
 
+    // Speech to text with a Whisper server of one's own, e.g. http://192.168.1.20:8000 (see App\Support\SpeechToText).
+    'speech' => [
+        'url' => env('SPEECH_URL', ''),
+        'key' => env('SPEECH_KEY', ''),
+        'model' => env('SPEECH_MODEL', 'whisper-1'),
+    ],
+
     // Web push (generate the keys with "php artisan webpush:vapid").
     // Market data for the portfolio manager (Yahoo Finance needs no key).
     'twelve_data' => [

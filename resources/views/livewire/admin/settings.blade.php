@@ -129,6 +129,12 @@ new #[Layout('layouts.app')] class extends Component
                     $fail(__('Use an https address. Only an address in the networks through the VPN may start with http://.'));
                 }
             }],
+            'form.speech_url' => ['nullable', 'url:http,https', function ($attribute, $value, $fail) {
+                // Recordings are as private as a backup: unencrypted only through the VPN or on this server.
+                if (str_starts_with(strtolower((string) $value), 'http://') && ! Vpn::routes((string) $value) && ! in_array(parse_url((string) $value, PHP_URL_HOST), ['127.0.0.1', 'localhost'], true)) {
+                    $fail(__('Use an https address. Only an address in the networks through the VPN may start with http://.'));
+                }
+            }],
             'form.require_two_factor' => ['nullable', 'in:0,1'],
             'form.require_vault' => ['nullable', 'in:0,1'],
             'form.error_report_email' => ['nullable', 'email'],
@@ -419,6 +425,7 @@ new #[Layout('layouts.app')] class extends Component
 @php
     $groups = [
         'ai' => ['title' => __('AI (Claude)'), 'text' => __('For recipe import, reading contracts and bank statements, tag suggestions, “Ask your Second Brain” and the Instagram analysis. Provider “Anthropic API” uses the key from console.anthropic.com; “AWS Bedrock” runs Claude in your chosen AWS region (e.g. Frankfurt) so the data stays in the EU – then enter the Bedrock region and model id, and AWS keys only if the server has none of its own.')],
+        'speech' => ['title' => __('Speech recognition (Whisper)'), 'text' => __('For speaking on iPad and iPhone, where Safari often does not listen. Enter the address of your own Whisper server with an OpenAI-compatible interface, e.g. in the home network through the VPN. Recordings go only there and are not stored in this app. Without an address the browser listens itself.')],
         'mail' => ['title' => __('E-mail'), 'text' => __('For daily reminders, “Forgot password” and sending invoices, quotes and reminders. Use the SMTP data of your mailbox (e.g. created in Plesk under “Mail”).')],
         'push' => ['title' => __('Web push'), 'text' => __('Key pair for push notifications. Create it once with the button and never change it afterwards, otherwise every device has to switch notifications on again.')],
         'portfolio' => ['title' => __('Portfolio'), 'text' => __('Keys for bank sync, Instagram analysis and optional data sources. For connecting bank accounts via Open Banking (PSD2), register a free application at enablebanking.com and enter its application ID and RSA private key here; depots keep syncing via FinTS. Without these keys the Enable Banking option stays hidden.')],
@@ -443,6 +450,9 @@ new #[Layout('layouts.app')] class extends Component
         'bedrock_access_key' => [__('AWS access key (optional)'), 'AKIA…'],
         'bedrock_secret_key' => [__('AWS secret key (optional)'), ''],
         'ai_disabled_features' => [__('AI functions in use'), ''],
+        'speech_url' => [__('Address of the Whisper server'), 'http://192.168.178.20:8000'],
+        'speech_model' => [__('Speech model'), 'whisper-1'],
+        'speech_key' => [__('Key (optional)'), ''],
         'mail_host' => [__('SMTP server'), 'zimmimail.de'],
         'mail_port' => [__('Port'), '587'],
         'mail_scheme' => [__('Encryption'), ''],

@@ -1,6 +1,7 @@
 import sort from '@alpinejs/sort';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { createDeviceKey, signWithDeviceKey } from './device-key';
+import { canRecord, record } from './recorder';
 import { unlockMethod } from './unlock-method';
 
 import './echo';
@@ -8,6 +9,8 @@ import 'leaflet/dist/leaflet.css';
 import tripMap from './trip-map';
 import entryMap from './entry-map';
 
+/** iPad and iPhone; an iPad says it were a Mac. */
+const isAppleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isAuthenticated = !!document.querySelector('meta[name="e11-authenticated"]');
 const baseUrl = () => document.querySelector('meta[name="app-base-url"]')?.content?.replace(/\/$/, '') ?? '';
 
@@ -1166,15 +1169,17 @@ document.addEventListener('alpine:init', () => {
     });
 
     /**
-     * Dictation into a text field with the browser's speech recognition (German).
+     * Dictation into a text field with the browser's speech recognition (German), or with a recording for the
+     * server's (recorder.js) on iPad and iPhone and where the browser has none.
      * The recognised text is appended to the field and sent to Livewire as if typed.
      */
     window.Alpine.data('voiceInput', (inputId, submitWhenDone) => {
         const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const records = canRecord() && (isAppleTouch || !Recognition);
         let recognition = null;
 
         return {
-            supported: !!Recognition,
+            supported: records || !!Recognition,
             listening: false,
 
             toggle() {
@@ -1184,11 +1189,29 @@ document.addEventListener('alpine:init', () => {
             start() {
                 const input = document.getElementById(inputId);
 
-                if (!Recognition || !input) {
+                if (!this.supported || !input) {
                     return;
                 }
 
                 const before = input.value.trim();
+
+                if (records) {
+                    this.listening = true;
+                    recognition = record({
+                        language: document.documentElement.lang || 'de',
+                        onSending: () => { this.listening = false; },
+                        onText: (spoken) => {
+                            input.value = [before, spoken.replace(/[.!]+$/, '')].filter(Boolean).join(' ');
+                            input.dispatchEvent(new Event('input', { bubbles: true }));
+                            input.focus();
+                            if (submitWhenDone) input.form?.requestSubmit();
+                        },
+                        onError: () => { this.listening = false; },
+                    });
+
+                    return;
+                }
+
                 recognition = new Recognition();
                 recognition.lang = document.documentElement.lang || 'de-DE';
                 recognition.interimResults = true;
@@ -1299,8 +1322,9 @@ document.addEventListener('alpine:init', () => {
         // An app on the home screen of an iPad or iPhone has the recognition, asks for the microphone and then often
         // never answers. There the microphone of the keyboard does it.
         const isAppleApp = navigator.standalone === true;
+        // With a speech server the page records instead, which works there too.
+        const records = canRecord() && (isAppleTouch || !Recognition);
         // In Safari itself it listens once and stays deaf until the page is loaded anew.
-        const isAppleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         let wasHeard = false;
         const SILENT = 7000;
         const quietly = (work) => {
@@ -1330,8 +1354,8 @@ document.addEventListener('alpine:init', () => {
         return {
             now: '',
             nav: false,
-            canListen: !!Recognition,
-            byKeyboard: isAppleApp || !Recognition,
+            canListen: records || !!Recognition,
+            byKeyboard: !records && (isAppleApp || !Recognition),
             mode: '',
             text: '',
             date: '',
@@ -1339,6 +1363,7 @@ document.addEventListener('alpine:init', () => {
             done: null,
             error: '',
             listening: false,
+            writing: false,
             busy: false,
             peeking: false,
             dark: false,
@@ -1526,7 +1551,28 @@ document.addEventListener('alpine:init', () => {
                 this.$refs.spoken.focus();
             },
 
+            /** Records for the speech server; the same steps as with the recognition of the browser. */
+            listenByRecording() {
+                const before = recognition;
+                recognition = null;
+                before?.abort();
+                Object.assign(this, { text: '', error: '', heard: null, listening: true, writing: false });
+                recognition = record({
+                    onSending: () => Object.assign(this, { listening: false, writing: true }),
+                    onText: (text) => {
+                        recognition = null;
+                        Object.assign(this, { listening: false, writing: false, text });
+                        this.mode === 'shopping' ? this.confirm() : this.understand();
+                    },
+                    onError: (reason) => {
+                        recognition = null;
+                        Object.assign(this, { listening: false, writing: false, error: { blocked: texts.blocked, unheard: texts.unheard, failed: texts.server }[reason] });
+                    },
+                });
+            },
+
             listen() {
+                if (records) return this.listenByRecording();
                 const before = recognition;
                 const own = new Recognition();
                 recognition = own;
@@ -1579,6 +1625,7 @@ document.addEventListener('alpine:init', () => {
             stop() {
                 const own = recognition;
                 quietly(() => own?.stop());
+                if (records) return;
                 // Some never say that they have stopped.
                 window.setTimeout(() => recognition === own && own && this.giveUp(this.text === '' ? texts.keyboard : ''), 1500);
             },
@@ -1613,7 +1660,7 @@ document.addEventListener('alpine:init', () => {
                 if (this.mode === 'event' && !(this.heard?.title && (this.heard.date || this.date))) return;
                 const own = recognition;
                 recognition = null;
-                this.listening = false;
+                this.listening = this.writing = false;
                 quietly(() => own?.abort());
                 this.busy = true;
                 this.error = '';
@@ -1646,7 +1693,7 @@ document.addEventListener('alpine:init', () => {
                 // First the window, then the microphone: whatever that does, the screen is free again.
                 const own = recognition;
                 recognition = null;
-                Object.assign(this, { mode: '', listening: false, done: null });
+                Object.assign(this, { mode: '', listening: false, writing: false, done: null });
                 this.$refs.spoken?.blur();
                 quietly(() => own?.abort());
                 if (wasHeard && isAppleTouch) window.setTimeout(() => window.location.reload(), 250);

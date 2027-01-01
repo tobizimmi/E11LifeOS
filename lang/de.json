@@ -11983,5 +11983,13 @@
     "Each day on its own": "Jeder Tag für sich",
     ":day, dark from": ":day, dunkel ab",
     ":day, dark until": ":day, dunkel bis",
-    "Each time begins on the evening of its day and may go on into the next morning. A tap brings the screen back for a minute, without a code. Set the auto-lock of the tablet to “Never”, so that it does not lock by itself.": "Die Zeit beginnt am Abend des Tages und darf bis in den nächsten Morgen gehen. Ein Tipp holt den Bildschirm für eine Minute zurück, ohne Code. Stelle die automatische Sperre des Tablets auf „Nie“, damit es sich nicht selbst sperrt."
+    "Each time begins on the evening of its day and may go on into the next morning. A tap brings the screen back for a minute, without a code. Set the auto-lock of the tablet to “Never”, so that it does not lock by itself.": "Die Zeit beginnt am Abend des Tages und darf bis in den nächsten Morgen gehen. Ein Tipp holt den Bildschirm für eine Minute zurück, ohne Code. Stelle die automatische Sperre des Tablets auf „Nie“, damit es sich nicht selbst sperrt.",
+    "Speech recognition (Whisper)": "Spracherkennung (Whisper)",
+    "For speaking on iPad and iPhone, where Safari often does not listen. Enter the address of your own Whisper server with an OpenAI-compatible interface, e.g. in the home network through the VPN. Recordings go only there and are not stored in this app. Without an address the browser listens itself.": "Zum Einsprechen auf iPad und iPhone, wo Safari oft nicht zuhört. Trage die Adresse deines eigenen Whisper-Servers mit OpenAI-kompatibler Schnittstelle ein, zum Beispiel im Heimnetz über das VPN. Aufnahmen gehen nur dorthin und werden in dieser App nicht gespeichert. Ohne Adresse hört der Browser selbst zu.",
+    "Address of the Whisper server": "Adresse des Whisper-Servers",
+    "Speech model": "Sprachmodell",
+    "Key (optional)": "Schlüssel (optional)",
+    "The speech server does not answer.": "Der Sprachserver antwortet nicht.",
+    "The speech server does not answer. You can type it, or use the microphone of the keyboard.": "Der Sprachserver antwortet nicht. Tippe es ein oder nutze das Mikrofon der Tastatur.",
+    "One moment, I am writing it down …": "Einen Moment, ich schreibe mit …"
 }

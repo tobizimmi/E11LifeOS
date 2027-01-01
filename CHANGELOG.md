@@ -3,6 +3,14 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.334.0] – 2027-01-02
+
+### Neu
+- **Familienbildschirm nach deinen Regeln an und aus**: Nimm Türschloss, Lichtschalter, Lampen, Sensoren oder Personen und verknüpfe sie mit UND und ODER. Je Gerät wählst du, welcher Zustand zählt. Deine bisherige Auswahl bleibt erhalten.
+
+### Behoben
+- **Türschloss als Binärsensor** fehlte in der Auswahl, wenn Home Assistant nicht sagt, was der Sensor misst.
+
 ## [1.333.0] – 2027-01-01
 
 ### Neu

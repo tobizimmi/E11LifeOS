@@ -19,9 +19,12 @@ new class extends Component
     use KeepsFormsComplete, WithFileUploads;
 
     /**
-     * @var array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, pause: int, effect: string, from: int|string|null, until: int|string|null, sky: bool, night: string, guard: bool, relock: int|string, wake: list<int|string>, hold: int|string, wake_at_night: bool, awake: int|string}
+     * @var array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, pause: int, effect: string, from: int|string|null, until: int|string|null, sky: bool, night: string, guard: bool, relock: int|string, hold: int|string, wake_at_night: bool, awake: int|string}
      */
-    public array $settings = ['panels' => [], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'pause' => 60, 'effect' => 'fade', 'from' => null, 'until' => null, 'sky' => true, 'night' => 'off', 'guard' => true, 'relock' => 300, 'wake' => [], 'hold' => 5, 'wake_at_night' => false, 'awake' => 20];
+    public array $settings = ['panels' => [], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'pause' => 60, 'effect' => 'fade', 'from' => null, 'until' => null, 'sky' => true, 'night' => 'off', 'guard' => true, 'relock' => 300, 'hold' => 5, 'wake_at_night' => false, 'awake' => 20];
+
+    /** @var list<list<array{id: int|string, on: string}>> devices that keep the screen on: all of a group, one group is enough */
+    public array $groups = [];
 
     /** A new code for the lock; what is set is never shown. */
     public string $code = '';
@@ -62,6 +65,7 @@ new class extends Component
         $views = array_keys($this->views());
         $this->settings = array_intersect_key($settings, $this->settings);
         $this->nights = $settings['nights'];
+        $this->groups = array_map(fn (array $group): array => array_map(fn (array $rule): array => ['id' => $rule['id'], 'on' => $rule['on'] ? 'on' : 'off'], $group), $settings['wake_groups']);
         $this->turns = $settings['rotate'] > 0;
         $this->chosen = $settings['rotation'];
         // Dashboards that are locked right now keep their place.
@@ -102,6 +106,36 @@ new class extends Component
         };
     }
 
+    public function addGroup(): void
+    {
+        if (count($this->groups) < Presence::MAX_GROUPS) {
+            $this->groups[] = [['id' => '', 'on' => 'on']];
+        }
+    }
+
+    public function addRule(int $group): void
+    {
+        if (isset($this->groups[$group]) && count($this->groups[$group]) < Presence::MAX_RULES) {
+            $this->groups[$group][] = ['id' => '', 'on' => 'on'];
+        }
+    }
+
+    public function removeRule(int $group, int $rule): void
+    {
+        unset($this->groups[$group][$rule]);
+        $this->groups = array_values(array_filter(array_map(array_values(...), $this->groups)));
+    }
+
+    /**
+     * @return list<list<array{id: int, on: bool}>>
+     */
+    private function filledGroups(): array
+    {
+        $filled = array_map(fn (array $group): array => array_values(array_filter($group, fn (array $rule): bool => (int) $rule['id'] > 0)), $this->groups);
+
+        return array_map(fn (array $group): array => array_map(fn (array $rule): array => ['id' => (int) $rule['id'], 'on' => $rule['on'] !== 'off'], $group), array_values(array_filter($filled)));
+    }
+
     public function removeCode(): void
     {
         KioskLock::setCode($this->household(), null);
@@ -111,7 +145,7 @@ new class extends Component
     {
         $this->validate(['code' => ['nullable', 'regex:'.KioskLock::CODE]], ['code.regex' => __('The code needs four to eight digits.')]);
         $hour = fn (mixed $value): ?int => $value === null || $value === '' ? null : (int) $value;
-        $this->settings = ['seconds' => (int) $this->settings['seconds'], 'dim' => (int) $this->settings['dim'], 'pause' => (int) $this->settings['pause'], 'relock' => (int) $this->settings['relock'], 'hold' => (int) $this->settings['hold'], 'awake' => (int) $this->settings['awake'], 'wake' => array_values(array_map(intval(...), $this->settings['wake'])), 'from' => $hour($this->settings['from']), 'until' => $hour($this->settings['until'])] + $this->settings;
+        $this->settings = ['seconds' => (int) $this->settings['seconds'], 'dim' => (int) $this->settings['dim'], 'pause' => (int) $this->settings['pause'], 'relock' => (int) $this->settings['relock'], 'hold' => (int) $this->settings['hold'], 'awake' => (int) $this->settings['awake'], 'from' => $hour($this->settings['from']), 'until' => $hour($this->settings['until'])] + $this->settings;
         foreach ($this->nightRows() as $first => $row) {
             foreach ($row['days'] as $day) {
                 $this->nights[$day] = ['from' => (string) ($this->nights[$first]['from'] ?? ''), 'until' => (string) ($this->nights[$first]['until'] ?? '')];
@@ -119,6 +153,7 @@ new class extends Component
         }
 
         $data = $this->settings + [
+            'wake_groups' => $this->filledGroups(),
             'nights' => $this->nights,
             'rotate' => $this->turns ? 60 : 0,
             'rotation' => array_values(array_intersect($this->order, $this->chosen)),
@@ -163,7 +198,7 @@ new class extends Component
             'views' => $views,
             'rows' => array_values(array_filter($this->order, fn (string $key): bool => isset($views[$key]))),
             'hasCode' => KioskLock::hasCode($this->household()),
-            'sensors' => Presence::sensors(Auth::user(), $this->household()->id),
+            'devices' => Presence::devices(Auth::user(), $this->household()->id),
             'nightRows' => $this->nightRows(),
             'images' => FamilyScreen::images($this->household()->id),
             'panels' => FamilyScreen::panels(),
@@ -291,15 +326,51 @@ new class extends Component
 
     <section class="space-y-3">
         <h3 class="text-lg font-semibold">{{ __('Only on when somebody is there') }}</h3>
-        <p class="{{ $hint }}">{{ __('Choose what shows that somebody is there, for example a motion sensor or the unlocked front door. One of them is enough. Otherwise the screen goes dark, and a tap wakes it. Without a choice it stays on.') }}</p>
-        @if ($sensors->isEmpty())
-            <p class="rounded-xl bg-gray-100 px-4 py-3 text-sm dark:bg-gray-800">{{ __('No suitable devices yet. Add a motion sensor, door lock or person under “Smart Home”; the area also has to be open on this device.') }}</p>
+        <p class="{{ $hint }}">{{ __('Choose devices of your smart home, for example the unlocked front door or a light. Within a group all devices have to fit, and one group that fits is enough. Otherwise the screen goes dark, and a tap wakes it. Without a group it stays on.') }}</p>
+        @if ($devices->isEmpty())
+            <p class="rounded-xl bg-gray-100 px-4 py-3 text-sm dark:bg-gray-800">{{ __('No suitable devices yet. Add a door lock, a switch or a sensor under “Smart Home”; the area also has to be open on this device.') }}</p>
         @else
-            <ul class="max-h-80 divide-y divide-gray-200 overflow-y-auto rounded-2xl bg-gray-100 dark:divide-gray-700 dark:bg-gray-800">
-                @foreach ($sensors as $sensor)
-                    <li wire:key="sensor-{{ $sensor->id }}"><label class="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2"><input type="checkbox" wire:model="settings.wake" value="{{ $sensor->id }}" class="{{ $check }}"> <span class="min-w-0 flex-1 truncate">{{ $sensor->name }}</span> <span class="text-sm text-gray-600 dark:text-gray-400">{{ $sensor->displayState() }}</span></label></li>
-                @endforeach
-            </ul>
+            @php($byId = $devices->flatten(1)->keyBy('id'))
+            @foreach ($groups as $g => $group)
+                @if ($g > 0)
+                    <p class="text-center text-sm font-semibold">{{ __('OR') }}</p>
+                @endif
+                <div wire:key="group-{{ $g }}" role="group" aria-label="{{ __('Group :number', ['number' => $g + 1]) }}" class="space-y-2 rounded-2xl bg-gray-100 p-3 dark:bg-gray-800">
+                    @foreach ($group as $r => $rule)
+                        @php($states = Presence::states($byId->get((int) $rule['id'])))
+                        @if ($r > 0)
+                            <p class="ps-1 text-sm font-semibold text-gray-600 dark:text-gray-400">{{ __('AND') }}</p>
+                        @endif
+                        <div wire:key="rule-{{ $g }}-{{ $r }}" class="flex flex-wrap items-center gap-2">
+                            <select wire:model.live="groups.{{ $g }}.{{ $r }}.id" aria-label="{{ __('Device') }}" class="min-w-0 flex-1 basis-56 rounded-xl border-gray-300 bg-white text-base dark:border-gray-600 dark:bg-gray-900">
+                                <option value="">{{ __('Choose a device') }}</option>
+                                @if ((int) $rule['id'] > 0 && ! $byId->has((int) $rule['id']))
+                                    <option value="{{ $rule['id'] }}">{{ __('This device no longer exists') }}</option>
+                                @endif
+                                @foreach ($devices as $kind => $entities)
+                                    <optgroup label="{{ $kind }}">
+                                        @foreach ($entities as $entity)
+                                            <option value="{{ $entity->id }}">{{ $entity->name }} ({{ __('now: :state', ['state' => $entity->displayState()]) }})</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endforeach
+                            </select>
+                            <select wire:model="groups.{{ $g }}.{{ $r }}.on" aria-label="{{ __('State that counts') }}" class="w-36 rounded-xl border-gray-300 bg-white text-base dark:border-gray-600 dark:bg-gray-900">
+                                <option value="on">{{ $states['on'] }}</option>
+                                <option value="off">{{ $states['off'] }}</option>
+                            </select>
+                            <button type="button" wire:click="removeRule({{ $g }}, {{ $r }})" class="flex h-11 w-11 items-center justify-center text-gray-600 dark:text-gray-400" aria-label="{{ __('Remove the device') }}"><x-icon name="x-mark" class="h-5 w-5" /></button>
+                        </div>
+                    @endforeach
+                    @if (count($group) < Presence::MAX_RULES)
+                        <button type="button" wire:click="addRule({{ $g }})" class="min-h-11 px-1 text-sm font-medium text-indigo-700 dark:text-indigo-300">{{ __('+ AND another device') }}</button>
+                    @endif
+                </div>
+            @endforeach
+            @if (count($groups) < Presence::MAX_GROUPS)
+                <button type="button" wire:click="addGroup" class="min-h-12 w-full rounded-2xl border-2 border-dashed border-gray-400 font-medium dark:border-gray-600">{{ $groups === [] ? __('Choose a device') : __('+ OR another group') }}</button>
+            @endif
+            <p class="{{ $hint }}">{{ __('With sensors “On” can also mean locked. Look what the list shows while the door is unlocked and choose that state.') }}</p>
             <label class="block">{{ __('Stay on afterwards') }}
                 <select wire:model="settings.hold" class="mt-1 {{ $select }}">
                     @foreach (Presence::HOLDS as $minutes)

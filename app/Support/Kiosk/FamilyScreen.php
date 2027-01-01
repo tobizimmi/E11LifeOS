@@ -35,7 +35,7 @@ use Illuminate\Validation\Rule;
  *
  * Birthdays, meals and trips come only from what is shared: guests stand in front of the screen, too.
  *
- * @phpstan-type Settings array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, rotate: int, rotation: list<string>, stays: array<string, int>, effect: string, pause: int, from: ?int, until: ?int, sky: bool, night: string, nights: array<int, array{from: string, until: string}>, guard: bool, relock: int, wake: list<int>, hold: int, wake_at_night: bool, awake: int}
+ * @phpstan-type Settings array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, rotate: int, rotation: list<string>, stays: array<string, int>, effect: string, pause: int, from: ?int, until: ?int, sky: bool, night: string, nights: array<int, array{from: string, until: string}>, guard: bool, relock: int, wake_groups: list<list<array{id: int, on: bool}>>, hold: int, wake_at_night: bool, awake: int}
  * @phpstan-type Heard array{title: string, date: ?string, time: ?string, label: string}
  */
 class FamilyScreen
@@ -68,7 +68,7 @@ class FamilyScreen
     /** "home", "week", "shopping", "calm" (only clock, photo and weather) or a smart home dashboard, "board-12". */
     public const VIEW = '/^(home|week|shopping|calm|board-\d{1,10})$/';
 
-    private const DEFAULTS = ['panels' => ['weather', 'upcoming'], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'rotate' => 60, 'rotation' => ['home', 'week', 'shopping', 'calm'], 'stays' => [], 'effect' => 'fade', 'pause' => 60, 'from' => null, 'until' => null, 'sky' => true, 'night' => 'off', 'nights' => [], 'guard' => true, 'relock' => 300, 'wake' => [], 'hold' => 5, 'wake_at_night' => false, 'awake' => 20];
+    private const DEFAULTS = ['panels' => ['weather', 'upcoming'], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'rotate' => 60, 'rotation' => ['home', 'week', 'shopping', 'calm'], 'stays' => [], 'effect' => 'fade', 'pause' => 60, 'from' => null, 'until' => null, 'sky' => true, 'night' => 'off', 'nights' => [], 'guard' => true, 'relock' => 300, 'wake_groups' => [], 'hold' => 5, 'wake_at_night' => false, 'awake' => 20];
 
     /**
      * @return array<string, array{label: string, icon: string}>
@@ -97,7 +97,9 @@ class FamilyScreen
 
         $settings['rotation'] = array_values(array_unique(array_filter((array) $settings['rotation'], is_string(...))));
         $settings['nights'] = self::nights((array) $settings['nights']);
-        $settings['wake'] = array_values(array_unique(array_map(intval(...), (array) $settings['wake'])));
+        // Up to 1.333 it was a plain list, of which one was enough.
+        $groups = $stored['wake_groups'] ?? array_map(fn (mixed $id): array => [['id' => $id, 'on' => true]], (array) ($stored['wake'] ?? []));
+        $settings['wake_groups'] = array_values(array_filter(array_map(fn (mixed $group): array => array_map(fn (array $rule): array => ['id' => (int) ($rule['id'] ?? 0), 'on' => (bool) ($rule['on'] ?? true)], array_values(array_filter((array) $group, is_array(...)))), (array) $groups)));
         $settings['stays'] = array_map(intval(...), (array) $settings['stays']);
 
         /** @var Settings $settings */
@@ -122,8 +124,10 @@ class FamilyScreen
             'party' => ['boolean'],
             'sky' => ['boolean'],
             'guard' => ['boolean'],
-            'wake' => ['array', 'max:30'],
-            'wake.*' => ['integer'],
+            'wake_groups' => ['array', 'max:'.Presence::MAX_GROUPS],
+            'wake_groups.*' => ['array', 'min:1', 'max:'.Presence::MAX_RULES],
+            'wake_groups.*.*.id' => ['required', 'integer'],
+            'wake_groups.*.*.on' => ['required', 'boolean'],
             'hold' => [Rule::in(Presence::HOLDS)],
             'wake_at_night' => ['boolean'],
             'awake' => [Rule::in(self::AWAKES)],

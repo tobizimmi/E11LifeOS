@@ -3,9 +3,13 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
-## [1.331.1] – 2027-01-01
+## [1.332.0] – 2027-01-01
+
+### Neu
+- **Familienbildschirm für Gäste sperren**: Mit dem Schloss in der Leiste zeigt er weiter alles, nimmt aber keine Eingaben an. Entsperren, Beenden und die Einstellungen gehen nur mit deinem Code, mit Face ID oder dem Passwort. Die Sperre hält auch nach einem Neustart, und nach dem Entsperren sperrt er auf Wunsch von selbst wieder. Den Code legst du hinter dem Zahnrad fest.
 
 ### Behoben
+- **Sicherheit beim Anmelden mit Passkey**: Ein Baustein wurde aktualisiert, den präparierte Daten hätten ausbremsen können.
 - **Einsprechen auf dem iPad**: Der Familienbildschirm hört wieder direkt zu, auch als App auf dem Startbildschirm. Nur wenn das iPad dabei stumm bleibt, hilft die Tastatur aus. Das merkt er sich für das Gerät, und „Direkt zuhören versuchen“ probiert es erneut.
 - **Akku, Uhrzeit und WLAN des Tablets verschwinden**: Ein Tipp auf den Familienbildschirm schaltet ins Vollbild. Nach der Tastatur oder einem Wisch nach unten holt es der nächste Tipp zurück.
 

@@ -4,6 +4,7 @@ use App\Livewire\Concerns\KeepsFormsComplete;
 use App\Models\Household;
 use App\Models\KioskImage;
 use App\Support\Kiosk\FamilyScreen;
+use App\Support\Kiosk\KioskLock;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
@@ -17,9 +18,12 @@ new class extends Component
     use KeepsFormsComplete, WithFileUploads;
 
     /**
-     * @var array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, pause: int, effect: string, from: int|string|null, until: int|string|null, sky: bool, night: string}
+     * @var array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, pause: int, effect: string, from: int|string|null, until: int|string|null, sky: bool, night: string, guard: bool, relock: int|string}
      */
-    public array $settings = ['panels' => [], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'pause' => 60, 'effect' => 'fade', 'from' => null, 'until' => null, 'sky' => true, 'night' => 'off'];
+    public array $settings = ['panels' => [], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'pause' => 60, 'effect' => 'fade', 'from' => null, 'until' => null, 'sky' => true, 'night' => 'off', 'guard' => true, 'relock' => 300];
+
+    /** A new code for the lock; what is set is never shown. */
+    public string $code = '';
 
     /** @var array<int, array{from: string, until: string}> dark hours by day, 1 is Monday */
     public array $nights = [];
@@ -97,10 +101,16 @@ new class extends Component
         };
     }
 
+    public function removeCode(): void
+    {
+        KioskLock::setCode($this->household(), null);
+    }
+
     public function save(): void
     {
+        $this->validate(['code' => ['nullable', 'regex:'.KioskLock::CODE]], ['code.regex' => __('The code needs four to eight digits.')]);
         $hour = fn (mixed $value): ?int => $value === null || $value === '' ? null : (int) $value;
-        $this->settings = ['seconds' => (int) $this->settings['seconds'], 'dim' => (int) $this->settings['dim'], 'pause' => (int) $this->settings['pause'], 'from' => $hour($this->settings['from']), 'until' => $hour($this->settings['until'])] + $this->settings;
+        $this->settings = ['seconds' => (int) $this->settings['seconds'], 'dim' => (int) $this->settings['dim'], 'pause' => (int) $this->settings['pause'], 'relock' => (int) $this->settings['relock'], 'from' => $hour($this->settings['from']), 'until' => $hour($this->settings['until'])] + $this->settings;
         foreach ($this->nightRows() as $first => $row) {
             foreach ($row['days'] as $day) {
                 $this->nights[$day] = ['from' => (string) ($this->nights[$first]['from'] ?? ''), 'until' => (string) ($this->nights[$first]['until'] ?? '')];
@@ -116,6 +126,12 @@ new class extends Component
 
         $valid = validator(['settings' => $data], FamilyScreen::rules('settings.'), attributes: ['settings.note' => __('Note for everybody')])->validate()['settings'];
         FamilyScreen::save($this->household(), $valid);
+
+        if ($this->code !== '') {
+            KioskLock::setCode($this->household(), $this->code);
+            $this->reset('code');
+        }
+
         $this->dispatch('kiosk-set-up');
     }
 
@@ -145,6 +161,7 @@ new class extends Component
         return [
             'views' => $views,
             'rows' => array_values(array_filter($this->order, fn (string $key): bool => isset($views[$key]))),
+            'hasCode' => KioskLock::hasCode($this->household()),
             'nightRows' => $this->nightRows(),
             'images' => FamilyScreen::images($this->household()->id),
             'panels' => FamilyScreen::panels(),
@@ -224,6 +241,26 @@ new class extends Component
             <p class="{{ $hint }}">{{ __('A long list runs through first, then the next view comes. Outside the hours the family view stays.') }}</p>
         @endif
         <label class="{{ $row }}"><input type="checkbox" wire:model="settings.nav" class="{{ $check }}"> {{ __('Always show the bar with the views') }}</label>
+    </section>
+
+    <section class="space-y-3">
+        <h3 class="text-lg font-semibold">{{ __('Lock for guests') }}</h3>
+        <p class="{{ $hint }}">{{ __('With the lock in the bar the screen shows everything but takes no input, and nobody gets to the rest of the app. It opens with the code, Face ID or the password of the signed-in account. The lock holds on this device also after a restart.') }}</p>
+        <label class="block">{{ $hasCode ? __('New code') : __('Code with four to eight digits') }}
+            <input type="text" wire:model="code" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="{{ $hasCode ? __('A code is set') : '' }}" class="mt-1 {{ $select }}">
+            <x-input-error :messages="$errors->get('code')" />
+        </label>
+        @if ($hasCode)
+            <button type="button" wire:click="removeCode" wire:confirm="{{ __('Remove the code?') }}" class="min-h-11 text-sm text-red-700 underline dark:text-red-300">{{ __('Remove the code') }}</button>
+        @endif
+        <label class="{{ $row }}"><input type="checkbox" wire:model="settings.guard" class="{{ $check }}"> {{ __('Leaving and setting up always need the code, also while it is not locked') }}</label>
+        <label class="block">{{ __('Lock again after unlocking') }}
+            <select wire:model="settings.relock" class="mt-1 {{ $select }}">
+                @foreach (\App\Support\Kiosk\KioskLock::RELOCKS as $seconds)
+                    <option value="{{ $seconds }}">{{ $seconds === 0 ? __('Never') : __('after :time without a touch', ['time' => $time($seconds)]) }}</option>
+                @endforeach
+            </select>
+        </label>
     </section>
 
     <section class="space-y-3">

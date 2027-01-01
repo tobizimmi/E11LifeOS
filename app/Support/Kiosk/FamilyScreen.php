@@ -35,7 +35,7 @@ use Illuminate\Validation\Rule;
  *
  * Birthdays, meals and trips come only from what is shared: guests stand in front of the screen, too.
  *
- * @phpstan-type Settings array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, rotate: int, rotation: list<string>, stays: array<string, int>, effect: string, pause: int, from: ?int, until: ?int, sky: bool, night: string, nights: array<int, array{from: string, until: string}>}
+ * @phpstan-type Settings array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, rotate: int, rotation: list<string>, stays: array<string, int>, effect: string, pause: int, from: ?int, until: ?int, sky: bool, night: string, nights: array<int, array{from: string, until: string}>, guard: bool, relock: int}
  * @phpstan-type Heard array{title: string, date: ?string, time: ?string, label: string}
  */
 class FamilyScreen
@@ -65,7 +65,7 @@ class FamilyScreen
     /** "home", "week", "shopping", "calm" (only clock, photo and weather) or a smart home dashboard, "board-12". */
     public const VIEW = '/^(home|week|shopping|calm|board-\d{1,10})$/';
 
-    private const DEFAULTS = ['panels' => ['weather', 'upcoming'], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'rotate' => 60, 'rotation' => ['home', 'week', 'shopping', 'calm'], 'stays' => [], 'effect' => 'fade', 'pause' => 60, 'from' => null, 'until' => null, 'sky' => true, 'night' => 'off', 'nights' => []];
+    private const DEFAULTS = ['panels' => ['weather', 'upcoming'], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'rotate' => 60, 'rotation' => ['home', 'week', 'shopping', 'calm'], 'stays' => [], 'effect' => 'fade', 'pause' => 60, 'from' => null, 'until' => null, 'sky' => true, 'night' => 'off', 'nights' => [], 'guard' => true, 'relock' => 300];
 
     /**
      * @return array<string, array{label: string, icon: string}>
@@ -117,6 +117,8 @@ class FamilyScreen
             'nav' => ['boolean'],
             'party' => ['boolean'],
             'sky' => ['boolean'],
+            'guard' => ['boolean'],
+            'relock' => [Rule::in(KioskLock::RELOCKS)],
             'night' => [Rule::in(self::NIGHTS)],
             'nights' => ['array', 'max:7', function (string $attribute, mixed $value, Closure $fail): void {
                 foreach ((array) $value as $day => $times) {
@@ -208,7 +210,7 @@ class FamilyScreen
      */
     public static function save(Household $household, array $changes): void
     {
-        $household->update(['kiosk' => array_intersect_key($changes, self::DEFAULTS) + self::settings($household->refresh())]);
+        $household->update(['kiosk' => array_intersect_key($changes, self::DEFAULTS) + self::settings($household->refresh()) + (array) $household->kiosk]);
     }
 
     /**

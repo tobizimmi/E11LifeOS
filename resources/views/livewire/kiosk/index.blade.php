@@ -3,6 +3,7 @@
 use App\Models\Household;
 use App\Models\ShoppingListEntry;
 use App\Support\Kiosk\FamilyScreen;
+use App\Support\Kiosk\KioskLock;
 use App\Support\SmartCapture;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -91,6 +92,8 @@ new #[Layout('layouts.wall')] class extends Component
             abort(404);
         }
 
+        $isLocked = KioskLock::isLocked($user);
+        $this->showSettings = $this->showSettings && ! $isLocked;
         $boards = FamilyScreen::boards($user, $household->id);
         $views = FamilyScreen::views($boards);
         $screen = FamilyScreen::settings($household);
@@ -112,6 +115,9 @@ new #[Layout('layouts.wall')] class extends Component
             'board' => $board,
             'images' => FamilyScreen::images($household->id),
             'screen' => $screen,
+            'isLocked' => $isLocked,
+            'hasCode' => KioskLock::hasCode($household),
+            'hasPasskey' => $user->passkeys()->exists(),
             'sky' => FamilyScreen::sky($user),
             'panels' => FamilyScreen::panels(),
             'party' => FamilyScreen::celebration($user, $household),
@@ -136,8 +142,8 @@ new #[Layout('layouts.wall')] class extends Component
 
 <div wire:poll.visible.60s class="relative isolate flex h-dvh flex-col overflow-hidden bg-[#0a0c14] text-white"
      style="padding: calc(env(safe-area-inset-top, 0px) + 1.25rem) calc(env(safe-area-inset-right, 0px) + 1.5rem) calc(env(safe-area-inset-bottom, 0px) + 6.25rem) calc(env(safe-area-inset-left, 0px) + 1.5rem)"
-     x-data="familyScreen({ texts: @js(['unheard' => __('Nothing was understood. Please try again or type it.'), 'blocked' => __('The microphone is not allowed here. You can type it, or use the microphone of the keyboard.'), 'failed' => __('Not saved. Please check the connection and try again.'), 'keyboard' => __('Direct listening does not work on this device. Tap the microphone on the keyboard and speak.')]) })"
-     data-photos="{{ $photoUrls->toJson() }}" data-seconds="{{ $screen['seconds'] }}" data-pinned="{{ $screen['nav'] ? 1 : 0 }}" data-party="{{ $party['kind'] ?? '' }}" data-sky="{{ $moves ? json_encode([$sky['kind'], $sky['level']]) : '' }}" data-night="{{ $screen['night'] === 'off' ? '' : json_encode($screen['nights']) }}" data-turns="{{ json_encode($turns) }}" data-effect="{{ $screen['effect'] }}" data-pause="{{ $screen['pause'] }}" data-hours="{{ json_encode([$screen['from'], $screen['until']]) }}"
+     x-data="familyScreen({ urls: @js(['lock' => route('kiosk.lock'), 'unlock' => route('kiosk.unlock'), 'options' => route('vault.options'), 'exit' => route('dashboard')]), texts: @js(['unheard' => __('Nothing was understood. Please try again or type it.'), 'blocked' => __('The microphone is not allowed here. You can type it, or use the microphone of the keyboard.'), 'lock' => __('That did not work. Please try again.'), 'cancelled' => __('Cancelled.'), 'failed' => __('Not saved. Please check the connection and try again.'), 'keyboard' => __('Direct listening does not work on this device. Tap the microphone on the keyboard and speak.')]) })"
+     data-photos="{{ $photoUrls->toJson() }}" data-seconds="{{ $screen['seconds'] }}" data-pinned="{{ $screen['nav'] ? 1 : 0 }}" data-party="{{ $party['kind'] ?? '' }}" data-sky="{{ $moves ? json_encode([$sky['kind'], $sky['level']]) : '' }}" data-night="{{ $screen['night'] === 'off' ? '' : json_encode($screen['nights']) }}" data-locked="{{ $isLocked ? 1 : 0 }}" data-guard="{{ $hasCode && $screen['guard'] ? 1 : 0 }}" data-relock="{{ $screen['relock'] }}" data-turns="{{ json_encode($turns) }}" data-effect="{{ $screen['effect'] }}" data-pause="{{ $screen['pause'] }}" data-hours="{{ json_encode([$screen['from'], $screen['until']]) }}"
      x-on:pointerdown="touched()" x-on:click="fill($event)" x-on:kiosk-party="peek(() => party($event.detail))" x-on:kiosk-sky="peek(() => showSky($event.detail, 1.1))">
 
     {{-- Photos behind everything, one fading into the next (resources/js/app.js, familyScreen); without photos a quiet evening sky --}}
@@ -203,7 +209,7 @@ new #[Layout('layouts.wall')] class extends Component
                     <h2 class="flex shrink-0 items-baseline justify-between gap-2 pb-2 text-xl font-semibold tracking-tight">{{ FamilyScreen::day($day) }} <span class="text-base font-normal text-white/60">{{ $day->translatedFormat('j. M') }}</span></h2>
                     <div class="e11-roll min-h-0 flex-1" x-roll>
                         @forelse ($week[$day->toDateString()] ?? [] as $event)
-                            <p class="flex gap-3 py-1.5 text-base leading-snug sm:text-lg"><span class="w-12 shrink-0 tabular-nums text-indigo-200">{{ $event['time'] ?? '' }}</span><span class="min-w-0">{{ $event['title'] }}</span></p>
+                            <p class="flex gap-3 py-1.5 text-base leading-snug sm:text-lg"><span class="w-14 shrink-0 whitespace-nowrap tabular-nums text-indigo-200">{{ $event['time'] ?? '' }}</span><span class="min-w-0">{{ $event['title'] }}</span></p>
                         @empty
                             <p class="text-white/50">{{ __('A free day') }}</p>
                         @endforelse
@@ -293,17 +299,60 @@ new #[Layout('layouts.wall')] class extends Component
 
     {{-- Bottom: speak, and the bar that comes with a tap --}}
     <div class="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 *:pointer-events-auto" style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1.1rem)">
-        <nav x-show="nav" x-cloak x-transition:enter="transition duration-300 ease-out" x-transition:enter-start="translate-y-4 opacity-0" x-transition:leave="transition duration-200" x-transition:leave-end="translate-y-4 opacity-0" class="mx-auto mb-3 flex w-max max-w-full gap-1 overflow-x-auto rounded-[1.4rem] border border-white/15 bg-gray-900/85 p-1.5 shadow-2xl backdrop-blur-2xl" aria-label="{{ __('Views') }}">
+        <nav x-show="nav && ! locked" x-cloak x-transition:enter="transition duration-300 ease-out" x-transition:enter-start="translate-y-4 opacity-0" x-transition:leave="transition duration-200" x-transition:leave-end="translate-y-4 opacity-0" class="mx-auto mb-3 flex w-max max-w-full gap-1 overflow-x-auto rounded-[1.4rem] border border-white/15 bg-gray-900/85 p-1.5 shadow-2xl backdrop-blur-2xl" aria-label="{{ __('Views') }}">
             @foreach ($views as $key => $label)
                 <button type="button" wire:key="go-{{ $key }}" wire:click="$set('view', '{{ $key }}')" aria-current="{{ $view === $key ? 'page' : 'false' }}" @class(['min-h-12 shrink-0 whitespace-nowrap rounded-2xl px-4.5 text-base font-medium transition active:scale-[0.97]', 'bg-white text-gray-950' => $view === $key, 'text-white/85 hover:bg-white/10' => $view !== $key])>{{ $label }}</button>
             @endforeach
-            <button type="button" wire:click="$set('showSettings', true)" class="flex min-h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white/85 hover:bg-white/10" aria-label="{{ __('Set up the family screen') }}"><x-icon name="cog-6-tooth" class="h-6 w-6" /></button>
-            <a href="{{ route('dashboard') }}" class="flex min-h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white/85 hover:bg-white/10" aria-label="{{ __('Exit') }}"><x-icon name="x-mark" class="h-6 w-6" /></a>
+            <button type="button" x-on:click="guarded('settings')" class="flex min-h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white/85 hover:bg-white/10" aria-label="{{ __('Set up the family screen') }}"><x-icon name="cog-6-tooth" class="h-6 w-6" /></button>
+            <button type="button" x-show="! locked" x-on:click="lockNow()" class="flex min-h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white/85 hover:bg-white/10" aria-label="{{ __('Lock the family screen') }}"><x-icon name="lock-closed" class="h-6 w-6" /></button>
+            <button type="button" x-on:click="guarded('exit')" class="flex min-h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white/85 hover:bg-white/10" aria-label="{{ __('Exit') }}"><x-icon name="x-mark" class="h-6 w-6" /></button>
         </nav>
-        <div class="mx-auto flex w-max max-w-full items-center justify-center gap-3">
+        <div x-show="! locked" @if ($isLocked) x-cloak @endif class="mx-auto flex w-max max-w-full items-center justify-center gap-3">
             <button type="button" data-speaks x-on:click="speak('event')" class="{{ $dock }} flex min-h-14 items-center gap-3 rounded-full ps-2 pe-6 text-lg font-medium"><span class="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-500"><x-icon name="microphone" class="h-5.5 w-5.5" /></span> {{ __('Appointment') }}</button>
             <button type="button" data-speaks x-on:click="speak('shopping')" class="{{ $dock }} flex min-h-14 items-center gap-3 rounded-full ps-2 pe-6 text-lg font-medium"><span class="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600"><x-icon name="microphone" class="h-5.5 w-5.5" /></span> {{ __('Shopping run') }}</button>
             <button type="button" x-on:pointerdown.stop x-on:click="nav ? hideBar() : touched()" class="{{ $dock }} flex h-14 w-14 shrink-0 items-center justify-center rounded-full" x-bind:aria-expanded="nav" aria-label="{{ __('Views') }}"><x-icon name="squares-2x2" class="h-6 w-6" /></button>
+        </div>
+    </div>
+
+    {{-- Locked for guests: everything can be seen, nothing takes a tap (KeepKioskLocked refuses it on the server as well) --}}
+    <div wire:ignore>
+        <div x-show="locked" @unless ($isLocked) x-cloak @endunless x-on:pointerdown.stop="hint()" x-on:click.stop="fill($event)" class="fixed inset-0 z-[60] touch-none select-none">
+            <div class="absolute inset-x-0 flex justify-center px-4" style="bottom: calc(env(safe-area-inset-bottom, 0px) + 1.1rem)">
+                <button type="button" data-speaks x-show="hinting" x-transition.opacity x-cloak x-on:click="ask('unlock')" class="{{ $dock }} flex min-h-14 items-center gap-3 rounded-full px-6 text-lg font-medium"><x-icon name="lock-closed" class="h-5.5 w-5.5" /> {{ __('Locked. Tap here to unlock') }}</button>
+                <x-icon x-show="! hinting" name="lock-closed" class="h-5 w-5 text-white/40" />
+            </div>
+        </div>
+        <div x-show="asking !== ''" x-cloak x-on:click.stop.self="cancelAsking()" x-on:pointerdown.stop x-on:keydown.escape.window="cancelAsking()" class="fixed inset-0 z-[65] flex items-center justify-center overflow-y-auto bg-black/80 p-4">
+            <div role="dialog" aria-modal="true" aria-label="{{ __('Unlock the family screen') }}" class="w-full max-w-sm space-y-4 rounded-3xl bg-gray-900 p-6 text-center shadow-2xl ring-1 ring-white/10">
+                <h2 class="text-xl font-semibold" x-text="asking === 'exit' ? @js(__('Leave the family screen')) : asking === 'settings' ? @js(__('Set up the family screen')) : @js(__('Unlock the family screen'))"></h2>
+                @if ($hasPasskey)
+                    <button type="button" x-show="canPasskey" x-on:click="byPasskey()" x-bind:disabled="checking" class="{{ $button }} w-full bg-indigo-600 text-white disabled:opacity-50">{{ __('Face ID or passkey') }}</button>
+                @endif
+                @if ($hasCode)
+                    <div data-pad x-show="! typing" class="space-y-3">
+                        <p class="flex h-8 items-center justify-center gap-2.5" role="status" x-bind:aria-label="pin.length"><template x-for="n in Math.max(4, pin.length)"><span class="h-3.5 w-3.5 rounded-full border border-white/60" x-bind:class="n <= pin.length && 'bg-white'"></span></template></p>
+                        <div class="mx-auto grid max-w-64 grid-cols-3 gap-3">
+                            @foreach ([1, 2, 3, 4, 5, 6, 7, 8, 9] as $digit)
+                                <button type="button" x-on:click="pin.length < 8 && (pin += '{{ $digit }}')" class="h-16 rounded-full bg-white/10 text-2xl transition active:scale-95 active:bg-white/25">{{ $digit }}</button>
+                            @endforeach
+                            <button type="button" x-on:click="pin = pin.slice(0, -1)" class="h-16 rounded-full text-2xl" aria-label="{{ __('Delete the last digit') }}">⌫</button>
+                            <button type="button" x-on:click="pin.length < 8 && (pin += '0')" class="h-16 rounded-full bg-white/10 text-2xl transition active:scale-95 active:bg-white/25">0</button>
+                            <button type="button" x-on:click="open({ code: pin })" x-bind:disabled="pin.length < 4 || checking" class="h-16 rounded-full bg-emerald-600 text-lg font-semibold disabled:opacity-40">OK</button>
+                        </div>
+                    </div>
+                @endif
+                <template x-if="asking !== '' && typing">
+                    <form x-on:submit.prevent="open({ password: $refs.lockPassword.value })" class="space-y-3">
+                        <input type="password" x-ref="lockPassword" autocomplete="current-password" aria-label="{{ __('Password') }}" placeholder="{{ __('Password') }}" class="w-full rounded-2xl border-gray-600 bg-gray-800 text-lg text-white">
+                        <button type="submit" x-bind:disabled="checking" class="{{ $button }} w-full bg-indigo-600 text-white disabled:opacity-50">{{ __('Confirm') }}</button>
+                    </form>
+                </template>
+                <p x-show="lockError" x-text="lockError" role="alert" class="text-base text-rose-300"></p>
+                <div class="flex justify-center gap-6 text-base text-gray-300">
+                    <button type="button" x-show="! typing" x-on:click="typing = true" class="min-h-11 underline">{{ __('Use the password') }}</button>
+                    <button type="button" x-on:click="cancelAsking()" class="min-h-11 underline">{{ __('Cancel') }}</button>
+                </div>
+            </div>
         </div>
     </div>
 

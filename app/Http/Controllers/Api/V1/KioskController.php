@@ -6,12 +6,16 @@ use App\Models\Household;
 use App\Models\KioskImage;
 use App\Models\ShoppingListEntry;
 use App\Models\SmartHomeDashboard;
+use App\Models\SmartHomeEntity;
 use App\Support\Kiosk\FamilyScreen;
+use App\Support\Kiosk\KioskLock;
+use App\Support\Kiosk\Presence;
 use App\Support\Security\ApiTaskLens;
 use App\Support\SmartCapture;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
 /**
@@ -47,6 +51,8 @@ class KioskController extends ApiController
             'settings' => $settings,
             'images' => FamilyScreen::images($household->id)->map(fn (KioskImage $image): int => $image->id)->all(),
             'boards' => FamilyScreen::boards($user, $household->id)->map(fn (SmartHomeDashboard $board): array => ['id' => $board->id, 'name' => $board->name, 'icon' => $board->icon])->all(),
+            'presence' => $this->somebody($household),
+            'has_code' => KioskLock::hasCode($household),
             'choices' => [
                 'panels' => collect(FamilyScreen::panels())->map(fn (array $panel, string $key): array => ['key' => $key] + $panel)->values()->all(),
                 'seconds' => FamilyScreen::SECONDS,
@@ -54,8 +60,48 @@ class KioskController extends ApiController
                 'rotates' => FamilyScreen::ROTATES,
                 'effects' => FamilyScreen::EFFECTS,
                 'pauses' => FamilyScreen::PAUSES,
+                'awakes' => FamilyScreen::AWAKES,
+                'holds' => Presence::HOLDS,
+                'relocks' => KioskLock::RELOCKS,
+                'max_groups' => Presence::MAX_GROUPS,
+                'max_rules' => Presence::MAX_RULES,
+                'devices' => Presence::devices($user, $household->id)->map(fn (Collection $entities, string $kind): array => [
+                    'kind' => $kind,
+                    'devices' => $entities->map(fn (SmartHomeEntity $entity): array => ['id' => $entity->id, 'name' => $entity->name, 'state' => $entity->displayState()] + Presence::states($entity))->values()->all(),
+                ])->values()->all(),
             ],
         ]);
+    }
+
+    /**
+     * Asked every few seconds while devices decide whether the screen is on.
+     */
+    public function presence(): JsonResponse
+    {
+        return $this->ok($this->somebody($this->household()));
+    }
+
+    /**
+     * Whether the code of the household or the password opens the locked screen; the app keeps the lock itself.
+     */
+    public function unlock(Request $request): JsonResponse
+    {
+        $data = $request->validate(['code' => ['nullable', 'string', 'max:20'], 'password' => ['nullable', 'string', 'max:255']]);
+        $refusal = KioskLock::refuses($this->user(), $data['code'] ?? null, $data['password'] ?? null);
+        abort_if($refusal !== null, $refusal['status'] ?? 422, $refusal['message'] ?? '');
+
+        return $this->ok(null);
+    }
+
+    /**
+     * Sets the code for the lock, or removes it.
+     */
+    public function setCode(Request $request): JsonResponse
+    {
+        $data = $request->validate(['code' => ['present', 'nullable', 'string', 'regex:'.KioskLock::CODE]], ['code.regex' => __('The code needs four to eight digits.')]);
+        KioskLock::setCode($this->household(), $data['code']);
+
+        return $this->ok(['has_code' => $data['code'] !== null]);
     }
 
     public function saveSettings(Request $request): JsonResponse
@@ -132,6 +178,14 @@ class KioskController extends ApiController
                 'title' => (string) $event['title'],
                 'overdue' => (bool) $event['overdue'],
             ])->all());
+    }
+
+    /**
+     * @return array{steered: bool, there: bool}
+     */
+    private function somebody(Household $household): array
+    {
+        return ['steered' => Presence::isSteered($household), 'there' => Presence::isSomebodyThere($this->user(), $household)];
     }
 
     private function household(): Household

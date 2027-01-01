@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.335.0] – 2027-01-02
+
+### Neu
+- **Vorbereitung für die App**: Der Familienbildschirm in der iPhone- und iPad-App kann ab Build 121 nach deinem Türschloss an- und ausgehen, im Dunkeln die Helligkeit senken und sich für Gäste sperren lassen.
+
 ## [1.334.0] – 2027-01-02
 
 ### Neu

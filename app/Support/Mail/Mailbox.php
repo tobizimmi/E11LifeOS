@@ -21,6 +21,9 @@ class Mailbox
 
     private int $tag = 0;
 
+    /** The server it is connected to. */
+    private string $host = '';
+
     /** The folder the server marks as its archive (RFC 6154), known after {@see self::listFolders()}. */
     public ?string $archiveFlag = null;
 
@@ -74,6 +77,7 @@ class Mailbox
             }
         }
 
+        $this->host = (string) $config['host'];
         $this->command('LOGIN '.$this->quote((string) $config['username']).' '.$this->quote((string) $config['password']), 'Mailbox login failed');
 
         if ($select) {
@@ -405,6 +409,16 @@ class Mailbox
         $this->stream = $stream;
     }
 
+    /**
+     * The server said no. With one of these codes (RFC 5530) it only cannot right now, and the next try may work.
+     */
+    public static function refusal(string $answer, string $failure, string $host): RuntimeException
+    {
+        $message = $failure.': '.mb_substr(trim($answer), 0, 200);
+
+        return preg_match('/^NO \[(UNAVAILABLE|INUSE)\]/i', trim($answer)) ? new MailboxUnreachable($host, $message, isAnswer: true) : new RuntimeException($message);
+    }
+
     private function isEncrypted(): bool
     {
         return (bool) (stream_get_meta_data($this->stream)['crypto'] ?? false);
@@ -430,7 +444,7 @@ class Mailbox
 
             if (str_starts_with($line, $tag.' ')) {
                 if (! preg_match('/^'.$tag.' OK\b/i', $line)) {
-                    throw new RuntimeException($failure.': '.mb_substr(trim(substr($line, strlen($tag) + 1)), 0, 200));
+                    throw self::refusal(substr($line, strlen($tag) + 1), $failure, $this->host);
                 }
 
                 return $responses;

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Support\ErrorReporter;
+use App\Support\Mail\Mailbox;
 use App\Support\Mail\MailboxUnreachable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -53,6 +54,20 @@ class MailboxOutageTest extends TestCase
     {
         $this->assertSame(1, $this->unreachableFor(60));
         $this->assertSame(2, $this->unreachableFor(60));
+    }
+
+    public function test_a_server_that_cannot_right_now_is_an_outage_and_a_wrong_password_is_not(): void
+    {
+        $busy = Mailbox::refusal('NO [UNAVAILABLE] Account is temporarily unavailable.', 'Mailbox login failed', 'imap.example.com');
+        $this->assertInstanceOf(MailboxUnreachable::class, $busy);
+        $this->assertSame('Mailbox login failed: NO [UNAVAILABLE] Account is temporarily unavailable.', $busy->getMessage());
+        ErrorReporter::handle($busy);
+        $this->assertSame(0, $this->errorCount());
+
+        $wrong = Mailbox::refusal('NO [AUTHENTICATIONFAILED] Invalid credentials', 'Mailbox login failed', 'imap.example.com');
+        $this->assertNotInstanceOf(MailboxUnreachable::class, $wrong);
+        ErrorReporter::handle($wrong);
+        $this->assertSame(1, $this->errorCount());
     }
 
     public function test_other_mail_errors_are_reported_at_once(): void

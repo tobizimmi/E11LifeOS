@@ -1332,6 +1332,10 @@ document.addEventListener('alpine:init', () => {
         const AWAKE = 60 * 1000;
         const RELOCK = 'e11-kiosk-relock';
         let hinted = null;
+        const LOOK = 3000;
+        let isThere = true;
+        let looked = 0;
+        let unanswered = 0;
 
         return {
             now: '',
@@ -1397,7 +1401,8 @@ document.addEventListener('alpine:init', () => {
                 this.now = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
                 this.turnPhoto();
                 this.relock();
-                this.dark = this.isNight() && Date.now() - used > AWAKE && this.asking === '' && this.mode === '' && !this.$wire.showSettings;
+                this.look();
+                this.dark = this.isUnwatched() && Date.now() - used > AWAKE && this.asking === '' && this.mode === '' && !this.$wire.showSettings;
                 if (this.dark) return this.showSky('', 1);
                 // Every minute for a moment, but not while somebody is speaking or setting up.
                 if (before !== this.now && this.mode === '' && !this.$wire.showSettings && document.visibilityState === 'visible') this.party(this.$root.dataset.party);
@@ -1427,6 +1432,31 @@ document.addEventListener('alpine:init', () => {
                 if (from < until ? at >= from && at < until : from > until && at >= from) return true;
 
                 return minutes(yesterday.from) > minutes(yesterday.until) && at < minutes(yesterday.until);
+            },
+
+            /** Asks the smart home whether somebody is there (App\Support\Kiosk\Presence). */
+            look() {
+                if (this.$root.dataset.steered !== '1') {
+                    isThere = true;
+                    return;
+                }
+                if (Date.now() - looked < LOOK || document.visibilityState !== 'visible') return;
+                looked = Date.now();
+                fetch(urls.presence, { headers: { Accept: 'application/json' } }).then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error()))).then(({ there }) => {
+                    unanswered = 0;
+                    isThere = there;
+                }).catch(() => {
+                    // Once may happen; without an answer for longer the screen stays on.
+                    unanswered += 1;
+                    if (unanswered > 3) isThere = true;
+                });
+            },
+
+            isUnwatched() {
+                const isSteered = this.$root.dataset.steered === '1';
+                if (this.isNight() && !(isSteered && isThere && this.$root.dataset.wakesAtNight === '1')) return true;
+
+                return isSteered && !isThere;
             },
 
             async post(url, body = {}) {

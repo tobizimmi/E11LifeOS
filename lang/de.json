@@ -12003,5 +12003,10 @@
     "Leave the family screen": "Familienbildschirm beenden",
     "Face ID or passkey": "Face ID oder Passkey",
     "Delete the last digit": "Letzte Ziffer löschen",
-    "Use the password": "Passwort verwenden"
+    "Use the password": "Passwort verwenden",
+    "Only on when somebody is there": "Nur an, wenn jemand da ist",
+    "Choose what shows that somebody is there, for example a motion sensor or the unlocked front door. One of them is enough. Otherwise the screen goes dark, and a tap wakes it. Without a choice it stays on.": "Wähle, woran man merkt, dass jemand da ist, zum Beispiel ein Bewegungsmelder oder die unverschlossene Haustür. Eines davon genügt. Sonst wird der Bildschirm dunkel, ein Tipp weckt ihn. Ohne Auswahl bleibt er an.",
+    "No suitable devices yet. Add a motion sensor, door lock or person under “Smart Home”; the area also has to be open on this device.": "Noch keine passenden Geräte. Füge unter „Smart Home“ einen Bewegungsmelder, ein Türschloss oder eine Person hinzu. Der Bereich muss auf diesem Gerät außerdem freigegeben sein.",
+    "Stay on afterwards": "Danach noch an bleiben",
+    "Also come on during the dark hours of the night": "Auch in den dunklen Nachtstunden angehen"
 }

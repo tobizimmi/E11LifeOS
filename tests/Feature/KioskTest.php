@@ -335,7 +335,7 @@ class KioskTest extends TestCase
 
         $this->assertTrue($there());
         Volt::test('kiosk.setup')->assertSee('lock.haustuer')->assertDontSee('light.kueche')->assertDontSee('lock.fremd')
-            ->set('settings.wake', [(string) $motion->id, (string) $door->id, (string) $stranger->id])->set('settings.hold', '5')->call('save')->assertHasNoErrors();
+            ->set('settings.wake', [(string) $motion->id, (string) $door->id, (string) $stranger->id])->set('settings.hold', '5')->set('settings.awake', '7')->call('save')->assertHasErrors('settings.awake')->set('settings.awake', '20')->call('save')->assertHasNoErrors();
         // The unlocked door of another household says nothing.
         $this->assertFalse($there());
 

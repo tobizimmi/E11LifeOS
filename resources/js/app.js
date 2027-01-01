@@ -1329,7 +1329,6 @@ document.addEventListener('alpine:init', () => {
         let measure = null;
         let sky = null;
         let skyUntil = 0;
-        const AWAKE = 60 * 1000;
         const RELOCK = 'e11-kiosk-relock';
         let hinted = null;
         const LOOK = 3000;
@@ -1402,7 +1401,7 @@ document.addEventListener('alpine:init', () => {
                 this.turnPhoto();
                 this.relock();
                 this.look();
-                this.dark = this.isUnwatched() && Date.now() - used > AWAKE && this.asking === '' && this.mode === '' && !this.$wire.showSettings;
+                this.dark = this.isUnwatched() && Date.now() - used > (Number(this.$root.dataset.awake) || 1) * 60 * 1000 && this.asking === '' && this.mode === '' && !this.$wire.showSettings;
                 if (this.dark) return this.showSky('', 1);
                 // Every minute for a moment, but not while somebody is speaking or setting up.
                 if (before !== this.now && this.mode === '' && !this.$wire.showSettings && document.visibilityState === 'visible') this.party(this.$root.dataset.party);

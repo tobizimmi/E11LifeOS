@@ -19,9 +19,9 @@ new class extends Component
     use KeepsFormsComplete, WithFileUploads;
 
     /**
-     * @var array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, pause: int, effect: string, from: int|string|null, until: int|string|null, sky: bool, night: string, guard: bool, relock: int|string, wake: list<int|string>, hold: int|string, wake_at_night: bool}
+     * @var array{panels: list<string>, note: string, photos: bool, seconds: int, dim: int, nav: bool, party: bool, pause: int, effect: string, from: int|string|null, until: int|string|null, sky: bool, night: string, guard: bool, relock: int|string, wake: list<int|string>, hold: int|string, wake_at_night: bool, awake: int|string}
      */
-    public array $settings = ['panels' => [], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'pause' => 60, 'effect' => 'fade', 'from' => null, 'until' => null, 'sky' => true, 'night' => 'off', 'guard' => true, 'relock' => 300, 'wake' => [], 'hold' => 5, 'wake_at_night' => false];
+    public array $settings = ['panels' => [], 'note' => '', 'photos' => true, 'seconds' => 60, 'dim' => 50, 'nav' => false, 'party' => true, 'pause' => 60, 'effect' => 'fade', 'from' => null, 'until' => null, 'sky' => true, 'night' => 'off', 'guard' => true, 'relock' => 300, 'wake' => [], 'hold' => 5, 'wake_at_night' => false, 'awake' => 20];
 
     /** A new code for the lock; what is set is never shown. */
     public string $code = '';
@@ -111,7 +111,7 @@ new class extends Component
     {
         $this->validate(['code' => ['nullable', 'regex:'.KioskLock::CODE]], ['code.regex' => __('The code needs four to eight digits.')]);
         $hour = fn (mixed $value): ?int => $value === null || $value === '' ? null : (int) $value;
-        $this->settings = ['seconds' => (int) $this->settings['seconds'], 'dim' => (int) $this->settings['dim'], 'pause' => (int) $this->settings['pause'], 'relock' => (int) $this->settings['relock'], 'hold' => (int) $this->settings['hold'], 'wake' => array_values(array_map(intval(...), $this->settings['wake'])), 'from' => $hour($this->settings['from']), 'until' => $hour($this->settings['until'])] + $this->settings;
+        $this->settings = ['seconds' => (int) $this->settings['seconds'], 'dim' => (int) $this->settings['dim'], 'pause' => (int) $this->settings['pause'], 'relock' => (int) $this->settings['relock'], 'hold' => (int) $this->settings['hold'], 'awake' => (int) $this->settings['awake'], 'wake' => array_values(array_map(intval(...), $this->settings['wake'])), 'from' => $hour($this->settings['from']), 'until' => $hour($this->settings['until'])] + $this->settings;
         foreach ($this->nightRows() as $first => $row) {
             foreach ($row['days'] as $day) {
                 $this->nights[$day] = ['from' => (string) ($this->nights[$first]['from'] ?? ''), 'until' => (string) ($this->nights[$first]['until'] ?? '')];
@@ -285,7 +285,7 @@ new class extends Component
                     </li>
                 @endforeach
             </ul>
-            <p class="{{ $hint }}">{{ __('Each time begins on the evening of its day and may go on into the next morning. A tap brings the screen back for a minute, without a code. Set the auto-lock of the tablet to “Never”, so that it does not lock by itself.') }}</p>
+            <p class="{{ $hint }}">{{ __('Each time begins on the evening of its day and may go on into the next morning. A tap brings the screen back, without a code. Set the auto-lock of the tablet to “Never”, so that it does not lock by itself.') }}</p>
         @endif
     </section>
 
@@ -309,6 +309,18 @@ new class extends Component
             </label>
             <label class="{{ $row }}"><input type="checkbox" wire:model="settings.wake_at_night" class="{{ $check }}"> {{ __('Also come on during the dark hours of the night') }}</label>
         @endif
+    </section>
+
+    <section class="space-y-3">
+        <h3 class="text-lg font-semibold">{{ __('Waking the dark screen') }}</h3>
+        <label class="block">{{ __('After a tap it stays on for') }}
+            <select wire:model="settings.awake" class="mt-1 {{ $select }}">
+                @foreach (FamilyScreen::AWAKES as $minutes)
+                    <option value="{{ $minutes }}">{{ $time($minutes * 60) }}</option>
+                @endforeach
+            </select>
+        </label>
+        <p class="{{ $hint }}">{{ __('This counts from the last touch. As long as somebody is there it stays on anyway.') }}</p>
     </section>
 
     <section class="space-y-3">

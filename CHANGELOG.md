@@ -3,6 +3,11 @@
 Alle wichtigen Änderungen an E11LifeOS. Die oberste Versionsnummer ist die aktuelle Version;
 jeder Deploy bekommt zusätzlich eine fortlaufende Build-Nummer.
 
+## [1.335.1] – 2027-01-02
+
+### Behoben
+- **Keine Fehlermeldung mehr bei kurzen Ausfällen des Mail-Anbieters**: Meldet er, dass das Postfach vorübergehend nicht erreichbar ist, kommt erst nach 30 Minuten am Stück ein Hinweis. Ein falsches Passwort wird weiter sofort gemeldet.
+
 ## [1.335.0] – 2027-01-02
 
 ### Neu

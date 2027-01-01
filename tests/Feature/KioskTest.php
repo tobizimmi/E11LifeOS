@@ -334,8 +334,10 @@ class KioskTest extends TestCase
         $there = fn (): bool => $this->getJson(route('kiosk.presence'))->assertOk()->json('there');
 
         $this->assertTrue($there());
-        Volt::test('kiosk.setup')->assertSee('lock.haustuer')->assertDontSee('light.kueche')->assertDontSee('lock.fremd')
-            ->set('settings.wake', [(string) $motion->id, (string) $door->id, (string) $stranger->id])->set('settings.hold', '5')->set('settings.awake', '7')->call('save')->assertHasErrors('settings.awake')->set('settings.awake', '20')->call('save')->assertHasNoErrors();
+        // A choice from before there were groups stays as it was: one of them is enough.
+        $household->update(['kiosk' => ['wake' => [$motion->id, $door->id, $stranger->id], 'hold' => 5]]);
+        Volt::test('kiosk.setup')->assertSee('lock.haustuer')->assertSee('light.kueche')->assertDontSee('lock.fremd')->assertCount('groups', 3)
+            ->set('settings.awake', '7')->call('save')->assertHasErrors('settings.awake')->set('settings.awake', '20')->call('save')->assertHasNoErrors();
         // The unlocked door of another household says nothing.
         $this->assertFalse($there());
 
@@ -346,6 +348,32 @@ class KioskTest extends TestCase
         $this->travel(6)->minutes();
         $this->assertFalse($there());
 
+        // A lock that comes as a plain binary sensor and says "on" when it is locked; a row without a device is left out.
+        $plain = $make($connection, 'binary_sensor.schloss', 'on');
+        $light = SmartHomeEntity::where('entity_id', 'light.kueche')->sole();
+        Volt::test('kiosk.setup')->set('groups', [])->call('addGroup')->set('groups.0.0', ['id' => (string) $plain->id, 'on' => 'off'])->call('addRule', 0)->call('addGroup')->call('save')->assertHasNoErrors();
+        $this->assertSame([[['id' => $plain->id, 'on' => false]]], FamilyScreen::settings($household->refresh())['wake_groups']);
+        $this->assertFalse($there());
+        $plain->update(['state' => 'off']);
+        $this->assertTrue($there());
+
+        // All of a group, and one group is enough.
+        $rules = fn (array ...$groups) => FamilyScreen::save($household->refresh(), ['wake_groups' => array_map(fn (array $group): array => array_map(fn (SmartHomeEntity $entity): array => ['id' => $entity->id, 'on' => true], $group), $groups)]);
+        $rules([$light, $door]);
+        $this->assertFalse($there());
+        $rules([$light, $door], [$light]);
+        $this->assertTrue($there());
+        $rules([$light, $door]);
+        $door->update(['state' => 'unlocked']);
+        $this->assertTrue($there());
+        // The light went off two minutes ago, the door was opened only after that: never both together.
+        $light->update(['state' => 'off', 'state_changed_at' => now()->subMinutes(2)]);
+        $this->assertTrue($there());
+        $door->update(['state_changed_at' => now()->subMinute()]);
+        $this->assertFalse($there());
+        $door->update(['state' => 'locked', 'state_changed_at' => now()->subHour()]);
+        $rules([$motion], [$door]);
+
         // Nothing known: better on than dark for ever.
         $motion->update(['state' => 'unavailable']);
         $door->update(['state' => 'unavailable']);
@@ -354,5 +382,32 @@ class KioskTest extends TestCase
         $this->assertFalse($there());
         $this->travel(40)->minutes();
         $this->assertTrue($there());
+    }
+
+    public function test_the_app_asks_who_is_there_and_opens_its_lock(): void
+    {
+        [$user, $household] = $this->memberWithHousehold();
+        $connection = SmartHomeConnection::create(['household_id' => $household->id, 'type' => 'homeassistant', 'name' => 'Zuhause', 'url' => 'http://ha.test', 'token' => 'x', 'last_contact_at' => now()]);
+        $door = SmartHomeEntity::create(['household_id' => $household->id, 'smart_home_connection_id' => $connection->id, 'entity_id' => 'lock.haustuer', 'name' => 'Haustür', 'state' => 'locked', 'state_changed_at' => now()->subHour()]);
+        $headers = $this->headersFor($user);
+
+        $this->getJson('/api/v1/kiosk', $headers)->assertOk()->assertJsonPath('data.presence', ['steered' => false, 'there' => true])->assertJsonPath('data.has_code', false)->assertJsonPath('data.choices.devices.0.devices.0.id', $door->id);
+        $this->putJson('/api/v1/kiosk/settings', ['wake_groups' => [[['id' => $door->id, 'on' => true]]]], $headers)->assertOk();
+        $this->getJson('/api/v1/kiosk/presence', $headers)->assertOk()->assertJsonPath('data', ['steered' => true, 'there' => false]);
+        $door->update(['state' => 'unlocked']);
+        $this->getJson('/api/v1/kiosk/presence', $headers)->assertJsonPath('data.there', true);
+
+        $this->putJson('/api/v1/kiosk/code', ['code' => '12'], $headers)->assertStatus(422);
+        $this->putJson('/api/v1/kiosk/code', ['code' => '2468'], $headers)->assertOk();
+        $this->assertStringNotContainsString('2468', $this->getJson('/api/v1/kiosk', $headers)->assertJsonPath('data.has_code', true)->getContent());
+        $this->postJson('/api/v1/kiosk/unlock', ['code' => '1111'], $headers)->assertStatus(422);
+        $this->postJson('/api/v1/kiosk/unlock', [], $headers)->assertStatus(422);
+        $this->postJson('/api/v1/kiosk/unlock', ['code' => '2468'], $headers)->assertOk();
+        $this->postJson('/api/v1/kiosk/unlock', ['password' => 'password'], $headers)->assertOk();
+        foreach (range(1, 5) as $ignored) {
+            $this->postJson('/api/v1/kiosk/unlock', ['code' => '1111'], $headers)->assertStatus(422);
+        }
+        $this->postJson('/api/v1/kiosk/unlock', ['code' => '2468'], $headers)->assertStatus(429);
+        $this->putJson('/api/v1/kiosk/code', ['code' => null], $headers)->assertOk()->assertJsonPath('data.has_code', false);
     }
 }

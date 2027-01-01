@@ -1208,6 +1208,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('bookmark-categories/{category}', [BookmarksController::class, 'destroyCategory'])->whereNumber('category')->name('bookmarks.categories.destroy');
 
         Route::get('kiosk', [KioskController::class, 'show'])->name('kiosk');
+        Route::get('kiosk/presence', [KioskController::class, 'presence'])->name('kiosk.presence');
+        Route::post('kiosk/unlock', [KioskController::class, 'unlock'])->middleware('throttle:api-20')->name('kiosk.unlock');
+        Route::put('kiosk/code', [KioskController::class, 'setCode'])->middleware('throttle:api-20')->name('kiosk.code');
         Route::put('kiosk/settings', [KioskController::class, 'saveSettings'])->name('kiosk.settings');
         Route::post('kiosk/hear', [KioskController::class, 'hear'])->name('kiosk.hear');
         Route::post('kiosk/events', [KioskController::class, 'addEvent'])->name('kiosk.events');

@@ -6,6 +6,7 @@ use App\Models\Household;
 use App\Models\User;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Locks the family screen on one device, so that guests can look at it but not use it: this browser then shows
@@ -56,6 +57,32 @@ class KioskLock
         $kiosk = (array) $household->refresh()->kiosk;
         unset($kiosk['code']);
         $household->update(['kiosk' => $kiosk + ($code === null ? [] : ['code' => Hash::make($code)])]);
+    }
+
+    /**
+     * Checks the code of the household or the password of the member; null when it is right, otherwise what to answer.
+     * Codes and passwords are counted apart: children who try codes do not lock the members out.
+     *
+     * @return array{message: string, status: int}|null
+     */
+    public static function refuses(User $user, ?string $code, ?string $password): ?array
+    {
+        $byCode = filled($code);
+        $key = ($byCode ? 'kiosk-code:' : 'confirm-password:').$user->id;
+
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            return ['message' => __('Too many attempts. Please wait a moment.'), 'status' => 429];
+        }
+
+        if (! ($byCode ? self::takesCode($user->currentHousehold(), $code) : Hash::check((string) $password, $user->password))) {
+            RateLimiter::hit($key, 300);
+
+            return ['message' => $byCode ? __('The code is not right.') : __('The password is incorrect.'), 'status' => 422];
+        }
+
+        RateLimiter::clear($key);
+
+        return null;
     }
 
     public static function takesCode(?Household $household, string $code): bool
